@@ -157,7 +157,8 @@ MR 설명이나 코멘트에 quick action을 쓴다. 단위: `m` `h` `d`(8h) `w`
 ## 7. Jira 상태 동기화
 
 - GitLab `Closes #12`는 GitLab 이슈 전용이라 Jira 이슈는 닫히지 않는다. GitLab Issues는 쓰지 않는다
-- 기본: MR 생성 → Jira `In Review`, MR 병합 → Jira `Done` (작업자가 직접 이동)
+- 기본: MR 생성 → Jira `In Progress`, MR 병합 → Jira `Done` (**작업자가 직접 이동**). 우리 Jira 워크플로에는 `In Review`가 없다
+- GitLab Jira 연동의 **자동 전환은 쓰지 않는다** (10/13 결정). 자동 전환은 `Closes` 키워드가 있는 MR이 **기본 브랜치(`main`)에 병합될 때만** 동작하는데, 우리는 `dev`에 병합하고 `main`은 마일스톤마다 병합한다. M1처럼 2주짜리 마일스톤이면 끝난 스토리가 스프린트 종료 때 미완료로 집계된다
 - Smart Commit(`S15P31E111-12 #close`)은 우리 인스턴스에서 활성화 여부 미확인 → 1건 테스트 후 사용
 
 ### 자동 연동이 안 될 때 (수동 규칙)
