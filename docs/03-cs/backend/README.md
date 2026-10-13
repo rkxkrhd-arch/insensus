@@ -24,6 +24,7 @@
 
 | 일 | 주제 | 읽을 것 | 실습 |
 |---|---|---|---|
+| 0 | **원본 코드 읽기** (오케스트레이션이 어디 있는지) | [gemma-translator-walkthrough.md](gemma-translator-walkthrough.md) | `server.py` 따라 읽기 |
 | 1 | Java → Python 전환, 타입 힌트, pydantic | [python-backend.md §1~2](python-backend.md) | 실습 1 |
 | 2 | MQTT 심화 | [../network/mqtt-deep-dive.md](../network/mqtt-deep-dive.md) | 실습 2 |
 | 3 | **asyncio와 스레드 브리지** (이 프로젝트의 핵심 난이도) | [python-backend.md §3~4](python-backend.md) | 실습 3 |
