@@ -7,11 +7,11 @@
 
 ## 0. 시작 전에 할 일 (Maintainer)
 
-- [x] GitLab에 `main` 브랜치 생성 (10/13, 권준선)
-- [ ] **기본 브랜치를 `master` → `main`으로 변경하고 `master` 삭제** (10/13 현재 둘 다 있고 기본 브랜치는 `master`)
+- [x] GitLab 기본 브랜치 `main` (10/13. 처음 생긴 `master`는 삭제됨)
 - [x] `main`에서 `dev` 분기 (10/13)
-- [ ] `main`, `dev`를 보호 브랜치로 설정 (직접 push 금지, MR로만 병합)
-- [ ] `Settings > Integrations > Jira` 연동 → **Test settings** 성공 확인 (실패하면 §7 수동 규칙 사용)
+- [x] `main`, `dev` 보호 브랜치: push = No one, merge = Developers + Maintainers (10/13)
+- [x] MR 기본값: Squash commits 켜짐, 병합 후 source branch 삭제 켜짐 (10/13)
+- [ ] `Settings > Integrations > Jira` 연동 → **Test settings** 성공 확인. 10/13 현재 미설정(API 404) → 설정 전까지 §7 수동 규칙 사용
 - [x] Jira 프로젝트 키 확인: `S15P31E111` (10/13)
 
 ## 1. 라벨 — 담당 부분 × 작업 분야
@@ -155,4 +155,4 @@ SSAFY GitLab은 Integrations가 막혀 있는 경우가 있다 (404). 그럴 때
 | 조사·측정도 스토리로 | Pi 도착 전 작업 대부분이 조사·측정 |
 | docs MR 승인 1명 | 6명·6주에서 리뷰 병목 방지 |
 | 금요일 멘토링 = 스프린트 리뷰 | 정기 멘토링 일정과 맞춤 |
-| 기준 브랜치 `main` + `dev` 확정, `main` 생성을 선행 작업으로 | 현재 GitLab에 기본 브랜치가 없어 push 불가 |
+| 기준 브랜치 `main` + `dev` 확정, 둘 다 보호 | 직접 push를 막고 MR로만 병합 |
