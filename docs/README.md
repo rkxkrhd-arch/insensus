@@ -5,6 +5,7 @@
 ## 처음 온 사람이 읽는 순서 (약 1시간)
 
 1. [01-requirements/spec-summary.md](01-requirements/spec-summary.md) — 명세서 정리 (요구사항 ID)
+1. [GLOSSARY.md](GLOSSARY.md) — 팀 공용 용어 (발언·발화·회수 등). 문서와 코드는 이 용어를 따른다
 2. [meetings/2026-10-mentoring-01.md](meetings/2026-10-mentoring-01.md) — 멘토 답변과 설계 반영
 3. [05-plan/roadmap.md](05-plan/roadmap.md) — 주차별 계획, 마일스톤, 역할
 4. [05-plan/risk-register.md](05-plan/risk-register.md) — 지금 가장 위험한 것
