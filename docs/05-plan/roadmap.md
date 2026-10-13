@@ -109,4 +109,4 @@
 ## 팀 운영
 - 매일: 15분 스탠드업 (어제, 오늘, 막힘)
 - 매주 금요일: 멘토링 → [../meetings/](../meetings/) 기록 → 이 로드맵 갱신
-- 저장소: SSAFY GitLab (GitHub 불가)
+- 저장소: SSAFY GitLab (GitHub 불가) · 브랜치·커밋·Jira 규칙: [git-jira-convention.md](git-jira-convention.md)
