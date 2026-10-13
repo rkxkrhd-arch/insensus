@@ -11,7 +11,7 @@
 - [x] `main`에서 `dev` 분기 (10/13)
 - [x] `main`, `dev` 보호 브랜치: push = No one, merge = Developers + Maintainers (10/13)
 - [x] MR 기본값: Squash commits 켜짐, 병합 후 source branch 삭제 켜짐 (10/13)
-- [ ] `Settings > Integrations > Jira` 연동 → **Test settings** 성공 확인. 10/13 현재 미설정(API 404) → 설정 전까지 §7 수동 규칙 사용
+- [x] `Settings > Integrations > Jira issues` 연동 (10/13). Jira Cloud 범위 지정 API 토큰(scope: `read:jira-work`, `write:jira-work`, `read:jira-user`)이라 **Jira API URL에 `https://api.atlassian.com/ex/jira/<cloudId>`를 넣어야 동작**한다. 자동 상태 전환은 끔 (상태는 §7대로 직접 옮김)
 - [x] Jira 프로젝트 키 확인: `S15P31E111` (10/13)
 
 ## 1. 라벨 — 담당 부분 × 작업 분야
