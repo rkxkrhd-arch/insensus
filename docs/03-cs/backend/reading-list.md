@@ -123,7 +123,7 @@ A·C를 읽고 답한 질문들이 그대로 `04-architecture/mqtt-protocol.md`�
 | Keep Alive 값 | 후보 6초(감지 3~9초) 또는 10초(5~15초). 감지 시간 = 0.5K~1.5K. 브로커 `max_keepalive`로 전 단말 강제 가능(MQTT 5 클라이언트만). "재시도 3회"는 Keep Alive에 없는 개념 → 앱 하트비트 검토 | MQTT 5.0 §3.1.2.10 [MQTT-3.1.2-20~22], mosquitto.conf `max_keepalive` |
 | 참여자 유언 메시지 토픽·내용 | 참여자가 CONNECT 때 "나 오프라인" Will을 맡김 → 진행자가 끊김 표시·발언권 회수. 정상 종료(0x00)면 발행 안 됨. Will Delay로 잠깐 끊김 헛경보 방지(재접속 시 취소). 진행자 단말이 꺼지면 브로커도 같이 죽어 진행자 Will은 무의미 → 참여자가 브로커 끊김으로 감지. 토픽 이름은 프로토콜 문서에서 | §3.1.2.5 [MQTT-3.1.2-7, -8], §3.1.3.2.2 [MQTT-3.1.3-9] |
 | 세션 유지 (Session Expiry · Clean Start) | 단말 고정 Client ID + Clean Start 0. Session Expiry ≥ Will Delay (아니면 Will Delay가 무의미). 놓친 발화를 살리려면 발화 QoS 1 + Session Expiry ≥ 예상 끊김 시간(60초 이상 후보). 놓친 발화는 화면 텍스트로, 음성은 지금 것만 (⚠️ 멘토 확인) | §3.1.2.11.2 [MQTT-3.1.2-23], §3.1.2.4 |
-| 발언권 상태를 retained로? | | §3.3.1.3 |
+| 발언권 상태를 retained로? | ⭕ 상태(발언권 상태, 접속 현황)만 RETAIN, QoS 1. 사건(발화 원문, 발언 요청)은 ❌ — 요청은 진행자가 반영해 상태로 만든다. 세션 종료 시 빈 메시지로 지우거나 토픽에 세션 ID. Will("offline", RETAIN) + 접속 시 "online"(RETAIN) = 접속 현황판 | §3.3.1.3 [MQTT-3.3.1-5~11] |
 | 메시지 종류별 QoS | | §4.3 |
 | 순번(seq)·epoch 필요 여부 | | §4.6, Lamport 1978 |
 | 토픽 트리 | | §4.7 |
