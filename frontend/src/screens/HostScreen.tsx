@@ -3,6 +3,7 @@ import { StatusBanner } from "../components/StatusBanner";
 import { FooterBar } from "../components/FooterBar";
 import { Button } from "../components/Button";
 import { useSession } from "../state/sessionStore";
+import { useT } from "../i18n/useT";
 import "./HostScreen.css";
 
 function formatElapsed(totalSec: number) {
@@ -13,6 +14,7 @@ function formatElapsed(totalSec: number) {
 
 export function HostScreen() {
   const { state } = useSession();
+  const t = useT();
   const { currentSpeaker, queue, sessionElapsedSec } = state.host;
 
   return (
@@ -32,20 +34,16 @@ export function HostScreen() {
       {currentSpeaker ? (
         <StatusBanner
           tone="speaking"
-          title="발언 중"
-          subtitle={`${currentSpeaker.label} · ${currentSpeaker.lang} 남은 0:${currentSpeaker.remainingSec
-            .toString()
-            .padStart(2, "0")}`}
-          right={<Button variant="subtle">발언권 회수</Button>}
+          title={t.speaking}
+          subtitle={t.hostSpeakingLine(currentSpeaker.label, currentSpeaker.lang, currentSpeaker.remainingSec)}
+          right={<Button variant="subtle">{t.revokeFloor}</Button>}
         />
       ) : (
-        <StatusBanner tone="idle" title="대기 중" subtitle="발언 중인 참여자가 없습니다" />
+        <StatusBanner tone="idle" title={t.hostIdleTitle} subtitle={t.hostIdleSubtitle} />
       )}
 
       <div className="host-screen__queue">
-        <div className="host-screen__queue-label">
-          발언 요청 대기열 <span>{queue.length}건</span>
-        </div>
+        <div className="host-screen__queue-label">{t.queueCount(queue.length)}</div>
         <ul className="host-screen__queue-list">
           {queue.map((entry, idx) => (
             <li key={entry.participantId} className="host-screen__queue-item">
@@ -54,14 +52,14 @@ export function HostScreen() {
               <span className="host-screen__queue-name">
                 {entry.label} · {entry.lang}
               </span>
-              <span className="host-screen__queue-wait">대기 0:{entry.waitingSec.toString().padStart(2, "0")}</span>
-              <Button variant={idx === 0 ? "primary" : "outline"}>승인</Button>
+              <span className="host-screen__queue-wait">{t.waitTime(entry.waitingSec)}</span>
+              <Button variant={idx === 0 ? "primary" : "outline"}>{t.approve}</Button>
             </li>
           ))}
         </ul>
       </div>
 
-      <FooterBar left="PTT 진행자 우선 발언" right={`세션 ${formatElapsed(sessionElapsedSec)} 경과`} />
+      <FooterBar left={t.hostPriority} right={t.sessionElapsed(formatElapsed(sessionElapsedSec))} />
     </div>
   );
 }

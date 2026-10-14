@@ -1,13 +1,15 @@
 import { StatusHeader } from "../components/StatusHeader";
 import { useSession } from "../state/sessionStore";
+import { useT } from "../i18n/useT";
 import "./OutOfRangeScreen.css";
 
 export function OutOfRangeScreen() {
   const { state } = useSession();
+  const t = useT();
 
   return (
     <div className="out-of-range">
-      <StatusHeader channel={state.channel} role={state.role} lang={state.lang} right={<span>약함</span>} />
+      <StatusHeader channel={state.channel} role={state.role} lang={state.lang} right={<span>{t.outOfRangeBadge}</span>} />
 
       <div className="out-of-range__body">
         <span className="out-of-range__icon">!</span>
@@ -20,8 +22,8 @@ export function OutOfRangeScreen() {
       </div>
 
       <footer className="out-of-range__footer">
-        <span>재연결 시도 중 · {state.connectionMeta.reconnectAttempts}회</span>
-        <span className="out-of-range__footer-right">마지막 수신 {state.connectionMeta.lastSeenSecAgo}초 전</span>
+        <span>{t.reconnecting(state.connectionMeta.reconnectAttempts)}</span>
+        <span className="out-of-range__footer-right">{t.lastSeen(state.connectionMeta.lastSeenSecAgo)}</span>
       </footer>
     </div>
   );
