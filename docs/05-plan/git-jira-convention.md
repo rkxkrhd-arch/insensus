@@ -8,8 +8,8 @@
 ## 0. 시작 전에 할 일 (Maintainer)
 
 - [x] GitLab 기본 브랜치 `main` (10/13. 처음 생긴 `master`는 삭제됨)
-- [x] `main`에서 `dev` 분기 (10/13)
-- [x] `main`, `dev` 보호 브랜치: push = No one, merge = Developers + Maintainers (10/13)
+- [x] `main`에서 `develop` 분기 (10/14. 10/13에 만든 `dev`는 Git Flow 이름에 맞춰 `develop`으로 교체하고 삭제)
+- [x] `main`, `develop` 보호 브랜치: push = No one, merge = Developers + Maintainers (10/13)
 - [x] MR 기본값: Squash commits 켜짐, 병합 후 source branch 삭제 켜짐 (10/13)
 - [x] `Settings > Integrations > Jira issues` 연동 (10/13). Jira Cloud 범위 지정 API 토큰(scope: `read:jira-work`, `write:jira-work`, `read:jira-user`)이라 **Jira API URL에 `https://api.atlassian.com/ex/jira/<cloudId>`를 넣어야 동작**한다. 자동 상태 전환은 끔 (상태는 §7대로 직접 옮김)
 - [x] Jira 프로젝트 키 확인: `S15P31E111` (10/13)
@@ -102,7 +102,7 @@
 
 - 형식: `{분류}/{이슈키}-{짧은설명}` (짧은설명은 영문 kebab-case)
   - 예) `be-feature/S15P31E111-12-floor-server`, `ai-test/S15P31E111-20-litert-benchmark`, `common-docs/S15P31E111-3-mentoring-02`
-- `dev`에서 분기 → `dev`로 MR. `dev` → `main`은 마일스톤(중간·최종 점검) 때만
+- `develop`에서 분기 → `develop`으로 MR. `develop` → `main`은 마일스톤(중간·최종 점검) 때만
 - 이슈 키를 브랜치에 넣는 이유: 브랜치가 Jira 개발 패널에 바로 뜨고, 커밋에 키를 빼먹어도 연결이 유지된다
 
 ## 5. 커밋
@@ -139,7 +139,7 @@
 | M5 실환경·최종 점검 | 11/16 ~ 11/30 | ⑥ | 소음·야외, 30분 시연, 요구사항 전부 |
 
 - MR마다 마일스톤 하나를 붙인다. 마일스톤 화면의 진척률(병합된 MR 비율)과 시간 합계가 곧 그 마일스톤의 진행 상황이다
-- 마일스톤이 끝나면 `dev` → `main` MR을 만든다 (§4). 그 MR에도 같은 마일스톤을 붙인다
+- 마일스톤이 끝나면 `develop` → `main` MR을 만든다 (§4). 그 MR에도 같은 마일스톤을 붙인다
 - 날짜가 바뀌면(예: 중간 점검 날짜 확정) roadmap.md와 GitLab 마일스톤을 함께 고친다
 
 ### 6-2. 시간 추적
@@ -158,7 +158,7 @@ MR 설명이나 코멘트에 quick action을 쓴다. 단위: `m` `h` `d`(8h) `w`
 
 - GitLab `Closes #12`는 GitLab 이슈 전용이라 Jira 이슈는 닫히지 않는다. GitLab Issues는 쓰지 않는다
 - 기본: MR 생성 → Jira `In Progress`, MR 병합 → Jira `Done` (**작업자가 직접 이동**). 우리 Jira 워크플로에는 `In Review`가 없다
-- GitLab Jira 연동의 **자동 전환은 쓰지 않는다** (10/13 결정). 자동 전환은 `Closes` 키워드가 있는 MR이 **기본 브랜치(`main`)에 병합될 때만** 동작하는데, 우리는 `dev`에 병합하고 `main`은 마일스톤마다 병합한다. M1처럼 2주짜리 마일스톤이면 끝난 스토리가 스프린트 종료 때 미완료로 집계된다
+- GitLab Jira 연동의 **자동 전환은 쓰지 않는다** (10/13 결정). 자동 전환은 `Closes` 키워드가 있는 MR이 **기본 브랜치(`main`)에 병합될 때만** 동작하는데, 우리는 `develop`에 병합하고 `main`은 마일스톤마다 병합한다. M1처럼 2주짜리 마일스톤이면 끝난 스토리가 스프린트 종료 때 미완료로 집계된다
 - Smart Commit(`S15P31E111-12 #close`)은 우리 인스턴스에서 활성화 여부 미확인 → 1건 테스트 후 사용
 
 ### 자동 연동이 안 될 때 (수동 규칙)
@@ -189,4 +189,4 @@ SSAFY GitLab은 Integrations가 막혀 있는 경우가 있다 (404). 그럴 때
 | 조사·측정도 스토리로 | Pi 도착 전 작업 대부분이 조사·측정 |
 | docs MR 승인 1명 | 6명·6주에서 리뷰 병목 방지 |
 | 금요일 멘토링 = 스프린트 리뷰 | 정기 멘토링 일정과 맞춤 |
-| 기준 브랜치 `main` + `dev` 확정, 둘 다 보호 | 직접 push를 막고 MR로만 병합 |
+| 기준 브랜치 `main` + `develop` 확정, 둘 다 보호 | 직접 push를 막고 MR로만 병합 |
