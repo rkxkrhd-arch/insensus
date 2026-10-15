@@ -92,9 +92,7 @@ function SpeakingBody() {
   const { state } = useSession();
   const t = useT();
   const floor = state.participantFloor;
-  const remaining = floor.remainingSec ?? 0;
-  // 발언 제한시간은 10초 무입력 기준(멘토링 확정)과 별개로, 최대 발언 길이 예시는 30초로 가정(시안 기준)
-  const total = 30;
+  const silenceSec = floor.silenceSec ?? 0;
 
   return (
     <>
@@ -102,8 +100,8 @@ function SpeakingBody() {
         tone="speaking"
         title={t.speaking}
         subtitle={t.micOpen}
-        right={t.remaining(remaining)}
-        progress={remaining / total}
+        right={t.silence(silenceSec)}
+        progress={silenceSec / 10}
       />
       <div className="participant-screen__body">
         {/* 인식 중: 본인이 말한 언어(state.lang) 그대로. 번역 미리보기: 다른 참여자들이 들을 상대 언어 */}

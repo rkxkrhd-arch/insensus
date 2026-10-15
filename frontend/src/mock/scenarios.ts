@@ -33,7 +33,7 @@ export const scenarios: Record<string, ServerEvent[]> = {
       type: "floor.state.participant",
       payload: {
         status: "speaking",
-        remainingSec: 23,
+        silenceSec: 2,
         recognizedText: "Where should we store the extra scaffolding",
         translationPreview: "남는 비계는 어디에 보관해야 하나요…",
       },
@@ -55,7 +55,7 @@ export const scenarios: Record<string, ServerEvent[]> = {
     {
       type: "floor.state.host",
       payload: {
-        currentSpeaker: { participantId: "p2", label: "참여자 2", lang: "EN", waitingSec: 0, remainingSec: 18 },
+        currentSpeaker: { participantId: "p2", label: "참여자 2", lang: "EN", waitingSec: 0, silenceSec: 2 },
         queue: [
           { participantId: "p3", label: "참여자 3", lang: "EN", waitingSec: 24 },
           { participantId: "p1", label: "참여자 1", lang: "EN", waitingSec: 5 },

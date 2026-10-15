@@ -18,7 +18,7 @@ export type ParticipantFloorStatus = "idle" | "requesting" | "speaking";
 export interface ParticipantFloorState {
   status: ParticipantFloorStatus;
   queuePosition?: number; // requesting일 때
-  remainingSec?: number; // speaking일 때, 발언 제한시간 10초 초과 시 자동 회수(멘토링 확정)
+  silenceSec?: number; // speaking일 때, 마지막 발화 이후 무음 시간. 10초 도달 시 자동 회수(멘토링 확정)
   recognizedText?: string; // speaking일 때 ASR 실시간 텍스트
   translationPreview?: string; // speaking일 때 번역 미리보기
 }
@@ -39,7 +39,7 @@ export interface QueueEntry {
 }
 
 export interface HostFloorState {
-  currentSpeaker: (QueueEntry & { remainingSec: number }) | null;
+  currentSpeaker: (QueueEntry & { silenceSec: number }) | null;
   queue: QueueEntry[];
   sessionElapsedSec: number;
 }

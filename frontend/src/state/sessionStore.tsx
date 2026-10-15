@@ -83,10 +83,10 @@ function reducer(state: AppState, action: Action): AppState {
 function tick(state: AppState): AppState {
   const next = { ...state };
 
-  if (state.participantFloor.status === "speaking" && (state.participantFloor.remainingSec ?? 0) > 0) {
+  if (state.participantFloor.status === "speaking" && (state.participantFloor.silenceSec ?? 0) < 10) {
     next.participantFloor = {
       ...state.participantFloor,
-      remainingSec: (state.participantFloor.remainingSec ?? 1) - 1,
+      silenceSec: (state.participantFloor.silenceSec ?? 0) + 1,
     };
   }
 
@@ -102,7 +102,7 @@ function tick(state: AppState): AppState {
       ...state.host,
       sessionElapsedSec: state.host.sessionElapsedSec + 1,
       currentSpeaker: state.host.currentSpeaker
-        ? { ...state.host.currentSpeaker, remainingSec: Math.max(0, state.host.currentSpeaker.remainingSec - 1) }
+        ? { ...state.host.currentSpeaker, silenceSec: Math.min(10, state.host.currentSpeaker.silenceSec + 1) }
         : null,
       queue: state.host.queue.map((q) => ({ ...q, waitingSec: q.waitingSec + 1 })),
     };

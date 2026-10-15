@@ -32,7 +32,7 @@ const KO = {
 
   speaking: "발언 중",
   micOpen: "마이크 열림",
-  remaining: (sec: number) => `남은 0:${pad(sec)}`,
+  silence: (sec: number) => `침묵 ${sec}/10초`,
   recognizing: (lang: string) => `인식 중 · ${lang}`,
   translationPreview: (lang: string) => `번역 미리보기 · ${lang}`,
   ledSpeaking: "LED ● 초록 점등",
@@ -44,7 +44,7 @@ const KO = {
 
   hostIdleTitle: "대기 중",
   hostIdleSubtitle: "발언 중인 참여자가 없습니다",
-  hostSpeakingLine: (label: string, lang: string, sec: number) => `${label} · ${lang} 남은 0:${pad(sec)}`,
+  hostSpeakingLine: (label: string, lang: string, sec: number) => `${label} · ${lang} 침묵 ${sec}/10초`,
   revokeFloor: "발언권 회수",
   queueCount: (n: number) => `발언 요청 대기열 ${n}건`,
   waitTime: (sec: number) => `대기 0:${pad(sec)}`,
@@ -76,7 +76,7 @@ const EN: typeof KO = {
 
   speaking: "Speaking",
   micOpen: "Mic open",
-  remaining: (sec) => `${pad(sec)}s left`,
+  silence: (sec) => `Silence ${sec}/10s`,
   recognizing: (lang) => `Recognizing · ${lang}`,
   translationPreview: (lang) => `Translation preview · ${lang}`,
   ledSpeaking: "LED ● green",
@@ -88,7 +88,7 @@ const EN: typeof KO = {
 
   hostIdleTitle: "Idle",
   hostIdleSubtitle: "No participant is currently speaking",
-  hostSpeakingLine: (label, lang, sec) => `${label} · ${lang} ${pad(sec)}s left`,
+  hostSpeakingLine: (label, lang, sec) => `${label} · ${lang} silence ${sec}/10s`,
   revokeFloor: "Revoke floor",
   queueCount: (n) => `${n} pending request${n === 1 ? "" : "s"}`,
   waitTime: (sec) => `waiting ${pad(sec)}s`,

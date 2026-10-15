@@ -35,7 +35,7 @@ export function HostScreen() {
         <StatusBanner
           tone="speaking"
           title={t.speaking}
-          subtitle={t.hostSpeakingLine(currentSpeaker.label, currentSpeaker.lang, currentSpeaker.remainingSec)}
+          subtitle={t.hostSpeakingLine(currentSpeaker.label, currentSpeaker.lang, currentSpeaker.silenceSec)}
           right={<Button variant="subtle">{t.revokeFloor}</Button>}
         />
       ) : (
