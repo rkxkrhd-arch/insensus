@@ -1,0 +1,26 @@
+.v2-requesting__body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 20px;
+}
+
+.v2-requesting__num {
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.v2-requesting__ordinal {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.7;
+  margin-bottom: 4px;
+}
+
+.v2-requesting__waiting {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.25;
+}
