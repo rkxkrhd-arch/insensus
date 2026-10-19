@@ -8,8 +8,8 @@
 ## 0. 시작 전에 할 일 (Maintainer)
 
 - [x] GitLab 기본 브랜치 `main` (10/13. 처음 생긴 `master`는 삭제됨)
-- [x] `main`에서 `dev` 분기 (10/13)
-- [x] `main`, `dev` 보호 브랜치: push = No one, merge = Developers + Maintainers (10/13)
+- [x] `main`에서 `develop` 분기 (10/14. 10/13에 만든 `dev`는 Git Flow 이름에 맞춰 `develop`으로 교체하고 삭제)
+- [x] `main`, `develop` 보호 브랜치: push = No one, merge = Developers + Maintainers (10/13)
 - [x] MR 기본값: Squash commits 켜짐, 병합 후 source branch 삭제 켜짐 (10/13)
 - [x] `Settings > Integrations > Jira issues` 연동 (10/13). Jira Cloud 범위 지정 API 토큰(scope: `read:jira-work`, `write:jira-work`, `read:jira-user`)이라 **Jira API URL에 `https://api.atlassian.com/ex/jira/<cloudId>`를 넣어야 동작**한다. 자동 상태 전환은 끔 (상태는 §7대로 직접 옮김)
 - [x] Jira 프로젝트 키 확인: `S15P31E111` (10/13)
@@ -102,7 +102,7 @@
 
 - 형식: `{분류}/{이슈키}-{짧은설명}` (짧은설명은 영문 kebab-case)
   - 예) `be-feature/S15P31E111-12-floor-server`, `ai-test/S15P31E111-20-litert-benchmark`, `common-docs/S15P31E111-3-mentoring-02`
-- `dev`에서 분기 → `dev`로 MR. `dev` → `main`은 마일스톤(중간·최종 점검) 때만
+- `develop`에서 분기 → `develop`으로 MR. `develop` → `main`은 마일스톤(중간·최종 점검) 때만
 - 이슈 키를 브랜치에 넣는 이유: 브랜치가 Jira 개발 패널에 바로 뜨고, 커밋에 키를 빼먹어도 연결이 유지된다
 
 ## 5. 커밋
@@ -114,17 +114,51 @@
 ## 6. Merge Request
 
 - 제목: `[{분류}] {제목} ({이슈키})`
-- 설명 맨 위: `관련 이슈: https://ssafy.atlassian.net/browse/S15P31E111-12`, 그 아래 작업 내용 + 스토리 AC
+- 설명: **템플릿 [`.gitlab/merge_request_templates/Default.md`](../../.gitlab/merge_request_templates/Default.md)** 를 쓴다. 관련 이슈 → 작업 내용 → AC → 검증 → 리뷰 포인트 → 체크리스트 순서
+  - GitLab은 **기본 브랜치(`main`)에 있는 템플릿**만 MR 화면에 띄운다. `main`에 들어가기 전까지는 파일 내용을 복사해서 쓴다
+- 라벨: **담당 1개 + 분야 1개** (§1). 예) `~be ~feature`, `~common ~docs`
+- 마일스톤: 그 작업이 완성에 기여하는 마일스톤 하나 (§6-1)
+- 시간 추적: 만들 때 `/estimate`, 병합 전에 `/spend` (§6-2)
 - Reviewers: 코드 MR은 **2명 이상 승인**, `*-docs` MR은 **1명**
   - SSAFY GitLab에서 필수 승인 수 강제가 안 되면 팀 규칙으로 지킨다
 - Assignee: 작업자
 - 리뷰: Changes 탭에서 줄 코멘트 → **Start a review**로 묶어 제출
 - 병합: **Squash commits** ✅, **Delete source branch** ✅
 
+### 6-1. 마일스톤
+
+[roadmap.md](roadmap.md)의 마일스톤을 GitLab Milestones에 그대로 만들었다. 각 마일스톤 설명에 완료 기준과 요구사항 ID가 있다.
+
+| 마일스톤 | 기간 | 명세 단계 | 완료 기준 요약 |
+|---|---|---|---|
+| M0 기반 고정 | 10/12 ~ 10/16 | 선행 검증 | 버전 고정표, 전원 검증, 인터페이스 계약 v1 |
+| M1 중간 점검 | 10/19 ~ 10/30 | ①② | Pi 5에서 gemma-translator, 1단말 E2E |
+| M2 2단말 실통역 | 11/2 ~ 11/4 | ③ | 1:N 브로드캐스트, 자기 발화 필터 |
+| M3 발언권·대기열 | 11/5 ~ 11/10 | ④ | 발언권·대기열·화면 표시, T-FLOOR |
+| M4 버튼·LED·무선망 | 11/11 ~ 11/13 | ⑤ | 버튼·LED, SoftAP, 이탈 경고, 10대 부하 |
+| M5 실환경·최종 점검 | 11/16 ~ 11/30 | ⑥ | 소음·야외, 30분 시연, 요구사항 전부 |
+
+- MR마다 마일스톤 하나를 붙인다. 마일스톤 화면의 진척률(병합된 MR 비율)과 시간 합계가 곧 그 마일스톤의 진행 상황이다
+- 마일스톤이 끝나면 `develop` → `main` MR을 만든다 (§4). 그 MR에도 같은 마일스톤을 붙인다
+- 날짜가 바뀌면(예: 중간 점검 날짜 확정) roadmap.md와 GitLab 마일스톤을 함께 고친다
+
+### 6-2. 시간 추적
+
+MR 설명이나 코멘트에 quick action을 쓴다. 단위: `m` `h` `d`(8h) `w`(5d).
+
+| 언제 | 명령 | 예 |
+|---|---|---|
+| MR 만들 때 | `/estimate <예상>` | `/estimate 3h` |
+| 작업할 때마다 또는 병합 전 | `/spend <실제>` | `/spend 1h30m` |
+| 잘못 적었을 때 | `/remove_estimate`, `/spend -<시간>` | `/spend -30m` |
+
+- Jira 스토리 포인트는 크기(상대값), GitLab 시간은 실제 걸린 시간이다. 금요일 스프린트 리뷰에서 둘을 비교해 다음 주 계획을 조정한다
+
 ## 7. Jira 상태 동기화
 
 - GitLab `Closes #12`는 GitLab 이슈 전용이라 Jira 이슈는 닫히지 않는다. GitLab Issues는 쓰지 않는다
-- 기본: MR 생성 → Jira `In Review`, MR 병합 → Jira `Done` (작업자가 직접 이동)
+- 기본: MR 생성 → Jira `In Progress`, MR 병합 → Jira `Done` (**작업자가 직접 이동**). 우리 Jira 워크플로에는 `In Review`가 없다
+- GitLab Jira 연동의 **자동 전환은 쓰지 않는다** (10/13 결정). 자동 전환은 `Closes` 키워드가 있는 MR이 **기본 브랜치(`main`)에 병합될 때만** 동작하는데, 우리는 `develop`에 병합하고 `main`은 마일스톤마다 병합한다. M1처럼 2주짜리 마일스톤이면 끝난 스토리가 스프린트 종료 때 미완료로 집계된다
 - Smart Commit(`S15P31E111-12 #close`)은 우리 인스턴스에서 활성화 여부 미확인 → 1건 테스트 후 사용
 
 ### 자동 연동이 안 될 때 (수동 규칙)
@@ -155,4 +189,4 @@ SSAFY GitLab은 Integrations가 막혀 있는 경우가 있다 (404). 그럴 때
 | 조사·측정도 스토리로 | Pi 도착 전 작업 대부분이 조사·측정 |
 | docs MR 승인 1명 | 6명·6주에서 리뷰 병목 방지 |
 | 금요일 멘토링 = 스프린트 리뷰 | 정기 멘토링 일정과 맞춤 |
-| 기준 브랜치 `main` + `dev` 확정, 둘 다 보호 | 직접 push를 막고 MR로만 병합 |
+| 기준 브랜치 `main` + `develop` 확정, 둘 다 보호 | 직접 push를 막고 MR로만 병합 |
