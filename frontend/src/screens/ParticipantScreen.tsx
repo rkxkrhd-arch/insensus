@@ -66,17 +66,15 @@ function ListeningBody() {
 }
 
 function RequestingBody() {
-  const { state } = useSession();
   const t = useT();
-  const pos = state.participantFloor.queuePosition ?? 0;
 
   return (
     <>
       <StatusBanner tone="requesting" title={t.requesting} subtitle={t.waitingApproval} />
       <div className="participant-screen__requesting-body">
+        {/* 대기열 순번은 참여자 화면에 노출하지 않는다 (floor-control.md S-06) — 진행자 도착순 큐만 내부용 */}
         <div className="participant-screen__queue-circle">
-          <span className="participant-screen__queue-label">{t.queuePosition}</span>
-          <span className="participant-screen__queue-num">{pos}</span>
+          <span className="participant-screen__queue-pulse" />
         </div>
         <div>
           <p className="participant-screen__waiting-title">{t.waitingForHost}</p>

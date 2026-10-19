@@ -24,7 +24,6 @@ const KO = {
 
   requesting: "발언 요청 중",
   waitingApproval: "진행자 승인 대기",
-  queuePosition: "순번",
   waitingForHost: "진행자 승인을 기다리는 중입니다",
   waitingDesc: "진행자가 승인하면 LED가 초록으로 바뀌고 바로 말할 수 있어요.",
   pttCancel: "PTT 한 번 더 누르면 취소",
@@ -49,6 +48,7 @@ const KO = {
   queueCount: (n: number) => `발언 요청 대기열 ${n}건`,
   waitTime: (sec: number) => `대기 0:${pad(sec)}`,
   approve: "승인",
+  approveBlocked: "먼저 회수",
   hostPriority: "PTT 진행자 우선 발언",
   sessionElapsed: (time: string) => `세션 ${time} 경과`,
 };
@@ -68,7 +68,6 @@ const EN: typeof KO = {
 
   requesting: "Requesting to speak",
   waitingApproval: "Waiting for host approval",
-  queuePosition: "Position",
   waitingForHost: "Waiting for the host",
   waitingDesc: "Once approved, the LED turns green and you can speak right away.",
   pttCancel: "Press PTT again to cancel",
@@ -93,6 +92,7 @@ const EN: typeof KO = {
   queueCount: (n) => `${n} pending request${n === 1 ? "" : "s"}`,
   waitTime: (sec) => `waiting ${pad(sec)}s`,
   approve: "Approve",
+  approveBlocked: "Revoke first",
   hostPriority: "PTT: host priority speak",
   sessionElapsed: (time) => `Session ${time} elapsed`,
 };

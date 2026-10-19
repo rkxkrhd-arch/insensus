@@ -45,6 +45,7 @@ export function HostScreen() {
       <div className="host-screen__queue">
         <div className="host-screen__queue-label">{t.queueCount(queue.length)}</div>
         <ul className="host-screen__queue-list">
+          {/* 발언 중인 사람이 있으면 승인 버튼을 막는다 — 먼저 회수해야 승인 가능 (floor-control.md Q4) */}
           {queue.map((entry, idx) => (
             <li key={entry.participantId} className="host-screen__queue-item">
               <span className="host-screen__queue-pos">{idx + 1}</span>
@@ -53,7 +54,9 @@ export function HostScreen() {
                 {entry.label} · {entry.lang}
               </span>
               <span className="host-screen__queue-wait">{t.waitTime(entry.waitingSec)}</span>
-              <Button variant={idx === 0 ? "primary" : "outline"}>{t.approve}</Button>
+              <Button variant={idx === 0 && !currentSpeaker ? "primary" : "outline"} disabled={!!currentSpeaker}>
+                {currentSpeaker ? t.approveBlocked : t.approve}
+              </Button>
             </li>
           ))}
         </ul>

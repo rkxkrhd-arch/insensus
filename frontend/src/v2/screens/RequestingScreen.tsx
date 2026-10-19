@@ -7,7 +7,6 @@ import "./RequestingScreen.css";
 export function RequestingScreen() {
   const { state } = useSession();
   const t = useV2T();
-  const pos = state.participantFloor.queuePosition ?? 0;
 
   return (
     <FloodScreen tone="requesting">
@@ -16,12 +15,10 @@ export function RequestingScreen() {
         right={`${state.channel} · ${state.lang} · ${state.batteryPct}%`}
       />
 
+      {/* 대기열 순번은 참여자 화면에 노출하지 않는다 (floor-control.md S-06) */}
       <div className="v2-requesting__body">
-        <span className="v2-requesting__num">{pos}</span>
-        <div>
-          <div className="v2-requesting__ordinal">{t.v2Ordinal(pos)}</div>
-          <div className="v2-requesting__waiting">{t.v2WaitingForHost}</div>
-        </div>
+        <span className="v2-requesting__pulse" />
+        <div className="v2-requesting__waiting">{t.v2WaitingForHost}</div>
       </div>
 
       <FloodBottomBar left={t.v2PttCancel} right={<Pill>{t.v2Cancel}</Pill>} />

@@ -35,24 +35,30 @@ export function HostScreen() {
         </div>
 
         <ul className="v2-host__queue-list">
-          {queue.map((entry, idx) => (
-            <li
-              key={entry.participantId}
-              className={`v2-host__queue-item ${idx === 0 ? "v2-host__queue-item--next" : ""}`}
-            >
-              <div>
-                <div className="v2-host__queue-name">{entry.label}</div>
-                <div className="v2-host__queue-meta2">
-                  {entry.lang} · 0:{entry.waitingSec.toString().padStart(2, "0")}
+          {/* 발언 중인 사람이 있으면 승인을 막는다 — 먼저 회수해야 승인 가능 (floor-control.md Q4) */}
+          {queue.map((entry, idx) => {
+            const isNext = idx === 0 && !currentSpeaker;
+            return (
+              <li
+                key={entry.participantId}
+                className={`v2-host__queue-item ${isNext ? "v2-host__queue-item--next" : ""}`}
+              >
+                <div>
+                  <div className="v2-host__queue-name">{entry.label}</div>
+                  <div className="v2-host__queue-meta2">
+                    {entry.lang} · 0:{entry.waitingSec.toString().padStart(2, "0")}
+                  </div>
                 </div>
-              </div>
-              {idx === 0 ? (
-                <span className="v2-host__tap-approve">{t.v2TapToApprove}</span>
-              ) : (
-                <Pill tone="light">{t.v2Approve}</Pill>
-              )}
-            </li>
-          ))}
+                {currentSpeaker ? (
+                  <span className="v2-host__tap-approve v2-host__tap-approve--blocked">{t.v2ApproveBlocked}</span>
+                ) : isNext ? (
+                  <span className="v2-host__tap-approve">{t.v2TapToApprove}</span>
+                ) : (
+                  <Pill tone="light">{t.v2Approve}</Pill>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
     </div>

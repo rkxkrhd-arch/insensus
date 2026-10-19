@@ -17,7 +17,7 @@ export type ParticipantFloorStatus = "idle" | "requesting" | "speaking";
 
 export interface ParticipantFloorState {
   status: ParticipantFloorStatus;
-  queuePosition?: number; // requesting일 때
+  // 대기열 순번은 의도적으로 없음: 참여자 화면에는 순번을 보이지 않는다(floor-control.md S-06, BE 실측 문서 기준)
   silenceSec?: number; // speaking일 때, 마지막 발화 이후 무음 시간. 10초 도달 시 자동 회수(멘토링 확정)
   recognizedText?: string; // speaking일 때 ASR 실시간 텍스트
   translationPreview?: string; // speaking일 때 번역 미리보기

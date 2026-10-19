@@ -24,7 +24,7 @@ export const scenarios: Record<string, ServerEvent[]> = {
   participantRequesting: [
     {
       type: "floor.state.participant",
-      payload: { status: "requesting", queuePosition: 2 },
+      payload: { status: "requesting" },
     },
   ],
 
