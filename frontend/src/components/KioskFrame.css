@@ -1,0 +1,14 @@
+.kiosk-frame {
+  padding: 24px;
+}
+
+.kiosk-frame__screen {
+  width: 480px;
+  height: 320px;
+  background: var(--color-bg);
+  border: 1px solid #333;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
