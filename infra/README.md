@@ -1,0 +1,12 @@
+# infra — 단말 OS·배포·하드웨어
+
+담당: 인프라 트랙(손정민). 컨벤션상 `infra` 라벨 작업은 이 폴더에 둔다.
+
+| 문서 | 내용 | 상태 |
+|---|---|---|
+| [os-install.md](os-install.md) | Raspberry Pi 5에 OS를 굽고, SSH로 접속하고, 업데이트·기본 설정·MAC 등록·화면 터치까지 하는 절차와 겪은 문제 | v1 (10/15, 1호기 설치 + 2호기 터치) |
+| [version-pin.md](version-pin.md) | 버전 고정표: 이미지, OS, 커널, 부트로더, Python, 주요 패키지, 설정, 결정 필요 | v1 (10/15, 1호기) |
+| [remote-access.md](remote-access.md) | 팀원용 원격 접속(SSH) 안내: 주소, 비밀번호·키 접속, 짧은 이름, 공용 단말 규칙, 안 될 때 | v1 (10/19) |
+| [devices.md](devices.md) | 단말 대장: 보드 일련번호, MAC 주소, SSAFY Wi-Fi 등록 상태 | 3대 기록 (10/15) |
+
+앞으로 이 폴더에 더할 것: systemd 유닛, 배포 스크립트, 무선망(핫스팟)·mosquitto 설정, 전원 선행 검증 결과
