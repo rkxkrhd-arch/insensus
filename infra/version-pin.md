@@ -94,10 +94,64 @@
 | V-4 | 단말 번호 형식 | 호스트 이름 `ssafy-0N` vs 용어집 예시 `tr-01` | 용어집과 하나로 맞춘다 | 팀 |
 | V-5 | 이미지 파일 고정 | 공식 이미지 파일을 내려받아 SHA256을 기록하고 그 파일로만 굽기 | 기록 권장 | 인프라 |
 | V-6 | `SSAFY_202`에서 Pi가 AP에서 떨어지는 문제(개발 중 SSH 끊김). 원인은 AP가 쉬고 있는 기기를 내보내는 것(10/19 확인, [os-install.md](os-install.md) §6) | ① Pi가 15초마다 게이트웨이로 ping을 보내는 systemd 타이머(세 대 같게) ② 노트북 SSH `ServerAliveInterval=15`만(접속해 있을 때만 유지) ③ 그대로 두고 떨어지면 화면에서 깨우기 | **10/19 결정: ①은 보류.** ②로 작업하고, 쉬던 Pi는 몇 분 기다리거나 ③. 끊기는 것은 SSAFY_202에서 쉬던 Pi에 새로 붙을 때뿐이고, ①은 골든 이미지에서 다시 빼야 하는 개발용 설정이다. 팀원들이 자주 막히면 ①을 다시 검토. 시연 망에서는 MQTT keepalive가 있는 상태로 쉬는 단말이 떨어지는지 따로 확인 | 인프라 |
+| V-7 | 쿨러 | 능동 쿨러(Active Cooler) 구매·장착 / 없이 운용 | 장착. 쿨러 없이 번역 연속 계산 1분 안팎이면 80°C, 온도 상한이 걸렸다([gemma-translator-pi.md](gemma-translator-pi.md) §6) | 인프라 |
 
 ## 7. 앞으로 이 표에 더할 것
 
-- gemma-translator 의존성(`litert-lm`·`litert-lm-api`, `moonshine-voice`, `requirements.txt` 해시 고정 결과): ② MT 트랙이 Pi에 설치할 때
-- 모델 파일 이름·크기·출처(HF revision)
+- ~~gemma-translator 의존성, 모델 파일 이름·크기·출처~~ → §8 (10/19, 1호기)
+- gemma-translator 3호기 맞춤 결과, moonshine STT·TTS 모델(이름·크기·캐시 경로), apt로 더할 패키지(`libportaudio2`, `nodejs`)
 - 화면 앱(React·Vite) 빌드 버전 (mosquitto 설정은 10/20 §5에 넣음)
 - V-1 결정 결과 (10/19 확인: 부트로더는 세 대 모두 2026-05-11로 이미 같다. 올릴지만 정하면 된다)
+
+## 8. gemma-translator (번역 실행 환경)
+
+| 항목 | 내용 |
+|---|---|
+| 기준 | 2026-10-19, **1호기**에 설치하고 직접 읽은 값 |
+| 2호기 | 같은 날 1호기 사본으로 설치. wheel·모델 SHA256, `pip freeze`, 설치된 패키지 파일 해시가 모두 1호기와 같다 |
+| 3호기 | 다른 팀원이 따로 설치 중. 끝나면 [gemma-translator-pi.md](gemma-translator-pi.md) §4의 비교법으로 확인한다 |
+| 스토리 | S15P31E111-21 |
+| 설치 절차·측정 | [gemma-translator-pi.md](gemma-translator-pi.md) |
+
+### 8.1 코드와 파이썬
+
+| 항목 | 값 | 읽은 방법 |
+|---|---|---|
+| 업스트림 | `google-gemma/gemma-translator` **`47f9b3ba40ca3650fb80ee42264a76d6a2b5f8ba`** (2026-08-14, Apache-2.0) | `git rev-parse HEAD` |
+| venv | Python **3.13.5**, pip **25.1.1**, `~/e111/gemma-translator/venv` | `venv/bin/python -V`, `pip --version` |
+| 패키지 출처 | PyPI만(`PIP_CONFIG_FILE=/dev/null`로 piwheels 끔), 바이너리 wheel만. **41개 모두 PyPI 공개 SHA256과 일치** | PyPI JSON API와 대조 |
+| 전체 목록·해시 | 41개 → [gemma-translator/requirements.lock.txt](gemma-translator/requirements.lock.txt) | `sha256sum`, `pip freeze` |
+
+주요 패키지:
+
+| 패키지 | 버전 | wheel | SHA256 |
+|---|---|---|---|
+| litert-lm | **0.13.1** | `litert_lm-0.13.1-py3-none-any.whl` | `2390a09693f3d728ecfad56119b326a9f9e302d2901392ff75b025040ca365b9` |
+| litert-lm-api | **0.13.1** | `litert_lm_api-0.13.1-py3-none-manylinux_2_27_aarch64.whl` (42.5MB) | `4092c4f7ad75fb23d83bc5b00a9aa6896a19d75f148515efeef0d079ba22ef74` |
+| litert-lm-builder | 0.13.0 | `litert_lm_builder-0.13.0-py3-none-any.whl` | `b3a46968a2bf49cd29059a30a76c0738ae0b90c39c7c1480db5060733321d757` |
+| moonshine-voice | **0.0.65** | `moonshine_voice-0.0.65-py3-none-manylinux_2_31_aarch64.manylinux_2_39_aarch64.whl` (62.7MB) | `e7e9542b49bfc39850ccee15351f788be7fa0c7086385cf22f0c62f90f07ef06` |
+| numpy | **2.5.1** | `numpy-2.5.1-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl` | `1c6759f538fb912fc46de0a6b1758ccf7b57bc7c7ebebc23974fdac3de8db0cd` |
+| huggingface_hub | 1.21.0 | `huggingface_hub-1.21.0-py3-none-any.whl` | `eadaa3678c512c82aea69e8675d90a184861e68de32f1105668628b4dce0e7cd` |
+| hf-xet | 1.5.1 | `hf_xet-1.5.1-cp37-abi3-manylinux_2_28_aarch64.whl` | `a93df2039190502835b1db8cd7e178b0b7b889fe9ab51299d5ced26e0dd879a4` |
+
+### 8.2 모델
+
+| 항목 | 값 | 읽은 방법 |
+|---|---|---|
+| 출처 | Hugging Face `litert-community/gemma-4-E2B-it-litert-lm` (Apache-2.0) | HF API |
+| 리비전 | **`b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1`** (lastModified 2026-08-31) | HF API, `hf download --revision` |
+| 파일 | `gemma-4-E2B-it.litertlm` (범용 CPU 빌드), **2,588,147,712바이트** | `ls -l` |
+| SHA256 | **`181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c`** (HF LFS 값과 같음) | `sha256sum` |
+| 등록 이름·위치 | `gemma4-e2b` → `~/.litert-lm/models/gemma4-e2b/model.litertlm` | `litert-lm list` |
+| XNNPACK 캐시 | `model.litertlm.xnnpack_cache_<시각>_<크기>`, 788,412,736바이트. 첫 로딩 때 모델 옆에 만들어진다(보드마다 새로 생김) | `ls -l` |
+| 엔진 설정(로그) | CPU 4스레드, prefill 그래프 `prefill_128`·`prefill_1024`, KV 캐시 4096 | `mt-smoke.log` |
+
+### 8.3 측정 기준값 (1호기, 쿨러 없음)
+
+| 항목 | 값 |
+|---|---|
+| 첫 토큰 (입력 ≤ 128토큰) | 1.25~1.41초 |
+| 첫 토큰 (입력 > 128토큰) | 10.1~11.0초 |
+| prefill / decode | 95~105 tok/s / 5.8~6.0 tok/s |
+| 최대 RSS | 1693MB |
+| 모델 로딩 | 첫 실행 10.8초, 캐시 생긴 뒤 0.34초 |
