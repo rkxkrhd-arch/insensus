@@ -6,8 +6,9 @@
 |---|---|---|---|
 | [`scenarios.md`](scenarios.md) | 명세 F-xx를 시나리오로 풀고, 거기서 필요한 메시지 목록을 뽑는다 (mqtt-protocol.md의 입력) | ① | 초안 (10/13) |
 | `system-overview.md` | 단말 내부 파이프라인(프로세스 구성) + 단말 간 구조 | ⑥ | 작성 예정 |
-| `mqtt-protocol.md` | 토픽, QoS, retained, LWT, 메시지 스키마(JSON), 버전 필드 | ① | 작성 예정 (W1) |
-| `floor-control.md` | 발언권 상태 머신, 버튼·LED·UI 상태 대응, 타임아웃 10초, 끊김 처리 | ① | 작성 예정 (W1) |
+| [`mqtt-protocol.md`](mqtt-protocol.md) | 토픽, QoS, retained, Will, 메시지 스키마(JSON), 끊김 감지, 수신 검증, 브로커 설정 | ① | v1 초안 (10/15), 10/16 멘토 리뷰 요청 |
+| [`floor-control.md`](floor-control.md) | 발언권 상태 머신, 버튼·LED·UI 상태 대응, 타임아웃 10초, 끊김 처리 | ① | 초안 (10/13) |
+| [`backend-split.md`](backend-split.md) | 백엔드 A(단말 간 조정)·B(단말 내 입출력) 구현 범위와 둘 사이 계약 | ①⑥ | 제안, 이정범님 합의 전 (10/15) |
 | `ws-events.md` | 백엔드 ↔ React UI WebSocket 이벤트 | ⑤⑥ | 작성 예정 (W1) |
 | `latency-budget.md` | 단계별 지연 예산과 측정값 | ②③④ | 작성 예정 (W2) |
 
