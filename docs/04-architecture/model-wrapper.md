@@ -4,9 +4,9 @@
 |---|---|
 | 작성일 | 2026-10-20 |
 | 쓴 사람 | 백엔드 (이정범) — **부르는 쪽** |
-| 정의 담당 | 권준선 (MT) · 차서영 (ASR·TTS) — `roadmap.md` 「인터페이스 계약 담당」 |
+| 정의 담당 | 권준선 (MT) · 차서영 (ASR·TTS) — [roadmap.md](../05-plan/roadmap.md) 「인터페이스 계약 담당」 |
 | Jira | S15P31E111-29 |
-| 계약 자리 | SRS §5.3. **그 절에 상해님 초안이 따로 있는데 아직 `develop` 에 없다** — 두 글을 맞추는 것은 정의 담당 몫이다 |
+| 계약 자리 | [SRS §5.3](../01-requirements/srs.md). **그 절에 상해님 초안이 따로 있다** — 두 글을 맞추는 것은 정의 담당 몫이다 |
 
 > **상태: 제안.** 계약 정의는 AI 트랙 몫인데 사용 측이 먼저 썼다 — 백엔드에서 ASR·MT·TTS를 부르는 코드가 이 시그니처 위에 얹혀 먼저 막혔기 때문이다. **확정은 받는 쪽이 한다.**
 > 2~5절이 제안하는 시그니처, 6절이 같이 정해야 할 것, 7절이 아직 모르는 것, 8절이 근거다. 실측은 3·4·5절에 있다.
@@ -121,7 +121,7 @@ class Synthesizer(Protocol):
 
 | 숫자 | 출처 |
 |---|---|
-| 128토큰 경계(1.3초 / 10.5초), decode 5.9 tok/s, 로딩 10.8초 → 0.34초, RSS 1693MB | `infra/gemma-translator-pi.md` 5절·6절 (상해, 10/19 Pi 실측). **아직 `develop` 에 없어 숫자를 여기 옮겨 적었다** |
+| 128토큰 경계(1.3초 / 10.5초), decode 5.9 tok/s, 로딩 10.8초 → 0.34초, RSS 1693MB | [infra/gemma-translator-pi.md](../../infra/gemma-translator-pi.md) 5절·6절 (상해, 10/19 Pi 실측) |
 | 환각 억제 네 단계와 각 단계의 구현 위치 · 내장 Silero VAD · 16kHz 입력 | [audio-frontend.md](../02-research/tech/audio-frontend.md) 1절·2절·4절 |
 | 업스트림 구조, 한국어 `base-ko` tiny | [gemma-translator.md](../02-research/tech/gemma-translator.md) 4절·4.1절 |
 | 한국어 스트리밍 성립 · TTS 24000Hz · `cancel_stream` | moonshine-voice **0.1.5** 를 노트북에 깔아 직접 확인 (이정범, 2026-10-20). **업스트림이 고정한 것은 0.0.65라 판이 다르다** |
