@@ -1,0 +1,15 @@
+# 노트북에서 개발·테스트할 때만 쓰는 것. 단말에는 안 올라간다.
+#
+#   uv venv --python 3.13
+#   uv pip install -r backend/requirements-dev.txt
+#
+# 해시를 안 붙이는 이유: SRS N-08-R4 의 「== 와 해시」는 단말에 설치되는 것에 걸리는
+# 요구사항이다. 이 파일은 단말에 안 가므로 해시 고정판(requirements.lock.txt)도 없고,
+# 오프라인 wheel 묶음에도 들어가지 않는다.
+#
+# 비동기 테스트를 쓰게 되면 pytest-asyncio 를 여기에 더한다
+# (docs/03-cs/backend/python-backend.md 8절). 아직 쓰는 데가 없어 안 넣었다.
+
+-r requirements.txt
+
+pytest==9.1.1
