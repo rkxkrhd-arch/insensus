@@ -1,0 +1,10 @@
+# backend/ 가 단말에서 쓰는 것. 사람이 읽고 고치는 쪽이다.
+#
+# 여기를 고치면 해시 고정판을 다시 만든다:
+#   uv pip compile --generate-hashes backend/requirements.txt -o backend/requirements.lock.txt
+# 단말에 설치할 때는 고정판을 쓴다 (SRS N-08-R4: == 와 해시로 고정).
+#
+# 노트북에서 개발할 때는 requirements-dev.txt 를 깐다. 이 파일까지 같이 깔린다.
+
+paho-mqtt==2.1.0
+sounddevice==0.5.6
