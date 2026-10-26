@@ -24,6 +24,8 @@ const KO = {
   v2Approve: "승인",
   v2ApproveBlocked: "먼저 회수하세요",
   v2HostIdle: "발언 중인 참여자 없음",
+  v2ModeratorSelf: "진행자(나)",
+  v2ModeratorFallback: "버튼 고장 시 발언 전환",
 
   v2NoSignal: "신호 없음",
   v2Reconnecting: (n: number) => `재연결 ${n}회 시도 중`,
@@ -54,6 +56,8 @@ const EN: typeof KO = {
   v2Approve: "Approve",
   v2ApproveBlocked: "Revoke first",
   v2HostIdle: "No one is speaking",
+  v2ModeratorSelf: "Host (me)",
+  v2ModeratorFallback: "Emergency floor toggle (button failure)",
 
   v2NoSignal: "No signal",
   v2Reconnecting: (n) => `Reconnecting · attempt ${n}`,

@@ -23,38 +23,101 @@
   font-family: var(--font-mono);
 }
 
-.setup-screen__section {
-  padding: 12px 16px 0;
-}
-
-.setup-screen__section-label {
-  font-size: 11px;
-  color: var(--color-text-faint);
-  letter-spacing: 0.04em;
-  margin-bottom: 8px;
+.setup-screen__list {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
 }
 
 .setup-screen__row {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.setup-screen__row--focused {
+  border-color: var(--color-idle);
+  background: var(--color-idle-bg);
+  box-shadow: 0 0 0 1px var(--color-idle);
+}
+
+.setup-screen__row-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-dim);
+}
+
+.setup-screen__row--focused .setup-screen__row-label {
+  color: var(--color-text);
+}
+
+.setup-screen__row-value {
+  display: flex;
+  align-items: center;
   gap: 10px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.setup-screen__chevron {
+  border: none;
+  background: transparent;
+  color: var(--color-text-faint);
+  font-size: 11px;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.setup-screen__row--focused .setup-screen__chevron {
+  color: var(--color-idle);
+}
+
+.setup-screen__row--action {
+  justify-content: space-between;
+  color: var(--color-text);
+}
+
+.setup-screen__row-arrow {
+  font-size: 15px;
+  color: var(--color-text-faint);
+}
+
+.setup-screen__row--focused .setup-screen__row-arrow {
+  color: var(--color-idle);
 }
 
 .setup-screen__footer {
-  margin-top: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
+  padding: 10px 16px;
   border-top: 1px solid var(--color-border);
+  gap: 10px;
 }
 
 .setup-screen__footer-text {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--color-text);
 }
 
 .setup-screen__footer-sub {
   color: var(--color-text-faint);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
+}
+
+.setup-screen__dial-hint {
+  font-size: 9.5px;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  white-space: nowrap;
 }
