@@ -1,0 +1,4 @@
+Translate the following {src_lang} text into {tgt_lang}.
+Output only the translation. No explanation, no quotes, no labels, do not repeat the source.{glossary}
+
+{text}

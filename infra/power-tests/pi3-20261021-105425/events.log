@@ -1,0 +1,31 @@
+10:54:25 시험 시작. 결과 디렉터리 /home/ssafy-03/e111-power/20261021-105425
+10:54:25 host=ssafy-03 kernel=6.18.50+rpt-rpi-2712 boot_uptime_s=1821
+10:54:25 throttled 시작값 0x80000  temp 54.3'C  psu_max_mA 5000
+10:54:25 경고: 시작 전 throttled 가 0x0 이 아님 — 이력 비트가 남아 있음. 재부팅 뒤 다시 시작하는 것이 원칙(N-07 준비 단계)
+10:54:25 journal: Archived and active journals take up 8M in the file system.
+10:54:27 === 단계 A 시작 (30초): 유휴 (화면 앱만)
+10:54:57 === 단계 B 시작 (30초): stress-ng --cpu 4
+stress-ng: info:  [5270] setting to a 30 secs run per stressor
+stress-ng: info:  [5270] dispatching hogs: 4 cpu
+stress-ng: info:  [5270] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [5270] note: boost is disabled and this may impact top performance; setting /sys/devices/system/cpu/cpufreq/boost to 1 may improve performance.
+stress-ng: metrc: [5270] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [5270]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [5270] cpu               27222     30.03    119.60      0.00       906.54         227.61
+stress-ng: info:  [5270] skipped: 0
+stress-ng: info:  [5270] passed: 4: cpu (4)
+stress-ng: info:  [5270] failed: 0
+stress-ng: info:  [5270] metrics untrustworthy: 0
+stress-ng: info:  [5270] successful run completed in 30.11 secs
+10:55:27 === 단계 C 시작 (30초): litert-lm/모델 없음 → stress-ng --cpu 4 --vm 1 --vm-bytes 1500M 로 대체 (경고)
+stress-ng: info:  [6007] setting to a 30 secs run per stressor
+stress-ng: info:  [6007] dispatching hogs: 4 cpu, 1 vm
+stress-ng: info:  [6012] vm: using 1.46G per stressor instance (total 1.46G of 3.03G available memory)
+stress-ng: info:  [6007] skipped: 0
+stress-ng: info:  [6007] passed: 5: cpu (4) vm (1)
+stress-ng: info:  [6007] failed: 0
+stress-ng: info:  [6007] metrics untrustworthy: 0
+stress-ng: info:  [6007] successful run completed in 30.23 secs
+10:55:57 === 단계 D 시작 (30초): 10초 켬 / 10초 끔 반복 (순간 전류)
+10:56:39 시험 끝. throttled 최종값 0xe0000
+10:56:39 요약: /home/ssafy-03/e111-power/20261021-105425/summary.md
