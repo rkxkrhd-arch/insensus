@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# e111 — 팀원 개발 편의 CLI (노트북에서 실행. Git Bash/Linux/macOS)
+#
+#   e111 hosts                      단말 목록 (scripts/hosts.json)
+#   e111 check                      3대 상태 점검 → 마크다운 표 (pi_check.sh)
+#   e111 keys [N|all]               SSH 키 생성·등록 → 이후 비밀번호 없이 접속
+#   e111 ssh N [cmd...]             단말 접속 (cmd 주면 실행만)
+#   e111 deploy N|all [옵션]        코드 배포 (deploy.sh: tar over ssh → 검증 → 사용자 서비스 재시작)
+#   e111 logs N [unit] [-n 200]     단말 로그 따라가기 (기본 e111-backend, 사용자 유닛 → 시스템 유닛 순)
+#   e111 role N moderator|participant   단말 역할 바꾸기 (device.json + mosquitto 켜고 끔)
+#   e111 broker-up | broker-down | broker-log   노트북에 mosquitto Docker (Pi 없이 MQTT 개발)
+#   e111 power N [--quick]          단말에서 전원·발열 시험 실행 (백그라운드, 결과는 ~/e111-power/)
+#   e111 ping                       3대 응답 여부
+#   e111 mqtt-tail [broker]         관제: e111/# 토픽 흐름 + 접속 수 (기본 localhost)
+#   e111 sim-up [N] | sim-down | sim-logs | sim-mod   시연·디버깅용 가상 단말 N대 (sim/docker-compose.yml)
+#
+# N = 1 / 2 / 3 / 1호기 / ssafy-02 / IP 아무거나. hosts.json 은 한 줄에 단말 하나 (check_devices.py 와 공용)
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+HOSTS="${E111_HOSTS:-$HERE/hosts.json}"
+SSH_OPTS=(-o ConnectTimeout=8 -o ServerAliveInterval=15 -o StrictHostKeyChecking=accept-new)
+BROKER_NAME=e111-mosquitto
+
+usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+die() { printf '\033[31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || die "$1 필요"; }
+
+# hosts.json 한 줄 = {"label": "1호기", "host": "...", "user": "...", ...}
+host_lines() { [ -f "$HOSTS" ] || die "hosts.json 없음: $HOSTS (hosts.example.json 복사)"; grep -E '"host"' "$HOSTS"; }
+field() { printf '%s' "$1" | sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"; }
+# resolve N → "user@host label"
+resolve() {
+  local q="$1" line label host user
+  while IFS= read -r line; do
+    label="$(field "$line" label)"; host="$(field "$line" host)"; user="$(field "$line" user)"
+    case "$q" in
+      "$label"|"$host"|"$user"|"${label%%호기}"|"${user##*-}"|"${user##*-0}") echo "$user@$host $label"; return 0 ;;
+    esac
+  done < <(host_lines)
+  die "단말 못 찾음: $q  (e111 hosts 로 확인)"
+}
+all_targets() { local line; while IFS= read -r line; do echo "$(field "$line" user)@$(field "$line" host) $(field "$line" label)"; done < <(host_lines); }
+targets() { if [ "${1:-}" = "all" ]; then all_targets; else resolve "$1"; fi; }
+
+cmd_hosts() { printf '%-6s %-24s %s\n' "라벨" "user@host" "응답"; all_targets | while read -r t l; do
+  if ping -n 1 -w 1000 "${t#*@}" >/dev/null 2>&1 || ping -c1 -W1 "${t#*@}" >/dev/null 2>&1; then r="up"; else r="-"; fi
+  printf '%-6s %-24s %s\n' "$l" "$t" "$r"; done; }
+cmd_ping() { cmd_hosts; }
+
+cmd_check() { need uv; uv run --with paramiko "$HERE/check_devices.py" "$HOSTS" -o "$ROOT/device-status.md"; }
+
+cmd_keys() {
+  need ssh-keygen
+  local key="$HOME/.ssh/id_ed25519"
+  [ -f "$key" ] || { ssh-keygen -t ed25519 -N "" -f "$key" -C "e111-$(whoami)@$(hostname)"; echo "키 생성: $key"; }
+  targets "${1:-all}" | while read -r t l; do
+    echo "== $l ($t) — 비밀번호 1회 입력"
+    if command -v ssh-copy-id >/dev/null 2>&1; then ssh-copy-id -i "$key.pub" "${SSH_OPTS[@]}" "$t" </dev/tty || echo "  실패: $l"
+    else ssh "${SSH_OPTS[@]}" "$t" 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys' <"$key.pub" </dev/tty && echo "  등록됨" || echo "  실패: $l"; fi
+  done
+  echo "확인: e111 ssh 1 'echo ok'"
+}
+
+cmd_ssh() { [ $# -ge 1 ] || usage 2; read -r t _ < <(resolve "$1"); shift; if [ $# -gt 0 ]; then ssh "${SSH_OPTS[@]}" "$t" "$@"; else ssh -t "${SSH_OPTS[@]}" "$t"; fi; }
+
+cmd_deploy() { [ $# -ge 1 ] || usage 2; local who="$1"; shift; targets "$who" | while read -r t l; do echo "===== $l ($t)"; bash "$HERE/deploy.sh" --target "$t" "$@"; done; }
+
+cmd_logs() {
+  [ $# -ge 1 ] || usage 2; read -r t _ < <(resolve "$1"); shift
+  local unit="${1:-e111-backend}"; [ $# -gt 0 ] && shift
+  ssh -t "${SSH_OPTS[@]}" "$t" "if systemctl --user list-unit-files 2>/dev/null | grep -q '^$unit'; then journalctl --user -u $unit -f ${*:-}; \
+    elif systemctl list-unit-files 2>/dev/null | grep -q '^$unit'; then journalctl -u $unit -f ${*:-}; \
+    else echo '유닛 없음: $unit → 전체 로그'; journalctl -f ${*:-}; fi"
+}
+
+cmd_role() {
+  [ $# -eq 2 ] || usage 2; read -r t l < <(resolve "$1"); local role="$2"
+  case "$role" in moderator|participant) ;; *) die "role 은 moderator | participant" ;; esac
+  # device.json 은 백엔드와 같은 규칙(원자적 쓰기, device_id 보존). 역할 적용 유닛(D-72) 생기면 이 부분은 그쪽이 맡는다.
+  ssh "${SSH_OPTS[@]}" "$t" "python3 - '$role'" <<'PY'
+import json, os, sys, datetime, pathlib
+role = sys.argv[1]
+p = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home()/".config"))/"e111"/"device.json"
+p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+d = {}
+if p.exists():
+    try: d = json.loads(p.read_text())
+    except Exception: d = {}
+d.setdefault("schema", 1); d.setdefault("device_id", os.uname().nodename)
+d["role"] = role; d["updated_at"] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+tmp = p.with_suffix(".json.tmp")
+with open(tmp, "w") as f: json.dump(d, f, ensure_ascii=False, indent=2); f.flush(); os.fsync(f.fileno())
+os.replace(tmp, p); os.chmod(p, 0o600)
+print(f"{p}: role={role} device_id={d['device_id']}")
+PY
+  if [ "$role" = "moderator" ]; then
+    echo "mosquitto 기동 (sudo 비밀번호 — D-72 전까지)"; ssh -t "${SSH_OPTS[@]}" "$t" 'sudo systemctl enable --now mosquitto && systemctl is-active mosquitto'
+  else
+    echo "mosquitto 중지"; ssh -t "${SSH_OPTS[@]}" "$t" 'sudo systemctl disable --now mosquitto; systemctl is-active mosquitto || true'
+  fi
+}
+
+cmd_broker_up() {
+  need docker
+  if docker ps --format '{{.Names}}' | grep -qx "$BROKER_NAME"; then echo "이미 실행 중: $BROKER_NAME (localhost:1883)"; return; fi
+  docker rm -f "$BROKER_NAME" >/dev/null 2>&1 || true
+  docker run -d --name "$BROKER_NAME" -p 1883:1883 \
+    -v "$HERE/mosquitto/e111.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2.0 >/dev/null
+  echo "mosquitto 2.0 → localhost:1883 (설정 = 단말과 같은 e111.conf, max_keepalive 10 → 클라이언트는 MQTTv5 / keepalive ≤10)"
+  echo "테스트: mosquitto_sub -V 5 -h localhost -t 'e111/#' -v"
+}
+cmd_broker_down() { need docker; docker rm -f "$BROKER_NAME" >/dev/null 2>&1 && echo "중지" || echo "없음"; }
+cmd_broker_log() { need docker; docker logs -f "$BROKER_NAME"; }
+
+SIM_DIR="$ROOT/../sim"
+cmd_mqtt_tail() {   # 관제: 토픽 흐름 + 접속 수. 브로커 주소 인자(기본 localhost = e111 broker-up / sim-up)
+  local h="${1:-localhost}"
+  if command -v mosquitto_sub >/dev/null 2>&1; then
+    mosquitto_sub -V 5 -h "$h" -t 'e111/#' -t '$SYS/broker/clients/connected' -F '%I %t %p'
+  elif docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$BROKER_NAME"; then
+    docker exec -it "$BROKER_NAME" mosquitto_sub -V 5 -h 127.0.0.1 -t 'e111/#' -t '$SYS/broker/clients/connected' -F '%I %t %p'
+  else die "mosquitto_sub 없음 (apt/brew install mosquitto-clients) 이고 로컬 브로커 컨테이너도 없음"; fi
+}
+cmd_sim_up()    { need docker; (cd "$SIM_DIR" && docker compose up -d --build --scale device="${1:-3}") && echo "sim: mosquitto + 가상 단말 ${1:-3}대 → e111 mqtt-tail 로 확인, 로그: e111 sim-logs"; }
+cmd_sim_down()  { need docker; (cd "$SIM_DIR" && docker compose --profile moderator down); }
+cmd_sim_logs()  { need docker; (cd "$SIM_DIR" && docker compose logs -f --tail=50 "$@"); }
+cmd_sim_mod()   { need docker; (cd "$SIM_DIR" && docker compose --profile moderator up -d moderator) && echo "가상 진행자 기동 (실기기 진행자가 없을 때만)"; }
+
+cmd_power() {
+  [ $# -ge 1 ] || usage 2; read -r t l < <(resolve "$1"); shift
+  ssh "${SSH_OPTS[@]}" "$t" 'mkdir -p ~/e111/scripts' && tar -C "$HERE" -cf - power_test.sh power_monitor.sh | ssh "${SSH_OPTS[@]}" "$t" 'tar -C ~/e111/scripts -xf -'
+  ssh "${SSH_OPTS[@]}" "$t" "nohup env ${E111_VENV:+E111_VENV=$E111_VENV} bash ~/e111/scripts/power_test.sh $* >~/e111-power-last.log 2>&1 &
+    sleep 1; echo '시작됨. 진행: tail -f ~/e111-power-last.log  결과: ~/e111-power/<일시>/summary.md'"
+}
+
+sub="${1:-help}"; [ $# -gt 0 ] && shift
+case "$sub" in
+  hosts) cmd_hosts ;; ping) cmd_ping ;; check) cmd_check ;; keys) cmd_keys "$@" ;;
+  ssh) cmd_ssh "$@" ;; deploy) cmd_deploy "$@" ;; logs) cmd_logs "$@" ;; role) cmd_role "$@" ;;
+  broker-up) cmd_broker_up ;; broker-down) cmd_broker_down ;; broker-log) cmd_broker_log ;;
+  power) cmd_power "$@" ;;
+  mqtt-tail) cmd_mqtt_tail "$@" ;; sim-up) cmd_sim_up "$@" ;; sim-down) cmd_sim_down ;; sim-logs) cmd_sim_logs "$@" ;; sim-mod) cmd_sim_mod ;;
+  help|-h|--help) usage 0 ;;
+  *) echo "모르는 명령: $sub"; usage 2 ;;
+esac

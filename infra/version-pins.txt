@@ -1,0 +1,27 @@
+# E111 버전 고정표 — 스크립트용 (정본은 infra/version-pin.md v1, 김상해 MR !6. 이 파일은 그 값을 기계가 읽는 형식으로 옮긴 것)
+# 출처: 10/15 1호기 실측(version-pin v1) + 10/19 3대 점검(pi_check) + infra-spec §9
+# 갱신: 단말에서  bash version_check.sh --dump  로 뽑아 비교 후 손으로 반영. 날짜·이유를 아래 주석에.
+os=Debian GNU/Linux 13 (trixie)
+kernel=6.18.50+rpt-rpi-2712
+python=3.13.5
+bootloader=2026-05-11
+apt:network-manager=1.52.1-1+rpt4
+apt:dnsmasq-base=2.91-1+deb13u2
+apt:chromium=1:155.0.8059.39-1~deb13u1+rpt1
+apt:pipewire=1.4.2-1+rpt3
+apt:wireplumber=0.5.8-2
+apt:python3-gpiozero=2.0.1-0+rpt1+trixie
+apt:python3-lgpio=0.2.2-1~rpt1+trixie
+# --- setup_base.sh 가 설치하는 것. 10/21 3호기 실측값 (1·2호기는 상해가 10/19 설치, 같은 버전인지 --dump 로 대조)
+apt:mosquitto=2.0.21-1
+apt:mosquitto-clients=2.0.21-1
+apt:libportaudio2=19.6.0-1.2+b3
+apt:stress-ng=0.19.02-1
+apt:labwc=0.20.2-1~bpo13+1
+pip:litert-lm=0.13.1
+pip:litert-lm-api=0.13.1
+pip:moonshine-voice=0.0.65
+pip:numpy=2.5.1
+pip:sounddevice=0.5.5
+# 모델 SHA256 (10/21 3호기 실측 = ai-spec §9 181938…a63c 와 일치)
+sha256:/home/*/.litert-lm/models/gemma4-e2b/model.litertlm=181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c

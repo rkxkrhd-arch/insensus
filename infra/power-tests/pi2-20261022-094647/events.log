@@ -1,0 +1,32 @@
+09:46:47 시험 시작. 결과 디렉터리 /home/ssafy-02/e111-power/20261022-094647
+09:46:47 host=ssafy-02 kernel=6.18.50+rpt-rpi-2712 boot_uptime_s=311
+09:46:47 throttled 시작값 0x0  temp 37.8'C  psu_max_mA 5000
+09:46:47 journal: Archived and active journals take up 8M in the file system.
+09:46:49 === 단계 A 시작 (300초): 유휴 (화면 앱만)
+09:51:49 === 단계 B 시작 (600초): stress-ng --cpu 4
+stress-ng: info:  [10661] setting to a 10 mins run per stressor
+stress-ng: info:  [10661] dispatching hogs: 4 cpu
+stress-ng: info:  [10661] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [10661] note: boost is disabled and this may impact top performance; setting /sys/devices/system/cpu/cpufreq/boost to 1 may improve performance.
+stress-ng: metrc: [10661] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [10661]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [10661] cpu              543480    600.02   2389.89      0.04       905.76         227.40
+stress-ng: info:  [10661] skipped: 0
+stress-ng: info:  [10661] passed: 4: cpu (4)
+stress-ng: info:  [10661] failed: 0
+stress-ng: info:  [10661] metrics untrustworthy: 0
+stress-ng: info:  [10661] successful run completed in 10 mins
+10:01:50 === 단계 C 시작 (600초): litert-lm run gemma4-e2b 반복 (ASR/TTS 는 아직 없음 → 백엔드 연결 뒤 실제 파이프라인으로 교체)
+10:03:09 C 추론 #0 79.66s
+10:03:47 C 추론 #1 37.39s
+10:05:19 C 추론 #2 92.26s
+10:06:30 C 추론 #3 70.92s
+10:07:07 C 추론 #4 37.46s
+10:08:40 C 추론 #5 92.75s
+10:09:51 C 추론 #6 70.96s
+10:10:29 C 추론 #7 37.43s
+10:12:01 C 추론 #8 92.75s
+10:12:01 C 추론 9회
+10:12:01 === 단계 D 시작 (300초): 10초 켬 / 10초 끔 반복 (순간 전류)
+10:17:04 시험 끝. throttled 최종값 0x0
+10:17:04 요약: /home/ssafy-02/e111-power/20261022-094647/summary.md
