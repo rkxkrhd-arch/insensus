@@ -1,0 +1,55 @@
+.v2-rc__check {
+  font-size: 13px;
+}
+
+.v2-rc__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 24px;
+}
+
+.v2-rc__title {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.v2-rc__title-en {
+  font-size: 16px;
+  font-weight: 800;
+  opacity: 0.8;
+  margin-bottom: 8px;
+}
+
+.v2-rc__desc {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.8;
+  margin-bottom: 14px;
+}
+
+.v2-rc__progress-track {
+  width: 140px;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.v2-rc__progress-fill {
+  height: 100%;
+  background: #000;
+  animation: v2-rc-countdown 1s linear forwards;
+}
+
+@keyframes v2-rc-countdown {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}

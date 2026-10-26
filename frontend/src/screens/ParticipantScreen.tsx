@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { StatusHeader } from "../components/StatusHeader";
 import { StatusBanner } from "../components/StatusBanner";
 import { FooterBar } from "../components/FooterBar";
@@ -5,6 +6,7 @@ import { Button } from "../components/Button";
 import { useSession } from "../state/sessionStore";
 import { useT } from "../i18n/useT";
 import { OutOfRangeScreen } from "./OutOfRangeScreen";
+import { ReconnectedScreen } from "./ReconnectedScreen";
 import "./ParticipantScreen.css";
 
 function otherLang(lang: "KO" | "EN") {
@@ -13,9 +15,25 @@ function otherLang(lang: "KO" | "EN") {
 
 export function ParticipantScreen() {
   const { state } = useSession();
+  const [justReconnected, setJustReconnected] = useState(false);
+  const prevConnection = useRef(state.connection);
+
+  useEffect(() => {
+    if (prevConnection.current === "reconnecting" && state.connection === "ok") {
+      setJustReconnected(true);
+      const timer = setTimeout(() => setJustReconnected(false), 1000);
+      prevConnection.current = state.connection;
+      return () => clearTimeout(timer);
+    }
+    prevConnection.current = state.connection;
+  }, [state.connection]);
 
   if (state.connection === "reconnecting") {
     return <OutOfRangeScreen />;
+  }
+
+  if (justReconnected) {
+    return <ReconnectedScreen />;
   }
 
   const headerRight = (
