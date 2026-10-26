@@ -41,6 +41,10 @@ const KO = {
   reconnecting: (n: number) => `재연결 시도 중 · ${n}회`,
   lastSeen: (sec: number) => `마지막 수신 ${sec}초 전`,
 
+  reconnectedDesc: "진행자 단말과 다시 연결되었습니다. 이전 화면으로 돌아갑니다.",
+  connectedBadge: (channel: string) => `${channel} 연결됨`,
+  signalGood: (pct: number) => `신호 양호 · ${pct}%`,
+
   hostIdleTitle: "대기 중",
   hostIdleSubtitle: "발언 중인 참여자가 없습니다",
   hostSpeakingLine: (label: string, lang: string, sec: number) => `${label} · ${lang} 침묵 ${sec}/10초`,
@@ -86,6 +90,10 @@ const EN: typeof KO = {
   outOfRangeBadge: "Weak",
   reconnecting: (n) => `Reconnecting · x${n}`,
   lastSeen: (sec) => `Last seen ${sec}s ago`,
+
+  reconnectedDesc: "Reconnected to the host device. Returning to the previous screen.",
+  connectedBadge: (channel) => `${channel} connected`,
+  signalGood: (pct) => `Signal good · ${pct}%`,
 
   hostIdleTitle: "Idle",
   hostIdleSubtitle: "No participant is currently speaking",

@@ -30,6 +30,10 @@ const KO = {
   v2NoSignal: "신호 없음",
   v2Reconnecting: (n: number) => `재연결 ${n}회 시도 중`,
   v2LastSeen: (sec: number) => `마지막 수신 ${sec}초 전`,
+
+  v2ReconnectedDesc: "진행자 단말과 다시 연결되었습니다. 이전 화면으로 돌아갑니다.",
+  v2Connected: "연결됨",
+  v2SignalGood: "신호 양호",
 };
 
 const EN: typeof KO = {
@@ -62,6 +66,10 @@ const EN: typeof KO = {
   v2NoSignal: "No signal",
   v2Reconnecting: (n) => `Reconnecting · attempt ${n}`,
   v2LastSeen: (sec) => `Last seen ${sec}s ago`,
+
+  v2ReconnectedDesc: "Reconnected to the host device. Returning to the previous screen.",
+  v2Connected: "Connected",
+  v2SignalGood: "Signal good",
 };
 
 export const v2Strings: Record<Lang, typeof KO> = { KO, EN };
