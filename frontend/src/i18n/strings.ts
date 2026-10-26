@@ -50,6 +50,8 @@ const KO = {
   approve: "승인",
   approveBlocked: "먼저 회수",
   hostPriority: "PTT 진행자 우선 발언",
+  moderatorSelfLabel: "진행자(나)",
+  moderatorFallback: "버튼 고장 시 발언 전환",
   sessionElapsed: (time: string) => `세션 ${time} 경과`,
 };
 
@@ -94,6 +96,8 @@ const EN: typeof KO = {
   approve: "Approve",
   approveBlocked: "Revoke first",
   hostPriority: "PTT: host priority speak",
+  moderatorSelfLabel: "Host (me)",
+  moderatorFallback: "Emergency floor toggle (button failure)",
   sessionElapsed: (time) => `Session ${time} elapsed`,
 };
 

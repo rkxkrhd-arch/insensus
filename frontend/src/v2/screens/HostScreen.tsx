@@ -3,13 +3,40 @@ import { useV2T } from "../useV2T";
 import { Pill } from "../components/Pill";
 import "./HostScreen.css";
 
+// 진행자 본인 발언은 물리 버튼 전용 원칙(ws-events v2, 2026-10-23)이지만, 버튼 고장 대비
+// 화면 비상 대체 버튼을 두기로 BE와 합의함(열린 질문 #3 답변). 정식 명령은 계약서에 아직 없어
+// 로컬에서 floor.state.host를 직접 구성해 흉내낸다.
+const MODERATOR_SELF_ID = "__self__";
+
 export function HostScreen() {
-  const { state } = useSession();
+  const { state, dispatchServerEvent } = useSession();
   const t = useV2T();
   const { currentSpeaker, queue } = state.host;
+  const moderatorSpeaking = currentSpeaker?.participantId === MODERATOR_SELF_ID;
+
+  function toggleModeratorFallback() {
+    dispatchServerEvent({
+      type: "floor.state.host",
+      payload: {
+        ...state.host,
+        currentSpeaker: moderatorSpeaking
+          ? null
+          : { participantId: MODERATOR_SELF_ID, label: t.v2ModeratorSelf, lang: state.lang, waitingSec: 0, silenceSec: 0 },
+      },
+    });
+  }
 
   return (
     <div className="v2-host">
+      <button
+        type="button"
+        className={`v2-host__fallback ${moderatorSpeaking ? "v2-host__fallback--active" : ""}`}
+        title={t.v2ModeratorFallback}
+        onClick={toggleModeratorFallback}
+      >
+        💬
+      </button>
+
       <div className="v2-host__current">
         <div className="v2-host__current-label">{t.v2HostLabel(state.channel)}</div>
         {currentSpeaker ? (
@@ -19,7 +46,8 @@ export function HostScreen() {
             <div className="v2-host__current-meta">
               {currentSpeaker.lang} · {t.v2Silence(currentSpeaker.silenceSec)}
             </div>
-            <Pill className="v2-host__revoke">{t.v2Revoke}</Pill>
+            {/* 진행자 본인 발언 중엔 회수 명령이 moderator_speaking 사유로 거부된다 — 버튼을 안 보여준다 */}
+            {!moderatorSpeaking && <Pill className="v2-host__revoke">{t.v2Revoke}</Pill>}
           </>
         ) : (
           <div className="v2-host__idle">{t.v2HostIdle}</div>
