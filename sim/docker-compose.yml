@@ -1,0 +1,60 @@
+# sim/ — 시연·디버깅용 가상 단말 환경 (멘토 10/20). 노트북에서:  docker compose up -d --scale device=5
+#
+#   mosquitto  단말과 같은 e111.conf (max_keepalive 10 → 클라이언트 MQTTv5, keepalive ≤10). localhost:1883 로 실기기도 붙을 수 있음
+#   device     가상 단말. 지금은 stub_device.py(존재 알림·수신 로그·발화 흉내). 백엔드 mock 이 나오면 build 를 be/ 로 바꾸고
+#              오디오 어댑터=WAV 재생/파일 출력, GPIO=키보드 로 돌린다 (이정범·권준선 mock 코드)
+#   실기기 연결: Pi 의 common.json mqtt.host 를 노트북 IP 로 (또는 노트북을 Pi 핫스팟에 붙이고 Pi 브로커 사용 → 이 compose 의 mosquitto 는 끈다)
+#
+# 장애 주입: bash sim/faults.sh (pause/unpause/kill/broker-restart)   관제: bash infra/scripts/e111 mqtt-tail
+name: e111sim
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: e111-mosquitto
+    ports: ["1883:1883"]
+    volumes:
+      - ../infra/scripts/mosquitto/e111.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -V 5 -h 127.0.0.1 -t '$$SYS/broker/uptime' -C 1 -W 3 >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+
+  device:
+    build: ./device
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    environment:
+      E111_MQTT_HOST: mosquitto
+      E111_MQTT_PORT: "1883"
+      E111_TOPIC_PREFIX: ${E111_TOPIC_PREFIX:-e111}   # ⚠️ mqtt-protocol.md v1 토픽 확정 뒤 맞춤
+      E111_ROLE: participant
+      E111_LANG: ${E111_LANG:-ko}
+      E111_SESSION: ${E111_SESSION:-demo}
+      E111_SAY_EVERY: ${E111_SAY_EVERY:-0}             # N초마다 샘플 발화 자동 발행 (0 = 안 함)
+    volumes:
+      - ../eval/data:/data:ro                           # 발화 샘플(텍스트). 녹음 WAV 는 WP-122 뒤 추가
+    stdin_open: true
+    tty: true
+    # device_id 는 컨테이너 이름(e111sim-device-1 …)에서 만든다 → sim-01, sim-02 …
+    deploy:
+      replicas: 3
+
+  moderator:
+    build: ./device
+    profiles: ["moderator"]     # 실기기 진행자가 없을 때만:  docker compose --profile moderator up
+    container_name: e111-moderator
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    environment:
+      E111_MQTT_HOST: mosquitto
+      E111_TOPIC_PREFIX: ${E111_TOPIC_PREFIX:-e111}
+      E111_ROLE: moderator
+      E111_LANG: ko
+      E111_DEVICE_ID: sim-mod
+      E111_SESSION: ${E111_SESSION:-demo}
+    stdin_open: true
+    tty: true
