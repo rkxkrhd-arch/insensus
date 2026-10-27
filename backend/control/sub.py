@@ -1,11 +1,13 @@
 # sub.py: utterance 토픽을 구독해서 받은 발화 원문을 찍는다 (-20, 받는 쪽)
 #
-# 돌려 보기
-#   창 1: ~/e111/venv-backend/bin/python backend/control/sub.py --name ssafy-02
-#   창 2: ~/e111/venv-backend/bin/python backend/control/pub.py --name ssafy-01 --text "출구는 어디에 있나요?"
+# 돌려 보기 (backend/ 에서 모듈로 실행한다. 그래야 control.receive_filter 를 import 할 수 있다)
+#   창 1: cd backend && ~/e111/venv-backend/bin/python -m control.sub --name ssafy-02
+#   창 2: cd backend && ~/e111/venv-backend/bin/python -m control.pub --name ssafy-01 --text "출구는 어디에 있나요?"
 #   → 창 1에 [ssafy-01] 출구는 어디에 있나요?
+#   `python backend/control/sub.py` 처럼 파일로 실행하면 ModuleNotFoundError: No module named 'control' 이 난다.
 #
 # 깨진 JSON이나 우리 utterance 모양이 아닌 메시지는 "버림: 이유"를 찍고 넘어간다(죽지 않는다).
+# 모양 검사(check_utterance)는 control/receive_filter.py 에 있다 (-44).
 # 흐름은 paho 공식 README "Subscriber example"과 같다: 콜백 등록 → connect → loop_forever.
 # 공식 예제 기본값(MQTT 3.1.1, Keep Alive 60)은 Pi 브로커(max_keepalive 10)에서 막히므로 MQTTv5, Keep Alive 6을 쓴다.
 
@@ -15,24 +17,11 @@ import json
 import paho.mqtt.client as mqtt
 from paho.mqtt.subscribeoptions import SubscribeOptions
 
+from control.receive_filter import check_utterance
+
 TOPIC = "e111/v1/utterance/+"  # + = 보낸 단말 번호 자리 아무거나
 PORT = 1883
 KEEPALIVE = 6  # 10 이하여야 Pi 브로커(max_keepalive 10)에서 안 막힌다
-MAX_TEXT = 500  # 발화 원문 최대 글자 수. ⚠️ 잠정값 (mqtt-protocol §4.6)
-
-# utterance 필수 필드와 타입 (mqtt-protocol §4.1 공통 + §4.6). 모르는 필드는 버리지 않고 무시한다(§4.1)
-REQUIRED = {
-    "v": int,
-    "type": str,
-    "msg_id": str,
-    "sender": str,
-    "sent_at_ms": int,
-    "session_id": str,
-    "turn": int,
-    "index": int,
-    "lang": str,
-    "text": str,
-}
 
 
 def parse_args():
@@ -58,42 +47,6 @@ def on_subscribe(client, userdata, mid, reason_code_list, properties):
         print(f"구독 거절: {reason_code_list[0]}")
     else:
         print(f"구독: {TOPIC} (QoS {reason_code_list[0].value})")
-
-
-def check_utterance(data):
-    """수신 검증 1번 "스키마가 맞나"(mqtt-protocol §6). 문제가 있으면 이유를, 없으면 None을 돌려준다."""
-    if not isinstance(data, dict):
-        return "dict 아님"
-
-    if data.get("type") != "utterance":
-        return "utterance 아님"
-
-    for key, typ in REQUIRED.items():
-        if key not in data:
-            return f"{key} 없음"
-
-        # 파이썬에서 bool은 int의 자식이라 isinstance(True, int)가 True다. true/false를 먼저 거른다
-        if isinstance(data[key], bool):
-            return f"{key} 타입 틀림"
-
-        if not isinstance(data[key], typ):
-            return f"{key} 타입 틀림"
-
-    # 여기부터는 필드가 있고 타입이 맞다는 게 보장되므로 data["키"]로 바로 꺼낸다
-    if data["v"] != 1:
-        return "v가 1이 아님"
-
-    if not data["text"].strip():
-        return "text 빔"
-
-    for key in ("turn", "index"):
-        if data[key] < 1:
-            return f"{key} 값이 1보다 작음"
-
-    if len(data["text"]) > MAX_TEXT:
-        return "text가 너무 김"
-
-    return None
 
 
 def on_message(client, userdata, msg):
