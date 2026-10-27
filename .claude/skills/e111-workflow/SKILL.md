@@ -15,17 +15,19 @@ description: S15P31E111(오프라인 한↔영 통역, Raspberry Pi 5) 저장소
 - `develop`과 `main`은 보호 브랜치라 직접 push할 수 없다. `origin/develop`에서 스토리 브랜치를 따고 `develop`으로 MR을 연다. 병합은 squash로 한다.
 - push, MR 생성, Jira·GitLab 쓰기는 사용자가 요청할 때만 한다. 스크립트는 기본이 미리보기이고 `--apply`를 줘야 실행된다.
 
-## 규칙의 정본: 컨벤션 문서
+## 규칙 요약
 
-라벨, 브랜치·커밋·MR 형식, 리뷰어 수, 마일스톤, 시간 추적, Jira 상태 같은 규칙은 이 스킬에 옮겨 적지 않았다. 작업 전에 저장소의 컨벤션 문서를 읽고 따른다.
+컨벤션 문서(`docs/05-plan/git-jira-convention.md`)는 2026-10-27 저장소에서 뺐다. 형식 규칙은 이 절과 스크립트가 정본이다.
 
-```bash
-cat "$(git rev-parse --show-toplevel)/docs/05-plan/git-jira-convention.md"
-```
-
-- 워크트리마다 브랜치가 달라서 문서 판도 다를 수 있다. 원격에 더 새 판이 있으면 `check.sh`가 `git show <ref>:docs/05-plan/git-jira-convention.md` 형태로 알려 준다. 그 판을 읽는다.
-- MR 본문은 `.gitlab/merge_request_templates/Default.md` 형식을 따른다. `open-mr.sh`가 이 파일을 찾아 초안을 만든다.
-- 이 스킬과 문서가 다르면 문서를 따른다. 스크립트가 문서와 어긋나면 사용자에게 알린다.
+- 라벨: 담당 1개 + 분야 1개. 담당 `be` `ai` `infra` `fe` `common`, 분야 `feature` `fix` `refactor` `test` `docs` `chore`
+- 분류: `{담당}-{분야}` (예: `be-feature`, `common-chore`)
+- 브랜치: `{분류}/S15P31E111-N-{영문-kebab}`. `develop`에서 따고 `develop`으로 MR
+- 커밋: `[{분류}] {요약} (S15P31E111-N)`
+- MR 제목: 커밋과 같은 형식. 본문은 `.gitlab/merge_request_templates/Default.md`. `open-mr.sh`가 이 파일로 초안을 만든다
+- MR: 마일스톤 하나, Assignee 작업자, 리뷰어 1명 승인, 만들 때 `/estimate`, 병합 전 `/spend`
+- 병합: Squash commits, Delete source branch
+- Jira 스토리 제목: `[{담당}] {스토리명}`. 본문은 배경 → 완료 조건(AC)
+- Jira 상태: MR 생성 → `In Progress`, 병합 → `Done`. `In Review` 상태는 없다
 
 ID 모음(GitLab·Jira·Orca·에픽·팀 username·CLI 예시)은 [reference/ids.md](reference/ids.md)에 있다.
 
@@ -46,14 +48,14 @@ ID 모음(GitLab·Jira·Orca·에픽·팀 username·CLI 예시)은 [reference/id
 
 ### 1. 스토리 시작
 
-1. Jira 스토리가 있는지 확인한다. 없으면 사용자 확인을 받고 만든다(`reference/ids.md`의 `twg ... create` 예시 참고). 제목·본문·포인트·Parent 규칙은 문서의 '이슈' 절을 따른다.
+1. Jira 스토리가 있는지 확인한다. 없으면 사용자 확인을 받고 만든다(`reference/ids.md`의 `twg ... create` 예시 참고). 제목·본문 형식은 위 '규칙 요약'을 따른다.
 2. `start-story.sh S15P31E111-15 be-feature floor-server`로 미리보기를 본다. Jira 제목·유형·Parent와 만들 브랜치가 출력된다.
 3. 결과가 맞으면 `--apply`를 붙여 실행한다. 새 Orca 워크트리에서 작업하려면 `--orca --apply`를 쓴다. Orca가 워크트리 이름으로 만든 브랜치는 스크립트가 스토리 브랜치로 바꾼 뒤 지운다.
 4. Jira 상태는 그대로 둔다.
 
 ### 2. 작업과 커밋
 
-- 커밋은 직접 `git commit`으로 한다. 형식은 문서의 '커밋' 절에 있다(`[{분류}] {요약} ({이슈키})`). attribution 줄은 넣지 않는다.
+- 커밋은 직접 `git commit`으로 한다. 형식은 `[{분류}] {요약} ({이슈키})`다. attribution 줄은 넣지 않는다.
 - 중간중간 `check.sh`를 돌린다.
 
 ### 3. MR 열기

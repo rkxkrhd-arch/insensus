@@ -107,7 +107,7 @@ else
   wt_name=${wt_name:-$key-$slug}
   if git show-ref --verify -q "refs/heads/$wt_name"; then die "브랜치 '$wt_name'이 이미 있다 → --wt-name 으로 다른 이름"; fi
   if [[ -z $prompt ]]; then
-    prompt="Jira $key 스토리 작업 워크트리다. 브랜치는 $branch 로 바뀐다. 먼저 e111-workflow 스킬과 docs/05-plan/git-jira-convention.md 를 읽고, git branch --show-current 로 브랜치를 확인한 뒤 시작한다."
+    prompt="Jira $key 스토리 작업 워크트리다. 브랜치는 $branch 로 바뀐다. 먼저 e111-workflow 스킬을 읽고, git branch --show-current 로 브랜치를 확인한 뒤 시작한다."
   fi
   head1 "Orca 워크트리 만들기"
   info "Orca는 워크트리 이름과 같은 브랜치($wt_name)를 만든다 → 스토리 브랜치로 바꾸고 그 브랜치는 지운다"

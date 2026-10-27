@@ -39,7 +39,7 @@ if e111_find_conv; then
   pass "읽음: $E111_CONV_SRC / $E111_CONV_REL"
   e111_conv_freshness
 else
-  warn "컨벤션 문서를 찾지 못했다 ($E111_CONV_REL). 라벨 목록은 스크립트 기본값을 쓴다"
+  info "컨벤션 문서는 저장소에 없다 (2026-10-27 뺐다). 라벨 목록은 스크립트 기본값을 쓴다"
 fi
 e111_load_labels
 info "담당: ${E111_OWNERS[*]} / 분야: ${E111_KINDS[*]} (출처: $E111_LABEL_SRC)"

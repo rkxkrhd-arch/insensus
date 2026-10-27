@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """E111 작업 위치 검사 — Claude Code 훅 (.claude/settings.json 에서 부른다).
 
-규칙: 스토리 1개 = 워크트리 1개 = 브랜치 1개 (docs/05-plan/dev-env.md 6절).
+규칙: 스토리 1개 = 워크트리 1개 = 브랜치 1개 (CLAUDE.md 1절).
 
   pre   PreToolUse. 이 저장소에서 스토리 브랜치가 아닌 체크아웃(develop·main 등)의
         파일을 고치거나 git commit 하려 하면 막는다 (exit 2, 이유는 stderr 로 Claude 에게 간다).
@@ -28,7 +28,7 @@ STORY_RE = re.compile(
 REPO_MARK = "s15-final/s15p31e111"
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 HINT = (
-    "스토리마다 워크트리 하나에서 작업한다 (docs/05-plan/dev-env.md 6절).\n"
+    "스토리마다 워크트리 하나에서 작업한다 (CLAUDE.md 1절).\n"
     "  1) 사용자에게 Jira 스토리 키·담당-분야·slug 를 확인한다 (예: 44 be-feature receive-filter)\n"
     "  2) bash .claude/skills/e111-workflow/scripts/start-story.sh <키> <담당-분야> <slug> --orca  (미리보기)\n"
     "  3) 사용자가 승인하면 같은 명령에 --apply → 새 Orca 워크트리에서 작업을 이어 간다"
