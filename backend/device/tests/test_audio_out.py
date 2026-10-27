@@ -1,0 +1,917 @@
+# 이어폰 어댑터 테스트 (S15P31E111-54)
+#
+# 돌려 보기
+#   .venv\Scripts\python -m pytest backend\device\tests -q
+#
+# 이어폰이 없는 곳에서도 전부 돈다. sounddevice 를 import 하는 테스트가 하나도 없다 —
+# 그게 돌아가는지를 마지막 테스트가 확인한다.
+
+import logging
+import subprocess
+import sys
+import threading
+import time
+import types
+import wave
+from pathlib import Path
+
+import pytest
+
+import device.audio_out as A
+from device.audio_out import (
+    BLOCK_MS,
+    CHANNELS,
+    SAMPLE_WIDTH,
+    AudioFormatError,
+    DeviceSink,
+    EarOutput,
+    WavSink,
+    block_bytes,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+RATE = 22050  # Piper 가 내는 값 (SRS F-03 구현 참고). 16kHz 고정이 아닌 것을 일부러 쓴다
+BLOCK = block_bytes(RATE)
+
+
+def 소리(n: int, value: int = 1) -> bytes:
+    """무음과 구분되는 소리. 채움(0x00)과 섞이지 않게 0 이 아닌 값을 쓴다."""
+    return bytes([value]) * n
+
+
+class ManualSink:
+    """테스트가 손으로 꺼내 가는 출력. 스레드도 장치도 없어서 타이밍에 안 흔들린다."""
+
+    def __init__(self, samplerate: int = RATE) -> None:
+        self.samplerate = samplerate
+        self.opened = 0
+        self.closed = 0
+        self._pull = None
+
+    def open(self, pull):
+        self.opened += 1
+        self._pull = pull
+
+    def close(self):
+        self.closed += 1
+
+    def pull(self, want: int = BLOCK) -> bytes:
+        """장치가 「그만큼 내놔라」 하고 부르는 것을 흉내 낸다."""
+        assert self._pull is not None, "열지 않고 꺼내려 했다"
+        return self._pull(want)
+
+
+class FakeStatus:
+    """sounddevice 의 CallbackFlags 흉내. 아무 플래그도 없으면 거짓이다."""
+
+    def __init__(self, output_underflow: bool = False) -> None:
+        self.output_underflow = output_underflow
+
+    def __bool__(self) -> bool:
+        return self.output_underflow
+
+    def __str__(self) -> str:
+        return "output underflow" if self.output_underflow else ""
+
+
+class FakeStream:
+    def __init__(self, fail_start: bool = False, **kwargs) -> None:
+        self.kwargs = kwargs
+        self._fail_start = fail_start
+        self.started = False
+        self.closed = False
+        self.written: list[bytes] = []
+        self.latency = 0.04  # PortAudio 가 알려 주는 출력 지연 (초)
+
+    def start(self):
+        if self._fail_start:
+            raise OSError("Error opening RawOutputStream: Device unavailable")
+        self.started = True
+
+    def stop(self):
+        self.started = False
+
+    def close(self):
+        self.closed = True
+
+    def fire(self, status: FakeStatus = None, frames: int = None) -> None:
+        """PortAudio 가 제 스레드에서 콜백을 부르는 것을 흉내 낸다."""
+        frames = self.kwargs["blocksize"] if frames is None else frames
+        outdata = bytearray(frames * CHANNELS * SAMPLE_WIDTH)
+        self.kwargs["callback"](outdata, frames, None, status or FakeStatus())
+        self.written.append(bytes(outdata))
+
+
+def fake_sounddevice(monkeypatch, *, fail_first: int = 0) -> list[FakeStream]:
+    """장치도 PortAudio 도 없이 DeviceSink 를 돌린다. 연 스트림 목록을 돌려준다."""
+    streams: list[FakeStream] = []
+    left = [fail_first]
+
+    def RawOutputStream(**kwargs):
+        stream = FakeStream(fail_start=left[0] > 0, **kwargs)
+        left[0] -= 1
+        streams.append(stream)
+        return stream
+
+    module = types.ModuleType("sounddevice")
+    module.RawOutputStream = RawOutputStream
+    monkeypatch.setitem(sys.modules, "sounddevice", module)
+    return streams
+
+
+@pytest.fixture
+def ear():
+    sink = ManualSink()
+    out = EarOutput(sink)
+    utt = out.open()  # 이 발화의 번호. 조각을 넣을 때 같이 준다
+    yield out, sink, utt
+    out.close()
+
+
+# --- 통: 조각을 이어 붙인다 ------------------------------------------------
+
+
+def test_조각_경계와_장치_요청_경계가_달라도_이어진다(ear):
+    out, sink, utt = ear
+    # TTS 조각 길이는 제각각이라 장치가 달라는 크기의 배수가 아니다.
+    out.write(소리(100, 1), utt)
+    out.write(소리(50, 2), utt)
+    out.write(소리(30, 3), utt)
+
+    got = sink.pull(120)
+
+    assert got == 소리(100, 1) + 소리(20, 2), "조각을 잘라서 이어 주지 않았다"
+    assert out.queued_bytes == 60, "남은 것이 60바이트여야 한다"
+
+
+def test_통이_비면_무음을_채워서_요청한_만큼_준다(ear):
+    out, sink, utt = ear
+    out.write(소리(10), utt)
+
+    got = sink.pull(BLOCK)
+
+    assert len(got) == BLOCK, "길이가 모자라면 PortAudio 가 터진다"
+    assert got == 소리(10) + b"\x00" * (BLOCK - 10)
+
+
+def test_아무것도_안_넣었으면_통째로_무음이다(ear):
+    out, sink, utt = ear
+
+    got = sink.pull(BLOCK)
+
+    assert got == b"\x00" * BLOCK
+    assert out.playback.played_bytes == 0, "무음은 나간 소리로 안 센다"
+    assert out.playback.silence_bytes == BLOCK
+
+
+def test_여러_번_꺼내도_순서가_유지된다(ear):
+    out, sink, utt = ear
+    out.write(소리(BLOCK, 1) + 소리(BLOCK, 2), utt)
+
+    first, second = sink.pull(BLOCK), sink.pull(BLOCK)
+
+    assert first == 소리(BLOCK, 1)
+    assert second == 소리(BLOCK, 2)
+
+
+# --- F-03-R4: 조각 사이에 장치를 다시 열지 않는다 --------------------------
+
+
+def test_조각을_여러_번_넣어도_장치는_한_번만_연다(ear):
+    out, sink, utt = ear
+    for i in range(1, 11):
+        out.write(소리(BLOCK, i), utt)
+        sink.pull(BLOCK)
+
+    assert sink.opened == 1, "조각마다 다시 열면 「툭」 소리가 난다 (F-03-R4)"
+    assert sink.closed == 0
+
+
+def test_open_을_두_번_불러도_한_번만_연다(ear):
+    out, sink, utt = ear
+    utt = out.open()
+
+    assert sink.opened == 1
+
+
+def test_통이_비었다_다시_차도_장치는_그대로다(ear):
+    out, sink, utt = ear
+    out.write(소리(10), utt)
+    sink.pull(BLOCK)  # 비운다
+    out.write(소리(10), utt)
+    sink.pull(BLOCK)
+
+    assert sink.opened == 1
+    assert sink.closed == 0
+
+
+# --- F-03-R7: 중단 -------------------------------------------------------
+
+
+def test_중단하면_안_나간_소리를_버리고_그_양을_알려준다(ear):
+    out, sink, utt = ear
+    out.write(소리(300), utt)
+
+    dropped = out.stop()
+
+    assert dropped == 300
+    assert out.queued_bytes == 0
+
+
+def test_중단한_뒤에는_무음만_나간다(ear):
+    out, sink, utt = ear
+    out.write(소리(BLOCK * 3), utt)
+    sink.pull(BLOCK)  # 한 블록은 이미 나갔다
+    out.stop()
+
+    assert sink.pull(BLOCK) == b"\x00" * BLOCK, "중단했는데 남은 소리가 또 나갔다"
+
+
+def test_중단해도_장치는_닫지_않는다(ear):
+    out, sink, utt = ear
+    out.write(소리(BLOCK), utt)
+
+    out.stop()
+
+    assert sink.closed == 0, "바로 다음 발화가 온다. 닫으면 다시 열 때 「툭」 한다"
+    assert out.is_open
+
+
+def test_중단한_뒤에도_다음_발화를_받는다(ear):
+    out, sink, utt = ear
+    out.write(소리(BLOCK, 1), utt)
+    out.stop()
+
+    다음 = out.begin()  # 중단한 뒤에는 발화를 새로 연다. 번호도 새로 받는다
+    out.write(소리(BLOCK, 2), 다음)
+
+    assert sink.pull(BLOCK) == 소리(BLOCK, 2)
+
+
+def test_빈_통을_중단해도_터지지_않는다(ear):
+    out, _, utt = ear
+
+    assert out.stop() == 0
+
+
+# --- 늦게 온 조각: 조합표의 빈 칸 (2026-10-27, 상해님 리뷰) ----------------
+#
+# TTS 는 멈추라는 말을 듣고도 한동안 더 만든다(2026-10-25 실측). 그 조각이 늦게
+# 도착한다. 「끝났다」고 한 뒤에 받으면 끊긴 사람의 소리가 다시 난다.
+#
+#                        늦은 조각을    다음 발화를 연 뒤의
+#                        버리는가       늦은 조각을 버리는가
+#   stop() 뒤              ①              ②  ← 끼어들기가 여기다
+#   finish() 뒤            ③              ④
+#   close() 뒤             ⑤              -   (닫았으면 다음 발화가 없다)
+#
+# 고치기 전에는 ⑤ 하나만 차 있었다. 나머지는 전부 그냥 나갔다.
+
+
+def test_중단한_뒤에_온_늦은_조각은_버린다(ear):
+    """①"""
+    out, _, utt = ear
+    out.write(소리(BLOCK), utt)
+    out.stop()
+
+    out.write(소리(BLOCK), utt)  # 끊긴 발화의 조각이 뒤늦게 왔다
+
+    assert out.queued_bytes == 0
+
+
+def test_중단하고_다음_발화를_연_뒤에_온_늦은_조각도_버린다(ear):
+    """② 끼어들기. 중단하자마자 진행자 발화를 열기 때문에 여기가 제일 흔하다."""
+    out, sink, utt = ear
+    out.write(소리(BLOCK, 1), utt)
+    out.stop()
+    진행자 = out.begin()
+
+    out.write(소리(BLOCK, 1), utt)  # 끊긴 사람의 늦은 조각
+    out.write(소리(BLOCK, 2), 진행자)
+
+    # 끊긴 사람 소리(1)가 한 바이트도 섞이면 안 된다
+    assert sink.pull(BLOCK) == 소리(BLOCK, 2)
+    assert out.queued_bytes == 0
+
+
+def test_finish_뒤에_온_늦은_조각은_버린다(ear):
+    """③ 「여기까지」라고 해 놓고 받으면 다음 발화 앞에 끼어들어 나간다."""
+    out, sink, utt = ear
+    out.write(소리(BLOCK), utt)
+    sink.pull(BLOCK)  # 앞 조각은 제대로 나갔다. 통을 비워 놓고 본다
+    out.finish()
+
+    out.write(소리(BLOCK), utt)
+
+    assert out.queued_bytes == 0
+
+
+def test_finish_하고_다음_발화를_연_뒤에_온_늦은_조각도_버린다(ear):
+    """④"""
+    out, sink, utt = ear
+    out.write(소리(BLOCK, 1), utt)
+    out.finish()
+    sink.pull(BLOCK)
+    다음 = out.begin()
+
+    out.write(소리(BLOCK, 1), utt)
+    out.write(소리(BLOCK, 2), 다음)
+
+    assert sink.pull(BLOCK) == 소리(BLOCK, 2)
+
+
+def test_발화마다_번호가_다르다(ear):
+    out, _, utt = ear
+
+    assert out.begin() != utt
+
+
+def test_열려_있는데_또_열면_번호는_그대로다(ear):
+    """다시 열기는 발화를 새로 여는 것이 아니다. 쥐고 있던 번호가 계속 맞아야 한다."""
+    out, sink, utt = ear
+
+    assert out.open() == utt
+
+    out.write(소리(BLOCK), utt)
+    assert out.queued_bytes == BLOCK
+
+
+# --- 닫기 ----------------------------------------------------------------
+
+
+def test_닫으면_남은_소리를_버리고_장치를_닫는다(ear):
+    out, sink, utt = ear
+    out.write(소리(BLOCK), utt)
+
+    out.close()
+
+    assert sink.closed == 1
+    assert not out.is_open
+    assert out.queued_bytes == 0
+
+
+def test_닫은_뒤에_온_조각은_조용히_버린다(ear):
+    out, sink, utt = ear
+    out.close()
+
+    out.write(소리(BLOCK), utt)  # 중단된 발화의 조각이 뒤늦게 올 수 있다
+
+    assert out.queued_bytes == 0
+
+
+def test_닫기를_두_번_불러도_장치는_한_번만_닫는다(ear):
+    out, sink, utt = ear
+    out.close()
+    out.close()
+
+    assert sink.closed == 1
+
+
+def test_열기_전에_쓴_것은_버린다():
+    out = EarOutput(ManualSink())
+
+    out.write(소리(BLOCK), out.begin())  # 번호가 맞아도 안 열려 있으면 안 받는다
+
+    assert out.queued_bytes == 0
+
+
+# --- 형식 ----------------------------------------------------------------
+
+
+def test_샘플_경계에_안_맞는_길이는_알려준다(ear):
+    out, _, utt = ear
+
+    with pytest.raises(AudioFormatError) as e:
+        out.write(소리(99), utt)  # 16비트인데 홀수 바이트
+
+    assert "99바이트" in str(e.value)
+
+
+def test_빈_조각은_그냥_넘어간다(ear):
+    out, _, utt = ear
+
+    out.write(b"", utt)
+
+    assert out.queued_bytes == 0
+
+
+def test_samplerate_는_엔진이_정한_값을_그대로_쓴다():
+    # 입력과 달리 출력은 고정할 수 없다. Piper 22.05kHz · Kokoro 24kHz.
+    out = EarOutput(ManualSink(samplerate=24000))
+
+    assert out.samplerate == 24000
+
+
+# --- F-03-R11: 계측 ------------------------------------------------------
+
+
+def test_첫_샘플_시각은_진짜_소리가_처음_나간_순간이다(ear):
+    out, sink, utt = ear
+    sink.pull(BLOCK)  # 아직 무음만 나갔다
+
+    assert out.playback.first_audio_at is None, "무음이 나간 것은 재생 시작이 아니다"
+
+    out.write(소리(BLOCK), utt)
+    sink.pull(BLOCK)
+
+    assert out.playback.first_audio_at is not None
+
+
+def test_첫_샘플_시각은_처음_한_번만_찍힌다(ear):
+    out, sink, utt = ear
+    out.write(소리(BLOCK * 2), utt)
+    sink.pull(BLOCK)
+    처음 = out.playback.first_audio_at
+    time.sleep(0.01)
+    sink.pull(BLOCK)
+
+    assert out.playback.first_audio_at == 처음
+    assert out.playback.last_audio_at > 처음, "마지막 시각은 따라와야 한다"
+
+
+def test_나간_소리는_채운_무음을_빼고_센다(ear):
+    out, sink, utt = ear
+    out.write(소리(100), utt)
+    sink.pull(BLOCK)
+
+    assert out.playback.played_bytes == 100
+    assert out.playback.silence_bytes == BLOCK - 100
+
+
+def test_소리_중간에_통이_바닥나면_끊김으로_센다(ear):
+    out, sink, utt = ear
+    out.write(소리(100), utt)  # 한 블록을 못 채운다
+
+    sink.pull(BLOCK)
+
+    assert out.playback.starved == 1, "이어폰에서 끊겨 들린 것이다"
+
+
+def test_통이_아예_비어_있는_것은_끊김이_아니다(ear):
+    out, sink, utt = ear
+
+    sink.pull(BLOCK)
+
+    assert out.playback.starved == 0, "낼 것이 없는 조용한 구간이지 끊긴 것이 아니다"
+
+
+# --- drain ---------------------------------------------------------------
+
+
+def test_drain_은_통이_빌_때까지_기다린다(ear):
+    out, sink, utt = ear
+    out.write(소리(BLOCK), utt)
+
+    assert not out.drain(timeout=0.05), "아직 안 비었는데 돌아왔다"
+    sink.pull(BLOCK)
+    assert out.drain(timeout=1), "비었는데 안 돌아왔다"
+
+
+def test_중단하면_drain_이_바로_돌아온다(ear):
+    out, _, utt = ear
+    out.write(소리(BLOCK), utt)
+    out.stop()
+
+    assert out.drain(timeout=0.5)
+
+
+# --- 스레드: write 와 꺼내 가기가 동시에 돈다 ------------------------------
+
+
+def test_넣는_스레드와_꺼내는_스레드가_겹쳐도_바이트가_안_섞인다():
+    """write 는 이벤트 루프가, 꺼내 가기는 장치 스레드가 부른다. 락이 하는 일이다."""
+    sink = ManualSink()
+    out = EarOutput(sink)
+    utt = out.open()
+
+    조각들 = [소리(778, (i % 254) + 1) for i in range(200)]
+
+    def 넣는다():
+        for c in 조각들:
+            out.write(c, utt)
+
+    writer = threading.Thread(target=넣는다)
+    writer.start()
+
+    나온것 = bytearray()
+    끝 = time.monotonic() + 5
+    while time.monotonic() < 끝:
+        나온것 += sink.pull(BLOCK)
+        if not writer.is_alive() and out.queued_bytes == 0:
+            break
+    writer.join(timeout=5)
+    나온것 += sink.pull(BLOCK)
+    out.close()
+
+    # 채운 무음(0x00)만 걷어 내면 넣은 것과 순서까지 같아야 한다.
+    assert 나온것.replace(b"\x00", b"") == b"".join(조각들)
+
+
+# --- WavSink -------------------------------------------------------------
+
+
+def test_WavSink_는_꺼내_간_것을_그대로_파일에_적는다(tmp_path):
+    path = tmp_path / "out.wav"
+    sink = WavSink(path, RATE)
+    out = EarOutput(sink)
+    utt = out.open()
+    out.write(소리(BLOCK * 2), utt)
+
+    assert out.drain(timeout=5), "끝까지 꺼내 가지 못했다"
+    out.close()
+
+    with wave.open(str(path), "rb") as w:
+        assert w.getnchannels() == CHANNELS
+        assert w.getsampwidth() == SAMPLE_WIDTH
+        assert w.getframerate() == RATE
+        적힌것 = w.readframes(w.getnframes())
+    assert 적힌것.replace(b"\x00", b"") == 소리(BLOCK * 2)
+
+
+def test_WavSink_는_무음도_적는다(tmp_path):
+    # 조각 사이 무음 길이를 파일에서 재야 한다 (F-03-R4).
+    path = tmp_path / "out.wav"
+    sink = WavSink(path, RATE)
+    out = EarOutput(sink)
+    utt = out.open()
+    time.sleep(0.05)
+    out.close()
+
+    with wave.open(str(path), "rb") as w:
+        assert w.getnframes() > 0, "낼 것이 없다고 아무것도 안 적으면 길이를 못 잰다"
+
+
+def test_WavSink_를_닫으면_스레드가_거둬진다(tmp_path):
+    sink = WavSink(tmp_path / "out.wav", RATE)
+    sink.open(lambda n: b"\x00" * n)
+    sink.close()
+
+    살아있는것 = [t for t in threading.enumerate() if t.name == "wav-sink"]
+    assert 살아있는것 == []
+
+
+# --- DeviceSink ----------------------------------------------------------
+
+
+def test_장치를_이름으로_지정한_것이_그대로_넘어간다(monkeypatch):
+    # F-03-R5: Pi 에서 카드 번호는 부팅 순서에 따라 바뀐다. 이름으로 고정해야 한다.
+    streams = fake_sounddevice(monkeypatch)
+    sink = DeviceSink(RATE, device="USB Audio Device")
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] == "USB Audio Device"
+    assert streams[0].kwargs["channels"] == CHANNELS, "F-03-R6: mono 여야 한다"
+    assert streams[0].kwargs["dtype"] == "int16"
+    assert streams[0].kwargs["samplerate"] == RATE
+    assert streams[0].kwargs["blocksize"] == int(RATE * BLOCK_MS / 1000)
+
+
+def test_장치가_달라는_만큼_정확히_준다(monkeypatch):
+    streams = fake_sounddevice(monkeypatch)
+    sink = DeviceSink(RATE)
+    out = EarOutput(sink)
+    utt = out.open()
+    out.write(소리(10), utt)
+
+    streams[0].fire()
+
+    쓴것 = streams[0].written[0]
+    assert len(쓴것) == streams[0].kwargs["blocksize"] * CHANNELS * SAMPLE_WIDTH
+    assert 쓴것.startswith(소리(10))
+
+
+def test_요청_길이가_평소와_달라도_맞춰_준다(monkeypatch):
+    # PortAudio 는 블록 크기를 늘 지켜 주지 않는다. 길이가 어긋나면 통째로 터진다.
+    streams = fake_sounddevice(monkeypatch)
+    sink = DeviceSink(RATE)
+    out = EarOutput(sink)
+    utt = out.open()
+    out.write(소리(BLOCK * 3), utt)
+
+    streams[0].fire(frames=64)
+
+    assert len(streams[0].written[0]) == 64 * CHANNELS * SAMPLE_WIDTH
+
+
+def test_여는_데_실패하면_닫고_다음에_다시_연다(monkeypatch):
+    streams = fake_sounddevice(monkeypatch, fail_first=1)
+    sink = DeviceSink(RATE)
+
+    with pytest.raises(OSError):
+        sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].closed, "연 것을 안 닫고 올렸다"
+    sink.open(lambda n: b"\x00" * n)
+    assert len(streams) == 2, "실패한 스트림을 들고 있어서 다시 안 열었다"
+
+
+def test_끊긴_구간에는_로그를_남긴다(monkeypatch, caplog):
+    streams = fake_sounddevice(monkeypatch)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        streams[0].fire(FakeStatus(output_underflow=True))
+        sink.close()
+
+    assert len(caplog.records) == 1
+    assert "못 받은 것 1회" in caplog.records[0].getMessage()
+
+
+def test_깨끗한_구간에는_로그가_없다(monkeypatch, caplog):
+    # 누적값으로 판정하면 한 번 끊긴 뒤로는 깨끗한 구간마다 「끊김 0회」가 찍힌다.
+    streams = fake_sounddevice(monkeypatch)
+    sink = DeviceSink(RATE)
+
+    sink.open(lambda n: b"\x00" * n)
+    streams[0].fire(FakeStatus(output_underflow=True))
+    sink.close()
+
+    caplog.clear()  # caplog.records 는 with 블록이 아니라 테스트 전체 것을 담는다
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        sink.open(lambda n: b"\x00" * n)
+        streams[1].fire()
+        sink.close()
+
+    assert caplog.records == []
+    assert sink.output_underflows == 1, "누적값 자체는 남아 있어야 한다"
+
+
+def test_닫은_뒤_또_닫아도_터지지_않는다(monkeypatch):
+    fake_sounddevice(monkeypatch)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+    sink.close()
+    sink.close()
+
+
+# --- 장치 없는 환경 -------------------------------------------------------
+
+
+def test_모듈을_열_때_sounddevice_를_import_하지_않는다():
+    """libportaudio2 가 없는 곳에서도 이 파일이 열려야 한다. DeviceSink.open 안에서만 import 한다."""
+    code = (
+        "import sys; sys.path.insert(0, r'%s');"
+        " import device.audio_out; print('sounddevice' in sys.modules)"
+        % (REPO_ROOT / "backend")
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == "False"
+
+
+def test_장치가_안_열려_있으면_지연은_0이다(monkeypatch):
+    fake_sounddevice(monkeypatch)
+    sink = DeviceSink(RATE)
+
+    assert sink.latency == 0.0
+
+    sink.open(lambda n: b"\x00" * n)
+    sink.close()
+    assert sink.latency == 0.0, "닫은 뒤에도 옛 값을 들고 있으면 안 된다"
+
+
+# --- 발화 경계: F-03-R11 은 「발화마다」를 요구한다 ------------------------
+
+
+def test_발화가_바뀌면_첫_샘플_시각이_다시_찍힌다(ear):
+    # 장치를 발화 사이에 안 닫으므로(F-03-R4) 저절로 비워지는 자리가 없다.
+    # begin() 을 안 두면 두 번째 발화부터 첫 발화의 시각이 그대로 찍힌다.
+    out, sink, utt = ear
+    utt = out.begin()
+    out.write(소리(BLOCK, 1), utt)
+    sink.pull(BLOCK)
+    첫발화 = out.playback.first_audio_at
+    out.finish()
+
+    time.sleep(0.01)
+    sink.pull(BLOCK)  # 발화 사이. 장치는 계속 꺼내 간다
+
+    utt = out.begin()
+    out.write(소리(BLOCK, 2), utt)
+    sink.pull(BLOCK)
+
+    assert out.playback.first_audio_at > 첫발화, "앞 발화의 시각이 그대로 남았다"
+
+
+def test_발화가_바뀌면_나간_양도_다시_센다(ear):
+    out, sink, utt = ear
+    utt = out.begin()
+    out.write(소리(BLOCK), utt)
+    sink.pull(BLOCK)
+    out.finish()
+
+    utt = out.begin()
+    out.write(소리(100), utt)
+    sink.pull(BLOCK)
+
+    assert out.playback.played_bytes == 100, "앞 발화의 양까지 더해졌다"
+
+
+def test_begin_은_장치를_여닫지_않는다(ear):
+    out, sink, utt = ear
+    utt = out.begin()
+    utt = out.begin()
+
+    assert sink.opened == 1, "발화 사이에 다시 열면 「툭」 소리가 난다 (F-03-R4)"
+    assert sink.closed == 0
+
+
+# --- 끊김을 셋으로 가른다 -------------------------------------------------
+
+
+def test_말_중간에_한_블록이_통째로_비면_끊김이다(ear):
+    # 부분만 찬 경우보다 이쪽이 더 흔하다. PortAudio 의 underflow 로도 안 잡힌다 —
+    # 우리가 제때 무음을 돌려줬기 때문이다.
+    out, sink, utt = ear
+    utt = out.begin()
+    out.write(소리(BLOCK), utt)
+    sink.pull(BLOCK)  # 소리가 나가는 중
+
+    sink.pull(BLOCK)  # 다음 조각이 늦었다
+    sink.pull(BLOCK)
+
+    assert out.playback.starved == 2, "말 중간의 공백을 못 셌다"
+
+
+def test_첫_조각을_기다리는_동안은_끊김이_아니다(ear):
+    # begin() 은 했는데 아직 아무 조각도 안 온 상태. 발화는 시작됐지만 낼 것이 없다.
+    out, sink, utt = ear
+    utt = out.begin()
+
+    sink.pull(BLOCK)
+    sink.pull(BLOCK)
+
+    assert out.playback.starved == 0, "시작 지연을 끊김으로 셌다"
+
+
+def test_중단_뒤_다시_조각이_오기_전까지도_끊김이_아니다(ear):
+    out, sink, utt = ear
+    utt = out.begin()
+    out.write(소리(BLOCK), utt)
+    sink.pull(BLOCK)
+    out.stop()
+
+    sink.pull(BLOCK)
+
+    assert out.playback.starved == 0
+
+
+def test_finish_뒤의_조용함은_끊김이_아니다(ear):
+    out, sink, utt = ear
+    utt = out.begin()
+    out.write(소리(BLOCK), utt)
+    sink.pull(BLOCK)
+    out.finish()
+
+    sink.pull(BLOCK)
+    sink.pull(BLOCK)
+
+    assert out.playback.starved == 0, "발화가 끝난 뒤의 조용함을 끊김으로 셌다"
+
+
+def test_중단한_뒤의_조용함도_끊김이_아니다(ear):
+    out, sink, utt = ear
+    utt = out.begin()
+    out.write(소리(BLOCK * 3), utt)
+    sink.pull(BLOCK)
+    out.stop()
+
+    sink.pull(BLOCK)
+
+    assert out.playback.starved == 0
+
+
+def test_finish_를_안_불러도_끊김은_센다(ear):
+    """못 세는 쪽으로 조용히 틀리지 않는다. 많이 세는 것은 눈에 띄고, 0 은 안 띈다."""
+    out, sink, utt = ear
+    out.write(소리(BLOCK), utt)  # begin 도 finish 도 안 불렀다
+    sink.pull(BLOCK)
+    sink.pull(BLOCK)
+
+    assert out.playback.starved == 1
+
+
+def test_끊김_누적은_발화를_넘어_남는다(ear):
+    out, sink, utt = ear
+    utt = out.begin()
+    out.write(소리(BLOCK), utt)
+    sink.pull(BLOCK)
+    sink.pull(BLOCK)  # 끊김 1
+
+    utt = out.begin()  # 발화 기록은 새로 연다
+    assert out.playback.starved == 0
+    assert out.starved_total == 1, "누적까지 지우면 「이번엔 깨끗하다」만 남는다"
+
+
+def test_끊긴_적이_있으면_닫을_때_남긴다(ear, caplog):
+    out, sink, utt = ear
+    out.write(소리(BLOCK), utt)
+    sink.pull(BLOCK)
+    sink.pull(BLOCK)
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        out.close()
+
+    assert any("1번 끊겼다" in r.getMessage() for r in caplog.records)
+
+
+# --- WavSink: 시간축과 옛 스레드 -----------------------------------------
+
+
+def test_WavSink_는_기본이_실제_속도다(tmp_path):
+    """빨리 돌리는 모드의 파일에서는 시간을 못 잰다. 0.05초에 1.6시간어치가 적힌 적이 있다."""
+    sink = WavSink(tmp_path / "out.wav", RATE)
+
+    assert sink._realtime is True
+
+    out = EarOutput(sink)
+    utt = out.open()
+    time.sleep(0.1)
+    out.close()
+    sink.wait(timeout=2)
+
+    with wave.open(str(tmp_path / "out.wav"), "rb") as w:
+        잰길이 = w.getnframes() / w.getframerate()
+    assert 0.02 < 잰길이 < 0.5, f"파일 길이가 실제 시간과 안 맞는다: {잰길이:.3f}초"
+
+
+def test_빨리_돌리는_모드는_따로_켜야_한다(tmp_path):
+    sink = WavSink(tmp_path / "out.wav", RATE, realtime=False)
+    out = EarOutput(sink)
+    utt = out.open()
+    time.sleep(0.02)
+    out.close()
+    sink.wait(timeout=2)
+
+    with wave.open(str(tmp_path / "out.wav"), "rb") as w:
+        잰길이 = w.getnframes() / w.getframerate()
+    assert 잰길이 > 1.0, "빨리 돌리는 모드인데 실제 속도로 돌았다"
+
+
+def test_닫을_때_스레드가_안_끝나면_알려준다(tmp_path, monkeypatch, caplog):
+    """조용히 넘어가면 「닫았는데 파일이 깨졌다」로만 보인다."""
+    monkeypatch.setattr(A, "JOIN_TIMEOUT_S", 0.1)
+    풀어준다, 막혔다 = threading.Event(), threading.Event()
+    sink = WavSink(tmp_path / "out.wav", RATE)
+
+    def 막힌다(n):
+        막혔다.set()
+        풀어준다.wait(5)
+        return b"\x00" * n
+
+    sink.open(막힌다)
+    # 스레드가 꺼내 가기까지 가기 전에 닫으면 그냥 깨끗이 끝난다. 그러면 이 시험이 아니다.
+    assert 막혔다.wait(5), "스레드가 꺼내 가기까지 못 갔다"
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        sink.close()
+
+    assert any("미완성" in r.getMessage() for r in caplog.records)
+    풀어준다.set()
+    assert sink.wait(timeout=5), "풀어 줬는데도 안 끝났다"
+
+
+def test_안_끝난_옛_스레드를_되살리지_않는다(tmp_path, monkeypatch):
+    """신호를 공유하면 뒤이은 open() 이 옛 스레드의 멈춤 신호까지 꺼 버린다 (MR !21 과 같은 자리)."""
+    monkeypatch.setattr(A, "JOIN_TIMEOUT_S", 0.1)
+    풀어준다, 막혔다 = threading.Event(), threading.Event()
+    sink = WavSink(tmp_path / "out.wav", RATE)
+
+    def 막힌다(n):
+        막혔다.set()
+        풀어준다.wait(5)
+        return b"\x00" * n
+
+    sink.open(막힌다)
+    assert 막혔다.wait(5), "스레드가 꺼내 가기까지 못 갔다"
+    옛실행 = sink._writing
+    sink.close()  # 시간 초과한다. 옛 스레드는 아직 살아 있다
+
+    sink.open(lambda n: b"\x00" * n)  # 새 실행
+    assert sink._writing is not 옛실행
+    assert 옛실행.stop.is_set(), "옛 실행의 멈춤 신호가 꺼졌다. 되살아난다"
+
+    풀어준다.set()
+    assert 옛실행.done.wait(5), "옛 스레드가 안 나갔다"
+    sink.close()
+
+
+def test_다시_열면_누적_끊김도_처음부터_센다(ear, caplog):
+    """깨끗하게 쓴 구간을 닫는데 옛 끊김이 또 찍히면, 진단이 엉뚱한 데를 가리킨다."""
+    out, sink, utt = ear
+    out.write(소리(BLOCK), utt)
+    sink.pull(BLOCK)
+    sink.pull(BLOCK)  # 끊김 1
+    out.close()
+
+    utt = out.open()  # 이번 구간은 깨끗하다
+    assert out.starved_total == 0, "옛 누적을 그대로 들고 있다"
+    assert out.playback.starved == 0, "옛 발화 기록을 그대로 들고 있다"
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        out.close()
+
+    assert caplog.records == [], "깨끗한 구간인데 끊겼다고 남겼다"
