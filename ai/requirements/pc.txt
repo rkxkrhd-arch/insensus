@@ -1,0 +1,2 @@
+# 개발 PC 용 (실제 엔진 + 테스트 도구)
+-e .[engines,models,dev]

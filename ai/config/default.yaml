@@ -1,0 +1,71 @@
+# 모든 프로필의 기본값. 엔진은 전부 목(mock)이라 모델 없이도 돈다.
+# 상대 경로는 ai/ 폴더 기준, `~` 는 홈 폴더다. 환경변수로 덮어쓰기: INTERP__MT__ENGINE=gemma
+
+device:
+  id: dev-local        # 단말 ID (로그에서 구분)
+  lang: ko             # 이 단말 사용자의 언어: ko | en
+
+# ---------------------------------------------------------------- ASR (말 → 글자)
+asr:
+  engine: mock         # mock | sensevoice
+  langs: [ko, en]      # load() 때 올릴 언어. 단말이 한 언어만 쓰면 하나만 적어 메모리를 아낀다
+  threads: 2           # Gemma 와 CPU 를 나눠 쓰므로 4코어 중 2개
+  mock:
+    script: null       # null 이면 언어별 기본 문장을 돌아가며 낸다
+    every_s: 1.0       # 소리가 이만큼 쌓일 때마다 문장 하나
+  sensevoice:
+    model_dir: models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+    vad_model: models/silero_vad.onnx
+    vad_threshold: 0.35       # 0.5 에서는 작은 소리(문장 끝)를 놓쳤다 (2026-10-22)
+    vad_min_silence_s: 0.5    # 이만큼 조용하면 문장 끝. 0.25 에서는 단어 사이 쉼에서 쪼개졌다
+    vad_min_speech_s: 0.25
+    vad_max_speech_s: 8.0     # 긴 말도 이 길이마다 끊어 바로 인식
+    segment_pad_s: 0.2        # 구간 앞뒤로 붙이는 여유 (첫소리·끝소리 잘림 방지)
+    ko_spacing: true          # 한국어 결과를 Kiwi 로 다시 띄어쓰기
+    ko_spacing_light: true    # 오타·복합어 사전을 올리지 않는다 (메모리 +505MB → +308MB)
+  filters:                    # 확정 문장 걸러내기 (asr/filters.py)
+    min_duration_s: 0.3
+    min_rms: 0.003
+    max_crest: 20
+    max_chars_per_s: {ko: 20, en: 30}
+    max_repeat: 4
+    min_chars: 2              # 문장부호를 뺀 글자가 이보다 적으면 버림 (소음이 만든 '그.')
+    short_allow: [네, 예, 응, 아니, 아니요, yes, no, ok, okay]   # 짧아도 통과시키는 대답
+    blacklist: [시청해 주셔서 감사합니다, 구독과 좋아요 부탁드립니다, thanks for watching]
+
+# ---------------------------------------------------------------- MT (번역)
+mt:
+  engine: mock         # mock | gemma
+  glossary: glossary/glossary.yaml   # 기본 용어집. 백엔드가 translate() 에 넘기면 그쪽이 우선
+  max_glossary_terms: 5              # 프롬프트에 넣는 용어 수 상한 (계약 v2 3절)
+  mock:
+    latency_s: 0.0     # 조각 하나마다 쉬는 시간
+    dictionary: {}     # {"원문": "번역문"} 고정 응답
+  gemma:               # Gemma 4 E2B, LiteRT-LM 0.13.1 (버전 고정. 올릴 때는 128토큰 경계 등 실측을 다시 한다)
+    model_path: models/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm
+    max_input_tokens: 128    # 넘으면 첫 조각 1.3초 → 10.5초 (Pi 실측)
+    max_output_tokens: null  # null 이면 모델 기본값
+    top_k: 1                 # 같은 입력 → 같은 번역
+    seed: 0
+    warmup: true             # load() 때 한 문장 번역해 첫 번역이 느린 것을 미리 치른다
+
+# ---------------------------------------------------------------- TTS (글자 → 소리)
+tts:
+  engine: mock         # mock | supertonic
+  threads: 4
+  mock:
+    samplerate: 24000
+    seconds_per_char: 0.06
+    latency_s: 0.0
+  supertonic:          # Supertonic 3 int8 (sherpa-onnx), 표본율 44100
+    model_dir: models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11
+    steps: 8
+    voice: 0
+    speed: 1.0
+    trim_lead_silence: true  # 앞 무음 약 0.4초를 잘라 첫 소리를 당긴다
+    max_clause_chars: 60     # 문장부호가 없어도 이 길이쯤에서 구를 나눠 합성
+    warmup: true
+
+logging:
+  level: INFO
+  file: null           # 예: logs/interp.jsonl

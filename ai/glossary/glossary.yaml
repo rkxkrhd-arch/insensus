@@ -1,0 +1,16 @@
+# 고유명사·현장 용어집 (명세서 필수 기능). 번역 프롬프트 주입, 번역 결과 검증, ASR 핫워드에 함께 쓴다.
+# 키: ko, en, zh, ja (없는 언어는 생략), note(선택)
+# 아래는 형식 예시다. 실제 항목은 용어집 자료조사(S15P31E111-28) 결과로 채운다.
+- ko: 무전기
+  en: radio
+- ko: 안전모
+  en: hard hat
+- ko: 비계
+  en: scaffolding
+- ko: 신호수
+  en: signaler
+- ko: 타워크레인
+  en: tower crane
+- ko: 둘레길
+  en: Dulle-gil trail
+  note: 지명은 음역 + 뜻

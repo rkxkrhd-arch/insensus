@@ -1,0 +1,11 @@
+# 백엔드·화면 개발과 시연 리허설용. 모든 엔진을 목으로 고정하고 실제와 비슷한 지연을 흉내 낸다.
+asr:
+  engine: mock
+mt:
+  engine: mock
+  mock:
+    latency_s: 0.05    # 조각마다 0.05초 → 문장 하나 약 0.5초
+tts:
+  engine: mock
+  mock:
+    latency_s: 0.3     # 구 하나 0.3초

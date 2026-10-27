@@ -1,0 +1,11 @@
+# 개발 PC (WSL). 실제 모델을 쓴다. 시간은 "PC 참고값"으로만 쓴다 (공식 수치는 Pi 실측).
+device:
+  id: pc
+asr:
+  engine: sensevoice
+mt:
+  engine: gemma
+  gemma:
+    model_path: ~/models/gemma-4-E2B-it.litertlm
+tts:
+  engine: supertonic

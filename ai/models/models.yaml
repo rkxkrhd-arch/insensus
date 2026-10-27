@@ -1,0 +1,26 @@
+# 모델 목록. 모델 파일은 git 에 올리지 않고, 이 목록대로 download.py 가 models/ 아래에 받는다.
+# 단말이 모두 같은 모델을 쓰도록 이 파일로 버전을 관리한다. 라이선스는 THIRD_PARTY.md.
+models:
+  - name: gemma-4-E2B-it-litert-lm
+    source: hf
+    repo: litert-community/gemma-4-E2B-it-litert-lm
+    patterns: ["gemma-4-E2B-it.litertlm"]   # CPU 용 일반 빌드, 약 2.6GB
+    used_by: [mt.gemma]
+    note: Pi 에는 gemma-translator 가 받아 둔 ~/.litert-lm/models/gemma4-e2b/model.litertlm 이 있다 (config/pi.yaml 이 그 경로를 쓴다)
+
+  - name: sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+    source: hf
+    repo: csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+    patterns: ["*.int8.onnx", "tokens.txt", "README*", "LICENSE*"]   # 약 230MB
+    used_by: [asr.sensevoice]
+
+  - name: silero_vad.onnx
+    source: url
+    url: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+    used_by: [asr.sensevoice]
+
+  - name: sherpa-onnx-supertonic-3-tts-int8-2026-05-11
+    source: url
+    url: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+    archive: tar.bz2                         # 받아서 풀면 같은 이름의 폴더가 생긴다 (약 140MB)
+    used_by: [tts.supertonic]
