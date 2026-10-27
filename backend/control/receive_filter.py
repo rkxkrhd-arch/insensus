@@ -1,0 +1,169 @@
+# receive_filter.py: 받은 발화 원문 거르기 (S15P31E111-44)
+#
+# 정본: docs/04-architecture/mqtt-protocol.md §6 "수신 검증" 표 = SRS §5.1.6.
+# 이 모듈이 맡는 칸은 그 표의 #1 · #2 · #3 · #6 이다.
+#
+#   #1 스키마가 맞는가                              → 아니면 DROP (schema)
+#   #2 session_id 가 지금 세션인가                  → 아니면 DROP (other_session)   F-04-R9
+#   #3 (session_id, turn, sender, index)를 받았나   → 받았으면 DROP (duplicate)      F-04-R5
+#   #6 sender 가 나인가                             → 나면 SELF, 재생 안 함          F-05-R1·R2
+#   통과                                            → PLAY
+#
+# 맡지 않는 칸
+#   #4 발언자 확인, #5 끼어들기로 끝난 발언 → 발언권 상태가 필요하다. M3 (SRS WP-16·17)
+#   #7 언어 → 재생 지시(IF-C08)를 만들 때. lang 값 검사는 열어 둔다 (10/23 상해)
+#
+# 순수 로직이다. MQTT·시계·파일을 쓰지 않는다. 그래서 브로커 없이 pytest 로 시험한다.
+# 시험은 tests/test_receive_filter.py.
+
+from dataclasses import dataclass
+from enum import Enum
+
+MAX_TEXT = 500  # 발화 원문 최대 글자 수. ⚠️ 잠정값 (mqtt-protocol §4.6)
+
+# utterance 필수 필드와 타입 (mqtt-protocol §4.1 공통 + §4.6). 모르는 필드는 버리지 않고 무시한다(§4.1)
+REQUIRED = {
+    "v": int,
+    "type": str,
+    "msg_id": str,
+    "sender": str,
+    "sent_at_ms": int,
+    "session_id": str,
+    "turn": int,
+    "index": int,
+    "lang": str,
+    "text": str,
+}
+
+
+class Verdict(str, Enum):
+    """판정. 재생 쪽(백엔드 B)에 무엇을 할지."""
+
+    PLAY = "play"  # 재생 쪽으로 넘긴다 (뒤에 #4·#5·#7 이 더 붙는다)
+    DROP = "drop"  # 버린다
+    SELF = "self"  # 내 발화. 재생하지 않는다. 화면에 보일지는 D-10
+
+
+class Reason(str, Enum):
+    """판정 이유. 로그(N-02 stage 표, -55)에 그대로 남긴다."""
+
+    OK = "ok"
+    SCHEMA = "schema"  # #1
+    OTHER_SESSION = "other_session"  # #2
+    DUPLICATE = "duplicate"  # #3
+    SELF = "self"  # #6
+
+
+@dataclass(frozen=True)
+class Judgement:
+    verdict: Verdict
+    reason: Reason
+    detail: str = ""  # 로그용 한 줄. #1 이면 check_utterance 가 돌려준 이유
+
+
+def check_utterance(data):
+    """#1 스키마. 문제가 있으면 이유(str)를, 없으면 None 을 돌려준다.
+
+    -20 에서 sub.py 에 만든 것을 그대로 옮겼다. sub.py 는 이것을 import 한다.
+    그래서 sub.py 는 backend/ 에서 `python -m control.sub` 로 실행한다 (10/27 결정 A).
+    """
+    if not isinstance(data, dict):
+        return "dict 아님"
+
+    if data.get("type") != "utterance":
+        return "utterance 아님"
+
+    for key, typ in REQUIRED.items():
+        if key not in data:
+            return f"{key} 없음"
+
+        # 파이썬에서 bool은 int의 자식이라 isinstance(True, int)가 True다. true/false를 먼저 거른다
+        if isinstance(data[key], bool):
+            return f"{key} 타입 틀림"
+
+        if not isinstance(data[key], typ):
+            return f"{key} 타입 틀림"
+
+    # 여기부터는 필드가 있고 타입이 맞다는 게 보장되므로 data["키"]로 바로 꺼낸다
+    if data["v"] != 1:
+        return "v가 1이 아님"
+
+    if not data["text"].strip():
+        return "text 빔"
+
+    for key in ("turn", "index"):
+        if data[key] < 1:
+            return f"{key} 값이 1보다 작음"
+
+    if len(data["text"]) > MAX_TEXT:
+        return "text가 너무 김"
+
+    return None
+
+
+class Deduper:
+    """#3 중복 기억. 키 = (session_id, turn, sender, index). 세션이 바뀌면 비운다.
+
+    QoS 1 은 "적어도 한 번" 이라 같은 발화가 두 번 올 수 있다(F-04-R5).
+    키를 msg_id 가 아니라 위 네 값으로 잡는 것은 mqtt-protocol §6 #3 을 따른 것이다.
+    """
+
+    def __init__(self):
+        self._session_id = None  # 지금 세션 id
+        self._keys = set()  # 이 세션에서 본 키들
+
+    def start_session(self, session_id):
+        """새 세션을 시작한다. 이전 세션의 기억을 비운다 (mqtt-protocol §6 끝 줄).
+
+        같은 id 로 다시 부르면 비우지 않는다. 비우는 것은 "세션이 바뀌면"이다.
+        """
+        if session_id == self._session_id:
+            return
+        self._session_id = session_id
+        self._keys.clear()
+
+    def seen(self, key):
+        """처음 본 키면 기억하고 False, 이미 본 키면 True 를 돌려준다.
+
+        ⚠️ 한 세션에서 기억이 끝없이 늘어난다. 상한(예: 최근 N개)이 필요한지는 실측 뒤.
+        """
+        if key in self._keys:
+            return True
+        self._keys.add(key)
+        return False
+
+
+def utterance_key(data):
+    """#3 의 키 (session_id, turn, sender, index). #1 을 통과한 data 에만 부른다."""
+    return (data["session_id"], data["turn"], data["sender"], data["index"])
+
+
+def judge(data, *, my_device, session_id, deduper):
+    """받은 발화 하나를 #1 → #2 → #3 → #6 순서로 거른다. 먼저 걸린 칸에서 멈춘다.
+
+    data      : json.loads 한 결과 (dict 가 아닐 수도 있다)
+    my_device : 내 단말 번호 (예: "ssafy-02")
+    session_id: 지금 세션 id. 세션 전이면 None
+    deduper   : 이 단말의 Deduper (같은 것을 계속 넘긴다)
+
+    돌려주는 것: Judgement
+
+    정한 것 (10/27)
+      - 세션 전(session_id 가 None)에 온 발화는 #2 에서 버린다(other_session).
+        data["session_id"] 는 #1 을 통과했으면 str 이라 None 과 같을 수 없다.
+      - 명세 순서대로 #3 이 #6 보다 먼저다. 그래서 자기 발화도 #3 기억에 들어간다.
+    """
+    problem = check_utterance(data)
+    if problem:
+        return Judgement(Verdict.DROP, Reason.SCHEMA, problem)
+
+    if data["session_id"] != session_id:
+        return Judgement(Verdict.DROP, Reason.OTHER_SESSION)
+
+    if deduper.seen(utterance_key(data)):
+        return Judgement(Verdict.DROP, Reason.DUPLICATE)
+
+    if data["sender"] == my_device:
+        return Judgement(Verdict.SELF, Reason.SELF)
+
+    return Judgement(Verdict.PLAY, Reason.OK)

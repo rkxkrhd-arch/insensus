@@ -1,8 +1,8 @@
 # pub.py: 발화 원문 하나를 utterance 메시지로 만들어 한 번 보내고 끝난다 (-20, 보내는 쪽)
 #
-# 돌려 보기
-#   창 1: ~/e111/venv-backend/bin/python backend/control/sub.py --name ssafy-02
-#   창 2: ~/e111/venv-backend/bin/python backend/control/pub.py --name ssafy-01 --text "출구는 어디에 있나요?"
+# 돌려 보기 (backend/ 에서 모듈로 실행한다. sub.py 와 같은 방식)
+#   창 1: cd backend && ~/e111/venv-backend/bin/python -m control.sub --name ssafy-02
+#   창 2: cd backend && ~/e111/venv-backend/bin/python -m control.pub --name ssafy-01 --text "출구는 어디에 있나요?"
 #   → 창 1에 [ssafy-01] 출구는 어디에 있나요?
 #
 # 보내기는 paho 공식 도우미 publish.single을 쓴다 (README "Publish → Single", examples/publish_single.py).
