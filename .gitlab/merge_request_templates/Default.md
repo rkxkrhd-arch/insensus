@@ -30,7 +30,6 @@
 - [ ] 제목이 `[{분류}] {요약} (S15P31E111-N)` 형식이다
 - [ ] 라벨 2개(담당 1 + 분야 1), 마일스톤, 담당자(Assignee), 리뷰어(Reviewers)를 지정했다
 - [ ] `/estimate`로 예상 시간을 적었고, 병합 전에 `/spend`로 실제 시간을 적는다
-- [ ] 문서·코드의 용어가 [GLOSSARY](https://lab.ssafy.com/s15-final/S15P31E111/-/blob/develop/docs/GLOSSARY.md)와 같다
 - [ ] 리뷰 승인 1명 (코드·문서 MR 모두)
 
 <!--

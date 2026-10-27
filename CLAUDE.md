@@ -1,7 +1,11 @@
 # S15P31E111 — Claude Code 규칙
 
-오프라인 한↔영 통역 단말(Raspberry Pi 5, 진행자 1 : 참여자 N). 문서 지도는 docs/README.md, 용어는 docs/GLOSSARY.md.
-Claude Code는 이 파일을 세션마다 읽는다. 사람이 읽는 정본은 docs/05-plan/git-jira-convention.md 와 docs/05-plan/dev-env.md 다. 다르면 그 문서가 맞다.
+오프라인 한↔영 통역 단말(Raspberry Pi 5, 진행자 1 : 참여자 N).
+Claude Code는 이 파일을 세션마다 읽는다.
+
+설계 문서(요구사항·아키텍처·회의록)는 저장소에 두지 않는다. 팀원이 각자 보관한다 (2026-10-27 팀 결정).
+- 코드 주석의 `docs/...` 경로는 옛 참조다. 그 파일은 저장소에 없다. 찾지 말고, 필요하면 사용자에게 묻는다.
+- 저장소 안에서는 코드, 시험, 이 파일, `.claude/` 규칙이 정본이다.
 
 ## 1. 작업 위치: 스토리 1개 = 워크트리 1개 = 브랜치 1개
 
@@ -13,7 +17,7 @@ Claude Code는 이 파일을 세션마다 읽는다. 사람이 읽는 정본은 
 
 ## 2. Git · GitLab · Jira
 
-- 브랜치·커밋·MR·라벨 형식은 컨벤션 문서를 따른다. 커밋은 `[{담당}-{분야}] 요약 (S15P31E111-N)`.
+- 브랜치·커밋·MR·라벨 형식은 `.claude/skills/e111-workflow/SKILL.md`의 규칙 요약을 따른다. 커밋은 `[{담당}-{분야}] 요약 (S15P31E111-N)`.
 - 커밋·MR에 Claude 서명을 넣지 않는다. `.claude/settings.json`의 `attribution`이 끈다.
 - push, MR 생성, MR 댓글, Jira 쓰기는 사용자가 시킬 때만 한다. Jira 상태는 사람이 옮긴다.
 - 스크립트(start-story·open-mr·finish)는 미리보기가 기본이다. `--apply`는 사용자가 결과를 본 뒤에 붙인다.
@@ -21,12 +25,12 @@ Claude Code는 이 파일을 세션마다 읽는다. 사람이 읽는 정본은 
 
 ## 3. 답과 문서
 
-- 근거 규칙: .claude/rules/evidence.md. docs/ 아래 문서를 쓸 때: .claude/rules/docs.md.
+- 근거 규칙: .claude/rules/evidence.md.
 - 용어: "화면 앱"(브라우저 아님), "버튼"(PTT 아님), "진행자/참여자"(Host/Guest 아님), 단말 번호 `ssafy-NN`.
 
 ## 4. 환경
 
-- 노트북 작업은 WSL2 Ubuntu 24.04 안에서 한다 (docs/05-plan/dev-env.md).
+- 노트북 작업은 WSL2 Ubuntu 24.04 안에서 한다.
 - Python은 워크트리마다 `.venv`(3.13, uv). 없으면 `uv venv --python 3.13 && uv pip install -r backend/requirements-dev.txt`.
 - 시험: `.venv/bin/python -m pytest backend -q`.
 - 단말에 올라가는 의존성은 backend/requirements.lock.txt(해시 고정), 노트북 개발용은 requirements-dev.txt. 섞지 않는다.
