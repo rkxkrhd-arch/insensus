@@ -4,6 +4,7 @@
 
 ## 처음 온 사람이 읽는 순서 (약 1시간)
 
+0. [05-plan/dev-env.md](05-plan/dev-env.md) — 개발 환경 설치: 사람이 할 일과 매일 워크트리 작업. Claude에게 넣을 지시문은 [05-plan/dev-env-claude.md](05-plan/dev-env-claude.md)
 1. [01-requirements/spec-summary.md](01-requirements/spec-summary.md) — 명세서 정리 (요구사항 ID)
 1. [GLOSSARY.md](GLOSSARY.md) — 팀 공용 용어 (발언·발화·회수 등). 문서와 코드는 이 용어를 따른다
 2. [meetings/2026-10-mentoring-01.md](meetings/2026-10-mentoring-01.md) — 멘토 답변과 설계 반영
