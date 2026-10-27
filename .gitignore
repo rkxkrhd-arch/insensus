@@ -6,3 +6,8 @@ __pycache__/
 # 에디터
 *.swp
 *.swo
+
+# Claude Code 개인 설정 (팀 설정은 .claude/settings.json, 규칙은 CLAUDE.md)
+.claude/settings.local.json
+CLAUDE.local.md
+.claude/worktrees/

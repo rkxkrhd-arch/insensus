@@ -104,6 +104,7 @@
   - 예) `be-feature/S15P31E111-12-floor-server`, `ai-test/S15P31E111-20-litert-benchmark`, `common-docs/S15P31E111-3-mentoring-02`
 - `develop`에서 분기 → `develop`으로 MR. `develop` → `main`은 마일스톤(중간·최종 점검) 때만
 - 이슈 키를 브랜치에 넣는 이유: 브랜치가 Jira 개발 패널에 바로 뜨고, 커밋에 키를 빼먹어도 연결이 유지된다
+- 스토리 1개 = Orca 워크트리 1개 = 브랜치 1개. `start-story.sh <키> <분류> <slug> --orca`로 만들고, develop·main 체크아웃에서는 파일을 고치지 않는다. Claude Code 훅(`.claude/hooks/e111_guard.py`)이 검사한다 → [dev-env.md](dev-env.md) 6절
 
 ## 5. 커밋
 
