@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# 모델 파일은 git 에 올리지 않는다 (models.yaml 과 download.py 만 관리)
+models/*
+!models/models.yaml
+!models/download.py
+
+# 실행 중 생기는 로그·임시 결과
+logs/
+*.log

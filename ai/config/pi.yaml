@@ -1,0 +1,17 @@
+# Pi 5 단말. 실제 모델을 쓴다.
+# 실측 (2026-10-27, ssafy-03): 메모리 최대 3.3GB/8GB, 번역·합성 중 CPU 4코어 모두 사용, 온도 최대 70~76°C
+device:
+  id: pi
+asr:
+  engine: sensevoice
+  threads: 2
+mt:
+  engine: gemma
+  gemma:
+    # gemma-translator 가 받아 둔 파일을 그대로 쓴다 (2.6GB 재다운로드 방지). PC 와 같은 파일임을 sha256 으로 확인함
+    model_path: ~/.litert-lm/models/gemma4-e2b/model.litertlm
+tts:
+  engine: supertonic
+  threads: 4           # 2 로 줄여 코어 하나를 백엔드·오디오에 남기는 안은 비교 측정 뒤 결정
+logging:
+  file: logs/interp.jsonl
