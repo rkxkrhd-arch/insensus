@@ -45,6 +45,9 @@ from control.sub import TOPIC
 
 PORT = 1883
 KEEPALIVE = 6  # 10 이하여야 Pi 브로커(max_keepalive 10)에서 안 막힌다. 올릴지는 T-NET-03 실측 뒤
+# F-12-R9. paho 기본 상한(120초)이면 브로커가 다시 떠도 2분 가까이 늦게 붙는다
+RECONNECT_MIN = 1
+RECONNECT_MAX = 8
 
 # 루프 큐에 들어가는 사건 (종류, 값)
 RECEIVED = "received"  # paho: 발화가 왔다. 값 = payload(bytes)
@@ -103,6 +106,10 @@ def make_client(name, put):
     put: 다른 스레드에서 불러도 되는 함수. 사건 (종류, 값) 하나를 받는다.
     """
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=name, protocol=mqtt.MQTTv5)
+    client.reconnect_delay_set(min_delay=RECONNECT_MIN, max_delay=RECONNECT_MAX)
+
+    def on_connect_fail(client, userdata):
+        put((LINK, f"TCP 연결 실패: {client.host}:{client.port} (다시 시도함)"))
 
     def on_connect(client, userdata, flags, reason_code, properties):
         if reason_code.is_failure:
@@ -124,6 +131,7 @@ def make_client(name, put):
         # 여기서 거르거나 찍지 않는다. 루프로 넘기기만 한다
         put((RECEIVED, msg.payload))
 
+    client.on_connect_fail = on_connect_fail
     client.on_connect = on_connect
     client.on_subscribe = on_subscribe
     client.on_disconnect = on_disconnect
@@ -194,11 +202,12 @@ async def run(args, stdin=sys.stdin):
     node = Node(args.name, args.session, args.turn, args.lang)
     client = make_client(args.name, put)
 
-    # 브로커에 아예 못 닿으면(꺼짐, 주소 틀림) 여기서 OSError 가 난다 (sub.py 와 같음)
+    # 실패해도 끝내지 않는다. 주소가 틀려도 loop_start 스레드가 계속 다시 시도한다 (F-12-R9)
+    # ⚠️ connect_async 로 첫 시도까지 맡기면 paho 2.1.0 에서 첫 간격이 1초가 아니라 3초다
     try:
         client.connect(args.host, args.port, keepalive=KEEPALIVE)
-    except OSError as e:
-        raise SystemExit(f"브로커 접속 실패: {e}")
+    except OSError:
+        client.on_connect_fail(client, None)
 
     client.loop_start()  # paho 네트워크 스레드. 끊기면 이 스레드가 다시 접속한다
     threading.Thread(target=read_lines, args=(stdin, put), daemon=True).start()
