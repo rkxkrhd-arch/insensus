@@ -1,0 +1,397 @@
+# 현장 은어집. 현장에서 쓰는 비표준어(일본어 기원 말, 줄임말 등)를 모은다. 표준 현장 용어는 glossary.yaml(용어집)에 둔다.
+# 출처: 팀 자료 construction-v10.json (2026-10-23, AIHub 말뭉치 자동 추출 + 현장 은어 자료, 사람 검토) 의 은어 항목.
+#
+# 쓰는 곳
+#   STT 오인식 교정: Kiwi 사용자 사전에 등록해, 제대로 들린 은어를 오타로 보고 고치지 않게 한다 (보호 단어)
+#                   은어 자체가 잘못 들렸을 때의 교정 후보로도 쓴다
+#   번역: en 을 번역어로 쓴다 (아직 번역 쪽이 이 파일을 읽지 않는다)
+# 화면에는 말한 그대로(은어) 보여 준다. 표준어로 바꾸지 않는다.
+#
+# 키
+#   ko        은어 표제어. 동사구는 기본형("공구리 치다"). 끝이 -다·-요 인 항목은 사용자 사전에 넣지 않는다
+#   standard  같은 뜻의 표준어. 용어집에 있으면 그 표제어와 같게 쓴다. 없으면 생략
+#   en        번역어
+#   forms     표기 흔들림·활용 변형 (뺀치 → 뻰찌, 펜치). 띄어 쓴 것은 사용자 사전에 넣지 않는다
+#   misheard  STT 가 이 은어를 잘못 들은 말. 녹음 시험으로 관찰한 것만 넣는다 (2026-10-28 현재 없음)
+#   source    근거
+#   note      설명
+- ko: 아시바
+  standard: 비계
+  en: scaffolding
+  source: [construction-v10 g001]
+- ko: 스카이차
+  standard: 고소작업차
+  en: aerial work platform
+  source: [construction-v10 g018]
+- ko: 구루마
+  standard: 손수레
+  en: wheelbarrow
+  source: [construction-v10 g019]
+- ko: 핸드카
+  standard: 손수레
+  en: wheelbarrow
+  source: [construction-v10 g019]
+- ko: 오야지
+  standard: 십장
+  en: foreman
+  source: [construction-v10 g004]
+- ko: 시마이
+  en: wrap-up
+  source: [construction-v10 g008]
+- ko: 단도리
+  en: preparation
+  source: [construction-v10 g009]
+- ko: 데나오시
+  en: rework
+  source: [construction-v10 g010]
+- ko: 바라시
+  standard: 폼 해체
+  en: form removal
+  forms: [바라시치, 바라시 치, 가다 떼]
+  source: [construction-v10 g011]
+- ko: 나라시
+  en: leveling
+  source: [construction-v10 g012]
+- ko: 빠루
+  en: crowbar
+  source: [construction-v10 g013]
+- ko: 곰방
+  en: carrying materials
+  source: [construction-v10 g014]
+- ko: 데모도
+  standard: 조공
+  en: helper
+  source: [construction-v10 g015]
+- ko: 시다
+  standard: 조공
+  en: helper
+  forms: [시다바리]
+  source: [construction-v10 g015]
+- ko: 함바
+  en: site cafeteria
+  forms: [함바집]
+  source: [construction-v10 g016]
+- ko: 반생
+  standard: 결속선
+  en: binding wire
+  source: [construction-v10 g017]
+- ko: 형틀
+  standard: 거푸집
+  en: formwork
+  source: [construction-v10 g021]
+  note: 은어. 대표 항목(거푸집)은 Gemma가 잘 번역
+- ko: 오라이
+  en: go ahead
+  source: [construction-v10 g028]
+- ko: 야리끼리
+  en: quota work
+  source: [construction-v10 g033]
+- ko: 먹줄
+  en: chalk line
+  source: [construction-v10 g034]
+- ko: 먹선
+  en: layout line
+  source: [construction-v10 g035]
+- ko: 먹매김
+  en: layout marking
+  forms: [먹 잡, 먹 놓, 스미]
+  source: [construction-v10 g036]
+- ko: 까대기
+  en: manual loading and unloading
+  source: [construction-v10 g037]
+  note: 물류·택배·건설·조경 현장에서 장비 없이 몸으로 무거운 짐을 싣고 내리고 분류하는 육체노동(상하차) — 팀 검토
+- ko: 기공
+  en: skilled tradesman
+  source: [construction-v10 g038]
+- ko: 공구리
+  en: concrete
+  source: [construction-v10 g039]
+- ko: 공구리 치다
+  en: concrete pour
+  forms: [공구리 치, 공구리치]
+  source: [construction-v10 g040]
+- ko: 빠데
+  en: putty
+  forms: [빠데질]
+  source: [construction-v10 g041]
+- ko: 헤라
+  en: putty knife
+  source: [construction-v10 g042]
+- ko: 칼블럭
+  en: plastic wall plug
+  source: [construction-v10 g043]
+- ko: 함마
+  en: hammer drill
+  source: [construction-v10 g044]
+- ko: 오함마
+  en: sledgehammer
+  source: [construction-v10 g045]
+- ko: 뿔망치
+  en: pointed hammer
+  source: [construction-v10 g046]
+- ko: 니빠
+  en: nippers
+  source: [construction-v10 g047]
+- ko: 뺀치
+  en: pliers
+  forms: [뻰찌, 펜치, 뺀찌]
+  source: [construction-v10 g048]
+- ko: 몽키
+  en: adjustable wrench
+  forms: [몽키스패너]
+  source: [construction-v10 g049]
+- ko: 깔깔이
+  en: ratchet wrench
+  source: [construction-v10 g050]
+- ko: 복스
+  en: socket wrench
+  source: [construction-v10 g051]
+- ko: 덴조
+  en: ceiling
+  forms: [덴죠]
+  source: [construction-v10 g052]
+- ko: 텍스
+  en: ceiling tile
+  source: [construction-v10 g053]
+- ko: 아시바 내리다
+  en: scaffold dismantling
+  forms: [아시바 내리, 아시바 내려]
+  source: [construction-v10 g054]
+- ko: 족장
+  en: scaffold platform
+  source: [construction-v10 g055]
+- ko: 동바리
+  en: shoring
+  forms: [쇼링]
+  source: [construction-v10 g056]
+- ko: 시스템동바리
+  en: system shoring
+  forms: [시스템 동바리]
+  source: [construction-v10 g057]
+- ko: 갱폼
+  en: gang form
+  source: [construction-v10 g058]
+- ko: 알폼
+  en: aluminum form
+  source: [construction-v10 g059]
+- ko: 폼 타
+  en: formwork
+  forms: [폼 작업, 폼 설치, 폼 짜]
+  source: [construction-v10 g060]
+- ko: 폼타이
+  en: form tie
+  forms: [폼 타이]
+  source: [construction-v10 g061]
+- ko: 세파타이
+  en: separator tie
+  source: [construction-v10 g062]
+- ko: 달비계
+  en: suspended scaffold
+  source: [construction-v10 g063]
+- ko: 규준틀
+  en: batter board
+  source: [construction-v10 g064]
+- ko: 야스리
+  en: metal file
+  source: [construction-v10 g065]
+- ko: 전기공
+  en: electrician
+  forms: [전공]
+  source: [construction-v10 g066]
+- ko: 설비공
+  en: MEP worker
+  source: [construction-v10 g067]
+- ko: 덕트공
+  en: duct installer
+  source: [construction-v10 g068]
+- ko: 알폼공
+  en: aluminum form worker
+  source: [construction-v10 g069]
+- ko: 도비
+  standard: 양중공
+  en: rigger
+  source: [construction-v10 g070]
+- ko: 장비기사
+  en: equipment operator
+  source: [construction-v10 g071]
+- ko: 바브켓
+  en: skid loader
+  forms: [밥캣]
+  source: [construction-v10 g072]
+- ko: 하치장
+  en: storage yard
+  source: [construction-v10 g073]
+  note: 사용자 문장에서 용어집 없이 hatch로 오역
+- ko: 잡철
+  en: miscellaneous metalwork
+  source: [construction-v10 g074]
+- ko: 잔손
+  en: touch-up work
+  source: [construction-v10 g075]
+- ko: 야매
+  en: shortcut
+  source: [construction-v10 g076]
+- ko: 날림
+  en: shoddy work
+  forms: [날림공사]
+  source: [construction-v10 g077]
+- ko: 똥일
+  en: grunt work
+  source: [construction-v10 g078]
+- ko: 노가다
+  standard: 막일
+  en: manual labor
+  source: [construction-v10 g079]
+- ko: 빠꾸
+  en: back up
+  forms: [빠꾸 빠꾸]
+  source: [construction-v10 g080]
+- ko: 빠꾸 먹다
+  en: inspection rejection
+  forms: [빠꾸 먹, 빠꾸 맞, 빠꾸 났, 빠꾸 당]
+  source: [construction-v10 g081]
+- ko: 먹고 올라가다
+  en: work upward floor by floor
+  forms: [먹고 올라가]
+  source: [construction-v10 g082]
+- ko: 타카
+  en: nail gun
+  forms: [타카총]
+  source: [construction-v10 g083]
+- ko: 우레탄폼
+  en: spray foam
+  forms: [우레탄 폼, 폼 쏘, 폼 쏠, 폼 쏴]
+  source: [construction-v10 g084]
+- ko: 시노
+  en: spud wrench
+  source: [construction-v10 g085]
+- ko: 오사마리
+  en: finishing detail
+  source: [construction-v10 g086]
+- ko: 와꾸
+  en: frame
+  source: [construction-v10 g087]
+- ko: 하스리
+  en: concrete chipping
+  source: [construction-v10 g088]
+- ko: 우마
+  en: sawhorse
+  source: [construction-v10 g089]
+- ko: 도끼다시
+  en: terrazzo polishing
+  source: [construction-v10 g090]
+- ko: 쓰미
+  en: bricklaying
+  source: [construction-v10 g091]
+- ko: 곰보
+  en: honeycombing
+  source: [construction-v10 g092]
+- ko: 데스리
+  en: handrail
+  source: [construction-v10 g093]
+- ko: 뺑끼
+  en: paint
+  forms: [뼁끼, 뺑기, 펭끼]
+  source: [construction-v10 g094]
+- ko: 가베
+  en: wall
+  source: [construction-v10 g095]
+- ko: 기리바리
+  en: strut
+  source: [construction-v10 g096]
+- ko: 기레빠시
+  en: offcuts
+  source: [construction-v10 g097]
+- ko: 줄걸이
+  en: slinging
+  forms: [줄걸이 작업]
+  source: [construction-v10 g098]
+- ko: 가꾸목
+  standard: 각목
+  en: square timber
+  source: [construction-v10 g099]
+- ko: 고데
+  en: trowel
+  source: [construction-v10 g100]
+- ko: 사게부리
+  en: plumb bob
+  forms: [사게부리추]
+  source: [construction-v10 g101]
+- ko: 다루끼
+  en: wood batten
+  source: [construction-v10 g102]
+- ko: 피스
+  en: screw
+  source: [construction-v10 g103]
+- ko: 뻬빠
+  en: sandpaper
+  forms: [빼빠, 뻬파, 페파]
+  source: [construction-v10 g104]
+- ko: 들뜨다
+  en: delaminated
+  forms: [들뜬, 들떴, 들떠]
+  source: [construction-v10 g105]
+- ko: 아시바 바라시
+  standard: 비계 해체
+  en: scaffold dismantling
+  forms: [아시바 해체]
+  source: [construction-v10 g106]
+- ko: 탑승 정원
+  en: rated capacity
+  forms: [바스켓 정원, 정원 초과]
+  source: [construction-v10 g107]
+- ko: 갑바
+  en: tarp
+  source: [construction-v10 g108]
+- ko: 노깡
+  en: concrete pipe
+  forms: [노깡관]
+  source: [construction-v10 g109]
+- ko: 노미
+  en: chisel
+  source: [construction-v10 g110]
+- ko: 아다리
+  en: fit
+  source: [construction-v10 g111]
+- ko: 방통
+  standard: 방바닥 통미장
+  en: floor screed
+  forms: [방통 타설]
+  source: [construction-v10 g112]
+- ko: 후끼
+  standard: 뿜칠
+  en: spray coating
+  source: [construction-v10 g113]
+- ko: 새참
+  en: work-break snack
+  source: [construction-v10 g114]
+- ko: 땡땡이 치다
+  en: slack off
+  forms: [땡땡이 치, 땡땡이치, 땡땡이]
+  source: [construction-v10 g115]
+- ko: 헤베
+  en: square meter
+  forms: [헤베당]
+  source: [construction-v10 g116]
+- ko: 루베
+  en: cubic meter
+  forms: [루베당]
+  source: [construction-v10 g117]
+- ko: 데마
+  en: daily wage
+  source: [construction-v10 g118]
+- ko: 야방
+  en: night watch
+  forms: [야방 서]
+  source: [construction-v10 g119]
+- ko: 하리
+  en: beam
+  source: [construction-v10 g120]
+- ko: 가부리
+  en: concrete cover
+  forms: [가부리 두께]
+  source: [construction-v10 g121]
+- ko: 파일 두부
+  en: pile head
+  forms: [말뚝 두부, 파일 머리]
+  source: [construction-v10 g122]

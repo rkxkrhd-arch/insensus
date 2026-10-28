@@ -1,16 +1,199 @@
-# 고유명사·현장 용어집 (명세서 필수 기능). 번역 프롬프트 주입, 번역 결과 검증, ASR 핫워드에 함께 쓴다.
-# 키: ko, en, zh, ja (없는 언어는 생략), note(선택)
-# 아래는 형식 예시다. 실제 항목은 용어집 자료조사(S15P31E111-28) 결과로 채운다.
-- ko: 무전기
-  en: radio
-- ko: 안전모
-  en: hard hat
-- ko: 비계
-  en: scaffolding
-- ko: 신호수
-  en: signaler
+# 고유명사·현장 용어집 (명세서 필수 기능). 번역 프롬프트 주입, 번역 결과 검증, STT 오인식 교정에 함께 쓴다.
+# 현장 은어(비표준어)는 여기 넣지 않는다. 은어집은 따로 둔다.
+#
+# 키
+#   ko            표제어. 화면에 교정 후보로 뜨는 글자 그대로. 구절도 된다 ("비워 주세요")
+#   en, zh, ja    번역어. 번역 프롬프트에 넣는다. 없는 언어는 생략
+#                 영어 원문에서도 글자 포함으로 찾으므로, 다른 단어 안에 들어가는 짧은 말은 피한다 (sign ⊂ signaler)
+#   forms         띄어쓰기 변형. 표제어와 같으면 생략
+#   misheard      실제로 관찰된 오인식 중 사전에 없는 말. 나오면 바로 의심 단어로 본다
+#   misheard_ctx  실제로 관찰된 오인식 중 사전에 있는 말. context 의 말이 같은 문장에 있을 때만 의심한다
+#   context       misheard_ctx 판정에 쓰는 말 (어간·명사 일부)
+#   source        근거가 된 STT 시험 문장 ID (STT 시험 결과 2026-10-22, 한국어 koNN · 영어 enNN)
+#   note          설명
+# 번역 쪽(interp.mt.glossary)은 ko·en·zh·ja·note 만 읽고 나머지 키는 무시한다.
+# misheard 에는 시험에서 본 것만 넣는다. 자주 나오는 혼동(ㅋ↔ㅌ, ㅐ↔ㅔ, 받침 ㄴ↔ㅇ)은 교정 코드의 규칙이 맡는다.
+
+# ---------------------------------------------------------------- 장비
+- ko: 크레인
+  en: crane
+  misheard: [트레인, 트레이이]
+  source: [ko05, ko14, ko48, en05, en14]
 - ko: 타워크레인
   en: tower crane
+  forms: [타워 크레인]
+  source: [ko16, en16]
+- ko: 포크레인
+  en: excavator
+  forms: [포 크레인]
+  misheard: [호크레인, 호 크레인]
+  source: [ko17, en17]
+- ko: 지게차
+  en: forklift
+  misheard: [지계차]
+  source: [ko41, en41]
+- ko: 무전기
+  en: radio
+  misheard: [무정기, 무정낀]
+  source: [ko16, en12, en16]
+- ko: 무전
+  misheard_ctx: [무정]
+  context: [들리, 채널]
+  source: [ko12]
+- ko: 차단기
+  en: breaker
+  misheard: [차단계]
+  source: [ko33, en33]
+- ko: 사다리
+  en: ladder
+  source: [ko37, en37]
+- ko: 소화기
+  en: fire extinguisher
+  source: [ko47, en47]
+- ko: 엘리베이터
+  en: elevator
+  source: [ko31, en31]
+- ko: 공구
+  en: tools
+  misheard_ctx: [공고]
+  context: [정리, 챙기]
+  source: [ko08, en08]
+
+# ---------------------------------------------------------------- 보호구
+- ko: 안전모
+  en: hard hat
+  misheard: [안단모, 안 단모]
+  source: [ko02, en02]
+- ko: 안전고리
+  en: safety hook
+  forms: [안전 고리]
+  source: [ko06, en06]
+- ko: 보안경
+  en: safety glasses
+  misheard_ctx: [보안 경험, 보안경험]
+  context: [쓰, 착용, 용접]
+  source: [ko32, en32]
+- ko: 장갑
+  en: gloves
+  source: [ko25, en25]
+
+# ---------------------------------------------------------------- 자재·공정
+- ko: 자재
+  en: materials
+  misheard: [자드, 자은]
+  misheard_ctx: [자세, 자제]
+  context: [옮기, 쌓, 운반, 들어오, 정리]
+  source: [ko07, ko11, ko31, ko45, ko49, en11, en31, en45, en49]
+- ko: 콘크리트
+  en: concrete
+  misheard: [홈크리트]
+  source: [ko42, en42]
+- ko: 타설
+  en: pouring
+  source: [ko42]
+- ko: 양생
+  en: curing
+  source: [ko42]
+- ko: 거푸집
+  en: formwork
+  misheard_ctx: [거품]
+  context: [층, 작업, 설치, 해체]
+  source: [ko49, en49]
+- ko: 비계
+  en: scaffolding
+  source: [ko06, en06]
+- ko: 용접
+  en: welding
+  source: [ko32, en32]
+- ko: 고소 작업
+  en: work at height
+  forms: [고소작업]
+  misheard: [고소사]
+  source: [ko09, en09]
+- ko: 작업 반경
+  en: working radius
+  forms: [작업반경]
+  source: [ko05, en05]
+
+# ---------------------------------------------------------------- 사람·신호
+- ko: 신호수
+  en: signaler
+  forms: [신호 수]
+  source: [ko16, ko48, en16, en48]
+- ko: 수신호
+  en: hand signal
+  misheard_ctx: [수신 호]
+  context: [신호수, 크레인, 이해]
+  source: [ko48, en48]
+- ko: 감독관
+  en: supervisor
+  source: [ko44, en44]
+
+# ---------------------------------------------------------------- 장소·구조
+- ko: 출입구
+  en: entrance
+  misheard_ctx: [출입과]
+  context: [앞, 모여, 공간]
+  source: [ko08, ko45, en08, en45]
+- ko: 작업 구역
+  en: work area
+  forms: [작업구역]
+  misheard: [작업 고약, 작업 부약]
+  source: [ko40, en40]
+- ko: 계단
+  en: stairs
+  misheard_ctx: [계란]
+  context: [층, 옆, 이용]
+  source: [ko15, ko47, en15, en47]
+- ko: 난간
+  en: railing
+  source: [ko35, en35]
+- ko: 통로
+  en: aisle
+  source: [ko41, en41]
+- ko: 표지판
+  en: signs
+  source: [ko42, en42]
+
+# ---------------------------------------------------------------- 안전 일정
+- ko: 안전 점검
+  en: safety inspection
+  forms: [안전점검]
+  source: [ko49, en49]
+- ko: 안전 교육
+  en: safety training
+  forms: [안전교육]
+  source: [ko36, en36]
+- ko: 점심시간
+  forms: [점심 시간]
+  misheard: [점육시간]
+  misheard_ctx: [정육 시간]
+  context: [이후, 전, 끝나]
+  source: [ko07]
+
+# ---------------------------------------------------------------- 지시 구절 (번역어가 없는 항목은 STT 교정에만 쓴다)
+- ko: 대피하세요
+  en: evacuate
+  forms: [대피 하세요]
+  source: [ko03, en03]
+- ko: 중지합니다
+  misheard_ctx: [중재합니다, 중합니다]
+  context: [작업]
+  source: [ko09]
+- ko: 모여 주세요
+  misheard_ctx: [보여 주세요]
+  context: [출입구, 앞]
+  source: [ko08]
+- ko: 비워 주세요
+  misheard_ctx: [배워 주세요]
+  context: [뒤쪽, 공간]
+  source: [ko17]
+- ko: 유의해 주세요
+  misheard_ctx: [이해해 주세요]
+  context: [안전]
+  source: [ko49]
+
+# ---------------------------------------------------------------- 지명
 - ko: 둘레길
   en: Dulle-gil trail
   note: 지명은 음역 + 뜻

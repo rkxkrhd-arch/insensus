@@ -17,13 +17,14 @@ from pathlib import Path
 
 import numpy as np
 
-from ..common.config import Config
+from ..common.config import AI_ROOT, Config
 from ..common.errors import EngineError, ModelLoadError, NotReady, WrapperError
 from ..common.logging import log_event
 from ..common.types import LANGS, SAMPLE_RATE, Lang, Utterance, check_lang
 from .base import OnUtterance, Transcriber
 from .filters import FilterConfig, crest_factor, reject_reason
 from .spacing import KoSpacer
+from .user_words import load_user_words
 
 logger = logging.getLogger("interp.asr")
 _STOP = object()
@@ -55,7 +56,10 @@ class SenseVoiceTranscriber(Transcriber):
         self.segment_pad_s = float(c.get("segment_pad_s", 0.2))
         self.ko_spacing = bool(c.get("ko_spacing", True))
         self.filters = FilterConfig.from_config(config.section("filters"))
-        self._spacer = KoSpacer(light=bool(c.get("ko_spacing_light", True)))
+        user_word_files = [Path(p).expanduser() for p in c.get("ko_user_words") or []]
+        self._spacer = KoSpacer(light=bool(c.get("ko_spacing_light", True)),
+                                user_words=load_user_words(p if p.is_absolute() else AI_ROOT / p
+                                                           for p in user_word_files))
         self._recognizers: dict[str, object] = {}
         self._vad_config = None
         self._queue: queue.Queue | None = None
@@ -106,7 +110,8 @@ class SenseVoiceTranscriber(Transcriber):
             self._spacer.load()  # 첫 발화에서 로딩 시간이 생기지 않게 미리 올린다
         self.is_ready = True
         log_event(logger, "asr_loaded", engine=self.name, langs=list(self.langs), threads=self.threads,
-                  elapsed_s=round(time.perf_counter() - t0, 2), ko_spacing=self._spacer.error is None)
+                  elapsed_s=round(time.perf_counter() - t0, 2), ko_spacing=self._spacer.error is None,
+                  ko_user_words=self._spacer.user_words_added)
 
     # ------------------------------------------------------------------ 계약
 
