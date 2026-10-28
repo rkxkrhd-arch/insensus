@@ -23,6 +23,7 @@ asr:
     segment_pad_s: 0.2        # 구간 앞뒤로 붙이는 여유 (첫소리·끝소리 잘림 방지)
     ko_spacing: true          # 한국어 결과를 Kiwi 로 다시 띄어쓰기
     ko_spacing_light: true    # 오타·복합어 사전을 올리지 않는다 (메모리 +505MB → +308MB)
+    ko_user_words: [glossary/glossary.yaml, glossary/slang.yaml]   # Kiwi 사용자 사전에 넣을 용어집·은어집 ([] 이면 안 넣음)
   filters:                    # 확정 문장 걸러내기 (asr/filters.py)
     min_duration_s: 0.3
     min_rms: 0.003

@@ -9,6 +9,9 @@ kiwipiepy 가 없으면 경고를 한 번 남기고 원문을 그대로 돌려�
 
 Kiwi 기본 설정은 오타·복합어 사전까지 올려 메모리를 약 500MB 더 쓴다. 띄어쓰기에는 필요 없으므로
 light=True 로 빼면 +308MB 다 (2026-10-22 PC 측정). Pi 에서는 Gemma 와 메모리를 나눠 쓰므로 light 가 기본이다.
+
+user_words 에 용어집·은어집 단어를 주면 Kiwi 사용자 사전에 넣는다 (user_words.py). 현장 용어가 한 어절로 붙는다
+(타워 크레인 신호 수는 → 타워크레인 신호수는). STT 시험 50문장 어절 오류율 31.6% → 29.7% (2026-10-28 PC, light).
 """
 from __future__ import annotations
 
@@ -16,13 +19,16 @@ import logging
 import threading
 
 from ..common.logging import log_event
+from .user_words import add_user_words
 
 logger = logging.getLogger("interp.asr")
 
 
 class KoSpacer:
-    def __init__(self, light: bool = True):
+    def __init__(self, light: bool = True, user_words: list[str] | None = None):
         self.light = light
+        self.user_words = user_words or []
+        self.user_words_added = 0
         self._kiwi = None
         self._unavailable = False
         self.error: str | None = None
@@ -39,6 +45,7 @@ class KoSpacer:
                     if self.light:
                         kwargs.update(load_typo_dict=False, load_multi_dict=False)
                     kiwi = Kiwi(**kwargs)
+                    self.user_words_added = add_user_words(kiwi, self.user_words)
                     # 첫 호출에만 내부 초기화로 약 1초가 걸린다 → 로딩 때 미리 한 번 돌린다
                     kiwi.space("작업이끝나면모여주세요", reset_whitespace=True)
                     self._kiwi = kiwi
