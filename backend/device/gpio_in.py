@@ -1,0 +1,521 @@
+# gpio_in.py: 다이얼과 버튼에서 올라오는 것을 사건으로 바꾼다 (S15P31E111-116)
+#
+# 돌려 보기 (핀이 없어도 된다 — 가짜 핀으로 돈다)
+#   .venv/bin/python backend/device/gpio_in.py --mock
+#   .venv/bin/python backend/device/gpio_in.py --seconds 10      # 실제 핀. 파이에서만
+#
+# 세 가지를 낸다. **둘이 서로 다른 데로 간다.**
+#   on_press    아케이드 버튼이 눌렸다        → 백엔드 A (발언권 요청·취소·반납)
+#   on_rotate   다이얼이 한 칸 돌았다 (+1/-1)  → 화면 (메뉴 이동)
+#   on_select   다이얼이 눌렸다               → 화면 (확인)
+#
+# ⚠️ 발언권을 건드리는 것은 아케이드 버튼뿐이다. 다이얼 누름은 발언권과 무관하다
+#    (멘토링 #3 의 D-97, 2026-10-28). 저장소의 「버튼 1개와 RGB LED 1개」는 그보다 앞선 줄이다.
+#
+# 여기서 안 하는 것
+#   사건을 무슨 뜻으로 읽는가   이 층은 「눌렸다 / 한 칸 돌았다」까지다. 요청인지 취소인지는 A 가 읽는다
+#   contract/ 의 Event 이름    단말 뼈대(S15P31E111-99) 몫. 그때까지는 콜백으로 둔다
+#   LED 출력                  따로 티켓이다 (S15P31E111-117)
+#
+# 핀 번호 — 설정값이다. 여기 기본값은 **잠정**이다
+#   배정(D-56)은 아직 열려 있는데 이 파일은 그걸 기다리지 않는다. 번호가 정해지면 코드가 아니라
+#   GpioPins 로 넣는다.
+#   기본값을 5·6·13·16 으로 둔 근거는 infra/os-install.md 235행이다 — 화면의 26핀 커넥터가
+#   헤더의 1~26번 핀을 덮어서, 버튼·LED 는 27~40번 핀(GPIO 5·6·12·13·16·19·20·21·26)에서 고른다.
+#   ⚠️ infra/device-config.md 74행의 "gpio" 칸은 button 17 이고 다이얼 칸이 아예 없다.
+#      17 은 덮이는 구간(헤더 11번 핀)이다. 그 파일은 인프라가 고친다 — 여기서 맞추지 않는다.
+#
+# 디바운스(접점이 튀는 것을 무시하는 시간) — 버튼과 다이얼에 **다른 값**을 준다
+#   버튼은 길게 잡을수록 안전하고(한 번 누른 것이 두 번이 되지 않는다), 다이얼 회전은 길게
+#   잡으면 **칸을 놓친다**. 그래서 회전은 기본이 None(안 건다)이다.
+#   값 자체(50ms)는 D-58 의 시작값이고 실물에서 잰 값이 아니다 ⚠️ — 가짜 핀에는 접점 튐이
+#   없어서 2026-10-28 의 가짜 핀 시험으로는 못 잡는다. 부품이 오면 거기서 정한다.
+#
+# 스레드 계약 — 이 파일에 락이 없는 이유
+#   콜백(on_press·on_rotate·on_select)은 **gpiozero 의 제 스레드**에서 불린다. 이벤트 루프가
+#   아니다. 받는 쪽에서 loop.call_soon_threadsafe 로 루프에 넘긴다
+#   (backend/control/node.py 21행이 "나중에 버튼(GPIO) 스레드도 같은 자리에 붙는다" 로 적어 둔 자리다).
+#   open() 과 close() 는 **한 스레드에서만** 부른다 (그 루프). audio_in.MicInput 과 같은 규칙이다.
+#   빠진 핀을 다시 열어 보는 감시자도 제 스레드에서 open() 을 부르지 않고 루프에 넘긴다 —
+#   루프가 닫는 사이 다른 스레드가 열면 닫힌 객체에 핀을 쥔 장치가 남는다 (4회차).
+#
+#   그 콜백 안에서 close() 를 부르면 안 된다 — GpioContractError 로 알려 준다. 닫고 싶으면
+#   루프에 넘겨서 루프가 close() 를 부른다. audio_in.MicInput 과 같은 규칙이다.
+#   ⚠️ 파이에서 실제로 어떻게 틀어지는지는 확인하지 않았다 (짐작). 확인한 것은 gpiozero 의
+#      GPIOThread.stop() 이 join(10) 이라는 것뿐이다(gpiozero/threads.py 44행) — 제 스레드에서
+#      부르면 멈추거나 RuntimeError 다. 어느 쪽이든 거기서 닫을 일이 아니라서 막아 둔다.
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+
+_log = logging.getLogger(__name__)
+
+OnPress = Callable[[], None]
+OnRotate = Callable[[int], None]  # 오른쪽 한 칸 +1 · 왼쪽 한 칸 -1
+OnSelect = Callable[[], None]
+
+
+@dataclass(frozen=True)
+class GpioPins:
+    """BCM 번호. 전부 잠정이다 (D-56 이 열려 있다 — 위 주석)."""
+
+    button: int = 16  # 아케이드 버튼
+    dial_a: int = 5  # 다이얼 A 상
+    dial_b: int = 6  # 다이얼 B 상
+    dial_switch: int = 13  # 다이얼 누름
+
+
+@dataclass(frozen=True)
+class GpioTiming:
+    """시간 값. 전부 D-58 의 시작값이고 실물에서 잰 값이 아니다 ⚠️."""
+
+    button_bounce_s: float = 0.05
+    switch_bounce_s: float = 0.05
+    rotate_bounce_s: float | None = None  # 회전에는 안 건다 — 걸면 칸을 놓친다
+    settle_s: float = 0.3  # 상태가 바뀐 직후 이만큼 버튼을 안 받는다 (F-08-R8)
+
+
+PARTS = ("버튼", "다이얼", "다이얼 누름")
+
+
+class GpioContractError(RuntimeError):
+    """GpioInput 을 쓰는 쪽이 스레드 계약을 어겼다.
+
+    소비자 콜백이 터진 것과 구분하려고 따로 둔다. 소비자 예외는 사건 하나를 버리고 넘어가지만,
+    이것은 부르는 쪽을 고쳐야 하는 일이라 삼키지 않고 그대로 올린다.
+    """
+
+
+class _PressGate:
+    """버튼 한 번 누름이 사건 하나가 되게 거르는 자리 (F-08-R8).
+
+    ⚠️ 디바운스와 **다른 것**이다. 디바운스는 gpiozero 가 핀 층에서 하고(bounce_time), 이것은
+    그 위에서 「상태가 바뀐 직후 0.3초」를 막는다. 둘 다 있어야 한다 — 디바운스는 접점이 튀는
+    ms 단위를, 이 창은 사람이 연달아 누르는 100ms 단위를 막는다.
+
+    핀을 안 본다. 시계만 본다 — 그래서 기기 없이 시험이 닫힌다.
+
+    ⚠️ 이 파일에서 **두 스레드가 같이 만지는 유일한 자리**다. 그래서 여기에만 락이 있다.
+    allow() 는 핀 콜백 스레드가, shut() 은 이벤트 루프 스레드가 부른다. 락이 없으면 겹칠 때
+    콜백 쪽이 shut() 직전 값을 읽어 통과시키고 창을 제 값으로 덮어쓴다 — 상태가 바뀌는 바로
+    그 순간이 F-08-R8 이 막으라는 순간인데 거기서 새는 것이다 (/code-review 2026-10-28, 3회차).
+    """
+
+    def __init__(self, settle_s: float, now: Callable[[], float] = time.monotonic) -> None:
+        self._settle_s = settle_s
+        self._now = now
+        self._until: float | None = None  # 이 시각까지 막는다
+        self._lock = threading.Lock()
+        self.passed = 0
+        self.blocked = 0  # 막은 횟수. 0 이 "안 들어왔다" 인지 "안 막았다" 인지 구별하려고 센다
+
+    def allow(self) -> bool:
+        with self._lock:
+            now = self._now()
+            if self._until is not None and now < self._until:
+                self.blocked += 1
+                return False
+            self.passed += 1
+            self._until = now + self._settle_s  # 내보낸 것도 창을 연다 (연타가 둘이 되지 않게)
+            return True
+
+    def shut(self) -> None:
+        """상태가 바뀌었다 — 지금부터 settle_s 동안 버튼을 안 받는다."""
+        with self._lock:
+            self._until = self._now() + self._settle_s
+
+
+class GpioInput:
+    """핀에서 올라오는 것을 콜백으로 바꾼다.
+
+    핀을 못 열어도 터지지 않는다 (F-08-R12). 배선이 없거나 핀이 이미 잡혀 있으면 그 부품만
+    빠지고 나머지는 돈다. 무엇이 빠졌는지는 missing 에 남는다 — 조용히 0 건을 내보내는 쪽으로
+    두지 않는다.
+    """
+
+    def __init__(
+        self,
+        *,
+        on_press: OnPress | None = None,
+        on_rotate: OnRotate | None = None,
+        on_select: OnSelect | None = None,
+        pins: GpioPins = GpioPins(),
+        timing: GpioTiming = GpioTiming(),
+        pin_factory=None,
+        now: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.pins = pins
+        self.timing = timing
+        self._on_press = on_press
+        self._on_rotate = on_rotate
+        self._on_select = on_select
+        self._pin_factory = pin_factory
+        self._gate = _PressGate(timing.settle_s, now)
+        self._devices: dict[str, object] = {}
+        self._missing: tuple[str, ...] = ()
+        self._콜백중인_스레드: dict[int, int] = {}  # 스레드마다 몇 겹으로 들어와 있나
+        self.steps = 0  # 내보낸 회전의 합. 오른쪽 3칸이면 +3
+        self.presses = 0  # 내보낸 버튼 사건 수 (막힌 것은 _PressGate.blocked)
+        self.selects = 0
+        self.consumer_errors = 0
+
+    @property
+    def is_open(self) -> bool:
+        return bool(self._devices)
+
+    @property
+    def missing(self) -> tuple[str, ...]:
+        """열지 못한 부품. 열기 전에는 비어 있지 않고 PARTS 전부다."""
+        return self._missing if self._devices or self._missing else PARTS
+
+    @property
+    def blocked(self) -> int:
+        return self._gate.blocked
+
+    def open(self) -> bool:
+        """핀을 잡는다. 전부 열렸으면 참. **못 열어도 예외를 올리지 않는다** (F-08-R12).
+
+        못 연 부품이 남아 있으면 **다시 불러서 그것만 또 열어 볼 수 있다.** 이미 잡은 것은
+        그대로 두고 빠진 것만 다시 본다 — 핀을 잠깐 다른 것이 쥐고 있던 경우에 되살아난다.
+
+        ⚠️ open() 도 close() 와 같은 스레드에서만 부른다 (이벤트 루프). 감시자가 제 스레드에서
+        부르면, 루프가 close() 로 _devices 를 비우는 사이 감시자가 새 장치를 그 자리에 넣어
+        **닫힌 GpioInput 에 핀을 쥔 장치가 남는다.** 다시 열어 보는 것도 루프에 넘긴다
+        (/code-review 2026-10-28, 4회차).
+
+        로그는 **빠진 목록이 바뀔 때만** 적는다. 1초마다 부르는 감시자를 전제로 한 길이라,
+        부를 때마다 적으면 그 I/O 가 입력을 흘린다.
+        """
+        if self._devices and not self._missing:
+            return True
+        try:
+            import gpiozero
+        except ImportError:
+            # 단말이 아닌 데서 백엔드를 띄우는 경우다. 입력 없이 계속 간다.
+            # ⚠️ warning 이 아니라 error 다. 세 부품이 **전부** 없는 길이라 아래 "하나도 못
+            #    열었다" 와 무게가 같다 (/code-review 2026-10-28, 3회차).
+            self._알린다(PARTS, "gpiozero 가 없다. 다이얼·버튼 입력이 없는 채로 돈다")
+            self._missing = PARTS
+            return False
+
+        t = self.timing
+        p = self.pins
+
+        def 버튼을_만든다():
+            return gpiozero.Button(
+                p.button,
+                pull_up=True,  # 27~40번 핀 구간에 3.3V 가 없다. GND 와 내부 풀업으로 받는다
+                bounce_time=t.button_bounce_s,
+                pin_factory=self._pin_factory,
+            )
+
+        def 다이얼을_만든다():
+            return gpiozero.RotaryEncoder(
+                p.dial_a,
+                p.dial_b,
+                max_steps=0,  # 0 이면 한도 없이 센다. 메뉴 길이는 화면이 안다
+                pin_factory=self._pin_factory,
+            )
+
+        def 다이얼누름을_만든다():
+            return gpiozero.Button(
+                p.dial_switch,
+                pull_up=True,
+                bounce_time=t.switch_bounce_s,
+                pin_factory=self._pin_factory,
+            )
+
+        def 버튼에_붙인다(button) -> None:
+            button.when_pressed = self._버튼이_눌렸다
+
+        def 다이얼에_붙인다(dial) -> None:
+            # ⚠️ RotaryEncoder(bounce_time=...) 로는 핀에 안 닿는다. gpiozero 2.0.1.post3 의
+            #    input_devices.py 1149행이 pin.bounce_time 에 적는데, Pin 이 가진 property 는
+            #    bounce 다(pins/__init__.py 398행). 그래서 값이 엉뚱한 이름에 얹히고 끝난다
+            #    — 설정값을 넣어도 아무 일이 안 일어난다. Button 쪽은 165행에서 pin.bounce 로
+            #    제대로 적어서 멀쩡하다. 그래서 회전만 여기서 직접 적는다
+            #    (/code-review 2026-10-28). 라이브러리가 고쳐지면 이 두 줄이 빠진다.
+            #
+            # ⚠️ 차례가 Button 과 **반대**다. 앞 회차에 여기 "Button 과 같게 둔다" 고 적었던 것은
+            #    틀렸다 (/code-review 2026-10-28, 3회차).
+            #      Button           pin.bounce(165행) → when_changed(167행)   디바운스가 먼저다
+            #      RotaryEncoder    when_changed 를 **생성자 안에서** 단다(1153행).
+            #                       그래서 아래 두 줄은 사건 감지가 켜진 **뒤**에 적힌다
+            #    lgpio 가 사건 감지를 켤 때(gpio_claim_alert) 앞서 넣은 디바운스를 지우는지는
+            #    확인하지 않았다. 지운다면 지워지는 쪽은 **버튼**이고 다이얼은 살아남는다 —
+            #    앞 회차 주석은 이걸 거꾸로 적었다. 가짜 핀으로는 못 가른다(MockPin 은 값을
+            #    저장만 한다, pins/mock.py 117행 "XXX Need to implement this").
+            #    부품이 오는 날 **버튼 쪽** 디바운스가 실제로 먹는지부터 잰다.
+            dial.a.pin.bounce = t.rotate_bounce_s
+            dial.b.pin.bounce = t.rotate_bounce_s
+            dial.when_rotated_clockwise = self._오른쪽으로_한칸
+            dial.when_rotated_counter_clockwise = self._왼쪽으로_한칸
+
+        def 다이얼누름에_붙인다(switch) -> None:
+            switch.when_pressed = self._다이얼이_눌렸다
+
+        부품들 = (
+            ("버튼", 버튼을_만든다, 버튼에_붙인다),
+            ("다이얼", 다이얼을_만든다, 다이얼에_붙인다),
+            ("다이얼 누름", 다이얼누름을_만든다, 다이얼누름에_붙인다),
+        )
+        missing: list[str] = []
+        for 이름, 만든다, 붙인다 in 부품들:
+            if 이름 in self._devices:
+                continue  # 이미 잡혀 있다. 다시 열지 않는다
+            self._연다(missing, 이름, 만든다, 붙인다)
+        빠진것 = tuple(missing)
+        self._알린다(빠진것)
+        self._missing = 빠진것
+        return not missing
+
+    def _알린다(self, 빠진것: tuple[str, ...], 말 : str = "") -> None:
+        """빠진 목록이 **바뀔 때만** 적는다.
+
+        ⚠️ 3회차에 추적만 지웠더니 줄은 그대로 남았다. 1초 감시자면 호출마다 네 줄이라
+        하루 34만 줄이다 (/code-review 2026-10-28, 4회차). 그래서 「무엇이 빠졌나」가 바뀌는
+        순간에만 적는다 — 처음 빠질 때, 더 빠질 때, 되살아날 때.
+        """
+        if 빠진것 == self._missing:
+            return
+        if not 빠진것:
+            _log.info("빠졌던 것을 다시 열었다: %s", " · ".join(self._missing))
+        elif len(빠진것) == len(PARTS):
+            # 하나도 못 연 것과 하나만 못 연 것은 무게가 다르다. 전자는 입력이 통째로 없다
+            _log.error(말 or f"핀을 하나도 못 열었다. 다이얼·버튼 입력이 없는 채로 돈다: {' · '.join(빠진것)}")
+        else:
+            _log.warning("못 연 것: %s. 나머지는 그대로 돈다", " · ".join(빠진것))
+
+    def _연다(self, missing: list[str], 이름: str, 만든다, 붙인다):
+        try:
+            device = 만든다()
+        except Exception:
+            # ⚠️ Exception 으로 넓게 받는다. 배선이 없으면 OSError, 핀이 이미 잡혀 있으면
+            # gpiozero 의 GPIOPinInUse, 핀 공장이 없으면 BadPinFactory 가 온다. 셋을 따로
+            # 적어도 하는 일이 같고, 빠뜨린 넷째 때문에 백엔드가 멈추는 쪽이 더 나쁘다.
+            #
+            # 추적(traceback)은 **처음 못 열었을 때만** 적는다. 다시 열어 보는 길이 열려 있어서,
+            # 감시자가 1초마다 부르면 추적이 초당 셋씩 쌓인다 (/code-review 2026-10-28, 3회차).
+            # 또 못 연 것은 아무 줄도 안 남긴다 — 목록이 그대로면 _알린다 도 조용하다 (4회차).
+            # self._missing 은 아직 지난번 값이라 그대로 쓴다.
+            if 이름 not in self._missing:
+                _log.exception("%s 핀을 못 열었다. 이 부품 없이 계속 간다", 이름)
+            missing.append(이름)
+            return None
+        try:
+            붙인다(device)
+        except Exception:
+            # ⚠️ 만들어는 졌는데 붙이다 터진 경우다. 그냥 두면 그 장치가 **핀을 쥔 채** 남아서,
+            # 다시 열어 보는 길(위 for 문)이 영영 GPIOPinInUse 로 막힌다. 놓고 나간다
+            # (/code-review 2026-10-28).
+            _log.exception("%s 를 붙이다 터졌다. 핀을 놓고 이 부품 없이 계속 간다", 이름)
+            self._닫는다(이름, device)
+            missing.append(이름)
+            return None
+        self._devices[이름] = device
+        return device
+
+    @staticmethod
+    def _닫는다(이름: str, device) -> None:
+        try:
+            device.close()
+        except Exception:
+            # 하나가 안 닫혀도 나머지는 닫는다. 남으면 다음 기동이 점유 오류로 죽는다.
+            _log.exception("%s 를 닫다 터졌다", 이름)
+
+    def close(self) -> None:
+        """핀을 놓는다. 다시 open() 하면 점유 오류 없이 다시 잡힌다 (F-08-R11)."""
+        if threading.get_ident() in self._콜백중인_스레드:
+            raise GpioContractError(
+                "콜백 안에서 close() 를 부르면 안 된다 — 닫는 일이 바로 그 콜백 스레드를 "
+                "멈추는 일과 겹친다(gpiozero 의 GPIOThread.stop 이 join 한다). 닫으라는 지시를 "
+                "이벤트 루프로 넘기고 루프에서 close() 를 불러라 "
+                "(backend/control/node.py 의 call_soon_threadsafe)."
+            )
+        devices, self._devices = self._devices, {}
+        for 이름, device in devices.items():
+            self._닫는다(이름, device)
+        self._missing = ()
+
+    def state_changed(self) -> None:
+        """단말 상태가 바뀌었다. 지금부터 settle_s 동안 버튼 입력을 안 받는다 (F-08-R8).
+
+        상태를 아는 것은 이 층이 아니라 백엔드 A 다. 그래서 「언제 바뀌었나」를 밖에서 받는다.
+        다이얼은 안 막는다 — 메뉴 이동은 발언권 상태와 상관이 없다.
+        """
+        self._gate.shut()
+
+    def __enter__(self) -> GpioInput:
+        self.open()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    @contextmanager
+    def _콜백중(self) -> Iterator[None]:
+        """지금 이 스레드가 사건을 내보내는 중이라고 적어 둔다. close() 가 이것을 본다.
+
+        ⚠️ 겹친 횟수를 센다. 「들어와 있다/아니다」 한 칸으로 두면, 콜백 안에서 또 사건이
+        나는 경우(가짜 핀에서는 그럴 수 있다) 안쪽이 끝나면서 바깥쪽 자국까지 지운다 —
+        그러면 바깥 콜백 안에서 close() 가 그냥 통과한다 (/code-review 2026-10-28).
+
+        ⚠️ 「마지막으로 콜백을 돈 스레드」로 적으면 안 된다. 가짜 핀에서는 콜백이 **민 쪽의
+        스레드**에서 불려서, 그렇게 적으면 그 뒤로 그 스레드의 close() 가 전부 막힌다
+        (2026-10-28 --mock 을 돌려 보고 잡았다).
+        """
+        나 = threading.get_ident()
+        self._콜백중인_스레드[나] = self._콜백중인_스레드.get(나, 0) + 1
+        try:
+            yield
+        finally:
+            남은_겹 = self._콜백중인_스레드[나] - 1
+            if 남은_겹:
+                self._콜백중인_스레드[나] = 남은_겹
+            else:
+                del self._콜백중인_스레드[나]
+
+    def _버튼이_눌렸다(self) -> None:
+        with self._콜백중():
+            if not self._gate.allow():
+                return
+            self.presses += 1
+            self._내보낸다(self._on_press)
+
+    def _다이얼이_눌렸다(self) -> None:
+        with self._콜백중():
+            self.selects += 1
+            self._내보낸다(self._on_select)
+
+    def _오른쪽으로_한칸(self) -> None:
+        self._한칸(+1)
+
+    def _왼쪽으로_한칸(self) -> None:
+        self._한칸(-1)
+
+    def _한칸(self, 방향: int) -> None:
+        with self._콜백중():
+            self.steps += 방향
+            self._내보낸다(self._on_rotate, 방향)
+
+    def _내보낸다(self, 콜백, *args) -> None:
+        if 콜백 is None:
+            return
+        try:
+            콜백(*args)
+        except GpioContractError:
+            # 계약 위반은 삼키지 않는다. 부르는 쪽을 고쳐야 하는 일이고, 아래에서 같이 받으면
+            # "사건 하나 버렸다" 로 묻힌다.
+            #
+            # ⚠️ 다만 **올려 보내기 전에 적는다.** 이 예외는 gpiozero 의 핀 스레드로 올라가는데
+            #    그 스레드는 받아 주는 데가 없어서 그대로 죽는다 — 그러면 그 부품이 로그 한 줄
+            #    없이 조용히 먹통이 된다. 가짜 핀에서는 민 쪽 스레드로 올라와서 이게 안 보인다
+            #    (/code-review 2026-10-28).
+            _log.exception("계약 위반이다. 이 핀의 사건 스레드가 여기서 죽는다")
+            raise
+        except Exception:
+            # ⚠️ 받는 쪽이 터져도 핀은 계속 돈다. 예외를 gpiozero 스레드로 올려 보내면 그
+            # 장치의 이벤트 스레드가 죽고, 그 뒤로는 **눌러도 아무 일이 안 일어난다** —
+            # 못 세는 쪽으로 조용히 틀리는 모양이다.
+            self.consumer_errors += 1
+            센것 = self.consumer_errors
+            # 매번 쓰면 그 I/O 가 다시 입력을 흘린다. 그렇다고 **처음 한 번만** 쓰면, 시작할 때
+            # 한 번 터진 뒤로 받는 쪽이 아예 고장 나도 로그가 통째로 조용하다 — 그 자리를
+            # 1·10·100… 으로 벌려 둔다 (/code-review 2026-10-28).
+            if 센것 in (1, 10, 100) or 센것 % 1000 == 0:
+                _log.exception("사건을 넘기다 터졌다 (%d번째). 이 사건은 버리고 계속한다", 센것)
+
+
+class MockDial:
+    """가짜 핀으로 다이얼을 돌린다. 시험과 `--mock` 용이고 단말에서는 안 쓰인다.
+
+    규칙 둘이 들어 있다 (2026-10-28 실측 「엔코더 흉내가 첫 칸을 먹던 것」).
+      ① 판마다 핀 공장을 새로 만든다. close() 가 핀 상태를 지우지 않아서, 같은 공장을 계속
+         쓰면 앞 판의 끝 상태가 다음 판의 출발 상태가 된다.
+      ② RotaryEncoder 는 핀을 **풀업**으로 연다. drive_low() 가 코드에 1 로 보인다. 그래서
+         뒤집어서 민다. 이걸 안 뒤집으면 출발 위상이 어긋나 **첫 칸을 먹는다** — 라이브러리가
+         방향 전환에서 한 칸 먹는 것처럼 보여서, 없는 결함에 보정을 넣을 뻔했다.
+    """
+
+    # 코드가 보아야 하는 값의 차례 (gpiozero 주석: 오른쪽 0,2,3,1 / 왼쪽 0,1,3,2)
+    오른쪽 = ((0, 0), (1, 0), (1, 1), (0, 1))
+    왼쪽 = ((0, 0), (0, 1), (1, 1), (1, 0))
+
+    def __init__(self, pins: GpioPins = GpioPins(), factory=None) -> None:
+        from gpiozero.pins.mock import MockFactory
+
+        self.factory = factory or MockFactory()
+        self.pins = pins
+        self._a = self.factory.pin(pins.dial_a)
+        self._b = self.factory.pin(pins.dial_b)
+        self._준다(0, 0)  # 출발 상태를 코드가 보는 (0,0) 으로
+
+    def _준다(self, a: int, b: int) -> None:
+        (self._a.drive_low if a else self._a.drive_high)()  # ⚠️ 풀업이라 뒤집는다
+        (self._b.drive_low if b else self._b.drive_high)()
+
+    def 돌린다(self, 칸수: int) -> None:
+        """오른쪽이면 양수, 왼쪽이면 음수."""
+        차례 = self.오른쪽 if 칸수 >= 0 else self.왼쪽
+        for _ in range(abs(칸수)):
+            for a, b in 차례[1:] + 차례[:1]:  # (0,0) 에서 한 바퀴 돌아 제자리
+                self._준다(a, b)
+
+    def 누른다(self, 핀: int) -> None:
+        """버튼·다이얼 누름. Button 도 풀업이라 눌림이 drive_low 다."""
+        pin = self.factory.pin(핀)
+        pin.drive_low()
+        pin.drive_high()
+
+
+def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="다이얼·버튼 어댑터를 눈으로 확인한다")
+    parser.add_argument("--mock", action="store_true", help="가짜 핀으로 돈다 (기기 없이)")
+    parser.add_argument("--seconds", type=float, default=10.0, help="실제 핀일 때 받는 시간")
+    args = parser.parse_args()
+
+    pins = GpioPins()
+    factory = None
+    dial = None
+    if args.mock:
+        dial = MockDial(pins)
+        factory = dial.factory
+
+    gpio = GpioInput(
+        pins=pins,
+        pin_factory=factory,
+        on_press=lambda: print("버튼"),
+        on_rotate=lambda 칸: print(f"다이얼 {칸:+d}"),
+        on_select=lambda: print("다이얼 누름"),
+    )
+    열렸나 = gpio.open()
+    print(f"핀 {pins} · 전부 열림: {열렸나}" + (f" · 못 연 것 {gpio.missing}" if not 열렸나 else ""))
+    if args.mock and dial is not None:
+        dial.돌린다(+3)
+        dial.돌린다(-1)
+        dial.누른다(pins.button)
+        # ⚠️ 창을 먼저 닫고 간다. 앞 누름이 이미 창을 열어 둬서, 그냥 이어서 누르면
+        #    state_changed() 를 빼도 똑같이 막힌다 — 막은 주체가 틀린 채로 통과한다
+        #    (/code-review 2026-10-28, 4회차)
+        time.sleep(gpio.timing.settle_s + 0.02)
+        gpio.state_changed()
+        dial.누른다(pins.button)  # 상태가 막 바뀌었다 — 이것은 막힌다
+        dial.누른다(pins.dial_switch)
+    else:
+        print(f"{args.seconds}초 동안 받는다. 눌러 보고 돌려 봐라")
+        time.sleep(args.seconds)
+    print(f"회전 합계 {gpio.steps:+d} · 버튼 {gpio.presses}회(막은 것 {gpio.blocked}회) · 다이얼 누름 {gpio.selects}회")
+    gpio.close()
+    print(f"닫힘: {not gpio.is_open}")
+
+
+if __name__ == "__main__":
+    main()

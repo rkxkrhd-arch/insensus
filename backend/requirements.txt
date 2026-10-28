@@ -8,3 +8,9 @@
 
 paho-mqtt==2.1.0
 sounddevice==0.5.6
+
+# 다이얼·버튼 (S15P31E111-116). 순수 파이썬이라 단말·노트북이 같은 휠을 쓴다.
+# ⚠️ 핀 공장(pin factory)은 여기 없다. 파이 5 는 lgpio 로만 돌고, 단말에는 apt 로 깔려 있는데
+#    (infra/version-pins.txt python3-lgpio) 그건 venv 에서 안 보인다. venv 를 어떻게 만들지는
+#    인프라와 정할 일이라 여기서 고르지 않았다. 공장이 없으면 gpio_in 이 입력만 빼고 계속 간다.
+gpiozero==2.0.1.post3
