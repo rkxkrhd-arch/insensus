@@ -536,7 +536,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="이어폰 어댑터를 귀로 확인한다")
     parser.add_argument("--wav", help="장치 대신 이 WAV 파일로 내보낸다")
     parser.add_argument("--seconds", type=float, default=1.0)
-    parser.add_argument("--rate", type=int, default=22050, help="엔진이 정하는 값 (Piper 22050)")
+    # ⚠️ 22050 이 기본이었는데 파이의 USB 카드가 그 값을 거절한다 — 44100·48000 만 받는다
+    # (실측 2026-10-27 ssafy-03, /proc/asound/card2/stream0). 지금 엔진(Supertonic 3)도
+    # 44100 이라 둘이 맞는다. 재생 코드 자체는 엔진이 주는 값을 그대로 쓰므로 안 바뀐다.
+    parser.add_argument(
+        "--rate", type=int, default=44100, help="엔진이 정하는 값 (Supertonic 3 은 44100)"
+    )
     parser.add_argument(
         "--device",
         help="출력 장치 번호나 이름. Pi 에서는 USB 카드를 이름으로 고정한다 (F-03-R5)",
