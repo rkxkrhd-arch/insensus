@@ -17,16 +17,33 @@
 #   무음 10초 신호         10초 타이머를 A 와 B 중 누가 쥐는지가 backend-split.md §9 ①번으로 열려 있다
 #   contract/ 의 이름들    Event·마이크 지시는 아직 저장소에 없다.  이 어댑터는 "열라면 연다"까지다
 #
-# 샘플레이트를 왜 16kHz 로 바로 여는가
-#   audio-frontend.md §1 의 권장 파이프라인은 48kHz 캡처 → 16kHz 리샘플이다.  그 48kHz 는
-#   잡음 억제(RNNoise)가 48kHz 전용이라서 필요한 것인데, 그걸 쓸지는 §3 이 "A/B 실측 후 결정"
-#   으로 남겼다(AI 트랙).  10/19 에 이 노트북에서 16kHz 로 입력·출력이 그냥 열렸고(피크 -8.7 dBFS),
-#   §7 도 ALSA plughw 에 변환을 맡기는 길을 적어 두었다.  그래서 지금은 바로 16kHz 로 연다.
-#   ⚠️ RNNoise 를 쓰기로 하면 여기가 바뀐다 — 48kHz 로 열고 리샘플 단을 하나 끼워야 한다.
+# 샘플레이트 — 나가는 것은 언제나 16kHz 다.  여는 값만 장치에 맞춘다 (S15P31E111-102)
+#   모델 래퍼가 받는 값은 16kHz 하나뿐이고(model-wrapper.md 2절) on_block 으로 나가는 것도
+#   그대로다.  바뀐 것은 **장치를 어떤 값으로 여는가** 뿐이다.
+#
+#   2026-10-27 파이의 USB 사운드카드(GeneralPlus)가 16kHz 를 거절했다.  카드가 펌웨어로
+#   44100·48000 만 말한다(/proc/asound/card2/stream0).  노트북 내장 마이크는 받아 줘서
+#   PC 에서는 안 걸렸다 — 코드가 맞았던 게 아니라 하드웨어가 달랐다.
+#   그래서 DeviceSource 는 장치가 받는 값 중 16kHz 의 정수배를 골라 열고, 그 자리에서
+#   내려 잡아 내보낸다.  16kHz 를 그냥 받는 장치면 고르는 자리에서 16kHz 가 잡혀
+#   내려 잡기가 아예 안 끼어든다 (노트북이 그렇다).
+#
+#   ⚠️ 왜 설정이 아니라 코드인가.  ALSA 에 plug 이름을 하나 만들어 두면 PortAudio 가 그
+#   이름을 장치 목록에 올리고 변환을 ALSA 가 대신 한다 — 파이에서 실제로 확인했다
+#   (2026-10-27).  그쪽이 코드는 안 늘지만 단말마다 설정 파일을 깔아야 한다.  그래서
+#   기본은 코드로 두었다.  설정을 깔기로 하면 그 이름을 device 로 주기만 하면 된다 —
+#   16kHz 가 잡혀서 내려 잡기가 저절로 꺼진다.  둘 중 하나 때문에 이 파일을 다시 고치지 않는다.
+#
+#   ⚠️ RNNoise(48kHz 전용)를 쓰기로 하면 내려 잡기 바로 앞이 그 자리다.  파이에서는
+#   어차피 48kHz 로 열고 있다.
 #
 # 블록이 왜 320프레임(20ms)인가
 #   audio-frontend.md §7 이 20~30ms 를 권하고, §2 표의 WebRTC VAD 는 10·20·30ms 프레임만 받는다.
 #   나중에 VAD 가 붙을 때 블록을 다시 쪼개지 않도록 처음부터 합법 프레임으로 낸다.
+#   ⚠️ 320 은 **나가는** 블록이다.  48kHz 로 연 장치에서는 960프레임씩 받아 320프레임으로
+#   줄여 내보낸다.  받는 쪽이 보는 것은 640바이트 하나다 — **들어오는 블록이 배수일 때**.
+#   PortAudio 는 blocksize 를 정해 주면 늘 그 수만큼 주므로 장치 쪽은 늘 그렇다.
+#   배수가 아닌 블록을 넣으면 320 과 321 이 섞여 나온다(표본율은 그래도 안 밀린다).
 #
 # 스레드 계약 — 이 파일에 락이 없는 이유
 #   open() 과 close() 는 **한 스레드에서만** 부른다.  python-backend.md §3 이 "모든 이벤트를
@@ -44,10 +61,14 @@
 from __future__ import annotations
 
 import logging
+import math
+import sys
 import threading
 import time
 import wave
+from array import array
 from collections.abc import Callable
+from operator import mul
 from pathlib import Path
 from typing import Protocol
 
@@ -59,6 +80,21 @@ CHANNELS = 1
 SAMPLE_WIDTH = 2  # int16 리틀엔디언
 BLOCK_FRAMES = 320  # 20ms
 BLOCK_BYTES = BLOCK_FRAMES * CHANNELS * SAMPLE_WIDTH  # 640
+
+# 장치를 열어 볼 값. 앞에서부터 받아 주는 첫 값으로 연다 — 적게 나를수록 좋으니 낮은 값부터다.
+# 전부 16kHz 의 정수배라 내려 잡기가 "factor 개마다 하나" 로 끝난다.
+# 44100 이 여기 없는 이유: 16000 과의 비가 441:160 이라 정수배 솎음으로 안 된다.
+CAPTURE_RATES = (16_000, 32_000, 48_000)
+
+# 장치가 정수배를 하나도 안 받을 때, 그럼 무엇은 받는지 적어 주려고 훑는 값
+_PROBE_RATES = (16_000, 22_050, 24_000, 32_000, 44_100, 48_000)
+
+_TAP_SHIFT = 15  # 계수를 정수로 들고 다니려고 2^15 를 곱해 둔다
+_TAP_COUNT = 31  # 길수록 전환이 가파르고 그만큼 느리다 (파이 실측 31탭 = 블록당 0.76ms)
+
+# array("h") 는 기계 바이트 순서다. 우리 계약은 리틀엔디언이라 다른 기계에서는 뒤집어 준다.
+# 파이도 PC 도 리틀엔디언이라 지금은 둘 다 거짓이지만, 조용히 틀리는 쪽으로 두지 않는다.
+_NEEDS_SWAP = sys.byteorder != "little"
 
 OnBlock = Callable[[bytes], None]
 
@@ -81,6 +117,153 @@ class AudioSource(Protocol):
     def start(self, on_block: OnBlock) -> None: ...
 
     def stop(self) -> None: ...
+
+
+def _lowpass_taps(factor: int, length: int = _TAP_COUNT) -> tuple[int, ...]:
+    """내려 잡기 전에 거는 저역통과. 창 씌운 sinc 를 정수 계수로 만든다.
+
+    그냥 factor 개마다 하나씩 집으면 8kHz 위에 있던 소리가 접혀 내려와(에일리어싱)
+    **없던 소리가 생긴다.** 사람 말소리는 그 위가 약해서 귀로는 잘 모르지만 ASR 은 듣는다.
+    단말에 numpy 가 없어서(backend/requirements.lock.txt 에 cffi·paho-mqtt·sounddevice 뿐)
+    직접 만든다. 계수가 좌우 대칭이라 되감지 않고 그대로 곱해도 된다.
+
+    ⚠️ **31탭이 "8kHz 위를 버린다"는 말은 과장이다.** 계수에서 직접 잰 응답은 이렇다.
+
+        5500Hz  -0.07 dB      7000Hz  -1.90 dB      9000Hz  -14.2 dB
+        6500Hz  -0.86 dB      8000Hz  -6.05 dB     10000Hz  -29.6 dB · 12000Hz -62 dB
+
+    9kHz 짜리는 7kHz 자리로 -14 dB 만 깎인 채 접혀 내려온다. 31탭으로는 말소리 위쪽을
+    살리면서 그 위를 더 죽이는 것이 동시에 안 된다 — 전환 구간이 5kHz 쯤 되기 때문이다.
+    탭을 63 으로 늘리면 둘 다 좋아지지만(7000Hz -0.25 · 9000Hz -31) 블록당 0.76ms 가
+    두 배가 된다. **31 로 두는 근거**는 정답 아는 소리(ko.wav)에 잡음을 섞어 24판을 돌린
+    것이다 (2026-10-27, TestProject 2026-10-27/asr_확인/거친소리에서_견준다.py).
+
+        넓은 잡음 6dB    거르지 않고 솎기만 한 길만 틀렸다 — 거르는 일이 값을 한다
+        그 밖의 23판     31탭 · 63탭 · ai 리샘플 · 그냥 솎기가 전부 같았다
+        밑진 판          0 / 24.  거르는 일이 말소리를 깎아서 손해 본 판은 없었다
+
+    ⚠️ 잡음은 사람이 섞은 것이고 녹음은 한 토막이다. 실제 광대역 마이크가 오면 다시 본다.
+    """
+    half = (length - 1) / 2
+    cutoff = 0.5 / factor  # 샘플레이트 대비. 48000→16000 이면 1/6, 곧 8kHz
+    taps = []
+    for i in range(length):
+        x = i - half
+        h = 2 * cutoff if x == 0 else math.sin(2 * math.pi * cutoff * x) / (math.pi * x)
+        taps.append(h * (0.54 - 0.46 * math.cos(2 * math.pi * i / (length - 1))))  # 해밍 창
+    scale = (1 << _TAP_SHIFT) / sum(taps)
+    정수 = [round(t * scale) for t in taps]
+    # 반올림이 쌓여 합이 2^15 에서 한둘 어긋난다. 가운데 계수로 맞춰 둔다 — 합이 딱 맞아야
+    # 세기가 안 변한다(같은 소리가 조금 커지거나 작아지지 않는다).
+    정수[length // 2] += (1 << _TAP_SHIFT) - sum(정수)
+    return tuple(정수)
+
+
+class _Decimator:
+    """정수배로 내려 잡는다. 블록 사이에 꼬리를 들고 있어야 이음매가 안 튄다.
+
+    ⚠️ 꼬리를 안 들고 블록마다 따로 거르면 20ms 마다 한 번씩 이음매가 생긴다 — 초당 50번이면
+    사람 귀에 윙윙거림이고 ASR 에는 없던 소리다. 그래서 상태가 있고, 그래서 **하나의 개방
+    구간에 하나씩** 만든다 (다시 열면 새것이다).
+    """
+
+    def __init__(self, factor: int) -> None:
+        self._factor = factor
+        self._taps = _lowpass_taps(factor)
+        # ⚠️ 꼬리를 0 으로 채우고 시작하면 안 된다. 들어오는 소리에 직류가 얹혀 오면
+        # (파이의 USB 카드는 +79) 첫 출력 여섯 개가 0 에서 그 값까지 기어올라, **여는
+        # 자리마다 계단이 하나** 생긴다 — 바닥 잡음보다 24dB 크다 (실측 2026-10-27
+        # ssafy-03: 바닥 -76dBFS, 계단 -52dBFS). 소리가 아니라 이 코드가 만든 것이고,
+        # 마이크는 발언마다 여닫으므로 매번 붙는다. 그래서 첫 블록을 보고 채운다 (feed).
+        self._tail: list[int] | None = None
+        self._next = len(self._taps) - 1  # 다음 샘플이 쓸 자리 (꼬리까지 붙인 버퍼 기준)
+
+    def feed(self, pcm: bytes) -> bytes:
+        src = array("h")
+        src.frombytes(pcm)
+        if _NEEDS_SWAP:
+            src.byteswap()
+        tail = self._tail
+        if tail is None:
+            # 첫 블록이다. 빈 블록이면 아직 정할 수 없으니 다음 블록으로 미룬다.
+            if not src:
+                return b""
+            # ⚠️ 첫 **샘플** 로 채우면 안 된다. 장치가 스트림 맨 앞에 0 을 하나 끼워 보낼
+            # 때가 있다 — 12판 중 3판, 언제나 한 개였다 (실측 2026-10-27 ssafy-03).
+            # 그 판에서는 0 으로 채우는 셈이 되어 계단이 그대로 남는다. 블록 평균은 960개
+            # 중 하나가 0 이어도 거의 안 움직이고(+79.5 → +78.9), 0 을 중심으로 흔들리는
+            # 소리에서는 어차피 0 이라 여기서 하는 일이 없다.
+            tail = [round(sum(src) / len(src))] * (len(self._taps) - 1)
+        buf = tail + src.tolist()
+        taps = self._taps
+        n = len(taps)
+        out = array("h")
+        # 나가는 샘플 하나마다 들어온 것 factor 개를 먹는다.
+        # ⚠️ 다음에 쓸 자리를 들고 넘어간다. 매번 꼬리 끝에서 새로 시작하면, 블록이
+        # factor 의 배수가 아닐 때 자리가 조금씩 앞으로 밀린다 — 960 대신 961 을 주면
+        # 320 이 아니라 321 개가 나와서(642바이트) 표본율이 slowly 올라간다
+        # (/code-review 2026-10-27).
+        i = self._next
+        while i < len(buf):
+            v = sum(map(mul, taps, buf[i - n + 1 : i + 1])) >> _TAP_SHIFT
+            out.append(32767 if v > 32767 else -32768 if v < -32768 else v)
+            i += self._factor
+        self._tail = buf[-(n - 1) :]
+        # 다음 버퍼에서는 앞이 len(src) 만큼 잘려 나간다. 그만큼 빼서 자리를 옮겨 둔다.
+        self._next = i - (len(buf) - (n - 1))
+        if _NEEDS_SWAP:
+            out.byteswap()
+        return out.tobytes()
+
+
+def _acceptable_rates(sounddevice, device):
+    """장치가 받아 준다는 값을 16kHz 의 정수배만, 낮은 값부터 하나씩 내놓는다.
+
+    ⚠️ **게으르다.** 첫 값으로 열리면 나머지는 물어보지도 않는다 — 고르는 자리가 파이에서
+    62ms 를 먹고(실측 2026-10-27 ssafy-03) 마이크는 발언마다 여닫는다.
+
+    ⚠️ **하나만 고르지 않고 하나씩 내놓는 이유.** 「받는다」고 말해 놓고 정작 못 여는 장치가
+    있다. check_input_settings 는 블록 크기를 안 보기 때문이다 — ALSA 최소 기간이 320프레임
+    보다 큰 카드는 16000 을 받는다고 해 놓고 blocksize=320 으로 열 때 터진다. 그때 48000 은
+    960프레임이라 열렸을 수 있는데, 하나만 골라 두면 거기까지 못 간다.
+    그래서 부르는 쪽이 실제로 열어 보고 안 되면 다음 값으로 넘어간다
+    (/code-review 2026-10-27). 이 MR 이 푸는 문제와 같은 종류다 — 장치가 제 말을 어긴다.
+    """
+
+    마지막오류: list[BaseException] = []
+
+    def 받는가(rate: int) -> bool:
+        try:
+            sounddevice.check_input_settings(
+                device=device, samplerate=rate, channels=CHANNELS, dtype="int16"
+            )
+        except Exception as e:  # noqa: BLE001 - 어느 이유든 "이 값으로는 못 연다"로 친다
+            마지막오류[:] = [e]
+            return False
+        return True
+
+    낸것 = False
+    for rate in CAPTURE_RATES:
+        if 받는가(rate):
+            낸것 = True
+            yield rate
+    if 낸것:
+        return
+    받는것 = [r for r in _PROBE_RATES if 받는가(r)]
+    if not 받는것:
+        # ⚠️ 하나도 안 받으면 레이트 문제가 아닐 공산이 크다 — 이름을 잘못 줬거나, 안 꽂혀
+        # 있거나, 남이 쥐고 있거나. 그때 「정수배를 안 받는다」고 말하면 ALSA 설정을 뒤지게
+        # 된다. 밑에서 올라온 말을 그대로 붙여 준다 (/code-review 2026-10-27).
+        raise AudioFormatError(
+            "이 장치는 어떤 표본율로도 안 열린다. 표본율이 아니라 장치를 봐야 한다 "
+            "(이름이 맞는가 · 꽂혀 있는가 · 다른 프로그램이 쥐고 있는가). "
+            f"마지막으로 돌아온 말: {마지막오류[0] if 마지막오류 else '없음'}"
+        ) from (마지막오류[0] if 마지막오류 else None)
+    raise AudioFormatError(
+        f"이 장치는 {SAMPLE_RATE}Hz 의 정수배를 하나도 받지 않는다. "
+        f"받는 값: {받는것}. "
+        "ALSA 에 plug 이름을 만들어(type plug) 그 이름을 device 로 주면 변환을 ALSA 가 한다."
+    )
 
 
 def _check_format(w: wave.Wave_read) -> None:
@@ -202,13 +385,26 @@ class DeviceSource:
 
     device 를 안 주면 기본 입력 장치. Pi 에서는 USB 사운드카드를 이름으로 고정한다
     (audio-frontend.md §7 — 카드 번호는 부팅 순서에 따라 바뀐다).
+
+    16kHz 를 안 받는 장치면 정수배로 열어서 내려 잡는다. 어느 값으로 열었는지는 start()
+    뒤에 capture_rate 로 본다. capture_rate= 를 직접 주면 고르는 자리를 건너뛴다 (실측용).
     """
 
-    def __init__(self, device: int | str | None = None) -> None:
+    def __init__(
+        self, device: int | str | None = None, *, capture_rate: int | None = None
+    ) -> None:
+        if capture_rate is not None and (
+            capture_rate < SAMPLE_RATE or capture_rate % SAMPLE_RATE
+        ):
+            raise AudioFormatError(
+                f"여는 값은 {SAMPLE_RATE}Hz 의 정수배여야 한다. 받은 것: {capture_rate}Hz"
+            )
         self._device = device
+        self._wanted_rate = capture_rate
         self._stream = None
         self._overflow_mark = 0
         self._warning_mark = 0
+        self.capture_rate: int | None = None  # 실제로 연 값. 한 번도 안 열었으면 None
         self.input_overflows = 0  # PortAudio 가 버린 입력 횟수 (누적)
         self.callback_warnings = 0  # 유실 말고 다른 이상까지 포함한 횟수 (누적)
 
@@ -219,34 +415,89 @@ class DeviceSource:
         # 이 파일 자체가 안 열린다. 그러면 WavSource 만 쓰는 테스트까지 같이 죽는다.
         import sounddevice
 
-        def callback(indata, frames, time_info, status) -> None:
-            if status:
-                # ⚠️ 콜백 안에서는 세기만 한다. 여기서 로그를 쓰면 그 I/O 가 콜백을 늦춰
-                # 유실이 더 나고, 그 유실이 다시 로그를 부른다. 로그는 stop() 에서 한 번에.
-                self.callback_warnings += 1
-                if status.input_overflow:
-                    self.input_overflows += 1
-            # indata 는 PortAudio 가 돌려 쓰는 버퍼다. bytes() 로 복사해서 넘겨야 한다.
-            on_block(bytes(indata))
+        # 한 번 고른 값은 기억한다. 고르는 자리가 파이에서 62ms 를 먹는데(16000·32000 을
+        # 거절당하고 48000 에서 멎는다) 마이크는 발언마다 여닫으므로 그게 매번 붙는다.
+        # 실측 2026-10-27 ssafy-03: 고르면서 열면 102ms, 기억한 값으로 열면 38ms.
+        def 열어본다(rate: int):
+            """그 값으로 열어서 돌리기까지 한다. 못 하면 연 것을 닫고 올린다."""
+            factor = rate // SAMPLE_RATE
+            # 이 개방 구간만 쓰는 것이다. 꼬리를 들고 있어서 다시 열면 새것이어야 한다.
+            decimate = _Decimator(factor).feed if factor > 1 else None
+
+            def callback(indata, frames, time_info, status) -> None:
+                if status:
+                    # ⚠️ 콜백 안에서는 세기만 한다. 여기서 로그를 쓰면 그 I/O 가 콜백을 늦춰
+                    # 유실이 더 나고, 그 유실이 다시 로그를 부른다. 로그는 stop() 에서 한 번에.
+                    self.callback_warnings += 1
+                    if status.input_overflow:
+                        self.input_overflows += 1
+                # indata 는 PortAudio 가 돌려 쓰는 버퍼다. bytes() 로 복사해서 넘겨야 한다.
+                pcm = bytes(indata)
+                # ⚠️ 내려 잡기가 PortAudio 콜백 안에서 돈다. 블록 하나에 0.76ms, 20ms 예산의
+                # 3.8% 다 (실측 2026-10-27 ssafy-03, 31탭·200회 중앙값. 최대 0.81ms.
+                # 말소리 세기 ±20000 을 넣고 잰 것 — 조용한 소리만 넣으면 0.71 로 낮게 나온다).
+                # on_block(ASR 래퍼)이 이미 이 스레드에서 돌므로 자리는 같다.
+                on_block(decimate(pcm) if decimate is not None else pcm)
+
+            stream = sounddevice.RawInputStream(
+                samplerate=rate,
+                channels=CHANNELS,
+                dtype="int16",
+                blocksize=BLOCK_FRAMES * factor,
+                device=self._device,
+                callback=callback,
+            )
+            try:
+                stream.start()
+            except BaseException:
+                # 연 것을 닫는다. 여기서 객체를 남기면 다음 open 이 "이미 열려 있다"고 보고
+                # 그냥 돌아가, 마이크가 열린 줄 알면서 소리가 안 들어온다.
+                stream.close()
+                raise
+            return stream, factor
+
+        기억한값 = self.capture_rate
+
+        def 후보들():
+            """열어 볼 값을 차례로 내놓는다."""
+            if self._wanted_rate is not None:
+                # 사람이 준 값이다. 말없이 다른 값으로 바꾸지 않는다 — 실측용이라 어느
+                # 값으로 열렸는지가 결과의 전제다.
+                yield self._wanted_rate
+                return
+            본것 = set()
+            if 기억한값 is not None:
+                # 기억한 값부터. 고르는 자리(파이에서 62ms)를 건너뛴다.
+                본것.add(기억한값)
+                yield 기억한값
+            for rate in _acceptable_rates(sounddevice, self._device):
+                if rate not in 본것:
+                    yield rate
 
         self._overflow_mark = self.input_overflows
         self._warning_mark = self.callback_warnings
-        stream = sounddevice.RawInputStream(
-            samplerate=SAMPLE_RATE,
-            channels=CHANNELS,
-            dtype="int16",
-            blocksize=BLOCK_FRAMES,
-            device=self._device,
-            callback=callback,
-        )
-        try:
-            stream.start()
-        except BaseException:
-            # 연 것을 닫고 _stream 도 비워 둔 채로 올린다. 여기서 객체를 남기면 다음 open 이
-            # "이미 열려 있다"고 보고 그냥 돌아가, 마이크가 열린 줄 알면서 소리가 안 들어온다.
-            stream.close()
-            raise
+        # 장치가 바뀌었을 수 있다(뽑았다 다시 꽂으면 다른 카드일 수 있다). 먼저 지워서,
+        # 못 열고 나가면 기억이 안 남게 한다 — 한 번 틀린 값에 갇히지 않는다.
+        self.capture_rate = None
+        마지막오류: Exception | None = None
+        for rate in 후보들():
+            try:
+                stream, factor = 열어본다(rate)
+            except Exception as e:  # noqa: BLE001 - 어느 이유든 "이 값으로는 못 연다"로 친다
+                # ⚠️ Exception 까지만 잡는다. BaseException 으로 잡으면 여는 중에 누른
+                # Ctrl-C 가 다음 값으로 열리면서 조용히 사라진다 (/code-review 2026-10-27).
+                _log.info("%dHz 로는 못 열었다: %s", rate, e)
+                마지막오류 = e
+                continue
+            break
+        else:
+            if 마지막오류 is None:  # 후보가 하나도 없었다. 여기까지 올 일은 없다
+                raise AudioFormatError("열어 볼 표본율 후보가 하나도 없다")
+            raise 마지막오류
         self._stream = stream
+        self.capture_rate = rate
+        if factor > 1:
+            _log.info("마이크를 %dHz 로 열고 %d:1 로 내려 잡는다", rate, factor)
 
     def stop(self) -> None:
         stream, self._stream = self._stream, None
@@ -345,14 +596,28 @@ class MicInput:
                 _log.exception("블록을 넘기다 터졌다. 이 블록은 버리고 계속한다")
 
 
-def _peak_dbfs(pcm: bytes) -> float:
-    import math
+def _levels(pcm: bytes) -> tuple[float, float, float]:
+    """최대·평균 세기(dBFS)와 직류 치우침. 세기는 **직류를 뺀 뒤** 잰다.
 
-    peak = max(
-        abs(int.from_bytes(pcm[i : i + 2], "little", signed=True))
-        for i in range(0, len(pcm), 2)
-    )
-    return -math.inf if peak == 0 else 20 * math.log10(peak / 32768)
+    ⚠️ 안 빼면 아무것도 못 본다. 파이의 USB 카드는 모든 샘플이 +163 쯤에 얹혀 와서
+    (실측 2026-10-27 ssafy-03), 그대로 재면 바닥이 -46 dBFS 로 보인다 — 진짜 바닥은
+    -79 다. 31 dB 를 잘못 보는 것이고, 그 위에 소리가 얹혀도 세기가 거의 안 움직인다.
+    그걸 모르고 「소리가 안 들어온다」로 읽은 적이 있다.
+
+    최대와 평균이 얼마나 벌어지는지는 파형이 정한다 — 순음 3.0 · 잡음 12~13 · 사람 말 15 넘게.
+    ⚠️ 그래서 「12~13 이 안 되면 이상하다」로 읽으면 안 된다. 시험용 톤이 3.0 으로 정상이다.
+    부르는 쪽은 순음 밑(2.5)을 문턱으로 쓴다.
+    """
+    n = len(pcm) // 2
+    if n == 0:
+        return (-math.inf, -math.inf, 0.0)
+    vals = [int.from_bytes(pcm[i * 2 : i * 2 + 2], "little", signed=True) for i in range(n)]
+    직류 = sum(vals) / n
+    흔들림 = [v - 직류 for v in vals]
+    peak = max(abs(v) for v in 흔들림)
+    rms = math.sqrt(sum(v * v for v in 흔들림) / n)
+    to = lambda x: -math.inf if x <= 0 else 20 * math.log10(x / 32768)
+    return (to(peak), to(rms), 직류)
 
 
 def main() -> None:
@@ -368,6 +633,14 @@ def main() -> None:
         "(2026-10-21 이 노트북에서 MME 사운드 매퍼가 그랬다). --list 로 골라서 넣는다",
     )
     parser.add_argument("--list", action="store_true", help="입력 장치를 훑어보고 끝낸다")
+    parser.add_argument(
+        "--save", help="받은 소리를 이 경로에 16kHz·모노 WAV 로 적는다 (ASR 에 넘겨 보려고)"
+    )
+    parser.add_argument(
+        "--capture-rate",
+        type=int,
+        help="장치를 이 값으로 연다 (16000 의 정수배). 안 주면 장치가 받는 값 중에서 고른다",
+    )
     args = parser.parse_args()
 
     if args.list:
@@ -384,7 +657,11 @@ def main() -> None:
         device = int(device)
 
     blocks: list[bytes] = []
-    source: AudioSource = WavSource(args.wav) if args.wav else DeviceSource(device)
+    source: AudioSource = (
+        WavSource(args.wav)
+        if args.wav
+        else DeviceSource(device, capture_rate=args.capture_rate)
+    )
     mic = MicInput(source, on_block=blocks.append)
 
     if args.wav:
@@ -393,6 +670,10 @@ def main() -> None:
         print(f"입력: 마이크 {device if device is not None else '(기본 장치)'}")
     mic.open()
     print(f"열림: {mic.is_open}")
+    if not args.wav:
+        열린값 = source.capture_rate  # type: ignore[union-attr]
+        배수 = 열린값 // SAMPLE_RATE
+        print(f"연 값: {열린값}Hz" + (f" → {배수}:1 로 내려 잡는다" if 배수 > 1 else ""))
     if args.wav:
         source.wait(timeout=args.seconds + 5)  # type: ignore[union-attr]
     else:
@@ -404,7 +685,41 @@ def main() -> None:
     sizes = {len(b) for b in blocks}
     print(f"블록 {len(blocks)}개 · 크기 {sizes} · {len(pcm) // 2}샘플")
     if pcm:
-        print(f"피크 {_peak_dbfs(pcm):.1f} dBFS")
+        peak, rms, dc = _levels(pcm)
+        print(f"피크 {peak:.1f} dBFS · 평균 {rms:.1f} dBFS · 직류 {dc:+.1f}")
+        if peak == -math.inf:
+            # ⚠️ 먼저 본다. 둘 다 -inf 면 peak - rms 가 nan 이고, nan < 2.5 는 거짓이라
+            # 아래 경고가 조용히 안 뜬다 — 정작 가장 수상한 경우에 (/code-review 2026-10-27).
+            #
+            # ⚠️ 여기서 "전부 0" 이라고 쓰면 안 된다. 세기는 직류를 뺀 뒤 재므로, 모든
+            # 샘플이 +163 으로 붙박여 있어도 흔들림이 0 이라 peak 가 -inf 가 된다. 파이의
+            # USB 카드가 바로 그 모양이라(554행), 바로 윗줄이 "직류 +163" 을 찍어 놓고
+            # 여기서 "장치가 무음을 준다" 고 말하면 읽는 사람이 둘 사이에서 헤맨다
+            # (/code-review 2026-10-27).
+            if dc == 0:
+                print("  ⚠️ 샘플이 전부 0 이다. 작은 것이 아니라 장치가 무음을 주고 있다")
+            else:
+                print(
+                    f"  ⚠️ 샘플이 전부 {dc:+.0f} 으로 붙박여 있다. 흔들림이 아예 없다 "
+                    "— 소리가 아니라 장치가 같은 값만 주고 있다"
+                )
+        elif peak - rms < 2.5:
+            # ⚠️ 문턱이 2.5 인 이유. 피크와 평균이 벌어지는 정도는 파형에 따라 정해져 있다 —
+            # 순음 3.0 · 잡음 12~13 · 사람 말 15 넘게. 그래서 6 으로 두면 **시험용 톤을
+            # 넣을 때마다** 이 경고가 뜬다(루프백 시험이 그 모양이다). 순음 밑인 2.5 로
+            # 내려서, 사각파·먹힌 소리·붙박이 값처럼 진짜 이상한 것만 걸리게 한다
+            # (/code-review 2026-10-27).
+            print(
+                f"  ⚠️ 피크와 평균이 {peak - rms:.1f} dB 밖에 안 벌어진다. 순음이라도 3.0 은 "
+                "되고 잡음이면 12~13 이다 — 소리가 아니라 붙박이 값일 수 있다"
+            )
+    if args.save:
+        with wave.open(args.save, "wb") as w:
+            w.setnchannels(CHANNELS)
+            w.setsampwidth(SAMPLE_WIDTH)
+            w.setframerate(SAMPLE_RATE)
+            w.writeframes(pcm)
+        print(f"적었다: {args.save} ({SAMPLE_RATE}Hz·모노·{len(pcm) // 2}샘플)")
 
 
 if __name__ == "__main__":
