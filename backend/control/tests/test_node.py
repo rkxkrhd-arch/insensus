@@ -204,6 +204,36 @@ def test_접속이_거절되면_구독하지_않는다():
     assert events == [(LINK, "접속 실패: Not authorized (다시 시도함)")]
 
 
+def test_TCP_연결이_실패하면_알리고_다시_시도한다():
+    events = []
+    client = make_client(ME, events.append)
+    client.connect_async("localhost", 1884)  # 주소만 정한다. 접속은 안 한다
+
+    client.on_connect_fail(client, None)
+
+    assert events == [(LINK, "TCP 연결 실패: localhost:1884 (다시 시도함)")]
+
+
+def test_재접속_간격은_1초부터_두_배씩_최대_8초다(monkeypatch):
+    # ⚠️ paho 2.1.0 내부 함수를 가짜 시계로 부른다. paho 를 올려 깨지면 재접속 간격 처리가 바뀌었는지 본다
+    clock = [0.0]
+
+    def sleep(seconds):
+        clock[0] += seconds
+
+    monkeypatch.setattr(mqtt, "time_func", lambda: clock[0])
+    monkeypatch.setattr(mqtt, "time", type("FakeTime", (), {"sleep": staticmethod(sleep)}))
+    client = make_client(ME, lambda event: None)
+
+    waits = []
+    for _ in range(6):
+        start = clock[0]
+        client._reconnect_wait()
+        waits.append(clock[0] - start)
+
+    assert waits == [1, 2, 4, 8, 8, 8]
+
+
 def test_paho_콜백은_사건을_넘기기만_한다():
     # on_message 안에서는 거르지 않는다. 바이트 그대로 루프에 넘긴다
     events = []
