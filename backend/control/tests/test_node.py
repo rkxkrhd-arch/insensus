@@ -1,9 +1,9 @@
-# test_node.py: node.py 시험 — 브로커 없이 (S15P31E111-45)
+# test_node.py: node.py 시험 — 브로커 없이 (S15P31E111-45, 발언권 연결 -104)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/control/tests -q
 #
-# 브로커가 있어야 하는 시험(노드 두 개, No Local)은 test_node_broker.py 에 있다.
+# 브로커가 있어야 하는 시험(진행자 1 + 참여자 2, No Local)은 test_node_broker.py 에 있다.
 # pytest-asyncio 를 더하지 않으려고 비동기 시험은 asyncio.run 으로 감싼다.
 
 import asyncio
@@ -12,23 +12,60 @@ import json
 import threading
 
 import paho.mqtt.client as mqtt
+import pytest
 from paho.mqtt.packettypes import PacketTypes
 from paho.mqtt.reasoncodes import ReasonCode
 
 import control.node as node_mod
-from control.node import INPUT_END, LINK, RECEIVED, STOP, TYPED, Node, consume, make_client, read_lines
+from contract.events import DeviceStatus
+from control.floor import Change, FloorState, Kind
+from control.floor_link import CMD_FMT, FLOOR_STATE, MODERATOR, PARTICIPANT, cmd_message, state_message
+from control.node import (
+    CMD,
+    INPUT_END,
+    LINK,
+    LINK_DOWN,
+    LINK_UP,
+    PRESENCE,
+    RECEIVED,
+    STATE,
+    STATUS_KO,
+    STOP,
+    TYPED,
+    Node,
+    consume,
+    make_client,
+    parse_args,
+    read_lines,
+)
+from control.presence import PRESENCE_FMT, presence_message
 from control.pub import make_utterance
 
 ME = "ssafy-02"
+MOD = "ssafy-01"
 SESSION = "s-1"
+EPOCH = "e0000001"
 
 
 def payload_of(sender="ssafy-01", session_id=SESSION, turn=1, index=1, text="출구는 어디에 있나요?"):
     return json.dumps(make_utterance(sender, session_id, turn, index, "ko", text), ensure_ascii=False).encode()
 
 
-def fake_message(payload):
-    msg = mqtt.MQTTMessage(topic=b"e111/v1/utterance/ssafy-01")
+def state_of(session_id=SESSION, speaker=None, turn=0, queue=(), kind=Kind.RESYNC, device=None, epoch=EPOCH, seq=1):
+    """진행자 MOD 가 보낸 floor_state dict."""
+    notice = FloorState(session_id, speaker, turn, tuple(queue), Change(kind, device))
+    return state_message(MOD, epoch, seq, notice)
+
+
+def node_in(state=None, name=ME, **kwargs):
+    """floor_state 하나를 받은 참여자 단말. 기본은 세션 중."""
+    node = Node(name, **kwargs)
+    node.take_state(state or state_of())
+    return node
+
+
+def fake_message(payload, topic="e111/v1/utterance/ssafy-01"):
+    msg = mqtt.MQTTMessage(topic=topic.encode())
     msg.payload = payload
     return msg
 
@@ -38,17 +75,20 @@ class FakeClient:
 
     def __init__(self, rc=mqtt.MQTT_ERR_SUCCESS):
         self.rc = rc
-        self.published = []
+        self.published = []  # (토픽, dict, qos, retain)
         self.subscribed = []
 
-    def publish(self, topic, payload, qos):
-        self.published.append((topic, json.loads(payload), qos))
+    def publish(self, topic, payload, qos, retain=False):
+        self.published.append((topic, json.loads(payload), qos, retain))
         info = mqtt.MQTTMessageInfo(len(self.published))
         info.rc = self.rc
         return info
 
-    def subscribe(self, topic, options):
-        self.subscribed.append((topic, options))
+    def subscribe(self, topic, options=None):
+        self.subscribed.append(topic)
+
+    def sent(self, topic):
+        return [m for t, m, _, _ in self.published if t == topic]
 
 
 def run_consume(events_from_threads, node, client):
@@ -64,7 +104,7 @@ def run_consume(events_from_threads, node, client):
         def put(event):
             loop.call_soon_threadsafe(inbox.put_nowait, event)
 
-        paho = make_client(node.name, put)  # 진짜 콜백을 쓴다. connect 는 안 한다
+        paho = make_client(node.name, put, node.role)  # 진짜 콜백을 쓴다. connect 는 안 한다
         t = threading.Thread(target=events_from_threads, args=(put, paho), name="fake-paho")
         t.start()
         await asyncio.wait_for(consume(inbox, node, client), timeout=2)
@@ -73,8 +113,19 @@ def run_consume(events_from_threads, node, client):
     asyncio.run(scenario())
 
 
+def feed(*events):
+    """사건 목록을 차례로 넣고 STOP 을 넣는 events_from_threads."""
+
+    def from_threads(put, paho):
+        for event in events:
+            put(event)
+        put((STOP, None))
+
+    return from_threads
+
+
 def test_paho_스레드에서_온_메시지를_루프_스레드에서_거른다(monkeypatch):
-    # 완료 조건 2: paho 콜백 → call_soon_threadsafe → 루프 안에서 거른다
+    # paho 콜백 → call_soon_threadsafe → 루프 안에서 거른다
     judged_on = []
     real_judge = node_mod.judge
 
@@ -90,7 +141,7 @@ def test_paho_스레드에서_온_메시지를_루프_스레드에서_거른다(
         paho.on_message(paho, None, fake_message(payload_of()))
         put((STOP, None))
 
-    run_consume(from_paho, Node(ME, SESSION), FakeClient())
+    run_consume(from_paho, node_in(), FakeClient())
 
     assert callback_on == ["fake-paho"]
     assert judged_on == [threading.main_thread().name]  # asyncio.run 의 루프는 이 스레드에서 돈다
@@ -106,7 +157,7 @@ def test_받은_발화를_판정대로_찍는다(capsys):
         paho.on_message(paho, None, fake_message(b"{not json"))
         put((STOP, None))
 
-    run_consume(from_paho, Node(ME, SESSION), FakeClient())
+    run_consume(from_paho, node_in(), FakeClient())
 
     out, err = capsys.readouterr()
     assert out.splitlines() == ["[ssafy-01] 출구는 어디에 있나요?"]
@@ -120,7 +171,7 @@ def test_입력이_끝나도_받기는_계속한다(capsys):
         paho.on_message(paho, None, fake_message(payload_of()))
         put((STOP, None))
 
-    run_consume(from_paho, Node(ME, SESSION), FakeClient())
+    run_consume(from_paho, node_in(), FakeClient())
 
     out, err = capsys.readouterr()
     assert out.splitlines() == ["[ssafy-01] 출구는 어디에 있나요?"]
@@ -129,40 +180,34 @@ def test_입력이_끝나도_받기는_계속한다(capsys):
 
 def test_모양이_틀리면_이유까지_찍는다():
     bad = json.dumps({**make_utterance("ssafy-01", SESSION, 1, 1, "ko", "x"), "turn": "1"}).encode()
-    assert Node(ME, SESSION).receive(bad) == (None, "버림: schema turn 타입 틀림")
+    assert node_in().receive(bad) == (None, "버림: schema turn 타입 틀림")
 
 
 def test_자기_발화는_아무것도_찍지_않는다():
     # T-NET-02: No Local 이 안 먹어 돌아와도 judge 의 #6 에서 막는다
-    assert Node(ME, SESSION).receive(payload_of(sender=ME)) == (None, None)
+    assert node_in().receive(payload_of(sender=ME)) == (None, None)
 
 
-def test_시작할_때_그_세션으로_중복_기억을_시작한다(monkeypatch):
-    started = []
-
-    class SpyDeduper(node_mod.Deduper):
-        def start_session(self, session_id):
-            started.append(session_id)
-            super().start_session(session_id)
-
-    monkeypatch.setattr(node_mod, "Deduper", SpyDeduper)
-    node = Node(ME, "s-7")
-    assert started == ["s-7"]
-    # 기억이 빈 채로 시작한다: 첫 발화는 통과
-    assert node.receive(payload_of(session_id="s-7"))[0] == "[ssafy-01] 출구는 어디에 있나요?"
+def test_세션_전에는_발화를_받지_않는다():
+    node = Node(ME)  # floor_state 를 아직 못 받았다
+    assert node.receive(payload_of()) == (None, "버림: other_session")
 
 
-def test_친_줄마다_발화를_하나씩_보내고_발화_번호가_는다(capsys):
-    def from_input(put, paho):
-        put((TYPED, "하나"))
-        put((TYPED, "둘"))
-        put((STOP, None))
+def test_floor_state_로_세션이_바뀌면_중복_기억을_비운다():
+    node = node_in()
+    assert node.receive(payload_of())[0] is not None
+    node.take_state(state_of(session_id="s-2", seq=2))
+    node.take_state(state_of(session_id=SESSION, seq=3))  # 같은 세션 id 가 다시 와도 기억은 비워졌다
+    assert node.receive(payload_of())[0] == "[ssafy-01] 출구는 어디에 있나요?"
 
+
+def test_발언_중이면_친_줄마다_발화를_보내고_발언_번호는_floor_state_의_값이다(capsys):
+    node = node_in(state_of(speaker="ssafy-01", turn=3), name="ssafy-01", lang="en")
     client = FakeClient()
-    run_consume(from_input, Node("ssafy-01", SESSION, turn=3, lang="en"), client)
+    run_consume(feed((TYPED, "하나"), (TYPED, "둘")), node, client)
 
-    assert [(t, q) for t, _, q in client.published] == [("e111/v1/utterance/ssafy-01", 1)] * 2
-    sent = [m for _, m, _ in client.published]
+    assert [(t, q, r) for t, _, q, r in client.published] == [("e111/v1/utterance/ssafy-01", 1, False)] * 2
+    sent = client.sent("e111/v1/utterance/ssafy-01")
     assert [(m["sender"], m["session_id"], m["turn"], m["index"], m["lang"], m["text"]) for m in sent] == [
         ("ssafy-01", SESSION, 3, 1, "en", "하나"),
         ("ssafy-01", SESSION, 3, 2, "en", "둘"),
@@ -170,27 +215,323 @@ def test_친_줄마다_발화를_하나씩_보내고_발화_번호가_는다(cap
     assert capsys.readouterr().err.splitlines() == ["보냄 #1: 하나", "보냄 #2: 둘"]
 
 
-def test_연결이_없으면_다시_접속할_때_보낸다고_알린다(capsys):
-    def from_input(put, paho):
-        put((TYPED, "하나"))
-        put((STOP, None))
+def test_발언_번호가_바뀌면_발화_번호를_1부터_다시_센다():
+    node = node_in(state_of(speaker=ME, turn=1))
+    assert node.next_utterance("a")["index"] == 1
+    assert node.next_utterance("b")["index"] == 2
+    node.take_state(state_of(speaker=ME, turn=4, seq=2))
+    msg = node.next_utterance("c")
+    assert (msg["turn"], msg["index"]) == (4, 1)
 
-    run_consume(from_input, Node("ssafy-01", SESSION), FakeClient(rc=mqtt.MQTT_ERR_NO_CONN))
+
+def test_발언자가_아니면_발화를_보내지_않는다(capsys):
+    # F-04-R4
+    client = FakeClient()
+    run_consume(feed((TYPED, "하나")), node_in(state_of(speaker="ssafy-03", turn=1)), client)
+    assert client.published == []
+    assert capsys.readouterr().err.splitlines() == ["못 보냄: 발언권 없음 (나: 대기)"]
+
+
+def test_연결이_없으면_다시_접속할_때_보낸다고_알린다(capsys):
+    node = node_in(state_of(speaker=ME, turn=1))
+    run_consume(feed((TYPED, "하나")), node, FakeClient(rc=mqtt.MQTT_ERR_NO_CONN))
     assert capsys.readouterr().err.splitlines() == ["연결 없음 #1: 다시 접속하면 보낸다"]
 
 
-def test_접속하면_No_Local_로_구독한다():
-    # 완료 조건 3
+def test_참여자_버튼은_요청_취소를_보내고_표시를_바로_바꾼다(capsys):
+    client = FakeClient()
+    run_consume(feed((TYPED, "/btn"), (TYPED, "/btn")), node_in(), client)
+
+    assert [(t, m["type"], q, r) for t, m, q, r in client.published] == [
+        (CMD_FMT.format(ME), "floor_request", 1, False),
+        (CMD_FMT.format(ME), "floor_cancel", 1, False),
+    ]
+    assert capsys.readouterr().err.splitlines() == [
+        "보냄: floor_request",
+        "나: 요청 중",
+        "보냄: floor_cancel",
+        "나: 대기",
+    ]
+
+
+def test_발언_중_버튼은_발언_번호를_실은_반납이고_발화를_바로_막는다(capsys):
+    client = FakeClient()
+    run_consume(feed((TYPED, "/btn"), (TYPED, "늦은 발화")), node_in(state_of(speaker=ME, turn=7)), client)
+
+    [msg] = client.sent(CMD_FMT.format(ME))
+    assert (msg["type"], msg["turn"], msg["reason"]) == ("floor_release", 7, "self")
+    assert client.sent("e111/v1/utterance/ssafy-02") == []
+    assert capsys.readouterr().err.splitlines()[-1] == "못 보냄: 발언권 없음 (나: 대기)"
+
+
+def test_세션_전_버튼은_무시한다(capsys):
+    client = FakeClient()
+    run_consume(feed((TYPED, "/btn")), node_in(state_of(session_id=None)), client)
+    assert client.published == []
+    assert capsys.readouterr().err.splitlines() == ["버튼 무시 (나: 세션 대기)"]
+
+
+def test_floor_state_를_받으면_내_상태를_덮어쓴다(capsys):
+    granted = state_of(speaker=ME, turn=1, kind=Kind.GRANT, device=ME, seq=2)
+    old = state_of(seq=1)  # 옛 seq
+
+    def from_paho(put, paho):
+        paho.on_message(paho, None, fake_message(json.dumps(granted).encode(), FLOOR_STATE))
+        paho.on_message(paho, None, fake_message(json.dumps(old).encode(), FLOOR_STATE))
+        put((STOP, None))
+
+    node = node_in(state_of(seq=1))
+    run_consume(from_paho, node, FakeClient())
+
+    assert (node.view.speaker, node.view.turn, node.view.seq) == (ME, 1, 2)
+    assert capsys.readouterr().err.splitlines() == [
+        f"발언권: grant {ME} · 발언자 {ME} · 발언 1 · 대기열 - · 세션 {SESSION} (#2)",
+        "나: 발언 중",
+    ]
+
+
+def test_브로커와_끊기면_연결_끊김이고_다시_온_retained_로_돌아온다(capsys):
+    same = state_of(speaker=ME, turn=1, seq=1)
+    node = node_in(same)
+
+    def from_paho(put, paho):
+        put((LINK_DOWN, "끊김: Unspecified error"))
+        put((TYPED, "끊긴 동안 발화"))
+        paho.on_message(paho, None, fake_message(json.dumps(same).encode(), FLOOR_STATE))
+        put((STOP, None))
+
+    client = FakeClient()
+    run_consume(from_paho, node, client)
+
+    assert client.published == []
+    err = capsys.readouterr().err.splitlines()
+    assert err[:3] == ["끊김: Unspecified error", "나: 연결 끊김", "못 보냄: 발언권 없음 (나: 연결 끊김)"]
+    assert err[-1] == "나: 발언 중"
+
+
+def test_진행자가_offline_이면_연결_끊김이고_새_floor_state_로_돌아온다(capsys):
+    node = node_in(state_of(speaker=ME, turn=1))
+    restarted = state_of(session_id=None, epoch="e0000002", seq=1)
+
+    def from_paho(put, paho):
+        for status in ("offline", "online"):
+            paho.on_message(paho, None, fake_message(json.dumps(presence_message(MOD, status)).encode(),
+                                                     PRESENCE_FMT.format(MOD)))
+        put((TYPED, "진행자 없는 동안 발화"))
+        paho.on_message(paho, None, fake_message(json.dumps(restarted).encode(), FLOOR_STATE))
+        put((STOP, None))
+
+    client = FakeClient()
+    run_consume(from_paho, node, client)
+    assert client.published == []
+    assert capsys.readouterr().err.splitlines() == [
+        f"presence: {MOD} offline",
+        "나: 연결 끊김",
+        f"presence: {MOD} online",
+        "못 보냄: 발언권 없음 (나: 연결 끊김)",
+        "발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)",
+        "나: 세션 대기",
+    ]
+
+
+def test_새_floor_state_가_online_보다_먼저_와도_돌아온다():
+    node = node_in()
+    node.view.presence(MOD, "offline")
+    node.take_state(state_of(epoch="e0000002"))
+    assert node.view.status == DeviceStatus.DISCONNECTED  # 아직 offline 표시
+    node.view.presence(MOD, "online")
+    assert node.view.status == DeviceStatus.IDLE
+
+
+def test_상태_한글_표는_DeviceStatus_를_다_덮는다():
+    assert set(STATUS_KO) == set(DeviceStatus)
+
+
+def test_자기_presence_는_거른다(capsys):
+    def from_paho(put, paho):
+        paho.on_message(paho, None, fake_message(json.dumps(presence_message(ME, "offline")).encode(),
+                                                 PRESENCE_FMT.format(ME)))
+        put((STOP, None))
+
+    node = node_in()
+    run_consume(from_paho, node, FakeClient())
+    assert node.view.offline == set()
+    assert capsys.readouterr().err == ""
+
+
+def moderator(epoch=EPOCH):
+    return Node(MOD, role=MODERATOR, epoch=epoch)
+
+
+def cmd_bytes(type_, sender=ME, **kwargs):
+    return json.dumps(cmd_message(sender, type_, **kwargs)).encode()
+
+
+def on_cmd(paho, payload, sender=ME):
+    paho.on_message(paho, None, fake_message(payload, CMD_FMT.format(sender)))
+
+
+def changes(client):
+    """보낸 floor_state 의 (kind, device, reason, speaker, turn, queue). retained·QoS 1 도 본다."""
+    out = []
+    for topic, msg, qos, retain in client.published:
+        if topic == FLOOR_STATE:
+            assert (qos, retain, msg["sender"], msg["epoch"]) == (1, True, MOD, EPOCH)
+            c = msg["change"]
+            out.append((c["kind"], c["device"], c["reason"], msg["speaker"], msg["turn"], msg["queue"]))
+    return out
+
+
+def test_진행자는_접속하면_새_epoch_로_세션_없음을_알린다():
+    client = FakeClient()
+    run_consume(feed((LINK_UP, "접속: Success")), moderator(), client)
+    [msg] = client.sent(FLOOR_STATE)
+    assert (msg["epoch"], msg["seq"], msg["session_id"], msg["change"]["kind"]) == (EPOCH, 1, None, "resync")
+
+
+def test_진행자는_명령을_판정해_retained_로_알린다():
+    def from_threads(put, paho):
+        put((TYPED, "/start"))
+        on_cmd(paho, cmd_bytes("floor_request"))
+        put((TYPED, f"/grant {ME}"))
+        on_cmd(paho, cmd_bytes("floor_release", turn=1, reason="self"))
+        put((STOP, None))
+
+    client = FakeClient()
+    node = moderator()
+    run_consume(from_threads, node, client)
+
+    assert changes(client) == [
+        ("session_start", None, None, None, 0, []),
+        ("request", ME, None, None, 0, [ME]),
+        ("grant", ME, None, ME, 1, []),
+        ("release", ME, "self", None, 1, []),
+    ]
+    assert [m["seq"] for m in client.sent(FLOOR_STATE)] == [1, 2, 3, 4]
+    assert client.sent(FLOOR_STATE)[0]["session_id"] == f"s-{EPOCH}-1"
+    assert node.view.session_id == f"s-{EPOCH}-1"
+
+
+def test_진행자_버튼은_끼어들기이고_진행자가_발화를_보낸다():
+    def from_threads(put, paho):
+        put((TYPED, "/start"))
+        on_cmd(paho, cmd_bytes("floor_request"))
+        put((TYPED, f"/grant {ME}"))
+        put((TYPED, "/btn"))
+        put((TYPED, "여기는 진행자입니다"))
+        put((STOP, None))
+
+    client = FakeClient()
+    run_consume(from_threads, moderator(), client)
+
+    assert changes(client)[-1] == ("revoke", ME, "barge_in", MOD, 2, [])
+    [utt] = client.sent("e111/v1/utterance/ssafy-01")
+    assert (utt["turn"], utt["index"], utt["text"]) == (2, 1, "여기는 진행자입니다")
+
+
+def test_진행자_거부는_보내지_않고_그대로라고_찍는다(capsys):
+    client = FakeClient()
+    run_consume(feed((TYPED, "/start"), (TYPED, f"/grant {ME}")), moderator(), client)  # 대기열에 없는 단말
+    assert len(client.sent(FLOOR_STATE)) == 1
+    assert capsys.readouterr().err.splitlines()[-1] == f"그대로: /grant {ME}"
+
+
+def test_옛_취소가_QoS_1_로_다시_와도_새_발언을_끝내지_않는다(capsys):
+    old_cancel = cmd_bytes("floor_cancel")
+
+    def from_threads(put, paho):
+        put((TYPED, "/start"))
+        on_cmd(paho, cmd_bytes("floor_request"))
+        on_cmd(paho, old_cancel)
+        on_cmd(paho, cmd_bytes("floor_request"))
+        put((TYPED, f"/grant {ME}"))
+        on_cmd(paho, old_cancel)  # 다시 옴
+        put((STOP, None))
+
+    client = FakeClient()
+    node = moderator()
+    run_consume(from_threads, node, client)
+
+    assert changes(client)[-1] == ("grant", ME, None, ME, 1, [])
+    assert node.moderator.floor.speaker == ME
+    assert capsys.readouterr().err.splitlines()[-1] == f"버림: 같은 명령 다시 옴 Cancel {ME}"
+
+
+def test_진행자는_다른_자리에서_온_명령을_버린다(capsys):
+    def from_threads(put, paho):
+        put((TYPED, "/start"))
+        on_cmd(paho, cmd_bytes("floor_request", sender="ssafy-03"), sender=ME)
+        put((STOP, None))
+
+    client = FakeClient()
+    run_consume(from_threads, moderator(), client)
+    assert len(client.sent(FLOOR_STATE)) == 1
+    assert capsys.readouterr().err.splitlines()[-1] == "버림: 명령 토픽과 sender 다름"
+
+
+def test_발언자가_offline_이면_회수하고_online_이면_다시_알린다():
+    # 처리표 #9 · #14
+    def from_threads(put, paho):
+        put((TYPED, "/start"))
+        on_cmd(paho, cmd_bytes("floor_request"))
+        put((TYPED, f"/grant {ME}"))
+        for status in ("offline", "online"):
+            paho.on_message(paho, None, fake_message(json.dumps(presence_message(ME, status)).encode(),
+                                                     PRESENCE_FMT.format(ME)))
+        put((STOP, None))
+
+    client = FakeClient()
+    run_consume(from_threads, moderator(), client)
+    assert changes(client)[-2:] == [
+        ("revoke", ME, "disconnect", None, 1, []),
+        ("resync", None, None, None, 1, []),
+    ]
+
+
+def test_대기열의_단말이_offline_이면_뺀다():
+    # 처리표 #10
+    def from_threads(put, paho):
+        put((TYPED, "/start"))
+        on_cmd(paho, cmd_bytes("floor_request"))
+        paho.on_message(paho, None, fake_message(json.dumps(presence_message(ME, "offline")).encode(),
+                                                 PRESENCE_FMT.format(ME)))
+        put((STOP, None))
+
+    client = FakeClient()
+    run_consume(from_threads, moderator(), client)
+    assert changes(client)[-1] == ("dequeue", ME, "disconnect", None, 0, [])
+
+
+def test_참여자_명령은_참여자가_받아도_판정하지_않는다():
+    client = FakeClient()
+    run_consume(feed((CMD, (CMD_FMT.format("ssafy-03"), cmd_bytes("floor_request", sender="ssafy-03")))),
+                node_in(), client)
+    assert client.published == []
+
+
+@pytest.mark.parametrize(
+    "role, own",
+    [
+        pytest.param(PARTICIPANT, FLOOR_STATE, id="participant"),
+        pytest.param(MODERATOR, "e111/v1/floor/cmd/+", id="moderator"),
+    ],
+)
+def test_접속하면_역할별로_구독하고_online_을_알린다(role, own):
     events = []
-    client = make_client(ME, events.append)
+    client = make_client(ME, events.append, role)
     fake = FakeClient()
 
     client.on_connect(fake, None, None, ReasonCode(PacketTypes.CONNACK, "Success"), None)
 
-    [(topic, options)] = fake.subscribed
-    assert topic == "e111/v1/utterance/+"
-    assert (options.QoS, options.noLocal) == (1, True)
-    assert events == [(LINK, "접속: Success")]
+    [subs] = fake.subscribed
+    assert [(t, o.QoS, o.noLocal) for t, o in subs] == [
+        ("e111/v1/utterance/+", 1, True),
+        ("e111/v1/device/+/presence", 1, False),
+        (own, 1, False),
+    ]
+    [(topic, msg, qos, retain)] = fake.published
+    assert (topic, msg["status"], qos, retain) == (PRESENCE_FMT.format(ME), "online", 1, True)
+    assert events == [(LINK_UP, "접속: Success")]
 
 
 def test_접속이_거절되면_구독하지_않는다():
@@ -234,15 +575,34 @@ def test_재접속_간격은_1초부터_두_배씩_최대_8초다(monkeypatch):
     assert waits == [1, 2, 4, 8, 8, 8]
 
 
-def test_paho_콜백은_사건을_넘기기만_한다():
+def test_paho_콜백은_토픽으로_종류만_나눠_넘긴다():
     # on_message 안에서는 거르지 않는다. 바이트 그대로 루프에 넘긴다
     events = []
+    client = make_client(ME, events.append, MODERATOR)
+    for topic in ("e111/v1/utterance/ssafy-01", FLOOR_STATE, CMD_FMT.format(ME), PRESENCE_FMT.format(ME)):
+        client.on_message(client, None, fake_message(b"{not json", topic))
+    assert events == [
+        (RECEIVED, b"{not json"),
+        (STATE, b"{not json"),
+        (CMD, (CMD_FMT.format(ME), b"{not json")),
+        (PRESENCE, (PRESENCE_FMT.format(ME), b"{not json")),
+    ]
+
+
+def test_끊기면_LINK_DOWN_사건을_넘긴다():
+    events = []
     client = make_client(ME, events.append)
-    client.on_message(client, None, fake_message(b"{not json"))
-    assert events == [(RECEIVED, b"{not json")]
+    client.on_disconnect(client, None, None, ReasonCode(PacketTypes.DISCONNECT, "Unspecified error"), None)
+    assert events == [(LINK_DOWN, "끊김: Unspecified error")]
 
 
 def test_빈_줄은_보내지_않고_입력이_끝나면_알린다():
     events = []
     read_lines(io.StringIO("하나\n\n   \n 둘 \n"), events.append)
     assert events == [(TYPED, "하나"), (TYPED, "둘"), (INPUT_END, None)]
+
+
+def test_역할은_기본이_참여자이고_세션과_발언_번호_인자는_없다():
+    assert parse_args(["--name", ME]).role == PARTICIPANT
+    with pytest.raises(SystemExit):
+        parse_args(["--name", ME, "--session", "s-1"])
