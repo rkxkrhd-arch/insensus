@@ -1,17 +1,17 @@
-# receive_filter.py: 받은 발화 원문 거르기 (S15P31E111-44)
+# receive_filter.py: 받은 발화 원문 거르기 (S15P31E111-44, #7 은 -98)
 #
 # 정본: docs/04-architecture/mqtt-protocol.md §6 "수신 검증" 표 = SRS §5.1.6.
-# 이 모듈이 맡는 칸은 그 표의 #1 · #2 · #3 · #6 이다.
+# 이 모듈이 맡는 칸은 그 표의 #1 · #2 · #3 · #6 · #7 이다.
 #
-#   #1 스키마가 맞는가                              → 아니면 DROP (schema)
+#   #1 스키마가 맞는가 (lang 이 ko·en 인가 포함)     → 아니면 DROP (schema)
 #   #2 session_id 가 지금 세션인가                  → 아니면 DROP (other_session)   F-04-R9
 #   #3 (session_id, turn, sender, index)를 받았나   → 받았으면 DROP (duplicate)      F-04-R5
 #   #6 sender 가 나인가                             → 나면 SELF, 재생 안 함          F-05-R1·R2
 #   통과                                            → PLAY
+#   #7 lang 이 내 언어와 다른가                     → PLAY 에 translate 를 붙인다    F-02, F-04-R7
 #
 # 맡지 않는 칸
 #   #4 발언자 확인, #5 끼어들기로 끝난 발언 → 발언권 상태가 필요하다. M3 (SRS WP-16·17)
-#   #7 언어 → 재생 지시(IF-C08)를 만들 때. lang 값 검사는 열어 둔다 (10/23 상해)
 #
 # 순수 로직이다. MQTT·시계·파일을 쓰지 않는다. 그래서 브로커 없이 pytest 로 시험한다.
 # 시험은 tests/test_receive_filter.py.
@@ -20,6 +20,10 @@ from dataclasses import dataclass
 from enum import Enum
 
 MAX_TEXT = 500  # 발화 원문 최대 글자 수. ⚠️ 잠정값 (mqtt-protocol §4.6)
+
+# 받을 수 있는 언어. 모델 래퍼 계약 v2 와 같다: ai/src/interp/common/types.py:9 LANGS = ("ko", "en")
+# backend 는 ai 패키지를 import 하지 않는다(파트 경계). 그래서 값을 옮겨 적었다. 계약이 바뀌면 함께 고친다 (-98)
+LANGS = ("ko", "en")
 
 # utterance 필수 필드와 타입 (mqtt-protocol §4.1 공통 + §4.6). 모르는 필드는 버리지 않고 무시한다(§4.1)
 REQUIRED = {
@@ -39,7 +43,7 @@ REQUIRED = {
 class Verdict(str, Enum):
     """판정. 재생 쪽(백엔드 B)에 무엇을 할지."""
 
-    PLAY = "play"  # 재생 쪽으로 넘긴다 (뒤에 #4·#5·#7 이 더 붙는다)
+    PLAY = "play"  # 재생 쪽으로 넘긴다 (뒤에 #4·#5 가 더 붙는다. #7 은 Judgement.translate)
     DROP = "drop"  # 버린다
     SELF = "self"  # 내 발화. 재생하지 않는다. 화면에 보일지는 D-10
 
@@ -59,6 +63,7 @@ class Judgement:
     verdict: Verdict
     reason: Reason
     detail: str = ""  # 로그용 한 줄. #1 이면 check_utterance 가 돌려준 이유
+    translate: bool = False  # #7. PLAY 이고 발화 언어 ≠ 내 언어면 True. SELF·DROP 은 늘 False
 
 
 def check_utterance(data):
@@ -97,6 +102,9 @@ def check_utterance(data):
 
     if len(data["text"]) > MAX_TEXT:
         return "text가 너무 김"
+
+    if data["lang"] not in LANGS:
+        return "lang 값이 ko·en이 아님"
 
     return None
 
@@ -138,13 +146,15 @@ def utterance_key(data):
     return (data["session_id"], data["turn"], data["sender"], data["index"])
 
 
-def judge(data, *, my_device, session_id, deduper):
+def judge(data, *, my_device, session_id, deduper, my_lang=None):
     """받은 발화 하나를 #1 → #2 → #3 → #6 순서로 거른다. 먼저 걸린 칸에서 멈춘다.
+    PLAY 면 #7 번역 필요 여부를 translate 에 붙인다.
 
     data      : json.loads 한 결과 (dict 가 아닐 수도 있다)
     my_device : 내 단말 번호 (예: "ssafy-02")
     session_id: 지금 세션 id. 세션 전이면 None
     deduper   : 이 단말의 Deduper (같은 것을 계속 넘긴다)
+    my_lang   : 내 단말 언어 ("ko" / "en"). None 이면 translate 는 늘 False
 
     돌려주는 것: Judgement
 
@@ -152,6 +162,8 @@ def judge(data, *, my_device, session_id, deduper):
       - 세션 전(session_id 가 None)에 온 발화는 #2 에서 버린다(other_session).
         data["session_id"] 는 #1 을 통과했으면 str 이라 None 과 같을 수 없다.
       - 명세 순서대로 #3 이 #6 보다 먼저다. 그래서 자기 발화도 #3 기억에 들어간다.
+      - my_lang 은 기본값 None 인 키워드 인자다. my_lang 없이 부르는 곳(node.py, 열린 MR !31)이
+        깨지지 않게 했다. 단말 설정 언어를 넘기는 것은 -99.
     """
     problem = check_utterance(data)
     if problem:
@@ -166,4 +178,5 @@ def judge(data, *, my_device, session_id, deduper):
     if data["sender"] == my_device:
         return Judgement(Verdict.SELF, Reason.SELF)
 
-    return Judgement(Verdict.PLAY, Reason.OK)
+    translate = my_lang is not None and data["lang"] != my_lang
+    return Judgement(Verdict.PLAY, Reason.OK, translate=translate)

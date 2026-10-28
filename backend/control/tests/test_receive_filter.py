@@ -4,6 +4,7 @@
 #   .venv/bin/python -m pytest backend/control/tests -q
 #
 # 시험 이름은 Jira 완료 조건의 다섯 경우 + 10/27 결정(세션 전 발화, 자기 발화 중복 기억) + 세션 바뀔 때 기억 비우기다.
+# #7 언어(S15P31E111-98): 같은 언어 → 번역 안 함, 다른 언어 → 번역, 모르는 언어 → 버림.
 
 import pytest
 
@@ -126,6 +127,7 @@ def test_자기_발화도_중복_기억에_들어간다(deduper):
         pytest.param(make_utt(turn=0), id="turn-0"),
         pytest.param(make_utt(index=0), id="index-0"),
         pytest.param(make_utt(text="가" * 501), id="text-501"),
+        pytest.param(make_utt(lang="ja"), id="lang-ja"),
     ],
 )
 def test_모양이_틀리면_버린다(deduper, broken):
@@ -144,6 +146,34 @@ def test_모양이_틀리면_버린다(deduper, broken):
 def test_경계와_모르는_필드는_통과한다(deduper, ok):
     got = judge(ok, my_device=ME, session_id=SESSION, deduper=deduper)
     assert got == Judgement(Verdict.PLAY, Reason.OK)
+
+
+def test_같은_언어면_번역하지_않는다(deduper):
+    # #7: 같으면 "번역 없이 재생" (mqtt-protocol §6)
+    got = judge(make_utt(lang="ko"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko")
+    assert got == Judgement(Verdict.PLAY, Reason.OK, translate=False)
+
+
+def test_다른_언어면_번역한다(deduper):
+    # #7: 다르면 "번역 필요" (F-02, F-04-R7)
+    got = judge(make_utt(lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko")
+    assert got == Judgement(Verdict.PLAY, Reason.OK, translate=True)
+
+
+def test_내_언어를_모르면_번역하지_않는다(deduper):
+    # my_lang 없이 부르는 곳(node.py)이 지금처럼 동작해야 한다
+    got = judge(make_utt(lang="en"), my_device=ME, session_id=SESSION, deduper=deduper)
+    assert got == Judgement(Verdict.PLAY, Reason.OK, translate=False)
+
+
+def test_자기_발화는_언어가_달라도_번역하지_않는다(deduper):
+    got = judge(make_utt(sender=ME, lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko")
+    assert (got.verdict, got.translate) == (Verdict.SELF, False)
+
+
+def test_버린_발화는_언어가_달라도_번역하지_않는다(deduper):
+    got = judge(make_utt(session_id="s-0", lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko")
+    assert (got.verdict, got.translate) == (Verdict.DROP, False)
 
 
 def test_세션이_바뀌면_중복_기억을_비운다():
