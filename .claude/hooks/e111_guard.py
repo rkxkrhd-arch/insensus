@@ -36,10 +36,45 @@ HINT = (
 # git 명령 앞의 cd, git -C <경로> commit 을 찾는다 (따옴표 경로 포함)
 _PATH = r"(\"[^\"]*\"|'[^']*'|[^\s;&|]+)"
 CD_RE = re.compile(r"(?:^|[;&|(]\s*|\n\s*)cd\s+" + _PATH)
+# commit 뒤가 글자나 하이픈이면 다른 명령이다 (commit-tree, commit-graph). \b 는 하이픈 앞에서도 끊긴다
 COMMIT_RE = re.compile(
-    r"(?:^|[;&|(]\s*|\n\s*|\s)git((?:\s+-C\s+" + _PATH + r"|\s+-c\s+\S+)*)\s+commit\b"
+    r"(?:^|[;&|(]\s*|\n\s*|\s)git((?:\s+-C\s+" + _PATH + r"|\s+-c\s+\S+)*)\s+commit(?![\w-])"
 )
 C_OPT_RE = re.compile(r"-C\s+" + _PATH)
+# heredoc 시작: <<EOF, <<'EOF', <<"EOF", <<-EOF
+HEREDOC_RE = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+
+
+def mask_heredocs(cmd):
+    """heredoc 본문을 공백으로 가린다. 본문은 명령이 아니라 글이다 (예: 파일·커밋 메시지·Jira 설명).
+
+    길이와 줄바꿈은 그대로 둔다. 그래서 가린 문자열에서 찾은 위치를 원래 명령에도 쓸 수 있다.
+    시작 줄(<<EOF 가 있는 줄)은 가리지 않는다. `git commit -F - <<EOF` 는 그대로 걸린다.
+    """
+    out = list(cmd)
+    pos = 0
+    for m in HEREDOC_RE.finditer(cmd):
+        if m.start() < pos:  # 앞 heredoc 본문 안에 적힌 << 는 건너뛴다
+            continue
+        body = cmd.find("\n", m.end())
+        if body < 0:
+            break
+        body += 1
+        end, i = len(cmd), body
+        while i < len(cmd):
+            j = cmd.find("\n", i)
+            line = cmd[i : j if j >= 0 else len(cmd)].rstrip("\r")
+            if (line.lstrip("\t") if m.group(1) else line) == m.group(3):
+                end = i
+                break
+            if j < 0:
+                break
+            i = j + 1
+        for k in range(body, end):
+            if out[k] != "\n":
+                out[k] = " "
+        pos = end
+    return "".join(out)
 
 
 def git(args, cwd):
@@ -78,6 +113,7 @@ def unquote(s):
 
 def commit_dirs(cmd, cwd):
     """명령 안의 git commit 마다 그 커밋이 일어날 폴더를 돌려준다 (best-effort)."""
+    cmd = mask_heredocs(cmd)
     dirs = []
     for m in COMMIT_RE.finditer(cmd):
         base = cwd
