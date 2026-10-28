@@ -1,10 +1,12 @@
-# test_node_broker.py: node.py 시험 — 진짜 브로커에 붙는다 (S15P31E111-45, T-NET-01·02 의 노트북판)
+# test_node_broker.py: node.py 시험 — 진짜 브로커에 붙는다 (S15P31E111-45 T-NET-01·02, -104 발언권)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/control/tests/test_node_broker.py -v
 #   E111_TEST_MQTT_PORT=1884 .venv/bin/python -m pytest backend/control/tests/test_node_broker.py -v   # 다른 브로커
 #
 # needs_broker: 노트북 브로커(HOST:PORT)에 붙는다. needs_mosquitto: 시험이 mosquitto 를 빈 포트에 직접 띄우고 끈다
+#
+# ⚠️ floor/state 토픽은 하나라서, 같은 브로커에서 진짜 진행자 단말이 돌고 있으면 이 시험과 섞인다.
 
 import json
 import os
@@ -19,9 +21,12 @@ import time
 import uuid
 from pathlib import Path
 
+import paho.mqtt.client as mqtt
 import pytest
 
+from control.floor_link import FLOOR_STATE, MODERATOR, PARTICIPANT
 from control.node import KEEPALIVE, LINK, RECEIVED, make_client
+from control.presence import PRESENCE_FMT, WILL_DELAY
 from control.pub import TOPIC_FMT, make_utterance
 
 HOST = os.environ.get("E111_TEST_MQTT_HOST", "localhost")
@@ -74,12 +79,13 @@ class Broker:
 
 
 class NodeProcess:
-    """python -m control.node 하나. 표준 오류를 줄 단위로 모아 '구독:' 이 뜰 때까지 기다릴 수 있다."""
+    """python -m control.node 하나. 표준 오류를 줄 단위로 모은다."""
 
-    def __init__(self, name, session, stdin=subprocess.PIPE, host=HOST, port=PORT):
+    def __init__(self, name, role=PARTICIPANT, stdin=subprocess.PIPE, host=HOST, port=PORT):
+        self.name = name
         self.proc = subprocess.Popen(
-            [sys.executable, "-m", "control.node", "--name", name, "--host", host,
-             "--port", str(port), "--session", session],
+            [sys.executable, "-m", "control.node", "--name", name, "--role", role, "--host", host,
+             "--port", str(port)],
             cwd=BACKEND, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8",
         )
@@ -98,7 +104,7 @@ class NodeProcess:
         while len(self.times_of(prefix)) < count:
             left = end - time.monotonic()
             if left <= 0:
-                raise AssertionError(f"표준 오류에 '{prefix}' 가 {timeout}초 안에 {count}번 안 나옴: {self.err_seen}")
+                raise AssertionError(f"{self.name} 표준 오류에 '{prefix}' 가 {timeout}초 안에 {count}번 안 나옴: {self.err_seen}")
             try:
                 at, line = self.err_lines.get(timeout=left)
             except queue.Empty:
@@ -113,8 +119,15 @@ class NodeProcess:
         self.proc.stdin.write(text + "\n")
         self.proc.stdin.flush()
 
+    def kill(self):
+        """SIGKILL. 브로커는 Will Delay 뒤 Will(offline)을 보낸다."""
+        self.proc.kill()
+        self.proc.wait(timeout=5)
+
     def finish(self):
         """SIGTERM 으로 끝내고 표준 출력 줄을 돌려준다. 입력을 닫아도 받기는 계속하므로 신호로 끝낸다."""
+        if self.proc.poll() is not None:
+            return self.proc.stdout.read().splitlines()
         if self.proc.stdin:
             self.proc.stdin.close()
         self.proc.send_signal(signal.SIGTERM)
@@ -123,45 +136,152 @@ class NodeProcess:
         return out.splitlines()
 
 
+def clear_retained(topics):
+    """브로커에 남은 retained 를 지운다(빈 payload)."""
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5)
+    client.connect(HOST, PORT, keepalive=KEEPALIVE)
+    client.loop_start()
+    for topic in topics:
+        client.publish(topic, b"", qos=1, retain=True).wait_for_publish(3)
+    client.disconnect()
+    client.loop_stop()
+
+
+def new_names():
+    """새 단말 번호 (진행자, A, B)."""
+    tag = uuid.uuid4().hex[:6]
+    return f"ssafy-m{tag}", f"ssafy-a{tag}", f"ssafy-b{tag}"
+
+
+@pytest.fixture
+def names():
+    """시험마다 새 단말 번호 (진행자, A, B). 끝나면 남긴 retained 를 지운다."""
+    made = new_names()
+    yield made
+    clear_retained([PRESENCE_FMT.format(n) for n in made] + [FLOOR_STATE])
+
+
+def start(mod_name, *participants, listener=None, **where):
+    """진행자를 먼저 띄워 지난 floor_state 를 덮어쓴 뒤 참여자를 띄우고 세션을 시작한다. where: host·port."""
+    mod = NodeProcess(mod_name, MODERATOR, **where)
+    mod.wait_err("발언권: resync")
+    nodes = [NodeProcess(n, **where) for n in participants]
+    if listener:
+        nodes.append(NodeProcess(listener, stdin=subprocess.DEVNULL, **where))
+    for node in nodes:
+        node.wait_err("나: 세션 대기")
+    mod.say("/start")
+    for node in nodes:
+        node.wait_err("발언권: session_start")
+    return mod, nodes
+
+
+def grant(mod, node):
+    """참여자 버튼 → 진행자 승인 → 참여자 발언 중."""
+    node.say("/btn")
+    mod.wait_err(f"발언권: request {node.name}")
+    mod.say(f"/grant {node.name}")
+    node.wait_err("나: 발언 중")
+
+
+def finish_all(*nodes):
+    return [node.finish() for node in nodes]
+
+
 @needs_broker
-def test_발화_하나가_상대에게_한_번_찍히고_자기에게는_안_찍힌다():
-    session = f"s-test-{uuid.uuid4().hex[:8]}"  # 브로커에 남은 다른 시험 메시지와 섞이지 않게
-    a = NodeProcess("ssafy-01", session)
-    b = NodeProcess("ssafy-02", session)
+def test_요청_승인_발화_반납(names):
+    # T-NET-01·02
+    m, a, b = names
+    mod, (pa, pb) = start(m, a, b)
     try:
-        a.wait_err("구독:")
-        b.wait_err("구독:")
-        a.say("출구는 어디에 있나요?")
-        a.wait_err("보냄 #1")
+        grant(mod, pa)
+        pa.say("출구는 어디에 있나요?")
+        pa.wait_err("보냄 #1")
+        pa.say("/btn")
+        mod.wait_err(f"발언권: release {a} self")
+        pa.wait_err(f"발언권: release {a} self")
+        pa.say("반납한 뒤 발화")
+        pa.wait_err("못 보냄: 발언권 없음")
         time.sleep(1)  # QoS 1 이 늦게 한 번 더 오는지 볼 시간
     finally:
-        a_out = a.finish()
-        b_out = b.finish()
+        mod_out, a_out, b_out = finish_all(mod, pa, pb)
 
-    assert b_out == ["[ssafy-01] 출구는 어디에 있나요?"]  # T-NET-01: 정확히 1번
-    assert a_out == []  # T-NET-02: 자기 단말에는 안 찍힘
+    assert mod_out == [f"[{a}] 출구는 어디에 있나요?"]
+    assert b_out == [f"[{a}] 출구는 어디에 있나요?"]
+    assert a_out == []
 
 
 @needs_broker
-def test_입력이_바로_끝난_받기_전용_단말도_계속_찍는다():
-    # < /dev/null 이나 서비스로 띄운 단말. 입력이 끝나도 프로세스가 살아 있고 받은 발화를 찍어야 한다
-    session = f"s-test-{uuid.uuid4().hex[:8]}"
-    listener = NodeProcess("ssafy-02", session, stdin=subprocess.DEVNULL)
-    a = NodeProcess("ssafy-01", session)
+def test_발언권_없이_친_발화는_보내지_않는다(names):
+    m, a, b = names
+    mod, (pa, pb) = start(m, a, b)
     try:
-        listener.wait_err("구독:")
-        listener.wait_err("입력 끝, 받기는 계속")
-        a.wait_err("구독:")
-        assert listener.proc.poll() is None  # 아직 살아 있다
-        a.say("하나")
-        a.say("둘")
-        a.wait_err("보냄 #2")
+        pa.say("승인 전 발화")
+        pa.wait_err("못 보냄: 발언권 없음 (나: 대기)")
+        time.sleep(0.5)
+    finally:
+        mod_out, _, b_out = finish_all(mod, pa, pb)
+    assert mod_out == b_out == []
+
+
+@needs_broker
+def test_끼어들기(names):
+    # ADR-0002, 처리표 #12
+    m, a, b = names
+    mod, (pa, pb) = start(m, a, b)
+    try:
+        grant(mod, pa)
+        mod.say("/btn")
+        for node in (pa, pb):
+            node.wait_err(f"발언권: revoke {a} barge_in · 발언자 {m} · 발언 2")
+        pa.wait_err("나: 대기")
+        mod.say("여기는 진행자입니다")
+        mod.wait_err("보냄 #1")
         time.sleep(1)
     finally:
-        a.finish()
-        listener_out = listener.finish()
+        _, a_out, b_out = finish_all(mod, pa, pb)
+    assert a_out == b_out == [f"[{m}] 여기는 진행자입니다"]
 
-    assert listener_out == ["[ssafy-01] 하나", "[ssafy-01] 둘"]
+
+@needs_broker
+def test_끊기면_발언자는_회수되고_대기열에서_빠지며_다시_켜면_상태를_다시_받는다(names):
+    # 처리표 #9 · #10 · #14
+    m, a, b = names
+    mod, (pa, pb) = start(m, a, b)
+    again = None
+    try:
+        grant(mod, pa)
+        pb.say("/btn")
+        mod.wait_err(f"발언권: request {b}")
+        pa.kill()
+        pb.kill()
+        mod.wait_err(f"발언권: revoke {a} disconnect", timeout=WILL_DELAY + 5)
+        mod.wait_err(f"발언권: dequeue {b} disconnect", timeout=5)
+        again = NodeProcess(a)
+        mod.wait_err(f"presence: {a} online")
+        again.wait_err("나: 대기")
+    finally:
+        finish_all(*(n for n in (mod, again) if n))
+
+
+@needs_broker
+def test_입력이_바로_끝난_받기_전용_단말도_계속_찍는다(names):
+    # < /dev/null 이나 서비스로 띄운 단말. 입력이 끝나도 프로세스가 살아 있고 받은 발화를 찍어야 한다
+    m, a, _ = names
+    mod, (listener,) = start(m, listener=a)
+    try:
+        listener.wait_err("입력 끝, 받기는 계속")
+        assert listener.proc.poll() is None  # 아직 살아 있다
+        mod.say("/btn")
+        mod.wait_err("나: 발언 중")
+        mod.say("하나")
+        mod.say("둘")
+        mod.wait_err("보냄 #2")
+        time.sleep(1)
+    finally:
+        _, listener_out = finish_all(mod, listener)
+
+    assert listener_out == [f"[{m}] 하나", f"[{m}] 둘"]
 
 
 @needs_broker
@@ -184,6 +304,7 @@ def test_No_Local_이면_브로커가_내_발화를_돌려보내지_않는다():
         for client in (me, other):
             client.disconnect()
             client.loop_stop()
+        clear_retained([PRESENCE_FMT.format("ssafy-91"), PRESENCE_FMT.format("ssafy-92")])  # 접속할 때 남긴 online
 
     def received(events):
         return [v for k, v in drain(events) if k == RECEIVED]
@@ -193,59 +314,68 @@ def test_No_Local_이면_브로커가_내_발화를_돌려보내지_않는다():
 
 
 @needs_mosquitto
-def test_브로커를_다시_켜면_다시_구독하고_그_뒤_발화를_한_번_받는다(tmp_path):
-    # F-12-R10
+def test_브로커를_다시_켜면_발언권까지_다시_구독하고_그_뒤_발화를_한_번_받는다(tmp_path):
+    # F-12-R10. 참여자는 floor/state, 진행자는 floor/cmd 를 다시 구독해야 요청·승인이 이어진다
+    # ⚠️ mosquitto 는 꺼질 때 Will 을 바로 보낸다. 진행자가 받으면 발언자를 회수한다(#9). 받는지는 정하지 않는다
     broker = Broker(tmp_path)
     broker.start()
-    session = f"s-test-{uuid.uuid4().hex[:8]}"
-    a = NodeProcess("ssafy-01", session, host=Broker.HOST, port=broker.port)
-    b = NodeProcess("ssafy-02", session, stdin=subprocess.DEVNULL, host=Broker.HOST, port=broker.port)
+    m, a, b = new_names()
+    mod, (pa, pb) = start(m, a, listener=b, host=Broker.HOST, port=broker.port)
     try:
-        a.wait_err("구독:")
-        b.wait_err("구독:")
+        grant(mod, pa)
         broker.stop()
-        for node in (a, b):
+        for node in (mod, pa, pb):
             node.wait_err("끊김:")
             node.wait_err("TCP 연결 실패:")
+        pa.wait_err("나: 연결 끊김")
         broker.start()
-        for node in (a, b):
+        for node in (mod, pa, pb):
             node.wait_err("구독:", timeout=10, count=2)
-        assert a.proc.poll() is None and b.proc.poll() is None
-        a.say("다시 붙은 뒤")
-        a.wait_err("보냄 #1")
+        mod.say("/btn")  # 회수됐든 아니든 진행자가 발언한 뒤 반납한다
+        mod.say("/btn")
+        pa.wait_err(f"발언권: release {m} self")
+        pa.say("/btn")
+        mod.wait_err(f"발언권: request {a}", count=2)
+        mod.say(f"/grant {a}")
+        pa.wait_err("나: 발언 중", count=2)
+        pa.say("다시 붙은 뒤")
+        pa.wait_err("보냄 #1")
         time.sleep(1)
     finally:
-        a_out = a.finish()
-        b_out = b.finish()
+        mod_out, a_out, b_out = finish_all(mod, pa, pb)
         broker.stop()
 
-    assert b_out == ["[ssafy-01] 다시 붙은 뒤"]
+    assert mod_out == b_out == [f"[{a}] 다시 붙은 뒤"]
     assert a_out == []
 
 
 @needs_mosquitto
 def test_브로커가_처음부터_없어도_기다렸다가_붙는다(tmp_path):
     broker = Broker(tmp_path)  # 아직 안 켠다
-    session = f"s-test-{uuid.uuid4().hex[:8]}"
-    listener = NodeProcess("ssafy-02", session, stdin=subprocess.DEVNULL, host=Broker.HOST, port=broker.port)
-    a = None
+    m, _, b = new_names()
+    listener = NodeProcess(b, stdin=subprocess.DEVNULL, host=Broker.HOST, port=broker.port)
+    mod = None
     try:
         listener.wait_err("TCP 연결 실패:", count=2)
         assert listener.proc.poll() is None
         broker.start()
         listener.wait_err("구독:", timeout=10)
-        a = NodeProcess("ssafy-01", session, host=Broker.HOST, port=broker.port)
-        a.wait_err("구독:")
-        a.say("기다린 뒤")
-        a.wait_err("보냄 #1")
+        mod = NodeProcess(m, MODERATOR, host=Broker.HOST, port=broker.port)
+        listener.wait_err("나: 세션 대기")
+        mod.say("/start")
+        listener.wait_err("발언권: session_start")
+        mod.say("/btn")
+        mod.wait_err("나: 발언 중")
+        mod.say("기다린 뒤")
+        mod.wait_err("보냄 #1")
         time.sleep(1)
     finally:
-        if a:
-            a.finish()
+        if mod:
+            mod.finish()
         listener_out = listener.finish()
         broker.stop()
 
-    assert listener_out == ["[ssafy-01] 기다린 뒤"]
+    assert listener_out == [f"[{m}] 기다린 뒤"]
     # F-12-R9. 상한 8초는 test_node.py 가 가짜 시계로 본다
     tries = listener.times_of("TCP 연결 실패:")[:2] + listener.times_of("접속:")[:1]
     gaps = [later - earlier for earlier, later in zip(tries, tries[1:])]

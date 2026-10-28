@@ -10,7 +10,8 @@
 #
 # 쓰는 법: 이벤트 하나마다 step() 을 부른다.
 #   floor, notice = step(floor, Request("ssafy-02"))
-#   notice 가 None 이 아니면 모든 단말에 알린다 (JSON 으로 바꾸고 보내는 일은 MQTT 연결 스토리 몫)
+#   notice 가 None 이 아니면 모든 단말에 알린다 (floor_link.py · node.py)
+# 단말은 change 가 아니라 speaker·turn 을 따른다. change 는 화면 표시용이다
 #
 # 순수 로직이다. MQTT·시계·파일을 쓰지 않는다. 그래서 브로커 없이 pytest 로 시험한다.
 # epoch · seq · msg_id · sent_at_ms 는 보내는 쪽이 붙인다. 이 모듈은 모른다.
@@ -18,6 +19,8 @@
 
 from dataclasses import dataclass, field, replace
 from enum import Enum
+
+from contract.events import ScreenToggle
 
 
 class Kind(str, Enum):
@@ -83,8 +86,8 @@ class FloorState:
 
 # ---- 이벤트 ----
 # 참여자가 MQTT 로 보낸 것: Request · Cancel · Release
-# 진행자 단말 안에서 바로 들어오는 것 (D-06): Grant · Revoke · ModeratorButton · SessionStart · SessionEnd,
-#   그리고 진행자 자신의 시간 초과 Release
+# 진행자 단말 안에서 바로 들어오는 것 (D-06): Grant · Revoke · ModeratorButton · ScreenToggle(contract) ·
+#   SessionStart · SessionEnd, 그리고 진행자 자신의 시간 초과 Release
 # presence 에서 온 것: Disconnect · Reconnect
 
 
@@ -95,7 +98,7 @@ class Request:
 
 @dataclass(frozen=True)
 class Cancel:
-    device: str
+    device: str  # ⚠️ QoS 1 로 다시 온 취소는 #5 로 새 발언을 끝낸다. 부르는 쪽이 msg_id 로 먼저 거른다
 
 
 @dataclass(frozen=True)
@@ -197,7 +200,9 @@ def step(floor, event):
             return _resync(floor)
 
         # 여기부터는 세션 중에만 뜻이 있다
-        case Request() | Cancel() | Release() | Grant() | Revoke() | ModeratorButton() if floor.session_id is None:
+        case (
+            Request() | Cancel() | Release() | Grant() | Revoke() | ModeratorButton() | ScreenToggle()
+        ) if floor.session_id is None:
             return floor, None  # 1. 세션 전 요청·취소·반납, 버튼, 승인·회수는 무시
 
         case Request(x):
@@ -238,19 +243,29 @@ def step(floor, event):
             return floor, _notice(floor, Kind.REVOKE, x, Reason.MODERATOR)
 
         case ModeratorButton():
-            me = floor.moderator
-            if floor.speaker is None:  # §4. 진행자 발언 시작. 요청·승인 없음
-                floor = replace(floor, speaker=me, turn=floor.turn + 1)
-                return floor, _notice(floor, Kind.GRANT, me)
-            if floor.speaker == me:  # §7 Q1. 진행자 반납
-                floor = replace(floor, speaker=None)
-                return floor, _notice(floor, Kind.RELEASE, me, Reason.SELF)
-            cut = floor.speaker  # 12. 끼어들기: 즉시 회수하고 진행자가 발언한다
-            floor = replace(floor, speaker=me, turn=floor.turn + 1)
-            return floor, _notice(floor, Kind.REVOKE, cut, Reason.BARGE_IN)
+            return _moderator_button(floor)
+
+        case ScreenToggle(turn):  # D-87 ②. 물리 진행자 버튼과 같다
+            if turn != floor.turn:  # 화면이 본 발언 번호가 지금과 다르면 늦게 온 것이다
+                return floor, None
+            return _moderator_button(floor)
 
         case _:
             raise TypeError(f"모르는 이벤트: {event!r}")
+
+
+def _moderator_button(floor):
+    """진행자 버튼 한 번. ModeratorButton 과 ScreenToggle 이 같이 쓴다."""
+    me = floor.moderator
+    if floor.speaker is None:  # §4. 진행자 발언 시작. 요청·승인 없음
+        floor = replace(floor, speaker=me, turn=floor.turn + 1)
+        return floor, _notice(floor, Kind.GRANT, me)
+    if floor.speaker == me:  # §7 Q1. 진행자 반납
+        floor = replace(floor, speaker=None)
+        return floor, _notice(floor, Kind.RELEASE, me, Reason.SELF)
+    cut = floor.speaker  # 12. 끼어들기: 즉시 회수하고 진행자가 발언한다
+    floor = replace(floor, speaker=me, turn=floor.turn + 1)
+    return floor, _notice(floor, Kind.REVOKE, cut, Reason.BARGE_IN)
 
 
 def _without(queue, x):

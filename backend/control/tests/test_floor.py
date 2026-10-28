@@ -10,6 +10,7 @@ import random
 
 import pytest
 
+from contract.events import ScreenToggle
 from control.floor import (
     Cancel,
     Change,
@@ -70,6 +71,7 @@ def a_speaking(idle):
         pytest.param(Grant(A), id="grant"),
         pytest.param(Revoke(A), id="revoke"),
         pytest.param(ModeratorButton(), id="moderator-button"),
+        pytest.param(ScreenToggle(0), id="screen-toggle"),
     ],
 )
 def test_01_세션_전에는_무시한다(event):
@@ -274,6 +276,36 @@ def test_세션_중_세션_시작은_무시한다(a_speaking):
     assert step(a_speaking, SessionStart("s-7f3a9c21-2")) == (a_speaking, None)
 
 
+# ---- 진행자 화면 토글 (D-87 ②) ----
+
+
+def test_화면_토글은_발언자_없을_때_진행자_발언_시작(idle):
+    assert step(idle, ScreenToggle(0)) == step(idle, ModeratorButton())
+
+
+def test_화면_토글은_진행자_발언_중이면_반납(idle):
+    before, _ = step(idle, ModeratorButton())
+    floor, notice = step(before, ScreenToggle(1))
+    assert floor.speaker is None
+    assert notice.change == Change(Kind.RELEASE, MOD, Reason.SELF)
+
+
+def test_화면_토글은_참여자_발언_중이면_끼어들기(a_speaking):
+    floor, notice = step(a_speaking, ScreenToggle(1))
+    assert (floor.speaker, floor.turn) == (MOD, 2)
+    assert notice.change == Change(Kind.REVOKE, A, Reason.BARGE_IN)
+
+
+def test_물리_버튼_뒤에_늦게_온_화면_토글은_버린다(idle):
+    before, _ = step(idle, ModeratorButton())
+    assert step(before, ScreenToggle(0)) == (before, None)
+
+
+def test_승인_뒤에_늦게_온_화면_토글은_끼어들지_않는다(idle):
+    before, _ = run(idle, Request(A), Grant(A))
+    assert step(before, ScreenToggle(0)) == (before, None)
+
+
 def test_모르는_이벤트는_오류(idle):
     with pytest.raises(TypeError):
         step(idle, "request")
@@ -336,6 +368,8 @@ def _random_event(rng, floor):
             Grant(x),
             Revoke(x),
             ModeratorButton(),
+            ScreenToggle(floor.turn),
+            ScreenToggle(floor.turn - 1),  # 늦게 온 화면 토글
             Disconnect(x),
             Reconnect(x),
         ]
