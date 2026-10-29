@@ -38,6 +38,7 @@ import paho.mqtt.client as mqtt
 from paho.mqtt.subscribeoptions import SubscribeOptions
 
 from contract.events import DeviceStatus, Play, SilenceReached, Spoken
+from control.device_info import INFO_ALL, Roster, announce_info, new_run_id
 from control.device_link import DeviceLink
 from control.fake_b import FakeB
 from control.floor import Disconnect, Grant, ModeratorButton, Reason, Reconnect, Release, Revoke, SessionEnd
@@ -80,6 +81,8 @@ RECEIVED = "received"  # paho: 발화가 왔다. 값 = payload(bytes)
 STATE = "state"  # paho: floor_state. 값 = payload(bytes)
 CMD = "cmd"  # paho: 발언권 명령 (진행자만). 값 = (토픽, payload)
 PRESENCE = "presence"  # paho: presence. 값 = (토픽, payload)
+INFO = "info"  # paho: device_info (진행자만). 값 = (토픽, payload)
+RECHECK = "recheck"  # 루프 타이머: 단말 번호 겹침 경고를 다시 본다 (진행자만). 값 = None
 TYPED = "typed"  # 가짜 B: / 로 시작하는 명령 한 줄. 값 = 원문(str)
 INPUT_END = "input_end"  # 가짜 B: 입력이 끝났다(Ctrl+D). 값 = None. 받기는 계속한다
 FROM_B = "from_b"  # B: contract.events 의 B → A 사건. 값 = 사건
@@ -113,6 +116,7 @@ class Node:
         self.index_turn = None
         self.deduper = Deduper()
         self.turns = Turns(self.view)  # 수신 판정 #4·#5
+        self.roster = Roster(name, err) if role == MODERATOR else None
 
     @property
     def session_id(self):
@@ -167,10 +171,12 @@ def subscriptions(role):
     ]
     # 진행자는 floor/state 를 구독하지 않는다. 보낼 때 자기 LocalFloor 에 넣는다
     subs.append((CMD_ALL, SubscribeOptions(qos=1)) if role == MODERATOR else (FLOOR_STATE, SubscribeOptions(qos=1)))
+    if role == MODERATOR:
+        subs.append((INFO_ALL, SubscribeOptions(qos=1)))
     return subs
 
 
-def make_client(name, put, role=PARTICIPANT):
+def make_client(name, put, role=PARTICIPANT, lang="ko"):
     """paho 클라이언트를 만든다. 콜백은 paho 네트워크 스레드에서 돌고, put 으로 사건을 넘기기만 한다.
 
     put: 다른 스레드에서 불러도 되는 함수. 사건 (종류, 값) 하나를 받는다.
@@ -178,6 +184,7 @@ def make_client(name, put, role=PARTICIPANT):
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=name, protocol=mqtt.MQTTv5)
     client.reconnect_delay_set(min_delay=RECONNECT_MIN, max_delay=RECONNECT_MAX)
     subs = subscriptions(role)
+    run_id = new_run_id()  # 재접속해도 같아야 단말 번호 겹침을 가른다
 
     def on_connect_fail(client, userdata):
         put((LINK, f"TCP 연결 실패: {client.host}:{client.port} (다시 시도함)"))
@@ -188,6 +195,7 @@ def make_client(name, put, role=PARTICIPANT):
             return
         # 구독은 여기서 한다. 재접속할 때마다 다시 구독되게 (mqtt-protocol §8)
         client.subscribe(subs)
+        announce_info(client, name, role, lang, run_id)
         announce_online(client, name)
         put((LINK_UP, f"접속: {reason_code}"))
 
@@ -209,6 +217,8 @@ def make_client(name, put, role=PARTICIPANT):
             put((CMD, (msg.topic, msg.payload)))
         elif mqtt.topic_matches_sub(PRESENCE_ALL, msg.topic):
             put((PRESENCE, (msg.topic, msg.payload)))
+        elif mqtt.topic_matches_sub(INFO_ALL, msg.topic):
+            put((INFO, (msg.topic, msg.payload)))
         else:
             put((RECEIVED, msg.payload))
 
@@ -324,10 +334,12 @@ def on_presence(node, client, topic, payload):
     err(f"presence: {device} {status}")
     node.view.presence(device, status)
     if node.moderator:
+        wait = node.roster.presence(device, status)
         event = Disconnect(device) if status == OFFLINE else Reconnect(device)  # #9·#10 / #14
         msg = node.moderator.handle(event)
         if msg is not None:
             publish_state(node, client, msg)
+        return wait
 
 
 def on_device(node, client, link, event):
@@ -363,6 +375,12 @@ def on_state(node, payload):
         err(state_line(node.view))
 
 
+def recheck_later(inbox, wait):
+    """Roster 가 돌려준 초 뒤에 RECHECK 를 넣는다. 버리면 겹침 경고가 안 풀린다."""
+    if wait is not None:
+        asyncio.get_running_loop().call_later(wait, inbox.put_nowait, (RECHECK, None))
+
+
 async def consume(inbox, node, client, link):
     """루프 스레드의 일. 큐에서 사건을 하나씩 꺼내 처리한다. STOP 이 오면 돌아온다."""
     while True:
@@ -389,8 +407,11 @@ async def consume(inbox, node, client, link):
             on_cmd(node, client, *value)
 
         elif kind == PRESENCE:
-            on_presence(node, client, *value)
+            recheck_later(inbox, on_presence(node, client, *value))
             link.presence(*value)
+
+        elif kind in (INFO, RECHECK) and node.roster:
+            recheck_later(inbox, node.roster.take(*value) if kind == INFO else node.roster.recheck())
 
         elif kind == LINK:
             err(value)
@@ -429,7 +450,7 @@ async def run(args, stdin=sys.stdin, device=None, buttons=None):
         loop.add_signal_handler(sig, inbox.put_nowait, (STOP, None))
 
     node = Node(args.name, args.role, args.lang)
-    client = make_client(args.name, put, args.role)
+    client = make_client(args.name, put, args.role, args.lang)
     props = prepare(client, args.name)  # Will 과 Session Expiry. connect() 전에
 
     # 실패해도 끝내지 않는다. 주소가 틀려도 loop_start 스레드가 계속 다시 시도한다 (F-12-R9)

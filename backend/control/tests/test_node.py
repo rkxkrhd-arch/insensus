@@ -9,6 +9,7 @@
 import asyncio
 import json
 import threading
+import time
 
 import paho.mqtt.client as mqtt
 import pytest
@@ -17,6 +18,7 @@ from paho.mqtt.reasoncodes import ReasonCode
 
 import control.node as node_mod
 from contract.events import DeviceStatus, Play, Spoken
+from control.device_info import INFO_FMT, info_message
 from control.device_link import DeviceLink
 from control.fake_b import FakeB
 from control.floor import Change, FloorState, Kind, Reason
@@ -24,6 +26,7 @@ from control.floor_link import CMD_FMT, FLOOR_STATE, MODERATOR, PARTICIPANT, cmd
 from control.node import (
     CMD,
     FROM_B,
+    INFO,
     INPUT_END,
     LINK,
     LINK_DOWN,
@@ -532,6 +535,51 @@ def test_대기열의_단말이_offline_이면_뺀다():
     assert changes(client)[-1] == ("dequeue", ME, "disconnect", None, 0, [])
 
 
+def test_진행자는_다른_진행자가_접속하면_경고한다(capsys):
+    other = "ssafy-03"
+    events = [
+        (INFO, (INFO_FMT.format(other), json.dumps(info_message(other, MODERATOR, "ko", "x")).encode())),
+        (PRESENCE, (PRESENCE_FMT.format(other), json.dumps(presence_message(other, "online")).encode())),
+        (PRESENCE, (PRESENCE_FMT.format(other), json.dumps(presence_message(other, "offline")).encode())),
+    ]
+    node = moderator()
+    run_consume(feed(*events), node, FakeClient())
+    err = capsys.readouterr().err
+    assert f"경고: 진행자 둘 {MOD},{other}" in err
+    assert err.rstrip().endswith("경고 풀림")
+
+
+def test_단말_번호_겹침_경고는_사건이_없어도_시간이_지나면_풀린다(capsys):
+    node = moderator()
+    node.roster.hold = 0.05
+
+    def from_threads(put, paho):
+        for run_id in ("A", "B", "A"):
+            put((INFO, (INFO_FMT.format(ME), json.dumps(info_message(ME, PARTICIPANT, "ko", run_id)).encode())))
+        time.sleep(0.3)  # 사건 없이 시간만 지난다
+        put((STOP, None))
+
+    run_consume(from_threads, node, FakeClient())
+    warnings = [line for line in capsys.readouterr().err.splitlines() if line.startswith("경고")]
+    assert warnings == [f"경고: 단말 번호 겹침 {ME}", "경고 풀림"]
+
+
+def test_presence_로_돌려받은_초_뒤에도_recheck_를_부른다(monkeypatch):
+    # Roster 는 presence 에서도 초를 돌려줄 수 있다고 약속한다. 버리면 _pending 이 남아 겹침 경고가 안 풀린다
+    node = moderator()
+    rechecked = []
+    monkeypatch.setattr(node.roster, "presence", lambda device, status: 0.01)
+    monkeypatch.setattr(node.roster, "recheck", lambda: rechecked.append(True))
+
+    def from_threads(put, paho):
+        put((PRESENCE, (PRESENCE_FMT.format(ME), json.dumps(presence_message(ME, "online")).encode())))
+        time.sleep(0.2)
+        put((STOP, None))
+
+    run_consume(from_threads, node, FakeClient())
+    assert rechecked == [True]
+
+
 def test_참여자_명령은_참여자가_받아도_판정하지_않는다():
     client = FakeClient()
     run_consume(feed((CMD, (CMD_FMT.format("ssafy-03"), cmd_bytes("floor_request", sender="ssafy-03")))),
@@ -542,11 +590,11 @@ def test_참여자_명령은_참여자가_받아도_판정하지_않는다():
 @pytest.mark.parametrize(
     "role, own",
     [
-        pytest.param(PARTICIPANT, FLOOR_STATE, id="participant"),
-        pytest.param(MODERATOR, "e111/v1/floor/cmd/+", id="moderator"),
+        pytest.param(PARTICIPANT, (FLOOR_STATE,), id="participant"),
+        pytest.param(MODERATOR, ("e111/v1/floor/cmd/+", "e111/v1/device/+/info"), id="moderator"),
     ],
 )
-def test_접속하면_역할별로_구독하고_online_을_알린다(role, own):
+def test_접속하면_역할별로_구독하고_device_info_와_online_을_알린다(role, own):
     events = []
     client = make_client(ME, events.append, role)
     fake = FakeClient()
@@ -557,10 +605,11 @@ def test_접속하면_역할별로_구독하고_online_을_알린다(role, own):
     assert [(t, o.QoS, o.noLocal) for t, o in subs] == [
         ("e111/v1/utterance/+", 1, True),
         ("e111/v1/device/+/presence", 1, False),
-        (own, 1, False),
+        *[(t, 1, False) for t in own],
     ]
-    [(topic, msg, qos, retain)] = fake.published
-    assert (topic, msg["status"], qos, retain) == (PRESENCE_FMT.format(ME), "online", 1, True)
+    info, online = fake.published
+    assert (info[0], info[1]["role"], info[2], info[3]) == (INFO_FMT.format(ME), role, 1, True)
+    assert (online[0], online[1]["status"], online[2], online[3]) == (PRESENCE_FMT.format(ME), "online", 1, True)
     assert events == [(LINK_UP, "접속: Success")]
 
 
@@ -609,13 +658,15 @@ def test_paho_콜백은_토픽으로_종류만_나눠_넘긴다():
     # on_message 안에서는 거르지 않는다. 바이트 그대로 루프에 넘긴다
     events = []
     client = make_client(ME, events.append, MODERATOR)
-    for topic in ("e111/v1/utterance/ssafy-01", FLOOR_STATE, CMD_FMT.format(ME), PRESENCE_FMT.format(ME)):
+    for topic in ("e111/v1/utterance/ssafy-01", FLOOR_STATE, CMD_FMT.format(ME), PRESENCE_FMT.format(ME),
+                  INFO_FMT.format(ME)):
         client.on_message(client, None, fake_message(b"{not json", topic))
     assert events == [
         (RECEIVED, b"{not json"),
         (STATE, b"{not json"),
         (CMD, (CMD_FMT.format(ME), b"{not json")),
         (PRESENCE, (PRESENCE_FMT.format(ME), b"{not json")),
+        (INFO, (INFO_FMT.format(ME), b"{not json")),
     ]
 
 
