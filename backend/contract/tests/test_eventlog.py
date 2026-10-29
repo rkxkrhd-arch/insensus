@@ -11,10 +11,10 @@ import pytest
 
 from contract.eventlog import EventLog, Stage, utt_key
 
-# SRS N-02 stage 표 + mqtt_drop
+# SRS N-02 stage 표 + A 가 더한 넷 (mqtt_drop -55, mqtt_unsent · link_down · link_up -139)
 SRS_STAGES = {
     "speech_start", "speech_end", "seg_final", "asr_done", "asr_dropped",
-    "mqtt_pub", "mqtt_recv", "mqtt_drop",
+    "mqtt_pub", "mqtt_recv", "mqtt_drop", "mqtt_unsent", "link_down", "link_up",
     "play_cmd", "mt_start", "mt_first_token", "mt_first_fragment", "mt_done", "mt_failed",
     "tts_first_in", "tts_first_audio", "play_done", "dropped",
 }

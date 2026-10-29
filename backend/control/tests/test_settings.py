@@ -1,4 +1,4 @@
-# test_settings.py: 단말 설정 파일 읽기 시험 (S15P31E111-99)
+# test_settings.py: 단말 설정 파일·공통 설정 읽기 시험 (S15P31E111-99, -139)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/control/tests/test_settings.py -q
@@ -79,3 +79,82 @@ def test_다른_설정_파일을_고를_수_있다(tmp_path):
 def test_경로는_XDG_CONFIG_HOME_이_먼저고_없으면_홈_아래다():
     assert config_path({"XDG_CONFIG_HOME": "/x"}) == Path("/x/e111/device.json")
     assert config_path({}) == Path.home() / ".config" / "e111" / "device.json"
+
+
+# 공통 설정 /etc/e111/common.json (S15P31E111-139). 시험은 --common 으로 tmp_path 아래 파일을 준다
+
+LINK_DEFAULTS = {"host": "localhost", "port": 1883, "keepalive": 7, "will_delay": 5, "session_expiry": 60,
+                 "reconnect_min": 1, "reconnect_max": 8}
+COMMON = {
+    "schema": 1,
+    "languages": ["ko", "en"],  # 백엔드가 안 읽는 키는 그대로 둔다
+    "mqtt": {"host": "10.42.0.1", "port": 1884, "keepalive_s": 9},
+    "link": {"rssi_warn_dbm": -70, "will_delay_s": 3, "session_expiry_s": 30, "reconnect_min_s": 2,
+             "reconnect_max_s": 4},
+}
+
+
+def link_of(args):
+    return {key: getattr(args, key) for key in LINK_DEFAULTS}
+
+
+def write_common(tmp_path, data):
+    path = tmp_path / "common.json"
+    path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_공통_설정이_없으면_지금_기본값이다(tmp_path, capsys):
+    args = parse_args(["--name", "ssafy-09", "--common", str(tmp_path / "없음.json")])
+    assert link_of(args) == LINK_DEFAULTS
+    assert capsys.readouterr().err == ""
+
+
+def test_공통_설정의_브로커_주소와_끊김_값을_읽는다(tmp_path):
+    args = parse_args(["--name", "ssafy-09", "--common", str(write_common(tmp_path, COMMON))])
+    assert link_of(args) == {"host": "10.42.0.1", "port": 1884, "keepalive": 9, "will_delay": 3,
+                             "session_expiry": 30, "reconnect_min": 2, "reconnect_max": 4}
+
+
+def test_인자가_공통_설정보다_먼저다(tmp_path):
+    path = write_common(tmp_path, COMMON)
+    args = parse_args(["--name", "ssafy-09", "--common", str(path), "--host", "127.0.0.1", "--port", "1999"])
+    assert (args.host, args.port, args.keepalive) == ("127.0.0.1", 1999, 9)
+
+
+def test_공통_설정에_없는_키는_기본값이다(tmp_path):
+    path = write_common(tmp_path, {"schema": 1, "mqtt": {"host": "10.42.0.1"}})
+    args = parse_args(["--name", "ssafy-09", "--common", str(path)])
+    assert link_of(args) == {**LINK_DEFAULTS, "host": "10.42.0.1"}
+
+
+def test_단말_설정과_공통_설정을_같이_읽는다(tmp_path):
+    write(tmp_path, GOOD)
+    args = parse_args(["--common", str(write_common(tmp_path, COMMON))])
+    assert (args.name, args.role, args.host, args.will_delay) == ("ssafy-02", "moderator", "10.42.0.1", 3)
+
+
+@pytest.mark.parametrize(
+    "data, why",
+    [
+        pytest.param("{not json", "읽을 수 없음 (JSONDecodeError)", id="broken"),
+        pytest.param([1], "dict 아님", id="list"),
+        pytest.param({**COMMON, "schema": 2}, "schema 가 1이 아님", id="schema"),
+        pytest.param({**COMMON, "mqtt": "10.42.0.1"}, "mqtt 가 dict 아님", id="mqtt-str"),
+        pytest.param({**COMMON, "mqtt": {"host": ""}}, "mqtt.host 값이 틀림", id="host-empty"),
+        pytest.param({**COMMON, "mqtt": {"port": "1883"}}, "mqtt.port 값이 틀림", id="port-str"),
+        pytest.param({**COMMON, "mqtt": {"keepalive_s": 0}}, "mqtt.keepalive_s 값이 틀림", id="keepalive-0"),
+        pytest.param({**COMMON, "mqtt": {"keepalive_s": True}}, "mqtt.keepalive_s 값이 틀림", id="keepalive-bool"),
+        pytest.param({**COMMON, "link": {"will_delay_s": -1}}, "link.will_delay_s 값이 틀림", id="will-negative"),
+        pytest.param({**COMMON, "link": {"reconnect_max_s": 1.5}}, "link.reconnect_max_s 값이 틀림", id="float"),
+    ],
+)
+def test_공통_설정이_틀리면_알리고_통째로_무시한다(tmp_path, capsys, data, why):
+    path = write_common(tmp_path, data)
+    args = parse_args(["--name", "ssafy-09", "--common", str(path)])
+    assert link_of(args) == LINK_DEFAULTS
+    assert capsys.readouterr().err.splitlines() == [f"공통 설정 무시: {path} {why}"]
+
+
+def test_공통_설정_경로는_etc_e111_이다():
+    assert parse_args(["--name", "ssafy-09"]).common == Path("/etc/e111/common.json")

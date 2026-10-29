@@ -8,6 +8,7 @@
 #   끝내기: Ctrl+C 또는 SIGTERM. Ctrl+D(입력 끝)는 보내기만 끝내고 받기는 계속한다
 #   받기 전용: `... < /dev/null` 이나 서비스로 띄워도 입력이 바로 끝날 뿐 받기는 계속한다
 #   --name·--role·--lang 이 없으면 단말 설정 파일(settings.py)에서 읽는다
+#   --host·--port 가 없으면 공통 설정(/etc/e111/common.json, --common)에서 읽는다. Keep Alive 등 끊김 값도 거기서 (-139)
 #
 # 입력은 가짜 B(fake_b.py)가 받는다: / 로 시작하면 명령, 아니면 발화(마이크가 열렸을 때만 Spoken, F-04-R4)
 #   참여자 /btn · 진행자 /btn /start /end /grant <단말> /revoke <단말>. 진행자 조작은 MQTT 를 거치지 않는다(D-06)
@@ -60,15 +61,9 @@ from control.floor_link import (
 )
 from control.presence import OFFLINE, PRESENCE_ALL, announce_online, parse_presence, prepare, say_offline
 from control.pub import TOPIC_FMT, make_utterance
-from control.receive_filter import LANGS, Deduper, Turns, Verdict, judge
-from control.settings import apply_config, config_path
+from control.receive_filter import LANGS, MAX_TEXT, Deduper, Turns, Verdict, judge
+from control.settings import COMMON_PATH, RECONNECT_MAX, RECONNECT_MIN, apply_config, config_path
 from control.sub import TOPIC
-
-PORT = 1883
-KEEPALIVE = 7  # 10 이하여야 Pi 브로커(max_keepalive 10)에서 안 막힌다 (T-NET-03)
-# F-12-R9. paho 기본 상한(120초)이면 브로커가 다시 떠도 2분 가까이 늦게 붙는다
-RECONNECT_MIN = 1
-RECONNECT_MAX = 8
 
 # 표준 오류에 찍는 사람용 이름. 화면·LED 는 DeviceStatus 를 그대로 받는다
 STATUS_KO = {
@@ -90,8 +85,8 @@ TYPED = "typed"  # 가짜 B: / 로 시작하는 명령 한 줄. 값 = 원문(str
 INPUT_END = "input_end"  # 가짜 B: 입력이 끝났다(Ctrl+D). 값 = None. 받기는 계속한다
 FROM_B = "from_b"  # B: contract.events 의 B → A 사건. 값 = 사건
 LINK = "link"  # paho: 구독 결과·접속 실패. 값 = 표준 오류에 찍을 한 줄
-LINK_UP = "link_up"  # paho: 접속했다. 값 = 한 줄
-LINK_DOWN = "link_down"  # paho: 끊겼다. 값 = 한 줄
+LINK_UP = "link_up"  # paho: 접속했다. 값 = reason code 글자
+LINK_DOWN = "link_down"  # paho: 끊겼다. 값 = reason code 글자
 STOP = "stop"  # 신호: Ctrl+C·SIGTERM. 값 = None. consume 이 돌아온다
 
 
@@ -99,10 +94,11 @@ def parse_args(argv=None, parents=()):
     parser = argparse.ArgumentParser(parents=parents)  # parents: main.py 의 --gpio
     parser.add_argument("--name")  # 내 단말 번호 = Client ID = sender
     parser.add_argument("--role", choices=(MODERATOR, PARTICIPANT))
-    parser.add_argument("--host", default="localhost")
-    parser.add_argument("--port", type=int, default=PORT)  # 노트북에서 브로커를 하나 더 띄워 시험할 때만
+    parser.add_argument("--host")  # 없으면 공통 설정 mqtt.host, 거기도 없으면 localhost
+    parser.add_argument("--port", type=int)  # 노트북에서 브로커를 하나 더 띄워 시험할 때만
     parser.add_argument("--lang", choices=LANGS)
     parser.add_argument("--config", type=Path, default=config_path())
+    parser.add_argument("--common", type=Path, default=COMMON_PATH)  # 공통 설정. 브로커 주소·끊김 값 (-139)
     parser.add_argument("--log", action="store_true")  # 계측 로그를 표준 출력에 쓴다 (N-02, F-04-AC2)
     return apply_config(parser.parse_args(argv), err)
 
@@ -122,6 +118,7 @@ class Node:
         self.deduper = Deduper()
         self.turns = Turns(self.view)  # 수신 판정 #4·#5
         self.roster = Roster(name, err) if role == MODERATOR else None
+        self.peers = {}  # 다른 단말 → 마지막 presence. 바뀔 때만 link_down·link_up 을 쓴다
 
     @property
     def session_id(self):
@@ -183,13 +180,14 @@ def subscriptions(role):
     return subs
 
 
-def make_client(name, put, role=PARTICIPANT, lang="ko"):
+def make_client(name, put, role=PARTICIPANT, lang="ko", reconnect=(RECONNECT_MIN, RECONNECT_MAX)):
     """paho 클라이언트를 만든다. 콜백은 paho 네트워크 스레드에서 돌고, put 으로 사건을 넘기기만 한다.
 
     put: 다른 스레드에서 불러도 되는 함수. 사건 (종류, 값) 하나를 받는다.
+    reconnect: 재접속 간격 (처음 초, 최대 초). 1초부터 두 배씩 (F-12-R9)
     """
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=name, protocol=mqtt.MQTTv5)
-    client.reconnect_delay_set(min_delay=RECONNECT_MIN, max_delay=RECONNECT_MAX)
+    client.reconnect_delay_set(*reconnect)
     subs = subscriptions(role)
     run_id = new_run_id()  # 재접속해도 같아야 단말 번호 겹침을 가른다
 
@@ -204,7 +202,7 @@ def make_client(name, put, role=PARTICIPANT, lang="ko"):
         client.subscribe(subs)
         announce_info(client, name, role, lang, run_id)
         announce_online(client, name)
-        put((LINK_UP, f"접속: {reason_code}"))
+        put((LINK_UP, str(reason_code)))
 
     def on_subscribe(client, userdata, mid, reason_code_list, properties):
         failed = [f"{t} {rc}" for (t, _), rc in zip(subs, reason_code_list) if rc.is_failure]
@@ -214,7 +212,7 @@ def make_client(name, put, role=PARTICIPANT, lang="ko"):
             put((LINK, f"구독: {', '.join(t for t, _ in subs)} (QoS 1, {TOPIC} 은 No Local)"))
 
     def on_disconnect(client, userdata, flags, reason_code, properties):
-        put((LINK_DOWN, f"끊김: {reason_code}"))
+        put((LINK_DOWN, str(reason_code)))
 
     def on_message(client, userdata, msg):
         # 여기서 거르거나 찍지 않는다. 토픽으로 종류만 나눠 루프로 넘긴다
@@ -259,6 +257,11 @@ def publish_state(node, client, msg):
 
 
 def send_utterance(node, client, msg, local_id=None):
+    if len(msg["text"]) > MAX_TEXT:
+        # 받는 쪽이 schema 로 버릴 것을 보내지 않는다 (mqtt-protocol §4.6). 발화 번호는 이미 썼다. 그 번호는 빈다
+        mqtt_log.unsent(node.log, msg, mqtt_log.TOO_LONG, local_id)
+        err(f"못 보냄 #{msg['index']}: text {len(msg['text'])}자, 한도 {MAX_TEXT}자")
+        return
     payload = json.dumps(msg, ensure_ascii=False)
     # QoS 1, retained 아님 (mqtt-protocol §2). paho 는 다른 스레드에서 publish 를 불러도 된다
     info = client.publish(TOPIC_FMT.format(node.name), payload, qos=1)
@@ -340,6 +343,10 @@ def on_presence(node, client, topic, payload):
     if device == node.name:
         return  # 다시 켜면 브로커에 남은 자기 offline 을 받는다
     err(f"presence: {device} {status}")
+    before = node.peers.get(device)
+    node.peers[device] = status
+    if before not in (None, status):  # 처음 본 것과 재접속 때 다시 온 retained 는 바뀐 것이 아니다
+        mqtt_log.presence(node.log, device, status, node.view.moderator)
     node.view.presence(device, status)
     if node.moderator:
         wait = node.roster.presence(device, status)
@@ -425,13 +432,15 @@ async def consume(inbox, node, client, link):
             err(value)
 
         elif kind == LINK_UP:
-            err(value)
+            err(f"접속: {value}")
+            mqtt_log.broker(node.log, True, value)
             if node.moderator:
                 # 앱 시작이면 새 epoch 로 지난 retained 를 덮어쓴다 (§4.4)
                 publish_state(node, client, node.moderator.snapshot())
 
         elif kind == LINK_DOWN:
-            err(value)
+            err(f"끊김: {value}")
+            mqtt_log.broker(node.log, False, value)
             node.view.link_lost()  # 마이크를 바로 닫는다 (§5)
 
         elif kind == INPUT_END:
@@ -458,13 +467,13 @@ async def run(args, stdin=sys.stdin, device=None, buttons=None):
         loop.add_signal_handler(sig, inbox.put_nowait, (STOP, None))
 
     node = Node(args.name, args.role, args.lang, log=EventLog(args.name, sys.stdout if args.log else None))
-    client = make_client(args.name, put, args.role, args.lang)
-    props = prepare(client, args.name)  # Will 과 Session Expiry. connect() 전에
+    client = make_client(args.name, put, args.role, args.lang, (args.reconnect_min, args.reconnect_max))
+    props = prepare(client, args.name, args.will_delay, args.session_expiry)  # Will 과 Session Expiry. connect() 전에
 
     # 실패해도 끝내지 않는다. 주소가 틀려도 loop_start 스레드가 계속 다시 시도한다 (F-12-R9)
     # ⚠️ connect_async 로 첫 시도까지 맡기면 paho 2.1.0 에서 첫 간격이 1초가 아니라 3초다
     try:
-        client.connect(args.host, args.port, keepalive=KEEPALIVE, properties=props)
+        client.connect(args.host, args.port, keepalive=args.keepalive, properties=props)
     except OSError:
         client.on_connect_fail(client, None)
 

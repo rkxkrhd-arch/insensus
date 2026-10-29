@@ -115,6 +115,12 @@ def test_prepare_는_Will_offline_을_retained_QoS1_Will_Delay_5초로_맡긴다
     assert props.SessionExpiryInterval == SESSION_EXPIRY == 60
 
 
+def test_prepare_는_공통_설정의_Will_Delay_와_Session_Expiry_를_받는다():
+    client = FakeClient()
+    props = prepare(client, ME, will_delay=1, session_expiry=30)  # node.py 가 settings.py 에서 읽은 값 (-139)
+    assert (client.will["properties"].WillDelayInterval, props.SessionExpiryInterval) == (1, 30)
+
+
 def test_announce_online_은_retained_QoS1_로_보낸다():
     client = FakeClient()
     announce_online(client, ME)

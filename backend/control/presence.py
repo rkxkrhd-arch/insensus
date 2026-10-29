@@ -17,6 +17,7 @@
 #   멈춤·전원 차단  TCP 는 열린 채 응답만 없다 → Keep Alive×1.5 뒤 끊고, 다시 Will Delay 뒤 offline
 #
 # Keep Alive 는 이 모듈에 두지 않는다. 부르는 쪽(node.py)이 정한다. Keep Alive 7 (-100 실측: 멈춤 10.7~16.7초, 종료 5.1~6.0초)
+# node.py 는 Keep Alive·Will Delay·Session Expiry 를 공통 설정에서 읽는다. 아래 값은 파일이 없을 때 쓴다 (settings.py)
 #
 # 이 단말만 presence 를 띄워 보기 (backend/ 에서 모듈로 실행한다. sub.py 와 같은 방식)
 #   창 1: cd backend && ~/e111/venv-backend/bin/python -m control.presence --name ssafy-01
@@ -75,20 +76,21 @@ def _payload(name, status):
     return json.dumps(presence_message(name, status), ensure_ascii=False)
 
 
-def prepare(client, name):
+def prepare(client, name, will_delay=WILL_DELAY, session_expiry=SESSION_EXPIRY):
     """connect() 전에 부른다. Will(offline)을 맡기고 CONNECT 에 실을 Properties 를 돌려준다.
 
     Will 페이로드는 지금 만들어 두므로 msg_id·sent_at_ms 가 실제 끊긴 때와 다르다.
     받는 쪽은 Will 의 시각을 쓰지 않는다(§4.3).
     paho 는 맡긴 Will 과 connect() 에 준 Properties 를 기억했다가 다시 접속할 때도 그대로 쓴다.
+    node.py 는 두 값을 공통 설정에서 읽어 넘긴다 (settings.py, F-12-R13)
     """
     will_props = Properties(PacketTypes.WILLMESSAGE)
-    will_props.WillDelayInterval = WILL_DELAY
+    will_props.WillDelayInterval = will_delay
     client.will_set(PRESENCE_FMT.format(name), _payload(name, OFFLINE), qos=1, retain=True,
                     properties=will_props)
 
     connect_props = Properties(PacketTypes.CONNECT)
-    connect_props.SessionExpiryInterval = SESSION_EXPIRY
+    connect_props.SessionExpiryInterval = session_expiry
     return connect_props
 
 
