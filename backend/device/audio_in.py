@@ -152,11 +152,11 @@ def _lowpass_taps(factor: int, length: int = _TAP_COUNT) -> tuple[int, ...]:
         h = 2 * cutoff if x == 0 else math.sin(2 * math.pi * cutoff * x) / (math.pi * x)
         taps.append(h * (0.54 - 0.46 * math.cos(2 * math.pi * i / (length - 1))))  # 해밍 창
     scale = (1 << _TAP_SHIFT) / sum(taps)
-    정수 = [round(t * scale) for t in taps]
+    ints = [round(t * scale) for t in taps]
     # 반올림이 쌓여 합이 2^15 에서 한둘 어긋난다. 가운데 계수로 맞춰 둔다 — 합이 딱 맞아야
     # 세기가 안 변한다(같은 소리가 조금 커지거나 작아지지 않는다).
-    정수[length // 2] += (1 << _TAP_SHIFT) - sum(정수)
-    return tuple(정수)
+    ints[length // 2] += (1 << _TAP_SHIFT) - sum(ints)
+    return tuple(ints)
 
 
 class _Decimator:
@@ -230,38 +230,38 @@ def _acceptable_rates(sounddevice, device):
     (/code-review 2026-10-27). 이 MR 이 푸는 문제와 같은 종류다 — 장치가 제 말을 어긴다.
     """
 
-    마지막오류: list[BaseException] = []
+    last_error: list[BaseException] = []
 
-    def 받는가(rate: int) -> bool:
+    def accepts(rate: int) -> bool:
         try:
             sounddevice.check_input_settings(
                 device=device, samplerate=rate, channels=CHANNELS, dtype="int16"
             )
         except Exception as e:  # noqa: BLE001 - 어느 이유든 "이 값으로는 못 연다"로 친다
-            마지막오류[:] = [e]
+            last_error[:] = [e]
             return False
         return True
 
-    낸것 = False
+    yielded = False
     for rate in CAPTURE_RATES:
-        if 받는가(rate):
-            낸것 = True
+        if accepts(rate):
+            yielded = True
             yield rate
-    if 낸것:
+    if yielded:
         return
-    받는것 = [r for r in _PROBE_RATES if 받는가(r)]
-    if not 받는것:
+    accepted = [r for r in _PROBE_RATES if accepts(r)]
+    if not accepted:
         # ⚠️ 하나도 안 받으면 레이트 문제가 아닐 공산이 크다 — 이름을 잘못 줬거나, 안 꽂혀
         # 있거나, 남이 쥐고 있거나. 그때 「정수배를 안 받는다」고 말하면 ALSA 설정을 뒤지게
         # 된다. 밑에서 올라온 말을 그대로 붙여 준다 (/code-review 2026-10-27).
         raise AudioFormatError(
             "이 장치는 어떤 표본율로도 안 열린다. 표본율이 아니라 장치를 봐야 한다 "
             "(이름이 맞는가 · 꽂혀 있는가 · 다른 프로그램이 쥐고 있는가). "
-            f"마지막으로 돌아온 말: {마지막오류[0] if 마지막오류 else '없음'}"
-        ) from (마지막오류[0] if 마지막오류 else None)
+            f"마지막으로 돌아온 말: {last_error[0] if last_error else '없음'}"
+        ) from (last_error[0] if last_error else None)
     raise AudioFormatError(
         f"이 장치는 {SAMPLE_RATE}Hz 의 정수배를 하나도 받지 않는다. "
-        f"받는 값: {받는것}. "
+        f"받는 값: {accepted}. "
         "ALSA 에 plug 이름을 만들어(type plug) 그 이름을 device 로 주면 변환을 ALSA 가 한다."
     )
 
@@ -418,7 +418,7 @@ class DeviceSource:
         # 한 번 고른 값은 기억한다. 고르는 자리가 파이에서 62ms 를 먹는데(16000·32000 을
         # 거절당하고 48000 에서 멎는다) 마이크는 발언마다 여닫으므로 그게 매번 붙는다.
         # 실측 2026-10-27 ssafy-03: 고르면서 열면 102ms, 기억한 값으로 열면 38ms.
-        def 열어본다(rate: int):
+        def try_open(rate: int):
             """그 값으로 열어서 돌리기까지 한다. 못 하면 연 것을 닫고 올린다."""
             factor = rate // SAMPLE_RATE
             # 이 개방 구간만 쓰는 것이다. 꼬리를 들고 있어서 다시 열면 새것이어야 한다.
@@ -456,22 +456,22 @@ class DeviceSource:
                 raise
             return stream, factor
 
-        기억한값 = self.capture_rate
+        remembered = self.capture_rate
 
-        def 후보들():
+        def candidates():
             """열어 볼 값을 차례로 내놓는다."""
             if self._wanted_rate is not None:
                 # 사람이 준 값이다. 말없이 다른 값으로 바꾸지 않는다 — 실측용이라 어느
                 # 값으로 열렸는지가 결과의 전제다.
                 yield self._wanted_rate
                 return
-            본것 = set()
-            if 기억한값 is not None:
+            seen = set()
+            if remembered is not None:
                 # 기억한 값부터. 고르는 자리(파이에서 62ms)를 건너뛴다.
-                본것.add(기억한값)
-                yield 기억한값
+                seen.add(remembered)
+                yield remembered
             for rate in _acceptable_rates(sounddevice, self._device):
-                if rate not in 본것:
+                if rate not in seen:
                     yield rate
 
         self._overflow_mark = self.input_overflows
@@ -479,21 +479,21 @@ class DeviceSource:
         # 장치가 바뀌었을 수 있다(뽑았다 다시 꽂으면 다른 카드일 수 있다). 먼저 지워서,
         # 못 열고 나가면 기억이 안 남게 한다 — 한 번 틀린 값에 갇히지 않는다.
         self.capture_rate = None
-        마지막오류: Exception | None = None
-        for rate in 후보들():
+        last_error: Exception | None = None
+        for rate in candidates():
             try:
-                stream, factor = 열어본다(rate)
+                stream, factor = try_open(rate)
             except Exception as e:  # noqa: BLE001 - 어느 이유든 "이 값으로는 못 연다"로 친다
                 # ⚠️ Exception 까지만 잡는다. BaseException 으로 잡으면 여는 중에 누른
                 # Ctrl-C 가 다음 값으로 열리면서 조용히 사라진다 (/code-review 2026-10-27).
                 _log.info("%dHz 로는 못 열었다: %s", rate, e)
-                마지막오류 = e
+                last_error = e
                 continue
             break
         else:
-            if 마지막오류 is None:  # 후보가 하나도 없었다. 여기까지 올 일은 없다
+            if last_error is None:  # 후보가 하나도 없었다. 여기까지 올 일은 없다
                 raise AudioFormatError("열어 볼 표본율 후보가 하나도 없다")
-            raise 마지막오류
+            raise last_error
         self._stream = stream
         self.capture_rate = rate
         if factor > 1:
@@ -568,9 +568,9 @@ class MicInput:
             return
         self._open = False  # 블록은 이 순간 끊긴다. F-07-R5 는 여기서 지켜졌다
         self._source.stop()
-        버린것 = self.consumer_errors - self._error_mark
-        if 버린것:
-            _log.warning("이번 개방에서 블록 %d개를 소비자 예외로 버렸다", 버린것)
+        dropped = self.consumer_errors - self._error_mark
+        if dropped:
+            _log.warning("이번 개방에서 블록 %d개를 소비자 예외로 버렸다", dropped)
 
     def _deliver(self, pcm: bytes) -> None:
         self._deliver_thread = threading.get_ident()
@@ -612,12 +612,12 @@ def _levels(pcm: bytes) -> tuple[float, float, float]:
     if n == 0:
         return (-math.inf, -math.inf, 0.0)
     vals = [int.from_bytes(pcm[i * 2 : i * 2 + 2], "little", signed=True) for i in range(n)]
-    직류 = sum(vals) / n
-    흔들림 = [v - 직류 for v in vals]
-    peak = max(abs(v) for v in 흔들림)
-    rms = math.sqrt(sum(v * v for v in 흔들림) / n)
+    dc = sum(vals) / n
+    centered = [v - dc for v in vals]
+    peak = max(abs(v) for v in centered)
+    rms = math.sqrt(sum(v * v for v in centered) / n)
     to = lambda x: -math.inf if x <= 0 else 20 * math.log10(x / 32768)
-    return (to(peak), to(rms), 직류)
+    return (to(peak), to(rms), dc)
 
 
 def main() -> None:
@@ -671,9 +671,9 @@ def main() -> None:
     mic.open()
     print(f"열림: {mic.is_open}")
     if not args.wav:
-        열린값 = source.capture_rate  # type: ignore[union-attr]
-        배수 = 열린값 // SAMPLE_RATE
-        print(f"연 값: {열린값}Hz" + (f" → {배수}:1 로 내려 잡는다" if 배수 > 1 else ""))
+        opened_rate = source.capture_rate  # type: ignore[union-attr]
+        factor = opened_rate // SAMPLE_RATE
+        print(f"연 값: {opened_rate}Hz" + (f" → {factor}:1 로 내려 잡는다" if factor > 1 else ""))
     if args.wav:
         source.wait(timeout=args.seconds + 5)  # type: ignore[union-attr]
     else:
