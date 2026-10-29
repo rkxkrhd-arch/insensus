@@ -1,0 +1,161 @@
+# device_link.py: 백엔드 A 쪽의 A·B 경계 (S15P31E111-99)
+# 사건 모양은 contract/events.py. 여기는 언제 무엇을 B 에 보내고, B 가 넘긴 것을 보낼지 가린다.
+# MQTT 로 보내는 일은 node.py 가 한다(floor_link.py 와 같다). 그래서 브로커 없이 시험한다(tests/test_device_link.py).
+#
+# B 객체가 갖출 것(start · handle · close)과 부르는 규칙은 contract/events.py "B 객체" 절에 있다 (!47 합의).
+# 버튼(device/gpio_in.py)의 state_changed() 는 B 가 부른다. A 는 DeviceState 를 보내기만 하고,
+#   B 가 받아 status 가 바뀔 때만 부른다 (F-08-R8)
+
+from contract.events import (
+    DeviceState,
+    DeviceStatus,
+    EndReason,
+    FloorView,
+    MicClose,
+    MicOpen,
+    StopPlay,
+    ToControl,
+)
+from control.floor import Kind
+from control.presence import ONLINE, parse_presence
+
+SILENCE_LIMIT_S = 10.0  # D-03. 진행자 발언에도 같다 ⚠️ 잠정값
+
+KEPT = (EndReason.SELF, EndReason.TIMEOUT)  # 마이크를 닫은 뒤 온 문장도 보내는 사유. 회수 넷은 버린다 (D-32, F-04-R4)
+ENDED = (Kind.RELEASE.value, Kind.REVOKE.value, Kind.SESSION_END.value)  # 발언이 끝난 변화
+
+
+def entry(put):
+    """B → A 입구. B 의 어느 스레드에서 불러도 된다. put 은 call_soon_threadsafe 로 루프 큐에 넣는 함수."""
+
+    def to_control(event):
+        if not isinstance(event, ToControl):
+            raise TypeError(f"B → A 사건이 아님: {event!r}")  # 잘못 넘긴 B 의 스레드에서 바로 터지게
+        put(event)
+
+    return to_control
+
+
+def _reason(value):
+    """floor_state change.reason 글자를 EndReason 으로. 모르는 값이면 None (parse_state 는 이 칸을 보지 않는다)."""
+    try:
+        return EndReason(value)
+    except ValueError:
+        return None
+
+
+class DeviceLink:
+    """루프 스레드에서만 쓴다. 발언권이 바뀌면 B 에 알리고, B 가 넘긴 발화·무음 신호를 가린다."""
+
+    def __init__(self, node, device, silence_limit_s=SILENCE_LIMIT_S):
+        self.node = node
+        self.device = device
+        self.silence_limit_s = silence_limit_s
+        self.mic = None  # 마이크를 연 (세션, 발언 번호)
+        self.closed = None  # 마지막으로 닫은 (세션, 발언 번호, 사유)
+        self.held = None  # 시간 초과로 반납한 때의 floor_state (epoch, seq). 다음 floor_state 까지 대기로 본다
+        self.seen = None  # B 에 알린 마지막 floor_state (epoch, seq)
+        self.peers = {}  # 다른 단말 → online·offline
+        self.sent = {}  # 사건 종류 → 마지막으로 보낸 값. 같으면 다시 보내지 않는다
+
+    def start(self, put):
+        self.device.start(entry(put))
+        self.sync()
+
+    def close(self):
+        self.device.close()
+
+    def send(self, event):
+        self.device.handle(event)
+
+    def presence(self, topic, payload):
+        """presence 하나. 화면용 접속 현황에만 쓴다. 판정은 node.on_presence 가 한다."""
+        got, problem = parse_presence(topic, payload)
+        if problem is None and got[0] != self.node.name:
+            self.peers[got[0]] = got[1]
+
+    def sync(self):
+        """사건 하나를 처리한 뒤 부른다. 재생 멈춤 → 마이크 → 단말 상태 → 화면 순서다. 소리와 마이크가 급하다."""
+        view = self.node.view
+        if (view.epoch, view.seq) != self.seen:
+            self.seen = (view.epoch, view.seq)
+            change = view.change or {}
+            if (change.get("kind"), change.get("reason")) == (Kind.REVOKE.value, EndReason.BARGE_IN.value) \
+                    and change.get("device") != self.node.name:
+                self.send(StopPlay(change["device"]))  # 끼어들기 때만 (D-31). 회수된 단말 자신은 MicClose 를 받는다
+
+        status = self.status()
+        want = (view.session_id, view.turn) if status == DeviceStatus.SPEAKING else None
+        if want != self.mic:
+            if self.mic is not None:
+                self._close(self._end_reason())
+            if want is not None:
+                self.mic = want
+                self.send(MicOpen(view.turn, self.silence_limit_s))
+
+        self._send_changed(DeviceState(status, self.node.moderator is not None and bool(view.queue)))
+        self._send_changed(self._floor_view())
+
+    def utterance(self, spoken):
+        """B 가 넘긴 보낼 발화. 보낼 utterance dict, 보내면 안 되면 None."""
+        key = (self.node.session_id, spoken.turn)
+        kept = self.closed is not None and self.closed[:2] == key and self.closed[2] in KEPT  # D-32
+        if key != self.mic and not kept:
+            return None
+        return self.node.next_utterance(spoken.text, spoken.turn, spoken.lang)
+
+    def timeout(self, silence):
+        """B 가 넘긴 무음 신호. 반납할 발언 번호, 지금 열린 마이크의 것이 아니면 None."""
+        if (self.node.session_id, silence.turn) != self.mic:
+            return None
+        view = self.node.view
+        self.held = (view.epoch, view.seq)
+        self._close(EndReason.TIMEOUT)  # 버튼 반납처럼 진행자 확인 전에 닫는다
+        return silence.turn
+
+    def status(self):
+        """B 에 알리는 단말 상태. 시간 초과로 반납했으면 진행자 확인 전에도 대기다."""
+        view = self.node.view
+        if view.status == DeviceStatus.SPEAKING and self.held == (view.epoch, view.seq):
+            return DeviceStatus.IDLE
+        return view.status
+
+    def _close(self, reason):
+        self.closed = (*self.mic, reason)
+        self.mic = None
+        self.send(MicClose(reason))
+
+    def _end_reason(self):
+        view = self.node.view
+        change = view.change or {}
+        if change.get("device") == self.node.name and _reason(change.get("reason")):
+            return _reason(change["reason"])  # 반납 확인 · 회수 · 세션 종료
+        if view.status == DeviceStatus.DISCONNECTED:
+            return EndReason.DISCONNECT
+        if view.session_id is None:
+            return EndReason.SESSION_END
+        if view.speaker == self.node.name:
+            return EndReason.SELF  # 버튼 반납. LocalFloor.button 이 진행자 확인 전에 대기로 바꾼다
+        return EndReason.DISCONNECT  # 진행자가 다시 켜져 발언이 사라졌다. 회수로 보고 닫은 뒤 문장은 버린다
+
+    def _floor_view(self):
+        view = self.node.view
+        change = view.change or {}
+        device = change.get("device")
+        ended = device if change.get("kind") in ENDED and isinstance(device, str) else None
+        return FloorView(
+            session_id=view.session_id,
+            speaker=view.speaker,
+            turn=view.turn,
+            queue=view.queue,
+            online=tuple(sorted(d for d, s in self.peers.items() if s == ONLINE)),
+            offline=tuple(sorted(d for d, s in self.peers.items() if s != ONLINE)),
+            leaving=(),  # 범위 이탈 판정(A-8)은 아직 없다
+            ended=ended,
+            reason=_reason(change.get("reason")) if ended else None,
+        )
+
+    def _send_changed(self, event):
+        if self.sent.get(type(event)) != event:
+            self.sent[type(event)] = event
+            self.send(event)
