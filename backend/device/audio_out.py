@@ -583,16 +583,16 @@ def main() -> None:
 
     print(f"출력: {('WAV ' + args.wav) if args.wav else f'이어폰 {device or 0}'} · {args.rate}Hz")
     ear.open()
-    말 = ear.begin()  # 이 발화의 번호. 조각을 넣을 때 같이 준다
+    utterance = ear.begin()  # 이 발화의 번호. 조각을 넣을 때 같이 준다
     # 조각으로 쪼개서 넣는다 — TTS 가 주는 모양이 이렇다. 장치는 한 번만 열린다(F-03-R4).
     tone = _tone(args.rate, args.seconds)
     # 다섯 조각으로 나누되 샘플 경계에 맞춘다. 아주 짧으면 통째로 한 조각이다 —
     # max 가 없으면 step 이 0 이 되어 range() 가 터진다.
     step = max(len(tone) // 5 // 2 * 2, CHANNELS * SAMPLE_WIDTH)
-    조각길이 = step / (CHANNELS * SAMPLE_WIDTH) / args.rate
-    print(f"조각 {-(-len(tone) // step)}개 · 조각 하나 {조각길이:.2f}초 · 사이 쉼 {args.gap:.2f}초")
+    chunk_seconds = step / (CHANNELS * SAMPLE_WIDTH) / args.rate
+    print(f"조각 {-(-len(tone) // step)}개 · 조각 하나 {chunk_seconds:.2f}초 · 사이 쉼 {args.gap:.2f}초")
     for i in range(0, len(tone), step):
-        ear.write(tone[i : i + step], 말)
+        ear.write(tone[i : i + step], utterance)
         if args.gap:
             time.sleep(args.gap)
     ear.finish()  # 조각은 여기까지다. 이 뒤의 조용함은 끊김이 아니다

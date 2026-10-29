@@ -33,42 +33,42 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture
-def 공장():
+def factory():
     """⚠️ 판마다 새로 만든다. close() 가 핀 상태를 지우지 않아서, 공장을 돌려 쓰면 앞 판의
     끝 상태가 다음 판의 출발 상태가 된다 (2026-10-28 에 이것 때문에 좌우가 다르게 나왔다)."""
     from gpiozero.pins.mock import MockFactory
 
-    factory = MockFactory()
-    yield factory
-    factory.close()
+    f = MockFactory()
+    yield f
+    f.close()
 
 
-class 받은것:
+class Events:
     """사건을 종류별로 따로 모은다. 섞여 들어오면 바로 보인다."""
 
     def __init__(self) -> None:
-        self.버튼: list[int] = []
-        self.회전: list[int] = []
-        self.누름: list[int] = []
+        self.presses: list[int] = []
+        self.rotations: list[int] = []
+        self.selects: list[int] = []
 
-    def 붙인다(self, **kw):
+    def callbacks(self, **kw):
         return dict(
-            on_press=lambda: self.버튼.append(1),
-            on_rotate=self.회전.append,
-            on_select=lambda: self.누름.append(1),
+            on_press=lambda: self.presses.append(1),
+            on_rotate=self.rotations.append,
+            on_select=lambda: self.selects.append(1),
             **kw,
         )
 
 
 @pytest.fixture
-def 상(공장):
-    """다이얼·버튼이 달린 가짜 단말 하나. (받은것, GpioInput, MockDial)"""
+def rig(factory):
+    """다이얼·버튼이 달린 가짜 단말 하나. (Events, GpioInput, MockDial)"""
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
-    받은 = 받은것()
-    gpio = GpioInput(pins=pins, pin_factory=공장, **받은.붙인다())
+    dial = MockDial(pins, factory=factory)
+    events = Events()
+    gpio = GpioInput(pins=pins, pin_factory=factory, **events.callbacks())
     assert gpio.open() is True
-    yield 받은, gpio, dial
+    yield events, gpio, dial
     gpio.close()
 
 
@@ -79,7 +79,7 @@ def 상(공장):
 
 
 @pytest.mark.parametrize(
-    "이름, 넣는다, 기대",
+    "name, turns, expected",
     [
         ("대조군 — 아무것도 안 한다", (), 0),
         ("오른쪽 1칸", (+1,), +1),
@@ -95,115 +95,115 @@ def 상(공장):
         ("좌우 번갈아 10번", (+1, -1) * 10, 0),
     ],
 )
-def test_회전_열두판(상, 이름, 넣는다, 기대):
+def test_회전_열두판(rig, name, turns, expected):
     """방향을 바꿔도 한 칸도 안 먹는다. 「좌우 번갈아 10번」이 방향 전환 스무 번으로 제일 세다."""
-    받은, gpio, dial = 상
+    events, gpio, dial = rig
 
-    for 칸 in 넣는다:
-        dial.돌린다(칸)
+    for step in turns:
+        dial.turn(step)
 
-    assert sum(받은.회전) == 기대
-    assert gpio.steps == 기대
-    assert len(받은.회전) == sum(abs(칸) for 칸 in 넣는다)  # 한 칸에 사건 하나
-    assert set(받은.회전) <= {+1, -1}  # 모아 보내지 않는다. 한 칸이 한 사건이다
+    assert sum(events.rotations) == expected
+    assert gpio.steps == expected
+    assert len(events.rotations) == sum(abs(step) for step in turns)  # 한 칸에 사건 하나
+    assert set(events.rotations) <= {+1, -1}  # 모아 보내지 않는다. 한 칸이 한 사건이다
 
 
-def test_회전과_누름이_서로_다른_사건이다(상):
-    받은, gpio, dial = 상
+def test_회전과_누름이_서로_다른_사건이다(rig):
+    events, gpio, dial = rig
 
-    dial.돌린다(+2)
-    dial.누른다(gpio.pins.dial_switch)
+    dial.turn(+2)
+    dial.press(gpio.pins.dial_switch)
 
-    assert 받은.회전 == [+1, +1]
-    assert len(받은.누름) == 1
-    assert 받은.버튼 == []  # 다이얼 누름은 아케이드 버튼이 아니다 (D-97)
+    assert events.rotations == [+1, +1]
+    assert len(events.selects) == 1
+    assert events.presses == []  # 다이얼 누름은 아케이드 버튼이 아니다 (D-97)
 
 
 # --- 버튼 ------------------------------------------------------------------
 
 
-def test_버튼_한번_누름이_사건_하나(상):
-    받은, gpio, dial = 상
+def test_버튼_한번_누름이_사건_하나(rig):
+    events, gpio, dial = rig
 
-    dial.누른다(gpio.pins.button)
+    dial.press(gpio.pins.button)
 
-    assert len(받은.버튼) == 1
+    assert len(events.presses) == 1
     assert gpio.blocked == 0  # 막은 것이 없다 — 위의 1 이 걸러진 나머지가 아니다
-    assert 받은.회전 == []
+    assert events.rotations == []
 
 
-def test_상태가_바뀐_직후_0_3초는_안_받는다(공장):
+def test_상태가_바뀐_직후_0_3초는_안_받는다(factory):
     """F-08-R8. 시계를 내가 쥐고 돌린다 — 0.3초를 실제로 기다리면 시험이 그만큼 느려진다."""
-    시계 = [1000.0]
+    clock = [1000.0]
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
-    받은 = 받은것()
-    gpio = GpioInput(pins=pins, pin_factory=공장, now=lambda: 시계[0], **받은.붙인다())
+    dial = MockDial(pins, factory=factory)
+    events = Events()
+    gpio = GpioInput(pins=pins, pin_factory=factory, now=lambda: clock[0], **events.callbacks())
     gpio.open()
 
     gpio.state_changed()
-    시계[0] += 0.29
-    dial.누른다(pins.button)  # 창 안 — 막힌다
-    assert 받은.버튼 == []
+    clock[0] += 0.29
+    dial.press(pins.button)  # 창 안 — 막힌다
+    assert events.presses == []
     assert gpio.blocked == 1  # 안 들어온 것이 아니라 막은 것이다
 
-    시계[0] += 0.02  # 상태 변화로부터 0.31초
-    dial.누른다(pins.button)
-    assert len(받은.버튼) == 1
+    clock[0] += 0.02  # 상태 변화로부터 0.31초
+    dial.press(pins.button)
+    assert len(events.presses) == 1
 
     gpio.close()
 
 
-def test_연달아_누르면_뒤엣것이_막힌다(공장):
+def test_연달아_누르면_뒤엣것이_막힌다(factory):
     """사람이 두 번 누르는 것과 접점이 튀는 것은 다른 층에서 막는다. 이것은 앞쪽이다."""
-    시계 = [0.0]
+    clock = [0.0]
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
-    받은 = 받은것()
-    gpio = GpioInput(pins=pins, pin_factory=공장, now=lambda: 시계[0], **받은.붙인다())
+    dial = MockDial(pins, factory=factory)
+    events = Events()
+    gpio = GpioInput(pins=pins, pin_factory=factory, now=lambda: clock[0], **events.callbacks())
     gpio.open()
 
-    dial.누른다(pins.button)
-    시계[0] += 0.1
-    dial.누른다(pins.button)
-    시계[0] += 0.1
-    dial.누른다(pins.button)
+    dial.press(pins.button)
+    clock[0] += 0.1
+    dial.press(pins.button)
+    clock[0] += 0.1
+    dial.press(pins.button)
 
-    assert len(받은.버튼) == 1
+    assert len(events.presses) == 1
     assert gpio.blocked == 2
 
     gpio.close()
 
 
-def test_다이얼은_상태가_바뀌어도_안_막힌다(상):
+def test_다이얼은_상태가_바뀌어도_안_막힌다(rig):
     """막는 창은 발언권 버튼에만 건다. 메뉴 이동은 발언권 상태와 상관이 없다."""
-    받은, gpio, dial = 상
+    events, gpio, dial = rig
 
     gpio.state_changed()
-    dial.돌린다(+2)
-    dial.누른다(gpio.pins.dial_switch)
+    dial.turn(+2)
+    dial.press(gpio.pins.dial_switch)
 
-    assert sum(받은.회전) == +2
-    assert len(받은.누름) == 1
+    assert sum(events.rotations) == +2
+    assert len(events.selects) == 1
 
 
-def test_창_없이도_한번은_한번이다(공장):
+def test_창_없이도_한번은_한번이다(factory):
     """settle_s=0 이면 거르는 것이 없다. 그때도 한 번 누름이 사건 하나인지 본다
     — 위 시험들의 1 이 창 덕분이 아니라는 대조군이다."""
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
-    받은 = 받은것()
+    dial = MockDial(pins, factory=factory)
+    events = Events()
     gpio = GpioInput(
         pins=pins,
-        pin_factory=공장,
+        pin_factory=factory,
         timing=GpioTiming(settle_s=0.0),
-        **받은.붙인다(),
+        **events.callbacks(),
     )
     gpio.open()
 
-    dial.누른다(pins.button)
+    dial.press(pins.button)
 
-    assert len(받은.버튼) == 1
+    assert len(events.presses) == 1
     assert gpio.blocked == 0
     gpio.close()
 
@@ -215,19 +215,19 @@ def test_창은_시계만_본다():
     """⚠️ shut() 을 재려면 **창이 닫힌 자리에서** 불러야 한다. 앞서는 allow() 가 막 열어 둔
     창 위에서 불러서, shut() 을 `return None` 으로 바꿔도 이 시험이 초록이었다
     (/code-review 2026-10-28, 4회차)."""
-    시계 = [0.0]
-    gate = _PressGate(0.3, now=lambda: 시계[0])
+    clock = [0.0]
+    gate = _PressGate(0.3, now=lambda: clock[0])
 
     assert gate.allow() is True  # 창이 0.3 까지 열린다
     assert gate.allow() is False  # 같은 시각 — 막힌다
-    시계[0] += 0.3
+    clock[0] += 0.3
     assert gate.allow() is True  # 창이 지났다. 다시 0.6 까지 연다
 
-    시계[0] += 0.3  # 0.6. 여기서 창이 닫혀 있다 — 이제부터 막는 것은 shut() 뿐이다
+    clock[0] += 0.3  # 0.6. 여기서 창이 닫혀 있다 — 이제부터 막는 것은 shut() 뿐이다
     gate.shut()
-    시계[0] += 0.29
+    clock[0] += 0.29
     assert gate.allow() is False  # shut() 이 없었으면 통과했을 자리다
-    시계[0] += 0.02
+    clock[0] += 0.02
     assert gate.allow() is True
 
     assert (gate.passed, gate.blocked) == (3, 2)
@@ -236,78 +236,78 @@ def test_창은_시계만_본다():
 # --- 설정값 ---------------------------------------------------------------
 
 
-def test_디바운스가_핀까지_내려간다(공장):
+def test_디바운스가_핀까지_내려간다(factory):
     """⚠️ 앞서는 회전 쪽을 `is None` 으로만 봤다. 그건 **무엇을 넣어도 통과하는 시험**이었다
     — 라이브러리가 값을 엉뚱한 이름에 얹어서 핀에는 애초에 아무것도 안 닿았기 때문이다
     (/code-review 2026-10-28). 그래서 넷 다 **값을 넣고** 그 값이 보이는지로 바꿨다."""
     pins = GpioPins()
     gpio = GpioInput(
         pins=pins,
-        pin_factory=공장,
+        pin_factory=factory,
         timing=GpioTiming(button_bounce_s=0.08, switch_bounce_s=0.04, rotate_bounce_s=0.002),
     )
     gpio.open()
 
-    assert 공장.pin(pins.button).bounce == 0.08
-    assert 공장.pin(pins.dial_switch).bounce == 0.04
-    assert 공장.pin(pins.dial_a).bounce == 0.002
-    assert 공장.pin(pins.dial_b).bounce == 0.002
+    assert factory.pin(pins.button).bounce == 0.08
+    assert factory.pin(pins.dial_switch).bounce == 0.04
+    assert factory.pin(pins.dial_a).bounce == 0.002
+    assert factory.pin(pins.dial_b).bounce == 0.002
 
     gpio.close()
 
 
-def test_회전은_기본이_디바운스_없음이다(공장):
+def test_회전은_기본이_디바운스_없음이다(factory):
     """버튼과 다른 값이라는 것이 이 스토리의 조건이다. 걸면 칸을 놓친다."""
     pins = GpioPins()
-    gpio = GpioInput(pins=pins, pin_factory=공장)
+    gpio = GpioInput(pins=pins, pin_factory=factory)
     gpio.open()
 
-    assert 공장.pin(pins.dial_a).bounce is None
-    assert 공장.pin(pins.dial_b).bounce is None
-    assert 공장.pin(pins.button).bounce == 0.05  # 같은 값이 아니다
+    assert factory.pin(pins.dial_a).bounce is None
+    assert factory.pin(pins.dial_b).bounce is None
+    assert factory.pin(pins.button).bounce == 0.05  # 같은 값이 아니다
 
     gpio.close()
 
 
-def test_핀_번호를_설정값으로_받는다(공장):
+def test_핀_번호를_설정값으로_받는다(factory):
     """배정(D-56)이 정해지면 코드가 아니라 이 값만 바꾼다."""
     pins = GpioPins(button=21, dial_a=19, dial_b=20, dial_switch=26)
-    dial = MockDial(pins, factory=공장)
-    받은 = 받은것()
-    gpio = GpioInput(pins=pins, pin_factory=공장, **받은.붙인다())
+    dial = MockDial(pins, factory=factory)
+    events = Events()
+    gpio = GpioInput(pins=pins, pin_factory=factory, **events.callbacks())
     assert gpio.open() is True
 
-    dial.돌린다(+1)
-    dial.누른다(21)
+    dial.turn(+1)
+    dial.press(21)
 
-    assert 받은.회전 == [+1]
-    assert len(받은.버튼) == 1
+    assert events.rotations == [+1]
+    assert len(events.presses) == 1
     gpio.close()
 
 
 # --- 핀을 못 열 때 (F-08-R12) ---------------------------------------------
 
 
-def test_버튼_핀이_이미_잡혀_있어도_다이얼은_돈다(공장):
+def test_버튼_핀이_이미_잡혀_있어도_다이얼은_돈다(factory):
     from gpiozero import Button
 
     pins = GpioPins()
-    남의것 = Button(pins.button, pin_factory=공장)  # 다른 무엇이 이미 쥐고 있다
-    dial = MockDial(pins, factory=공장)
-    받은 = 받은것()
-    gpio = GpioInput(pins=pins, pin_factory=공장, **받은.붙인다())
+    other = Button(pins.button, pin_factory=factory)  # 다른 무엇이 이미 쥐고 있다
+    dial = MockDial(pins, factory=factory)
+    events = Events()
+    gpio = GpioInput(pins=pins, pin_factory=factory, **events.callbacks())
 
     assert gpio.open() is False  # 터지지 않는다
     assert gpio.missing == ("버튼",)  # 무엇이 빠졌는지 남는다
 
-    dial.돌린다(+3)
-    assert sum(받은.회전) == +3  # 나머지는 그대로 돈다
+    dial.turn(+3)
+    assert sum(events.rotations) == +3  # 나머지는 그대로 돈다
 
     gpio.close()
-    남의것.close()
+    other.close()
 
 
-def test_핀_공장이_없어도_백엔드가_안_멈춘다(공장, caplog):
+def test_핀_공장이_없어도_백엔드가_안_멈춘다(factory, caplog):
     """gpiozero 는 있는데 핀 공장(pin factory)이 없는 경우다. 단말이 실제로 이 길로 올 수 있다 —
     venv 에 lgpio 가 없으면 그렇고, PyPI 에는 파이썬 3.13·aarch64 용 lgpio 휠이 없다 (2026-10-28 확인).
 
@@ -315,11 +315,11 @@ def test_핀_공장이_없어도_백엔드가_안_멈춘다(공장, caplog):
     잡혀서 결과가 뒤집힌다. 그래서 터지는 공장을 끼워 어디서 돌려도 같게 만든다.
     """
 
-    class 터지는공장(type(공장)):
+    class BoomFactory(type(factory)):
         def pin(self, *args, **kwargs):
             raise RuntimeError("핀 공장이 핀을 못 준다")
 
-    gpio = GpioInput(pin_factory=터지는공장())
+    gpio = GpioInput(pin_factory=BoomFactory())
 
     with caplog.at_level(logging.ERROR, logger="device.gpio_in"):
         assert gpio.open() is False
@@ -331,33 +331,33 @@ def test_핀_공장이_없어도_백엔드가_안_멈춘다(공장, caplog):
     gpio.close()
 
 
-def test_못_연_부품만_다시_열어_본다(공장):
+def test_못_연_부품만_다시_열어_본다(factory):
     """핀을 잠깐 다른 것이 쥐고 있던 경우다. 다시 open() 하면 빠진 것만 또 열어 본다.
     ⚠️ 이미 잡아 둔 부품은 다시 만들지 않는다 — 만들면 그 순간 사건이 끊긴다."""
     from gpiozero import Button
 
     pins = GpioPins()
-    남의것 = Button(pins.button, pin_factory=공장)
-    dial = MockDial(pins, factory=공장)
-    받은 = 받은것()
-    gpio = GpioInput(pins=pins, pin_factory=공장, **받은.붙인다())
+    other = Button(pins.button, pin_factory=factory)
+    dial = MockDial(pins, factory=factory)
+    events = Events()
+    gpio = GpioInput(pins=pins, pin_factory=factory, **events.callbacks())
 
     assert gpio.open() is False
     assert gpio.missing == ("버튼",)
-    첫_다이얼 = gpio._devices["다이얼"]
-    dial.돌린다(+1)
-    assert sum(받은.회전) == +1
+    first_dial = gpio._devices["다이얼"]
+    dial.turn(+1)
+    assert sum(events.rotations) == +1
 
-    남의것.close()  # 쥐고 있던 것이 놓았다
+    other.close()  # 쥐고 있던 것이 놓았다
 
     assert gpio.open() is True
     assert gpio.missing == ()
-    assert gpio._devices["다이얼"] is 첫_다이얼  # 돌던 것은 그대로다
+    assert gpio._devices["다이얼"] is first_dial  # 돌던 것은 그대로다
 
-    dial.누른다(pins.button)
-    dial.돌린다(+1)
-    assert len(받은.버튼) == 1  # 새로 연 것이 사건을 낸다
-    assert sum(받은.회전) == +2  # 돌던 것도 안 끊겼다
+    dial.press(pins.button)
+    dial.turn(+1)
+    assert len(events.presses) == 1  # 새로 연 것이 사건을 낸다
+    assert sum(events.rotations) == +2  # 돌던 것도 안 끊겼다
 
     gpio.close()
 
@@ -367,7 +367,7 @@ def test_붙이다_터지면_핀을_놓는다():
     길이 영영 GPIOPinInUse 로 막힌다 (/code-review 2026-10-28)."""
     from gpiozero.pins.mock import MockFactory, MockPin
 
-    class 디바운스를_못_거는_핀(MockPin):
+    class NoBouncePin(MockPin):
         def _set_bounce(self, value):
             # ⚠️ info.number 는 BCM 번호가 아니라 **헤더의 물리 핀 번호**다 (GPIO5 는 29번).
             #    번호로 고르면 엉뚱한 핀을 집는다 — 이름으로 고른다
@@ -375,9 +375,9 @@ def test_붙이다_터지면_핀을_놓는다():
                 raise RuntimeError("이 핀은 디바운스를 못 건다")
             super()._set_bounce(value)
 
-    공장 = MockFactory(pin_class=디바운스를_못_거는_핀)
+    factory = MockFactory(pin_class=NoBouncePin)
     pins = GpioPins()
-    gpio = GpioInput(pins=pins, pin_factory=공장)
+    gpio = GpioInput(pins=pins, pin_factory=factory)
 
     assert gpio.open() is False
     assert gpio.missing == ("다이얼",)  # 붙이다 터진 것만 빠진다
@@ -386,11 +386,11 @@ def test_붙이다_터지면_핀을_놓는다():
     #    위 가짜 핀에 또 걸린다 — 놓였는지가 아니라 시험 장치가 걸린 것이 된다
     from gpiozero import InputDevice
 
-    풀렸나 = InputDevice(pins.dial_a, pin_factory=공장)  # 안 놓았으면 여기서 GPIOPinInUse 다
-    풀렸나.close()
+    released = InputDevice(pins.dial_a, pin_factory=factory)  # 안 놓았으면 여기서 GPIOPinInUse 다
+    released.close()
 
     gpio.close()
-    공장.close()
+    factory.close()
 
 
 def test_gpiozero_가_없어도_백엔드가_안_멈춘다(monkeypatch, caplog):
@@ -408,30 +408,30 @@ def test_gpiozero_가_없어도_백엔드가_안_멈춘다(monkeypatch, caplog):
     gpio.close()  # 아무것도 안 열렸어도 닫는 것이 터지지 않는다
 
 
-def test_다시_열어_봐도_같은_줄을_또_찍지_않는다(공장, caplog):
+def test_다시_열어_봐도_같은_줄을_또_찍지_않는다(factory, caplog):
     """빠진 것만 다시 열어 보는 길을 열어 뒀으니 감시자가 1초마다 부를 수 있다.
     부를 때마다 적으면 그 I/O 가 입력을 흘린다 — 3회차에 추적만 지웠더니 줄은 그대로
     남아 있었다 (/code-review 2026-10-28, 4회차). 목록이 **바뀔 때만** 적는다."""
     from gpiozero import Button
 
     pins = GpioPins()
-    남의것 = Button(pins.button, pin_factory=공장)  # 계속 쥐고 있다
-    gpio = GpioInput(pins=pins, pin_factory=공장)
+    other = Button(pins.button, pin_factory=factory)  # 계속 쥐고 있다
+    gpio = GpioInput(pins=pins, pin_factory=factory)
 
     with caplog.at_level(logging.INFO, logger="device.gpio_in"):
         for _ in range(3):
             assert gpio.open() is False
 
-        추적 = [r for r in caplog.records if r.exc_info is not None]
-        요약 = [r for r in caplog.records if r.getMessage().startswith("못 연 것")]
-        assert len(추적) == 1  # 세 번 불러도 추적은 처음 한 번
-        assert len(요약) == 1  # 요약 줄도 한 번
+        traces = [r for r in caplog.records if r.exc_info is not None]
+        summaries = [r for r in caplog.records if r.getMessage().startswith("못 연 것")]
+        assert len(traces) == 1  # 세 번 불러도 추적은 처음 한 번
+        assert len(summaries) == 1  # 요약 줄도 한 번
 
-        남의것.close()  # 쥐고 있던 것이 놓았다
+        other.close()  # 쥐고 있던 것이 놓았다
         assert gpio.open() is True
 
-    되살아남 = [r for r in caplog.records if r.getMessage().startswith("빠졌던 것을 다시 열었다")]
-    assert len(되살아남) == 1  # 바뀌었으니 이때는 적는다
+    revived = [r for r in caplog.records if r.getMessage().startswith("빠졌던 것을 다시 열었다")]
+    assert len(revived) == 1  # 바뀌었으니 이때는 적는다
 
     gpio.close()
 
@@ -450,11 +450,11 @@ def test_모듈을_열_때_gpiozero_를_import_하지_않는다():
 # --- 닫기 (F-08-R11) ------------------------------------------------------
 
 
-def test_닫으면_핀을_놓고_다시_열린다(공장):
+def test_닫으면_핀을_놓고_다시_열린다(factory):
     """다시 띄웠을 때 점유 오류가 없어야 한다. 안 놓으면 두 번째 open() 이 GPIOPinInUse 다."""
     pins = GpioPins()
-    받은 = 받은것()
-    gpio = GpioInput(pins=pins, pin_factory=공장, **받은.붙인다())
+    events = Events()
+    gpio = GpioInput(pins=pins, pin_factory=factory, **events.callbacks())
     assert gpio.open() is True
     gpio.close()
     assert gpio.is_open is False
@@ -462,42 +462,42 @@ def test_닫으면_핀을_놓고_다시_열린다(공장):
     assert gpio.open() is True
     assert gpio.missing == ()
 
-    dial = MockDial(pins, factory=공장)
-    dial.돌린다(+1)
-    assert 받은.회전 == [+1]  # 다시 연 핀이 실제로 사건을 낸다
+    dial = MockDial(pins, factory=factory)
+    dial.turn(+1)
+    assert events.rotations == [+1]  # 다시 연 핀이 실제로 사건을 낸다
 
     gpio.close()
 
 
-def test_닫은_뒤에는_사건이_안_온다(상):
-    받은, gpio, dial = 상
+def test_닫은_뒤에는_사건이_안_온다(rig):
+    events, gpio, dial = rig
 
     gpio.close()
-    dial.돌린다(+5)
+    dial.turn(+5)
 
-    assert 받은.회전 == []
+    assert events.rotations == []
 
 
-def test_콜백_안에서_close_를_부르면_막는다(공장):
+def test_콜백_안에서_close_를_부르면_막는다(factory):
     """audio_in.MicInput 과 같은 규칙이다. 콜백 스레드가 자기가 끝나기를 기다리게 두지 않는다."""
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
-    gpio = GpioInput(pins=pins, pin_factory=공장)
+    dial = MockDial(pins, factory=factory)
+    gpio = GpioInput(pins=pins, pin_factory=factory)
     gpio.open()
-    터진것 = []
+    raised = []
 
-    def 닫아_본다(_칸):
+    def try_close(_step):
         # 삼켜서 받아 둔다. 여기서 다시 올리면 계약 위반은 안 삼키는 규칙에 따라
         # 핀을 민 자리까지 그대로 올라간다 — 그건 아래 시험이 따로 본다.
         try:
             gpio.close()
         except GpioContractError as e:
-            터진것.append(e)
+            raised.append(e)
 
-    gpio._on_rotate = 닫아_본다
-    dial.돌린다(+1)
+    gpio._on_rotate = try_close
+    dial.turn(+1)
 
-    assert len(터진것) == 1
+    assert len(raised) == 1
     assert gpio.is_open is True  # 안 닫혔다
     assert gpio.consumer_errors == 0  # 계약 위반은 "받는 쪽이 터진 것" 으로 세지 않는다
 
@@ -505,19 +505,19 @@ def test_콜백_안에서_close_를_부르면_막는다(공장):
     assert gpio.is_open is False
 
 
-def test_계약_위반은_안_삼킨다(공장, caplog):
+def test_계약_위반은_안_삼킨다(factory, caplog):
     """받는 쪽이 터진 것(사건 하나 버리고 간다)과 부르는 쪽을 고쳐야 하는 것을 가른다."""
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
+    dial = MockDial(pins, factory=factory)
 
-    def 계약을_어긴다(_칸):
+    def break_contract(_step):
         raise GpioContractError("부르는 쪽이 틀렸다")
 
-    gpio = GpioInput(pins=pins, pin_factory=공장, on_rotate=계약을_어긴다)
+    gpio = GpioInput(pins=pins, pin_factory=factory, on_rotate=break_contract)
     gpio.open()
 
     with caplog.at_level(logging.ERROR, logger="device.gpio_in"), pytest.raises(GpioContractError):
-        dial.돌린다(+1)
+        dial.turn(+1)
 
     assert gpio.consumer_errors == 0  # "소비자가 터졌다" 로 묻히지 않는다
     # ⚠️ 올려 보내기 전에 적는다. 단말에서는 이 예외가 핀 스레드를 죽이고 끝나서, 안 적으면
@@ -526,80 +526,80 @@ def test_계약_위반은_안_삼킨다(공장, caplog):
     gpio.close()
 
 
-def test_콜백_안에서_또_사건이_나도_close_는_막힌다(공장):
+def test_콜백_안에서_또_사건이_나도_close_는_막힌다(factory):
     """⚠️ 자국을 「들어와 있다/아니다」 한 칸으로 두면 여기서 뚫린다 — 안쪽 사건이 끝나면서
     바깥쪽 자국까지 지워, 바깥 콜백 안의 close() 가 그냥 통과한다 (/code-review 2026-10-28)."""
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
-    gpio = GpioInput(pins=pins, pin_factory=공장)
+    dial = MockDial(pins, factory=factory)
+    gpio = GpioInput(pins=pins, pin_factory=factory)
     gpio.open()
-    결과 = []
+    result = []
 
-    def 돌았다(_칸):
-        dial.누른다(pins.dial_switch)  # 콜백 안에서 또 사건이 난다 (겹친다)
+    def rotate_then_close(_step):
+        dial.press(pins.dial_switch)  # 콜백 안에서 또 사건이 난다 (겹친다)
         try:
             gpio.close()
-            결과.append("닫혔다")
+            result.append("닫혔다")
         except GpioContractError:
-            결과.append("막혔다")
+            result.append("막혔다")
 
-    gpio._on_rotate = 돌았다
-    dial.돌린다(+1)
+    gpio._on_rotate = rotate_then_close
+    dial.turn(+1)
 
-    assert 결과 == ["막혔다"]
+    assert result == ["막혔다"]
     assert gpio.is_open is True
 
     gpio.close()
 
 
-def test_받는_쪽이_터져도_계속_돈다(공장):
+def test_받는_쪽이_터져도_계속_돈다(factory):
     """예외를 gpiozero 스레드로 올려 보내면 그 장치의 이벤트 스레드가 죽어서, 그 뒤로는
     눌러도 아무 일이 안 일어난다 — 못 세는 쪽으로 조용히 틀리는 모양이다."""
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
-    온것 = []
+    dial = MockDial(pins, factory=factory)
+    seen = []
 
-    def 한번은_터진다(칸):
-        온것.append(칸)
-        if len(온것) == 1:
+    def raise_once(step):
+        seen.append(step)
+        if len(seen) == 1:
             raise RuntimeError("받는 쪽이 터졌다")
 
-    gpio = GpioInput(pins=pins, pin_factory=공장, on_rotate=한번은_터진다)
+    gpio = GpioInput(pins=pins, pin_factory=factory, on_rotate=raise_once)
     gpio.open()
 
-    dial.돌린다(+3)
+    dial.turn(+3)
 
-    assert 온것 == [+1, +1, +1]  # 터진 뒤에도 다음 칸이 들어온다
+    assert seen == [+1, +1, +1]  # 터진 뒤에도 다음 칸이 들어온다
     assert gpio.consumer_errors == 1
     assert gpio.steps == +3
     gpio.close()
 
 
-def test_받는_쪽이_계속_터지면_가끔씩_다시_적는다(공장, caplog):
+def test_받는_쪽이_계속_터지면_가끔씩_다시_적는다(factory, caplog):
     """처음 한 번만 적으면, 시작할 때 한 번 터진 뒤로 받는 쪽이 아예 고장 나도 로그가 통째로
     조용하다 (/code-review 2026-10-28). 매번 적는 것도 안 된다 — 그 I/O 가 입력을 흘린다."""
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
+    dial = MockDial(pins, factory=factory)
 
-    def 늘_터진다(_칸):
+    def raise_always(_step):
         raise RuntimeError("받는 쪽이 고장 났다")
 
-    gpio = GpioInput(pins=pins, pin_factory=공장, on_rotate=늘_터진다)
+    gpio = GpioInput(pins=pins, pin_factory=factory, on_rotate=raise_always)
     gpio.open()
 
     with caplog.at_level(logging.ERROR, logger="device.gpio_in"):
-        dial.돌린다(+12)
+        dial.turn(+12)
 
-    적힌것 = [r for r in caplog.records if "사건을 넘기다 터졌다" in r.message]
+    logged = [r for r in caplog.records if "사건을 넘기다 터졌다" in r.message]
     assert gpio.consumer_errors == 12
-    assert len(적힌것) == 2  # 1번째와 10번째. 12줄도 1줄도 아니다
+    assert len(logged) == 2  # 1번째와 10번째. 12줄도 1줄도 아니다
     gpio.close()
 
 
 # --- 가짜 핀의 한계 -------------------------------------------------------
 
 
-def test_가짜핀은_접점튐을_거르지_않는다(공장):
+def test_가짜핀은_접점튐을_거르지_않는다(factory):
     """위 시험들이 선 자리를 확인한다.
 
     bounce_time 을 크게 줘도 가짜 핀은 두 번 민 것을 두 번 그대로 올린다. 그래서 위에서
@@ -607,18 +607,18 @@ def test_가짜핀은_접점튐을_거르지_않는다(공장):
     ⚠️ 뒤집어 말하면 **채터링은 이 시험들로 못 잡는다.** 부품이 와야 잡힌다.
     """
     pins = GpioPins()
-    dial = MockDial(pins, factory=공장)
-    온것 = []
+    dial = MockDial(pins, factory=factory)
+    seen = []
     gpio = GpioInput(
         pins=pins,
-        pin_factory=공장,
+        pin_factory=factory,
         timing=GpioTiming(button_bounce_s=5.0, settle_s=0.0),
-        on_press=lambda: 온것.append(1),
+        on_press=lambda: seen.append(1),
     )
     gpio.open()
 
-    dial.누른다(pins.button)
-    dial.누른다(pins.button)
+    dial.press(pins.button)
+    dial.press(pins.button)
 
-    assert len(온것) == 2
+    assert len(seen) == 2
     gpio.close()

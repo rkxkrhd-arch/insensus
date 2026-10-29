@@ -45,10 +45,10 @@ def write_wav(
     width: int = 2,
 ) -> Path:
     """440Hz 톤을 쓴다. 픽스처를 저장소에 넣지 않으려고 그 자리에서 만든다."""
-    진폭 = int((2 ** (8 * width - 1) - 1) * 0.3)
+    amp = int((2 ** (8 * width - 1) - 1) * 0.3)
     samples = bytearray()
     for i in range(frames * channels):
-        value = int(진폭 * math.sin(2 * math.pi * 440 * (i // channels) / rate))
+        value = int(amp * math.sin(2 * math.pi * 440 * (i // channels) / rate))
         if width == 1:
             samples += (value + 128).to_bytes(1, "little")  # WAV 8비트는 부호가 없다
         else:
@@ -101,18 +101,18 @@ def in_other_thread(fn, *args):
     여기서 그냥 부르면 테스트 스레드가 전달 스레드로 기록돼, 이어지는 close() 가
     「on_block 안에서 부르지 마라」에 걸린다.
     """
-    나온것 = []
+    out = []
 
-    def 돌린다():
+    def run():
         try:
             fn(*args)
         except BaseException as e:  # noqa: BLE001 - 어느 예외가 빠져나왔는지 보려는 것
-            나온것.append(e)
+            out.append(e)
 
-    worker = threading.Thread(target=돌린다)
+    worker = threading.Thread(target=run)
     worker.start()
     worker.join(timeout=5)
-    return 나온것[0] if 나온것 else None
+    return out[0] if out else None
 
 
 class FakeStream:
@@ -207,18 +207,18 @@ def collect(source: WavSource) -> list[bytes]:
 
 
 @pytest.mark.parametrize(
-    "kwargs, 틀린곳",
+    "kwargs, wrong_part",
     [
         ({"rate": 44100}, "44100Hz"),
         ({"channels": 2}, "2채널"),
         ({"width": 1}, "8비트"),
     ],
 )
-def test_wav_의_형식이_다르면_거부한다(tmp_path, kwargs, 틀린곳):
+def test_wav_의_형식이_다르면_거부한다(tmp_path, kwargs, wrong_part):
     path = write_wav(tmp_path / "wrong.wav", 1000, **kwargs)
     with pytest.raises(AudioFormatError) as e:
         WavSource(path).start(lambda pcm: None)
-    assert 틀린곳 in str(e.value)
+    assert wrong_part in str(e.value)
 
 
 def test_블록은_전부_640바이트다(tmp_path):
@@ -236,25 +236,25 @@ def test_블록_개수는_올림이다(tmp_path):
 def test_원본이_순서대로_다_나오고_뒤에_무음만_붙는다(tmp_path):
     path = write_wav(tmp_path / "t.wav", 1000)
     with wave.open(str(path), "rb") as w:
-        원본 = w.readframes(1000)
+        original = w.readframes(1000)
 
-    나온것 = b"".join(collect(WavSource(path)))
+    out = b"".join(collect(WavSource(path)))
 
-    assert 나온것[: len(원본)] == 원본
-    꼬리 = 나온것[len(원본) :]
-    assert len(꼬리) == 4 * BLOCK_BYTES - len(원본)  # 280프레임 = 560바이트
-    assert set(꼬리) == {0}, "자투리는 무음으로 채운다"
+    assert out[: len(original)] == original
+    tail = out[len(original) :]
+    assert len(tail) == 4 * BLOCK_BYTES - len(original)  # 280프레임 = 560바이트
+    assert set(tail) == {0}, "자투리는 무음으로 채운다"
 
 
 def test_딱_떨어지면_자투리가_없다(tmp_path):
     path = write_wav(tmp_path / "t.wav", BLOCK_FRAMES * 3)
     with wave.open(str(path), "rb") as w:
-        원본 = w.readframes(BLOCK_FRAMES * 3)
+        original = w.readframes(BLOCK_FRAMES * 3)
 
     blocks = collect(WavSource(path))
 
     assert len(blocks) == 3
-    assert b"".join(blocks) == 원본  # 채운 것이 한 바이트도 없다
+    assert b"".join(blocks) == original  # 채운 것이 한 바이트도 없다
 
 
 # --- 개방·차단: SRS F-07-R5 ----------------------------------------------
@@ -271,17 +271,17 @@ def test_두_번_열어도_한_번만_연다():
 
 
 def test_닫은_뒤에는_블록이_안_나간다():
-    받은것 = []
+    got = []
     source = ManualSource()
-    mic = MicInput(source, on_block=받은것.append)
+    mic = MicInput(source, on_block=got.append)
 
     mic.open()
     source.push()
-    assert len(받은것) == 1
+    assert len(got) == 1
 
     mic.close()
     source.push()  # 소스가 늦게 한 번 더 부르는 상황
-    assert len(받은것) == 1, "닫은 뒤에 블록이 새어 나갔다"
+    assert len(got) == 1, "닫은 뒤에 블록이 새어 나갔다"
     assert not mic.is_open
 
 
@@ -317,52 +317,52 @@ def test_느린_소비자_뒤에_다시_열어도_읽는_쪽은_하나다(tmp_pa
     # 옛 스레드가 살아 있는 채로 stop() 이 끝나는데, 그때 신호를 실행끼리 나눠 쓰면
     # 이어진 start() 가 그 신호를 끄면서 옛 스레드까지 되살린다 → 읽는 쪽이 둘이 된다.
     source = WavSource(write_wav(tmp_path / "t.wav", BLOCK_FRAMES * 40))
-    준쪽 = []
-    첫블록 = threading.Event()
+    deliver_threads = []
+    first_block = threading.Event()
 
-    def 느린_소비자(pcm):
-        준쪽.append(threading.current_thread().ident)
-        if not 첫블록.is_set():
-            첫블록.set()
+    def slow_consumer(pcm):
+        deliver_threads.append(threading.current_thread().ident)
+        if not first_block.is_set():
+            first_block.set()
             time.sleep(1.4)  # join(1.0) 보다 길게 — 여기서 옛 스레드가 살아남는다
 
-    source.start(느린_소비자)
-    assert 첫블록.wait(timeout=5)
+    source.start(slow_consumer)
+    assert first_block.wait(timeout=5)
     time.sleep(0.05)
     source.stop()  # join 이 시간 초과한다
 
-    준쪽.clear()  # 여기서부터 새 실행의 것만 센다
-    source.start(느린_소비자)
+    deliver_threads.clear()  # 여기서부터 새 실행의 것만 센다
+    source.start(slow_consumer)
     time.sleep(0.8)  # 옛 스레드가 1.4초에 깨어나는 구간을 지난다
     source.stop()
 
-    assert len(set(준쪽)) == 1, f"읽는 스레드가 {len(set(준쪽))}개가 됐다"
+    assert len(set(deliver_threads)) == 1, f"읽는 스레드가 {len(set(deliver_threads))}개가 됐다"
 
 
 def test_끝까지_읽은_뒤에도_다시_재생된다(tmp_path):
     # stop() 없이 start() 를 다시 부르는 경우. 전에는 예외도 블록도 없이 조용히 사라졌다.
     source = WavSource(write_wav(tmp_path / "t.wav", 1000))
 
-    첫판, 둘째판 = [], []
-    source.start(첫판.append)
+    first_run, second_run = [], []
+    source.start(first_run.append)
     assert source.wait(timeout=5)
-    source.start(둘째판.append)
+    source.start(second_run.append)
     assert source.wait(timeout=5)
 
-    assert len(첫판) == 4
-    assert len(둘째판) == 4, "두 번째 재생이 조용히 사라졌다"
+    assert len(first_run) == 4
+    assert len(second_run) == 4, "두 번째 재생이 조용히 사라졌다"
 
 
 def test_realtime_은_처리시간만큼_밀리지_않는다(tmp_path):
     # 10블록 = 0.20초. 블록마다 고정 20ms 를 쉬면 on_block 의 15ms 가 그대로 쌓여 0.35초가 된다.
     source = WavSource(write_wav(tmp_path / "t.wav", BLOCK_FRAMES * 10), realtime=True)
 
-    시작 = time.monotonic()
+    t0 = time.monotonic()
     source.start(lambda pcm: time.sleep(0.015))
     assert source.wait(timeout=5)
-    걸린시간 = time.monotonic() - 시작
+    elapsed = time.monotonic() - t0
 
-    assert 걸린시간 < 0.30, f"실시간은 0.20초인데 {걸린시간:.3f}초 걸렸다"
+    assert elapsed < 0.30, f"실시간은 0.20초인데 {elapsed:.3f}초 걸렸다"
 
 
 def test_느린_소비자여도_읽는_쪽이_끝까지_정리한다(tmp_path):
@@ -382,40 +382,40 @@ def test_소비자가_터져도_마이크가_안_죽는다(tmp_path, caplog):
     # on_block 은 ASR 래퍼를 부르는 자리이고, 래퍼는 WrapperError 를 올릴 수 있다
     # (model-wrapper.md 2절). 그게 위로 올라가면 읽는 스레드가 죽고 어댑터는 그걸 모른다.
     path = write_wav(tmp_path / "t.wav", BLOCK_FRAMES * 20)
-    받은것 = []
+    got = []
 
-    def 소비자(pcm):
-        받은것.append(pcm)
-        if len(받은것) == 3:
+    def consumer(pcm):
+        got.append(pcm)
+        if len(got) == 3:
             raise RuntimeError("ASR 래퍼가 터졌다")
 
     source = WavSource(path)
-    mic = MicInput(source, on_block=소비자)
+    mic = MicInput(source, on_block=consumer)
 
     with caplog.at_level(logging.WARNING, logger="device.audio_in"):
         mic.open()
         assert source.wait(timeout=5)
 
-        assert len(받은것) == 20, "한 번 터진 뒤로 전달이 멎었다"
+        assert len(got) == 20, "한 번 터진 뒤로 전달이 멎었다"
         assert mic.is_open
         assert mic.consumer_errors == 1
 
         mic.close()
 
-    메시지 = [r.getMessage() for r in caplog.records]
-    assert any("버리고 계속한다" in m for m in 메시지), "첫 예외의 자국이 없다"
-    assert any("블록 1개를" in m for m in 메시지), "닫을 때 합계를 안 남겼다"
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("버리고 계속한다" in m for m in messages), "첫 예외의 자국이 없다"
+    assert any("블록 1개를" in m for m in messages), "닫을 때 합계를 안 남겼다"
 
 
 def test_소비자가_매번_터져도_자국은_한_번만_남긴다(tmp_path, caplog):
     # 콜백 안에서 매번 로그를 쓰면 그 I/O 가 다시 입력을 흘린다.
     path = write_wav(tmp_path / "t.wav", BLOCK_FRAMES * 10)
 
-    def 늘_터진다(pcm):
+    def always_raises(pcm):
         raise RuntimeError("계속 터진다")
 
     source = WavSource(path)
-    mic = MicInput(source, on_block=늘_터진다)
+    mic = MicInput(source, on_block=always_raises)
 
     with caplog.at_level(logging.WARNING, logger="device.audio_in"):
         mic.open()
@@ -423,8 +423,8 @@ def test_소비자가_매번_터져도_자국은_한_번만_남긴다(tmp_path, 
         mic.close()
 
     assert mic.consumer_errors == 10
-    자국 = [r for r in caplog.records if "버리고 계속한다" in r.getMessage()]
-    assert len(자국) == 1, f"10번 터졌는데 자국이 {len(자국)}개다"
+    marks = [r for r in caplog.records if "버리고 계속한다" in r.getMessage()]
+    assert len(marks) == 1, f"10번 터졌는데 자국이 {len(marks)}개다"
 
 
 def test_블록을_주는_스레드에서_닫으려_하면_알려_준다():
@@ -437,10 +437,10 @@ def test_블록을_주는_스레드에서_닫으려_하면_알려_준다():
     mic = MicInput(source, on_block=lambda pcm: mic.close())
     mic.open()
 
-    빠져나온것 = source.push()
+    escaped = source.push()
 
-    assert isinstance(빠져나온것, MicContractError), "계약 위반이 삼켜졌다"
-    assert "이벤트 루프" in str(빠져나온것)
+    assert isinstance(escaped, MicContractError), "계약 위반이 삼켜졌다"
+    assert "이벤트 루프" in str(escaped)
     assert mic.is_open, "닫히지 않았다"
     assert source.stopped == 0
     assert mic.consumer_errors == 0, "계약 위반이 소비자 예외로 집계됐다"
@@ -483,14 +483,14 @@ def test_받는다고_해_놓고_못_여는_값이면_다음_값으로_간다(mo
     """
     fake_sounddevice(monkeypatch)
     sd = sys.modules["sounddevice"]
-    원래열기 = sd.RawInputStream
+    real_open = sd.RawInputStream
 
-    def 말만_받는다(**kwargs):
+    def fails_at_16k(**kwargs):
         if kwargs["samplerate"] == SAMPLE_RATE:
             raise OSError("Error opening RawInputStream: Invalid number of frames")
-        return 원래열기(**kwargs)
+        return real_open(**kwargs)
 
-    sd.RawInputStream = 말만_받는다
+    sd.RawInputStream = fails_at_16k
     source = DeviceSource()
     source.start(lambda pcm: None)
     source.stop()
@@ -514,16 +514,16 @@ def test_여는_중_Ctrl_C_는_다음_후보로_삼켜지지_않는다(monkeypat
     assert source.capture_rate == 48_000, "기억한 값이 있어야 그 길로 들어간다"
 
     sd = sys.modules["sounddevice"]
-    원래열기 = sd.RawInputStream
-    남은중단 = [1]
+    real_open = sd.RawInputStream
+    interrupts_left = [1]
 
-    def 한번만_중단(**kwargs):
-        if 남은중단[0]:
-            남은중단[0] -= 1
+    def interrupt_once(**kwargs):
+        if interrupts_left[0]:
+            interrupts_left[0] -= 1
             raise KeyboardInterrupt
-        return 원래열기(**kwargs)
+        return real_open(**kwargs)
 
-    sd.RawInputStream = 한번만_중단
+    sd.RawInputStream = interrupt_once
 
     with pytest.raises(KeyboardInterrupt):
         source.start(lambda pcm: None)
@@ -532,14 +532,14 @@ def test_여는_중_Ctrl_C_는_다음_후보로_삼켜지지_않는다(monkeypat
 def test_입력_유실을_센다(monkeypatch):
     streams = fake_sounddevice(monkeypatch)
     source = DeviceSource()
-    받은것 = []
-    MicInput(source, on_block=받은것.append).open()
+    got = []
+    MicInput(source, on_block=got.append).open()
 
     streams[0].fire()
     streams[0].fire(FakeStatus(input_overflow=True))
 
     assert source.input_overflows == 1
-    assert len(받은것) == 2, "유실이 나도 그 블록 자체는 그대로 넘긴다"
+    assert len(got) == 2, "유실이 나도 그 블록 자체는 그대로 넘긴다"
 
 
 def test_콜백_안에서는_로그를_쓰지_않는다(monkeypatch, caplog):
@@ -594,32 +594,32 @@ def test_16kHz_를_받는_장치는_그대로_연다(monkeypatch):
     """노트북이 이 경우다. 내려 잡기가 아예 안 끼어들어야 한다."""
     streams = fake_sounddevice(monkeypatch, rates=(16_000, 44_100, 48_000))
     source = DeviceSource()
-    나온것 = []
+    out = []
 
-    source.start(나온것.append)
+    source.start(out.append)
     streams[0].fire()
     source.stop()
 
     assert streams[0].kwargs["samplerate"] == SAMPLE_RATE
     assert streams[0].kwargs["blocksize"] == BLOCK_FRAMES
     assert source.capture_rate == SAMPLE_RATE
-    assert [len(b) for b in 나온것] == [BLOCK_BYTES]
+    assert [len(b) for b in out] == [BLOCK_BYTES]
 
 
 def test_16kHz_를_거절하면_정수배로_열고_내려_잡는다(monkeypatch):
     """파이의 USB 카드. 960프레임을 받아 320프레임으로 내보낸다."""
     streams = fake_sounddevice(monkeypatch, rates=(44_100, 48_000))
     source = DeviceSource()
-    나온것 = []
+    out = []
 
-    source.start(나온것.append)
+    source.start(out.append)
     streams[0].fire()
     source.stop()
 
     assert streams[0].kwargs["samplerate"] == 48_000
     assert streams[0].kwargs["blocksize"] == BLOCK_FRAMES * 3
     assert source.capture_rate == 48_000
-    assert [len(b) for b in 나온것] == [BLOCK_BYTES], "나가는 블록은 어느 경우에도 640바이트다"
+    assert [len(b) for b in out] == [BLOCK_BYTES], "나가는 블록은 어느 경우에도 640바이트다"
 
 
 def test_낮은_값부터_고른다(monkeypatch):
@@ -658,18 +658,18 @@ def test_장치가_아예_안_열리면_장치_이야기를_한다(monkeypatch):
 
     sd = _sys.modules["sounddevice"]
 
-    def 장치가없다(**kw):
+    def no_device(**kw):
         raise ValueError("No input device matching 'USB Audio'")
 
-    sd.check_input_settings = 장치가없다
+    sd.check_input_settings = no_device
     source = DeviceSource("USB Audio")
 
     with pytest.raises(AudioFormatError) as e:
         source.start(lambda pcm: None)
 
-    말 = str(e.value)
-    assert "장치" in 말, "표본율 이야기만 하면 엉뚱한 데를 고친다"
-    assert "No input device matching" in 말, "밑에서 올라온 말을 그대로 붙여야 한다"
+    message = str(e.value)
+    assert "장치" in message, "표본율 이야기만 하면 엉뚱한 데를 고친다"
+    assert "No input device matching" in message, "밑에서 올라온 말을 그대로 붙여야 한다"
     assert e.value.__cause__ is not None, "원래 예외를 달아 둬야 추적이 된다"
 
 
@@ -684,10 +684,10 @@ def test_여는_값을_직접_줄_수_있다(monkeypatch):
     assert streams[0].kwargs["samplerate"] == 48_000, "16000 을 받는 장치여도 시킨 값으로"
 
 
-@pytest.mark.parametrize("나쁜값", [44_100, 8_000, 0])
-def test_정수배가_아닌_값은_만들_때_거절한다(나쁜값):
+@pytest.mark.parametrize("bad_rate", [44_100, 8_000, 0])
+def test_정수배가_아닌_값은_만들_때_거절한다(bad_rate):
     with pytest.raises(AudioFormatError):
-        DeviceSource(capture_rate=나쁜값)
+        DeviceSource(capture_rate=bad_rate)
 
 
 def test_두_번째_개방은_다시_고르지_않는다(monkeypatch):
@@ -696,19 +696,19 @@ def test_두_번째_개방은_다시_고르지_않는다(monkeypatch):
     import sys as _sys
 
     sd = _sys.modules["sounddevice"]
-    센것 = [0]
-    원래 = sd.check_input_settings
-    sd.check_input_settings = lambda **kw: (센것.__setitem__(0, 센것[0] + 1), 원래(**kw))[1]
+    counter = [0]
+    real = sd.check_input_settings
+    sd.check_input_settings = lambda **kw: (counter.__setitem__(0, counter[0] + 1), real(**kw))[1]
 
     source = DeviceSource()
     source.start(lambda pcm: None)
     source.stop()
-    고른횟수 = 센것[0]
+    probe_count = counter[0]
     source.start(lambda pcm: None)
     source.stop()
 
-    assert 고른횟수 > 0, "첫 판은 골라야 한다 — 안 셌으면 이 시험이 아무것도 안 본 것이다"
-    assert 센것[0] == 고른횟수, "두 번째 개방에서 또 골랐다"
+    assert probe_count > 0, "첫 판은 골라야 한다 — 안 셌으면 이 시험이 아무것도 안 본 것이다"
+    assert counter[0] == probe_count, "두 번째 개방에서 또 골랐다"
     assert streams[1].kwargs["samplerate"] == 48_000
 
 
@@ -723,17 +723,17 @@ def test_열기가_실패하면_기억한_값을_버린다(monkeypatch):
     import sys as _sys
 
     sd = _sys.modules["sounddevice"]
-    원래 = sd.RawInputStream
+    real = sd.RawInputStream
 
-    def 터지는것(**kwargs):
+    def open_fails(**kwargs):
         raise OSError("Invalid sample rate")
 
-    sd.RawInputStream = 터지는것
+    sd.RawInputStream = open_fails
     with pytest.raises(OSError):
         source.start(lambda pcm: None)
     assert source.capture_rate is None, "기억한 값을 안 버리면 다음 개방도 같은 값으로 터진다"
 
-    sd.RawInputStream = 원래
+    sd.RawInputStream = real
     source.start(lambda pcm: None)  # 다시 고른다
     source.stop()
     assert source.capture_rate == 48_000
@@ -749,16 +749,16 @@ def test_기억한_값이_안_먹으면_그_자리에서_다시_고른다(monkey
 
     # 카드를 바꿔 꽂았다 — 이제 16000 만 받는다.
     sd = sys.modules["sounddevice"]
-    원래열기 = sd.RawInputStream
+    real_open = sd.RawInputStream
 
-    def 바뀐장치(**kwargs):
+    def swapped_card(**kwargs):
         if kwargs["samplerate"] != SAMPLE_RATE:
             raise OSError("Invalid sample rate")
-        return 원래열기(**kwargs)
+        return real_open(**kwargs)
 
-    sd.RawInputStream = 바뀐장치
+    sd.RawInputStream = swapped_card
     sd.check_input_settings = lambda *, device=None, samplerate, channels, dtype: (
-        None if samplerate == SAMPLE_RATE else _그값은_안된다(samplerate)
+        None if samplerate == SAMPLE_RATE else _reject_rate(samplerate)
     )
 
     source.start(lambda pcm: None)  # 터지지 않아야 한다
@@ -766,7 +766,7 @@ def test_기억한_값이_안_먹으면_그_자리에서_다시_고른다(monkey
     assert source.capture_rate == SAMPLE_RATE, "기억한 값만 보고 포기했다"
 
 
-def _그값은_안된다(rate):
+def _reject_rate(rate):
     raise ValueError(f"Invalid sample rate: {rate}")
 
 
@@ -778,17 +778,17 @@ def test_내려_잡기가_8kHz_위를_버린다():
 
     말소리 대역(1kHz)은 그대로 남고 접힐 것(20kHz)은 사라져야 한다.
     """
-    남은것 = {}
+    remaining = {}
     for hz in (1_000, 3_000, 20_000):
         d = _Decimator(3)
-        나온것 = b"".join(
+        out = b"".join(
             d.feed(tone(hz, BLOCK_FRAMES * 3, rate=48_000)) for _ in range(4)
         )
-        남은것[hz] = peak(나온것)
+        remaining[hz] = peak(out)
 
-    assert 남은것[1_000] > 9_000, "말소리 대역이 깎였다"
-    assert 남은것[3_000] > 9_000, "말소리 대역이 깎였다"
-    assert 남은것[20_000] < 500, f"8kHz 위가 접혀 들어왔다 (피크 {남은것[20_000]})"
+    assert remaining[1_000] > 9_000, "말소리 대역이 깎였다"
+    assert remaining[3_000] > 9_000, "말소리 대역이 깎였다"
+    assert remaining[20_000] < 500, f"8kHz 위가 접혀 들어왔다 (피크 {remaining[20_000]})"
 
 
 def test_블록을_나눠_넣어도_이음매가_안_튄다():
@@ -796,38 +796,38 @@ def test_블록을_나눠_넣어도_이음매가_안_튄다():
 
     한 번에 넣은 것과 나눠 넣은 것이 **바이트로 같아야** 한다.
     """
-    전체 = tone(1_000, BLOCK_FRAMES * 3 * 4, rate=48_000)
-    조각 = BLOCK_FRAMES * 3 * 2  # 한 블록은 샘플 960개 = 1920바이트
+    whole = tone(1_000, BLOCK_FRAMES * 3 * 4, rate=48_000)
+    chunk = BLOCK_FRAMES * 3 * 2  # 한 블록은 샘플 960개 = 1920바이트
 
-    한번에 = _Decimator(3).feed(전체)
-    나눠서_d = _Decimator(3)
-    나눠서 = b"".join(
-        나눠서_d.feed(전체[i : i + 조각]) for i in range(0, len(전체), 조각)
+    at_once = _Decimator(3).feed(whole)
+    chunked_d = _Decimator(3)
+    chunked = b"".join(
+        chunked_d.feed(whole[i : i + chunk]) for i in range(0, len(whole), chunk)
     )
 
-    assert 한번에 == 나눠서
+    assert at_once == chunked
 
 
 def test_다시_열면_내려_잡기도_새것이다(monkeypatch):
     """꼬리가 남아 있으면 앞 발언의 끝이 다음 발언의 앞에 섞인다."""
     streams = fake_sounddevice(monkeypatch, rates=(48_000,))
     source = DeviceSource()
-    소리 = tone(1_000, BLOCK_FRAMES * 3, rate=48_000)
+    sound = tone(1_000, BLOCK_FRAMES * 3, rate=48_000)
 
-    첫판 = []
-    source.start(첫판.append)
-    streams[0].fire(pcm=소리)
+    first_run = []
+    source.start(first_run.append)
+    streams[0].fire(pcm=sound)
     source.stop()
 
-    둘째판 = []
-    source.start(둘째판.append)
-    streams[1].fire(pcm=소리)
+    second_run = []
+    source.start(second_run.append)
+    streams[1].fire(pcm=sound)
     source.stop()
 
-    assert 첫판 == 둘째판, "두 번째 개방이 첫 번째의 꼬리를 물고 시작했다"
+    assert first_run == second_run, "두 번째 개방이 첫 번째의 꼬리를 물고 시작했다"
 
 
-def 세기(pcm: bytes, hz: float, rate: int = SAMPLE_RATE) -> float:
+def goertzel(pcm: bytes, hz: float, rate: int = SAMPLE_RATE) -> float:
     """그 높이의 소리가 얼마나 들어 있는가 (괴르첼). 음높이가 틀어졌는지 보려고 쓴다."""
     n = len(pcm) // 2
     w = 2 * math.cos(2 * math.pi * hz / rate)
@@ -846,12 +846,12 @@ def test_배수가_아닌_블록을_넣어도_표본율이_안_밀린다():
     (/code-review 2026-10-27)
     """
     d = _Decimator(3)
-    판수 = 30
-    나온샘플 = sum(len(d.feed(tone(1_000, 961, rate=48_000))) // 2 for _ in range(판수))
+    rounds = 30
+    samples_out = sum(len(d.feed(tone(1_000, 961, rate=48_000))) // 2 for _ in range(rounds))
 
-    들어간샘플 = 961 * 판수
-    assert abs(나온샘플 - 들어간샘플 / 3) <= 1, (
-        f"{들어간샘플}개를 넣었으면 {들어간샘플/3:.0f}개가 나와야 하는데 {나온샘플}개가 나왔다"
+    samples_in = 961 * rounds
+    assert abs(samples_out - samples_in / 3) <= 1, (
+        f"{samples_in}개를 넣었으면 {samples_in/3:.0f}개가 나와야 하는데 {samples_out}개가 나왔다"
     )
 
 
@@ -863,18 +863,18 @@ def test_필터가_얼마나_깎는지_못_박는다():
     """
     taps = _lowpass_taps(3)
 
-    def 응답(hz, fs=48_000):
-        반 = (len(taps) - 1) / 2
-        re = sum(t * math.cos(-2 * math.pi * hz * (i - 반) / fs) for i, t in enumerate(taps))
-        im = sum(t * math.sin(-2 * math.pi * hz * (i - 반) / fs) for i, t in enumerate(taps))
+    def response(hz, fs=48_000):
+        half = (len(taps) - 1) / 2
+        re = sum(t * math.cos(-2 * math.pi * hz * (i - half) / fs) for i, t in enumerate(taps))
+        im = sum(t * math.sin(-2 * math.pi * hz * (i - half) / fs) for i, t in enumerate(taps))
         return 20 * math.log10(math.hypot(re, im) / 32768)
 
-    assert 응답(1_000) > -0.2, "말소리 한가운데를 깎으면 안 된다"
-    assert 응답(5_500) > -0.5, "말소리 위쪽도 거의 그대로여야 한다"
-    assert -2.5 < 응답(7_000) < -1.0, "7kHz 는 조금 깎인다 (잰 값 -1.9 dB)"
-    assert -8.0 < 응답(8_000) < -4.0, "접히는 자리는 -6 dB 근처다"
-    assert 응답(9_000) < -12, "9kHz 는 7kHz 자리로 접힌다. 이만큼만 깎인다 (잰 값 -14.2)"
-    assert 응답(12_000) < -50, "확실히 죽는 자리"
+    assert response(1_000) > -0.2, "말소리 한가운데를 깎으면 안 된다"
+    assert response(5_500) > -0.5, "말소리 위쪽도 거의 그대로여야 한다"
+    assert -2.5 < response(7_000) < -1.0, "7kHz 는 조금 깎인다 (잰 값 -1.9 dB)"
+    assert -8.0 < response(8_000) < -4.0, "접히는 자리는 -6 dB 근처다"
+    assert response(9_000) < -12, "9kHz 는 7kHz 자리로 접힌다. 이만큼만 깎인다 (잰 값 -14.2)"
+    assert response(12_000) < -50, "확실히 죽는 자리"
 
 
 def test_무음이면_세기가_빼기로는_안_걸린다():
@@ -896,9 +896,9 @@ def test_붙박인_값도_흔들림이_0_이라_같은_자리에_걸린다():
     「전부 0 이다」로 읽으면 안 되는 자리다 — 직류는 +163 이라고 같이 찍힌다.
     (/code-review 2026-10-27)
     """
-    붙박인것 = (163).to_bytes(2, "little", signed=True) * (BLOCK_BYTES // 2)
+    flat_dc = (163).to_bytes(2, "little", signed=True) * (BLOCK_BYTES // 2)
 
-    peak, rms, dc = _levels(붙박인것)
+    peak, rms, dc = _levels(flat_dc)
 
     assert peak == -math.inf and rms == -math.inf
     assert dc == 163.0, "직류는 그대로 보여야 무엇이 붙박였는지 알 수 있다"
@@ -921,15 +921,15 @@ def test_음높이가_안_틀어진다():
     48kHz 의 1kHz 를 넣었으면 16kHz 쪽에서도 1kHz 에 몰려 있어야 한다.
     """
     d = _Decimator(3)
-    나온것 = b"".join(
+    out = b"".join(
         d.feed(tone(1_000, BLOCK_FRAMES * 3, rate=48_000)) for _ in range(8)
     )
-    나온것 = 나온것[BLOCK_BYTES:]  # 첫 블록은 꼬리가 비어 있던 자리라 뺀다
+    out = out[BLOCK_BYTES:]  # 첫 블록은 꼬리가 비어 있던 자리라 뺀다
 
-    제자리 = 세기(나온것, 1_000)
-    for 엉뚱한곳 in (500, 2_000, 3_000):
-        assert 제자리 > 20 * 세기(나온것, 엉뚱한곳), (
-            f"1kHz 로 넣었는데 {엉뚱한곳}Hz 에도 소리가 있다 (음높이가 틀어졌다)"
+    at_tone = goertzel(out, 1_000)
+    for other_hz in (500, 2_000, 3_000):
+        assert at_tone > 20 * goertzel(out, other_hz), (
+            f"1kHz 로 넣었는데 {other_hz}Hz 에도 소리가 있다 (음높이가 틀어졌다)"
         )
 
 
@@ -940,50 +940,50 @@ def test_직류가_얹혀_와도_여는_자리에_계단이_없다():
     -52dBFS 로 24dB 더 크고, 마이크는 발언마다 여닫으므로 **매번** 붙는다
     (실측 2026-10-27 ssafy-03). 무음 판정이 여는 순간마다 거기서 소리를 듣는다.
     """
-    직류 = 79
-    한샘플 = 직류.to_bytes(2, "little", signed=True)
-    평평한것 = 한샘플 * (BLOCK_FRAMES * 3)
+    dc = 79
+    one_sample = dc.to_bytes(2, "little", signed=True)
+    flat = one_sample * (BLOCK_FRAMES * 3)
     # 장치가 맨 앞에 0 을 하나 끼워 보낼 때가 있다 (12판 중 3판, 언제나 한 개).
-    앞에0 = b"\x00\x00" + 한샘플 * (BLOCK_FRAMES * 3 - 1)
+    zero_first = b"\x00\x00" + one_sample * (BLOCK_FRAMES * 3 - 1)
 
     # ⚠️ 두 경우의 문턱이 다르다. 끼어든 0 **한 개**는 데이터에 실제로 있는 것이라
     # 필터를 그대로 지나간다(31개를 섞으므로 한가운데 계수를 지날 때 제일 크게 나온다).
     # 그건 이 코드가 만든 것이 아니다. 여기서 막으려는 것은 **꼬리가 비어서 생기는
     # 계단**이고, 그건 직류만 한 크기로 난다 — 그래서 직류의 절반을 문턱으로 둔다.
-    for 이름, 첫블록, 문턱 in (
-        ("깨끗하게 시작", 평평한것, 1),
-        ("맨 앞에 0 이 하나", 앞에0, 직류 // 2),
+    for label, first_block, threshold in (
+        ("깨끗하게 시작", flat, 1),
+        ("맨 앞에 0 이 하나", zero_first, dc // 2),
     ):
         d = _Decimator(3)
-        나온것 = d.feed(첫블록) + b"".join(d.feed(평평한것) for _ in range(2))
+        out = d.feed(first_block) + b"".join(d.feed(flat) for _ in range(2))
 
-        샘플 = [
-            int.from_bytes(나온것[i : i + 2], "little", signed=True)
-            for i in range(0, len(나온것), 2)
+        samples = [
+            int.from_bytes(out[i : i + 2], "little", signed=True)
+            for i in range(0, len(out), 2)
         ]
-        assert 샘플, "나온 것이 없다"
-        assert max(abs(v - 직류) for v in 샘플) <= 문턱, (
-            f"{이름}: 여는 자리에 계단이 생겼다 "
-            f"(나온 값 {min(샘플)}~{max(샘플)}, 넣은 직류 {직류})"
+        assert samples, "나온 것이 없다"
+        assert max(abs(v - dc) for v in samples) <= threshold, (
+            f"{label}: 여는 자리에 계단이 생겼다 "
+            f"(나온 값 {min(samples)}~{max(samples)}, 넣은 직류 {dc})"
         )
 
 
 def test_무음은_무음으로_남는다():
     """계수 합이 어긋나면 세기가 변한다. 무음이 흔들리면 VAD 가 거기서 말을 듣는다."""
     d = _Decimator(3)
-    나온것 = b"".join(d.feed(b"\x00" * BLOCK_BYTES * 3) for _ in range(3))
+    out = b"".join(d.feed(b"\x00" * BLOCK_BYTES * 3) for _ in range(3))
 
-    assert peak(나온것) == 0
+    assert peak(out) == 0
 
 
 def test_세기가_변하지_않는다():
     """같은 소리가 조금 커지거나 작아지면 피크 판정이 기기마다 달라진다."""
     d = _Decimator(3)
-    나온것 = b"".join(
+    out = b"".join(
         d.feed(tone(1_000, BLOCK_FRAMES * 3, rate=48_000, amp=20_000)) for _ in range(4)
     )
 
-    assert 19_000 < peak(나온것) < 21_000
+    assert 19_000 < peak(out) < 21_000
 
 
 # --- 장치 없는 환경 -------------------------------------------------------
