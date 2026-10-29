@@ -16,10 +16,10 @@ from paho.mqtt.packettypes import PacketTypes
 from paho.mqtt.reasoncodes import ReasonCode
 
 import control.node as node_mod
-from contract.events import DeviceStatus, Spoken
+from contract.events import DeviceStatus, Play, Spoken
 from control.device_link import DeviceLink
 from control.fake_b import FakeB
-from control.floor import Change, FloorState, Kind
+from control.floor import Change, FloorState, Kind, Reason
 from control.floor_link import CMD_FMT, FLOOR_STATE, MODERATOR, PARTICIPANT, cmd_message, state_message
 from control.node import (
     CMD,
@@ -52,10 +52,15 @@ def payload_of(sender="ssafy-01", session_id=SESSION, turn=1, index=1, text="출
     return json.dumps(make_utterance(sender, session_id, turn, index, "ko", text), ensure_ascii=False).encode()
 
 
-def state_of(session_id=SESSION, speaker=None, turn=0, queue=(), kind=Kind.RESYNC, device=None, epoch=EPOCH, seq=1):
+def state_of(
+    session_id=SESSION, speaker=None, turn=0, queue=(), kind=Kind.RESYNC, device=None, reason=None, epoch=EPOCH, seq=1
+):
     """진행자 MOD 가 보낸 floor_state dict."""
-    notice = FloorState(session_id, speaker, turn, tuple(queue), Change(kind, device))
+    notice = FloorState(session_id, speaker, turn, tuple(queue), Change(kind, device, reason))
     return state_message(MOD, epoch, seq, notice)
+
+
+SPEAKING = state_of(speaker="ssafy-01", turn=1)  # 발화 기본값(ssafy-01 의 발언 1)이 발언 중
 
 
 def node_in(state=None, name=ME, **kwargs):
@@ -150,7 +155,7 @@ def test_paho_스레드에서_온_메시지를_루프_스레드에서_거른다(
         paho.on_message(paho, None, fake_message(payload_of()))
         put((STOP, None))
 
-    run_consume(from_paho, node_in(), FakeClient())
+    run_consume(from_paho, node_in(SPEAKING), FakeClient())
 
     assert callback_on == ["fake-paho"]
     assert judged_on == [threading.main_thread().name]  # asyncio.run 의 루프는 이 스레드에서 돈다
@@ -161,12 +166,12 @@ def test_받은_발화를_판정대로_찍는다(capsys):
     def from_paho(put, paho):
         paho.on_message(paho, None, fake_message(payload_of()))  # PLAY
         paho.on_message(paho, None, fake_message(payload_of()))  # 같은 것 한 번 더 → duplicate
-        paho.on_message(paho, None, fake_message(payload_of(sender=ME, index=9)))  # 자기 발화 → SELF
+        paho.on_message(paho, None, fake_message(payload_of(sender=ME, turn=2)))  # 자기 발화 → SELF. 발언 1 이면 #4 에 먼저 걸린다
         paho.on_message(paho, None, fake_message(payload_of(session_id="s-0")))  # 다른 세션
         paho.on_message(paho, None, fake_message(b"{not json"))
         put((STOP, None))
 
-    run_consume(from_paho, node_in(), FakeClient())
+    run_consume(from_paho, node_in(SPEAKING), FakeClient())
 
     out, err = capsys.readouterr()
     assert out.splitlines() == ["[ssafy-01] 출구는 어디에 있나요?"]
@@ -180,7 +185,7 @@ def test_입력이_끝나도_받기는_계속한다(capsys):
         paho.on_message(paho, None, fake_message(payload_of()))
         put((STOP, None))
 
-    run_consume(from_paho, node_in(), FakeClient())
+    run_consume(from_paho, node_in(SPEAKING), FakeClient())
 
     out, err = capsys.readouterr()
     assert out.splitlines() == ["[ssafy-01] 출구는 어디에 있나요?"]
@@ -208,6 +213,21 @@ def test_floor_state_로_세션이_바뀌면_중복_기억을_비운다():
     node.take_state(state_of(session_id="s-2", seq=2))
     node.take_state(state_of(session_id=SESSION, seq=3))  # 같은 세션 id 가 다시 와도 기억은 비워졌다
     assert node.receive(payload_of())[0].text == "출구는 어디에 있나요?"
+
+
+def test_끼어들기로_끝난_발언의_늦은_발화는_버린다():
+    # -120 #4·#5: floor_state 로 발언 기억을 채운다
+    node = node_in(state_of(speaker="ssafy-03", turn=1, kind=Kind.GRANT, device="ssafy-03"))
+    assert node.receive(payload_of(sender="ssafy-03")) == (Play("ssafy-03", 1, 1, "ko", "출구는 어디에 있나요?", False), None)
+    node.take_state(state_of(speaker=MOD, turn=2, kind=Kind.REVOKE, device="ssafy-03", reason=Reason.BARGE_IN, seq=2))
+    assert node.receive(payload_of(sender="ssafy-03", index=2)) == (None, "버림: barge_in")
+    assert node.receive(payload_of(sender="ssafy-04", turn=2)) == (None, "버림: not_speaker 발언자 ssafy-01")
+
+
+def test_발언권_상태보다_먼저_온_발화는_B_에_넘기고_표준_오류에_남긴다():
+    node = node_in()  # 세션 시작. 발언 0, 발언자 없음
+    play = Play("ssafy-01", 1, 1, "ko", "출구는 어디에 있나요?", False)
+    assert node.receive(payload_of()) == (play, "발언 1 이 발언권 상태보다 먼저 옴")
 
 
 def test_발언_중이면_친_줄마다_발화를_보내고_발언_번호는_floor_state_의_값이다(capsys):

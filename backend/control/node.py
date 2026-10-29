@@ -56,7 +56,7 @@ from control.floor_link import (
 )
 from control.presence import OFFLINE, PRESENCE_ALL, announce_online, parse_presence, prepare, say_offline
 from control.pub import TOPIC_FMT, make_utterance
-from control.receive_filter import LANGS, Deduper, Verdict, judge
+from control.receive_filter import LANGS, Deduper, Turns, Verdict, judge
 from control.settings import apply_config, config_path
 from control.sub import TOPIC
 
@@ -112,6 +112,7 @@ class Node:
         self.index = 0  # 마지막으로 보낸 발화 번호
         self.index_turn = None
         self.deduper = Deduper()
+        self.turns = Turns(self.view)  # 수신 판정 #4·#5
 
     @property
     def session_id(self):
@@ -122,6 +123,7 @@ class Node:
         if not self.view.apply(data):
             return False
         self.deduper.start_session(self.view.session_id)
+        self.turns.update()
         return True
 
     def receive(self, payload):
@@ -131,9 +133,17 @@ class Node:
         except (UnicodeDecodeError, json.JSONDecodeError):
             return None, "버림: JSON 아님"
 
-        got = judge(data, my_device=self.name, session_id=self.session_id, deduper=self.deduper, my_lang=self.lang)
+        got = judge(
+            data,
+            my_device=self.name,
+            session_id=self.session_id,
+            deduper=self.deduper,
+            my_lang=self.lang,
+            turns=self.turns,
+        )
         if got.verdict == Verdict.PLAY:
-            return Play(data["sender"], data["turn"], data["index"], data["lang"], data["text"], got.translate), None
+            play = Play(data["sender"], data["turn"], data["index"], data["lang"], data["text"], got.translate)
+            return play, got.detail or None
         if got.verdict == Verdict.SELF:
             return None, None  # 자기 발화는 재생하지 않는다 (T-NET-02)
         return None, f"버림: {got.reason.value} {got.detail}".rstrip()

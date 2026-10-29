@@ -5,10 +5,13 @@
 #
 # 시험 이름은 Jira 완료 조건의 다섯 경우 + 10/27 결정(세션 전 발화, 자기 발화 중복 기억) + 세션 바뀔 때 기억 비우기다.
 # #7 언어(S15P31E111-98): 같은 언어 → 번역 안 함, 다른 언어 → 번역, 모르는 언어 → 버림.
+# #4 발언자 · #5 끼어들기(S15P31E111-120)는 맨 아래. 진행자 판정(Moderator)이 낸 floor_state 를 LocalFloor 에 넣고 Turns 를 채운다.
 
 import pytest
 
-from control.receive_filter import Deduper, Judgement, Reason, Verdict, judge
+from control.floor import Disconnect, Grant, ModeratorButton, Reason as FloorReason, Release, Request, Revoke, SessionEnd
+from control.floor_link import LocalFloor, Moderator
+from control.receive_filter import Deduper, Judgement, Reason, Turns, Verdict, judge
 
 ME = "ssafy-02"
 SESSION = "s-1"
@@ -194,3 +197,185 @@ def test_같은_세션으로_다시_시작하면_기억을_지우지_않는다()
     d.seen(key)
     d.start_session("s-1")
     assert d.seen(key) is True
+
+
+# ---- #4 발언자 · #5 끼어들기 (S15P31E111-120) ----
+
+MOD = "ssafy-01"  # 진행자
+X = "ssafy-03"
+Y = "ssafy-04"
+Z = "ssafy-05"
+
+
+class Room:
+    """진행자 하나와 이 단말(ME)의 LocalFloor·Turns·Deduper. Node.take_state 와 같은 순서로 넣는다."""
+
+    def __init__(self, keep=None):
+        self.mod = Moderator(MOD, epoch="e0000001")
+        self.view = LocalFloor(ME)
+        self.turns = Turns(self.view) if keep is None else Turns(self.view, keep=keep)
+        self.deduper = Deduper()
+        self.do(self.mod.session_start())
+
+    def do(self, *events, heard=True):
+        """진행자가 사건을 판정한다. heard=False 면 이 단말은 그 floor_state 를 못 받는다."""
+        for event in events:
+            msg = self.mod.handle(event)
+            if msg and heard:
+                self.take(msg)
+
+    def take(self, msg):
+        if self.view.apply(msg):
+            self.deduper.start_session(self.view.session_id)
+            self.turns.update()
+
+    def reconnect(self):
+        """다시 접속하면 retained floor_state 하나만 받는다."""
+        self.view.link_lost()
+        self.take(self.mod.snapshot())
+
+    def hear(self, sender, turn, index=1):
+        session_id = self.view.session_id
+        data = make_utt(sender=sender, turn=turn, index=index, session_id=session_id)
+        return judge(data, my_device=ME, session_id=session_id, deduper=self.deduper, turns=self.turns)
+
+
+def granted(device):
+    """요청 → 승인. 이 세션의 다음 발언이 device 것이 된다."""
+    return Request(device), Grant(device)
+
+
+def test_발언자의_발화는_재생한다():
+    room = Room()
+    room.do(*granted(X))
+    assert room.hear(X, 1) == Judgement(Verdict.PLAY, Reason.OK)
+
+
+def test_그_발언의_발언자가_아니면_버린다():
+    # #4: sender 가 그 turn 의 발언자였나 (D-08)
+    room = Room()
+    room.do(*granted(X))
+    got = room.hear(Y, 1)
+    assert (got.verdict, got.reason) == (Verdict.DROP, Reason.NOT_SPEAKER)
+    assert X in got.detail  # 로그에 그 발언의 발언자를 남긴다
+
+
+def test_끼어들기_직후_늦게_온_발화는_버린다():
+    # #5: F-06-R8, F-07-R13. 끼어들기는 회수와 진행자 발언 시작이 알림 하나다(발언 2)
+    room = Room()
+    room.do(*granted(X))
+    assert room.hear(X, 1, index=1).verdict == Verdict.PLAY
+    room.do(ModeratorButton())
+    assert room.hear(X, 1, index=2) == Judgement(Verdict.DROP, Reason.BARGE_IN)
+    assert room.hear(MOD, 2) == Judgement(Verdict.PLAY, Reason.OK)  # 끼어든 진행자 발언은 받는다
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        pytest.param(Release(X, 1, FloorReason.SELF), id="self"),
+        pytest.param(Release(X, 1, FloorReason.TIMEOUT), id="timeout"),
+        pytest.param(Revoke(X), id="moderator"),
+        pytest.param(Disconnect(X), id="disconnect"),
+    ],
+)
+def test_끼어들기가_아닌_종료_직후_늦게_온_발화는_받는다(end):
+    # F-07-R13: 끼어들기만 버린다. 반납·시간 초과는 진행 중이던 문장을 확정해 보낸다 (D-32)
+    room = Room()
+    room.do(*granted(X), end)
+    assert room.hear(X, 1, index=2) == Judgement(Verdict.PLAY, Reason.OK)
+
+
+def test_세션_종료_뒤_늦게_온_발화는_세션_칸에서_버린다():
+    # 세션이 끝나면 지금 세션이 없다. #5 전에 #2 가 버린다 (F-04-R9)
+    room = Room()
+    room.do(*granted(X))
+    session_id = room.view.session_id
+    room.do(SessionEnd())
+    data = make_utt(sender=X, turn=1, index=2, session_id=session_id)
+    got = judge(data, my_device=ME, session_id=room.view.session_id, deduper=room.deduper, turns=room.turns)
+    assert (got.verdict, got.reason) == (Verdict.DROP, Reason.OTHER_SESSION)
+
+
+def test_반납_뒤_다음_발언이_승인돼도_앞_발언의_마지막_문장은_받는다():
+    # 반납과 마지막 문장 사이에 진행자가 다음 사람을 승인할 수 있다
+    room = Room()
+    room.do(*granted(X), Release(X, 1, FloorReason.SELF), *granted(Y))
+    assert room.hear(X, 1, index=2) == Judgement(Verdict.PLAY, Reason.OK)
+    assert room.hear(Y, 2) == Judgement(Verdict.PLAY, Reason.OK)
+
+
+def test_다음_발언이_시작돼도_끼어들기로_끝난_발언은_계속_버린다():
+    room = Room()
+    room.do(*granted(X), ModeratorButton(), ModeratorButton(), *granted(Y))  # X 끼어들기 → 진행자 반납 → Y
+    assert room.hear(X, 1).reason == Reason.BARGE_IN
+    assert room.hear(Y, 3).verdict == Verdict.PLAY
+
+
+def test_승인_알림을_못_받아도_끼어들기_알림으로_발언자를_안다():
+    room = Room()
+    room.do(*granted(X), heard=False)
+    room.do(ModeratorButton())
+    assert room.hear(X, 1).reason == Reason.BARGE_IN
+    assert room.hear(Y, 1).reason == Reason.NOT_SPEAKER
+
+
+def test_발언권_상태보다_먼저_온_발화는_재생하고_이유를_남긴다():
+    # 순서가 뒤바뀐 도착: 발화와 floor_state 는 토픽·발행자가 달라 순서가 보장되지 않는다(mqtt-protocol §6)
+    room = Room()
+    room.do(Request(X))
+    early = room.hear(X, 1, index=1)
+    assert (early.verdict, early.reason) == (Verdict.PLAY, Reason.OK)
+    assert early.detail  # 몇 번 일어나는지 센다 (D-08)
+    room.do(Grant(X))
+    assert room.hear(X, 1, index=2) == Judgement(Verdict.PLAY, Reason.OK)
+    assert room.hear(Y, 1).reason == Reason.NOT_SPEAKER
+
+
+def test_재접속으로_못_본_지난_발언의_발화는_버린다():
+    # 재접속하면 브로커가 쌓아 둔 발화를 한꺼번에 보낼 수 있다. 발언자를 모르면 #4 를 할 수 없다
+    room = Room()
+    room.do(*granted(X))
+    room.view.link_lost()
+    room.do(Release(X, 1, FloorReason.SELF), *granted(Y), Release(Y, 2, FloorReason.SELF), *granted(Z), heard=False)
+    room.reconnect()
+    assert room.hear(Y, 2) == Judgement(Verdict.DROP, Reason.UNKNOWN_TURN)
+    assert room.hear(Z, 3).verdict == Verdict.PLAY  # 지금 발언은 retained floor_state 로 안다
+    assert room.hear(X, 1).verdict == Verdict.PLAY  # 끊기기 전에 본 발언은 기억한다
+
+
+def test_오래된_발언은_잊는다():
+    room = Room(keep=2)
+    room.do(*granted(X), ModeratorButton(), ModeratorButton(), *granted(Y))  # 발언 1 X · 2 진행자 · 3 Y
+    assert room.hear(X, 1).reason == Reason.UNKNOWN_TURN
+    assert room.hear(MOD, 2).verdict == Verdict.PLAY
+
+
+def test_세션이_바뀌면_발언_기억을_비운다():
+    # 새 세션의 발언 1은 지난 세션의 발언 1과 다른 발언이다
+    room = Room()
+    room.do(*granted(X), SessionEnd(), room.mod.session_start())
+    room.do(*granted(Y))
+    assert room.hear(Y, 1) == Judgement(Verdict.PLAY, Reason.OK)
+
+
+def test_자기_발언의_발화는_4를_지나_자기_발화가_된다():
+    room = Room()
+    room.do(*granted(ME))
+    assert (room.hear(ME, 1).verdict, room.hear(ME, 1, index=2).reason) == (Verdict.SELF, Reason.SELF)
+
+
+def test_turns_없이_부르면_4와_5를_건너뛴다(deduper):
+    got = judge(make_utt(sender=Y, turn=7), my_device=ME, session_id=SESSION, deduper=deduper)
+    assert got == Judgement(Verdict.PLAY, Reason.OK)
+
+
+@pytest.mark.parametrize("reason", [None, "모름", 3, ["barge_in"], {"x": 1}])
+def test_모르는_회수_사유는_끝난_이유를_모르는_것으로_둔다(reason):
+    # parse_state 는 change.reason 을 검사하지 않는다. 여기서 터지면 루프가 멈춘다
+    view = LocalFloor(ME)
+    turns = Turns(view)
+    change = {"kind": "revoke", "device": X, "reason": reason}
+    view.apply({"epoch": "e1", "seq": 1, "sender": MOD, "session_id": SESSION, "speaker": None, "turn": 1, "queue": [], "change": change})
+    turns.update()
+    assert turns.get(1) == (X, None)
