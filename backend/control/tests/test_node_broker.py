@@ -24,6 +24,7 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 import pytest
 
+from control.device_info import INFO_FMT
 from control.floor_link import FLOOR_STATE, MODERATOR, PARTICIPANT
 from control.node import KEEPALIVE, LINK, RECEIVED, make_client
 from control.presence import PRESENCE_FMT, WILL_DELAY
@@ -158,7 +159,7 @@ def names():
     """시험마다 새 단말 번호 (진행자, A, B). 끝나면 남긴 retained 를 지운다."""
     made = new_names()
     yield made
-    clear_retained([PRESENCE_FMT.format(n) for n in made] + [FLOOR_STATE])
+    clear_retained([fmt.format(n) for n in made for fmt in (PRESENCE_FMT, INFO_FMT)] + [FLOOR_STATE])
 
 
 def start(mod_name, *participants, listener=None, **where):
@@ -310,6 +311,37 @@ def test_입력이_바로_끝난_받기_전용_단말도_계속_찍는다(names)
 
 
 @needs_broker
+def test_같은_번호로_두_단말이_붙으면_진행자가_경고한다(names):
+    # -121. 둘이 서로 끊으며 약 1초마다 번갈아 붙는다
+    m, a, _ = names
+    mod = NodeProcess(m, MODERATOR)
+    mod.wait_err("발언권: resync")
+    first, second = NodeProcess(a), NodeProcess(a)
+    try:
+        mod.wait_err(f"경고: 단말 번호 겹침 {a}", timeout=10)
+    finally:
+        first.kill()
+        second.kill()
+        finish_all(mod)
+
+
+@needs_broker
+def test_진행자가_둘이면_서로_경고하고_하나가_끝나면_푼다(names):
+    m, other, a = names
+    first = NodeProcess(m, MODERATOR)
+    first.wait_err("발언권: resync")
+    second, normal = NodeProcess(other, MODERATOR), NodeProcess(a)  # 참여자는 경고를 바꾸지 않는다
+    try:
+        warning = f"경고: 진행자 둘 {','.join(sorted((m, other)))}"
+        first.wait_err(warning)
+        second.wait_err(warning)
+        finish_all(second, normal)
+        first.wait_err("경고 풀림")
+    finally:
+        finish_all(first, second, normal)
+
+
+@needs_broker
 def test_No_Local_이면_브로커가_내_발화를_돌려보내지_않는다():
     # node.py 는 자기 발화를 찍지 않으므로 No Local 이 먹었는지 겉으로 안 보인다. 브로커 쪽을 따로 본다.
     # 나(ssafy-91)는 No Local 로 구독, 대조군(ssafy-92)도 같은 make_client. 내가 보낸 것이 대조군에만 가야 한다.
@@ -329,7 +361,7 @@ def test_No_Local_이면_브로커가_내_발화를_돌려보내지_않는다():
         for client in (me, other):
             client.disconnect()
             client.loop_stop()
-        clear_retained([PRESENCE_FMT.format("ssafy-91"), PRESENCE_FMT.format("ssafy-92")])  # 접속할 때 남긴 online
+        clear_retained([fmt.format(n) for n in ("ssafy-91", "ssafy-92") for fmt in (PRESENCE_FMT, INFO_FMT)])
 
     def received(events):
         return [v for k, v in drain(events) if k == RECEIVED]
