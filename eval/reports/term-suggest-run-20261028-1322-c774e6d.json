@@ -1,0 +1,8579 @@
+{
+ "stamp": "20261028-1322-c774e6d",
+ "time": "2026-10-28T13:22:45",
+ "env": {
+  "git": "c774e6d",
+  "branch": "common-docs/S15P31E111-118-d98-suggest",
+  "host": "DESKTOP-UB20P0O",
+  "python": "3.13.13",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13700H"
+ },
+ "inputs": {
+  "data": "suggest_v0.jsonl",
+  "glossary": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-118-d98-suggest/ai/glossary/glossary.yaml",
+  "extra_terms": "suggest_terms_v0.jsonl",
+  "terms": {
+   "ko": 21,
+   "en": 21
+  },
+  "thetas": [
+   0.1,
+   0.15,
+   0.2,
+   0.25,
+   0.3,
+   0.35,
+   0.4,
+   0.5
+  ],
+  "cand_slack": 0.2,
+  "max_cands": 3,
+  "clean_false_max": 0.1,
+  "auto_margin": 0.15,
+  "time_repeat": 3
+ },
+ "best": "phone",
+ "operating": {
+  "syllable": {
+   "ko": 0.25,
+   "en": 0.15
+  },
+  "jamo": {
+   "ko": 0.2,
+   "en": 0.15
+  },
+  "phone": {
+   "ko": 0.2,
+   "en": 0.2
+  }
+ },
+ "sweep": [
+  {
+   "method": "syllable",
+   "theta": 0.1,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "top1": {
+      "k": 0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "top3": {
+      "k": 0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": null
+    },
+    "en": {
+     "detect": {
+      "k": 4,
+      "n": 17,
+      "rate": 0.235
+     },
+     "top1": {
+      "k": 4,
+      "n": 17,
+      "rate": 0.235
+     },
+     "top3": {
+      "k": 4,
+      "n": 17,
+      "rate": 0.235
+     },
+     "false_words": {
+      "k": 0,
+      "n": 178,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "cands_mean": 1
+    }
+   }
+  },
+  {
+   "method": "syllable",
+   "theta": 0.15,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "top1": {
+      "k": 0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "top3": {
+      "k": 0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": null
+    },
+    "en": {
+     "detect": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "top1": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "top3": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "false_words": {
+      "k": 0,
+      "n": 178,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "cands_mean": 1.11
+    }
+   }
+  },
+  {
+   "method": "syllable",
+   "theta": 0.2,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 4,
+      "n": 40,
+      "rate": 0.1
+     },
+     "top1": {
+      "k": 4,
+      "n": 40,
+      "rate": 0.1
+     },
+     "top3": {
+      "k": 4,
+      "n": 40,
+      "rate": 0.1
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": 1
+    },
+    "en": {
+     "detect": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "top1": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "top3": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "false_words": {
+      "k": 0,
+      "n": 178,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "cands_mean": 1.11
+    }
+   }
+  },
+  {
+   "method": "syllable",
+   "theta": 0.25,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 7,
+      "n": 40,
+      "rate": 0.175
+     },
+     "top1": {
+      "k": 7,
+      "n": 40,
+      "rate": 0.175
+     },
+     "top3": {
+      "k": 7,
+      "n": 40,
+      "rate": 0.175
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": 1
+    },
+    "en": {
+     "detect": {
+      "k": 13,
+      "n": 17,
+      "rate": 0.765
+     },
+     "top1": {
+      "k": 13,
+      "n": 17,
+      "rate": 0.765
+     },
+     "top3": {
+      "k": 13,
+      "n": 17,
+      "rate": 0.765
+     },
+     "false_words": {
+      "k": 2,
+      "n": 178,
+      "rate": 0.011
+     },
+     "clean_false": {
+      "k": 2,
+      "n": 16,
+      "rate": 0.125
+     },
+     "cands_mean": 1.2
+    }
+   }
+  },
+  {
+   "method": "syllable",
+   "theta": 0.3,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 7,
+      "n": 40,
+      "rate": 0.175
+     },
+     "top1": {
+      "k": 7,
+      "n": 40,
+      "rate": 0.175
+     },
+     "top3": {
+      "k": 7,
+      "n": 40,
+      "rate": 0.175
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": 1.29
+    },
+    "en": {
+     "detect": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top1": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top3": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "false_words": {
+      "k": 2,
+      "n": 178,
+      "rate": 0.011
+     },
+     "clean_false": {
+      "k": 2,
+      "n": 16,
+      "rate": 0.125
+     },
+     "cands_mean": 1.25
+    }
+   }
+  },
+  {
+   "method": "syllable",
+   "theta": 0.35,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 28,
+      "n": 40,
+      "rate": 0.7
+     },
+     "top1": {
+      "k": 26,
+      "n": 40,
+      "rate": 0.65
+     },
+     "top3": {
+      "k": 28,
+      "n": 40,
+      "rate": 0.7
+     },
+     "false_words": {
+      "k": 11,
+      "n": 198,
+      "rate": 0.056
+     },
+     "clean_false": {
+      "k": 8,
+      "n": 24,
+      "rate": 0.333
+     },
+     "cands_mean": 1.27
+    },
+    "en": {
+     "detect": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top1": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top3": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "false_words": {
+      "k": 5,
+      "n": 178,
+      "rate": 0.028
+     },
+     "clean_false": {
+      "k": 4,
+      "n": 16,
+      "rate": 0.25
+     },
+     "cands_mean": 1.44
+    }
+   }
+  },
+  {
+   "method": "syllable",
+   "theta": 0.4,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 29,
+      "n": 40,
+      "rate": 0.725
+     },
+     "top1": {
+      "k": 27,
+      "n": 40,
+      "rate": 0.675
+     },
+     "top3": {
+      "k": 29,
+      "n": 40,
+      "rate": 0.725
+     },
+     "false_words": {
+      "k": 11,
+      "n": 198,
+      "rate": 0.056
+     },
+     "clean_false": {
+      "k": 8,
+      "n": 24,
+      "rate": 0.333
+     },
+     "cands_mean": 1.45
+    },
+    "en": {
+     "detect": {
+      "k": 15,
+      "n": 17,
+      "rate": 0.882
+     },
+     "top1": {
+      "k": 15,
+      "n": 17,
+      "rate": 0.882
+     },
+     "top3": {
+      "k": 15,
+      "n": 17,
+      "rate": 0.882
+     },
+     "false_words": {
+      "k": 17,
+      "n": 178,
+      "rate": 0.096
+     },
+     "clean_false": {
+      "k": 6,
+      "n": 16,
+      "rate": 0.375
+     },
+     "cands_mean": 1.64
+    }
+   }
+  },
+  {
+   "method": "syllable",
+   "theta": 0.5,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 37,
+      "n": 40,
+      "rate": 0.925
+     },
+     "top1": {
+      "k": 35,
+      "n": 40,
+      "rate": 0.875
+     },
+     "top3": {
+      "k": 37,
+      "n": 40,
+      "rate": 0.925
+     },
+     "false_words": {
+      "k": 18,
+      "n": 198,
+      "rate": 0.091
+     },
+     "clean_false": {
+      "k": 13,
+      "n": 24,
+      "rate": 0.542
+     },
+     "cands_mean": 1.64
+    },
+    "en": {
+     "detect": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top1": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top3": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "false_words": {
+      "k": 38,
+      "n": 178,
+      "rate": 0.213
+     },
+     "clean_false": {
+      "k": 14,
+      "n": 16,
+      "rate": 0.875
+     },
+     "cands_mean": 2.44
+    }
+   }
+  },
+  {
+   "method": "jamo",
+   "theta": 0.1,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 4,
+      "n": 40,
+      "rate": 0.1
+     },
+     "top1": {
+      "k": 4,
+      "n": 40,
+      "rate": 0.1
+     },
+     "top3": {
+      "k": 4,
+      "n": 40,
+      "rate": 0.1
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": 1
+    },
+    "en": {
+     "detect": {
+      "k": 4,
+      "n": 17,
+      "rate": 0.235
+     },
+     "top1": {
+      "k": 4,
+      "n": 17,
+      "rate": 0.235
+     },
+     "top3": {
+      "k": 4,
+      "n": 17,
+      "rate": 0.235
+     },
+     "false_words": {
+      "k": 0,
+      "n": 178,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "cands_mean": 1
+    }
+   }
+  },
+  {
+   "method": "jamo",
+   "theta": 0.15,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 26,
+      "n": 40,
+      "rate": 0.65
+     },
+     "top1": {
+      "k": 26,
+      "n": 40,
+      "rate": 0.65
+     },
+     "top3": {
+      "k": 26,
+      "n": 40,
+      "rate": 0.65
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": 1.23
+    },
+    "en": {
+     "detect": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "top1": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "top3": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "false_words": {
+      "k": 0,
+      "n": 178,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "cands_mean": 1.11
+    }
+   }
+  },
+  {
+   "method": "jamo",
+   "theta": 0.2,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 32,
+      "n": 40,
+      "rate": 0.8
+     },
+     "top1": {
+      "k": 32,
+      "n": 40,
+      "rate": 0.8
+     },
+     "top3": {
+      "k": 32,
+      "n": 40,
+      "rate": 0.8
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": 1.31
+    },
+    "en": {
+     "detect": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "top1": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "top3": {
+      "k": 9,
+      "n": 17,
+      "rate": 0.529
+     },
+     "false_words": {
+      "k": 0,
+      "n": 178,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "cands_mean": 1.11
+    }
+   }
+  },
+  {
+   "method": "jamo",
+   "theta": 0.25,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 37,
+      "n": 40,
+      "rate": 0.925
+     },
+     "top1": {
+      "k": 37,
+      "n": 40,
+      "rate": 0.925
+     },
+     "top3": {
+      "k": 37,
+      "n": 40,
+      "rate": 0.925
+     },
+     "false_words": {
+      "k": 3,
+      "n": 198,
+      "rate": 0.015
+     },
+     "clean_false": {
+      "k": 3,
+      "n": 24,
+      "rate": 0.125
+     },
+     "cands_mean": 1.32
+    },
+    "en": {
+     "detect": {
+      "k": 13,
+      "n": 17,
+      "rate": 0.765
+     },
+     "top1": {
+      "k": 13,
+      "n": 17,
+      "rate": 0.765
+     },
+     "top3": {
+      "k": 13,
+      "n": 17,
+      "rate": 0.765
+     },
+     "false_words": {
+      "k": 2,
+      "n": 178,
+      "rate": 0.011
+     },
+     "clean_false": {
+      "k": 2,
+      "n": 16,
+      "rate": 0.125
+     },
+     "cands_mean": 1.2
+    }
+   }
+  },
+  {
+   "method": "jamo",
+   "theta": 0.3,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 37,
+      "n": 40,
+      "rate": 0.925
+     },
+     "top1": {
+      "k": 37,
+      "n": 40,
+      "rate": 0.925
+     },
+     "top3": {
+      "k": 37,
+      "n": 40,
+      "rate": 0.925
+     },
+     "false_words": {
+      "k": 10,
+      "n": 198,
+      "rate": 0.051
+     },
+     "clean_false": {
+      "k": 7,
+      "n": 24,
+      "rate": 0.292
+     },
+     "cands_mean": 1.44
+    },
+    "en": {
+     "detect": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top1": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top3": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "false_words": {
+      "k": 2,
+      "n": 178,
+      "rate": 0.011
+     },
+     "clean_false": {
+      "k": 2,
+      "n": 16,
+      "rate": 0.125
+     },
+     "cands_mean": 1.25
+    }
+   }
+  },
+  {
+   "method": "jamo",
+   "theta": 0.35,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 38,
+      "n": 40,
+      "rate": 0.95
+     },
+     "top1": {
+      "k": 38,
+      "n": 40,
+      "rate": 0.95
+     },
+     "top3": {
+      "k": 38,
+      "n": 40,
+      "rate": 0.95
+     },
+     "false_words": {
+      "k": 13,
+      "n": 198,
+      "rate": 0.066
+     },
+     "clean_false": {
+      "k": 10,
+      "n": 24,
+      "rate": 0.417
+     },
+     "cands_mean": 1.43
+    },
+    "en": {
+     "detect": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top1": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top3": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "false_words": {
+      "k": 5,
+      "n": 178,
+      "rate": 0.028
+     },
+     "clean_false": {
+      "k": 4,
+      "n": 16,
+      "rate": 0.25
+     },
+     "cands_mean": 1.44
+    }
+   }
+  },
+  {
+   "method": "jamo",
+   "theta": 0.4,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 39,
+      "n": 40,
+      "rate": 0.975
+     },
+     "top1": {
+      "k": 39,
+      "n": 40,
+      "rate": 0.975
+     },
+     "top3": {
+      "k": 39,
+      "n": 40,
+      "rate": 0.975
+     },
+     "false_words": {
+      "k": 13,
+      "n": 198,
+      "rate": 0.066
+     },
+     "clean_false": {
+      "k": 10,
+      "n": 24,
+      "rate": 0.417
+     },
+     "cands_mean": 1.46
+    },
+    "en": {
+     "detect": {
+      "k": 15,
+      "n": 17,
+      "rate": 0.882
+     },
+     "top1": {
+      "k": 15,
+      "n": 17,
+      "rate": 0.882
+     },
+     "top3": {
+      "k": 15,
+      "n": 17,
+      "rate": 0.882
+     },
+     "false_words": {
+      "k": 17,
+      "n": 178,
+      "rate": 0.096
+     },
+     "clean_false": {
+      "k": 6,
+      "n": 16,
+      "rate": 0.375
+     },
+     "cands_mean": 1.64
+    }
+   }
+  },
+  {
+   "method": "jamo",
+   "theta": 0.5,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 40,
+      "n": 40,
+      "rate": 1.0
+     },
+     "top1": {
+      "k": 40,
+      "n": 40,
+      "rate": 1.0
+     },
+     "top3": {
+      "k": 40,
+      "n": 40,
+      "rate": 1.0
+     },
+     "false_words": {
+      "k": 34,
+      "n": 198,
+      "rate": 0.172
+     },
+     "clean_false": {
+      "k": 16,
+      "n": 24,
+      "rate": 0.667
+     },
+     "cands_mean": 2.1
+    },
+    "en": {
+     "detect": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top1": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top3": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "false_words": {
+      "k": 38,
+      "n": 178,
+      "rate": 0.213
+     },
+     "clean_false": {
+      "k": 14,
+      "n": 16,
+      "rate": 0.875
+     },
+     "cands_mean": 2.44
+    }
+   }
+  },
+  {
+   "method": "phone",
+   "theta": 0.1,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 27,
+      "n": 40,
+      "rate": 0.675
+     },
+     "top1": {
+      "k": 27,
+      "n": 40,
+      "rate": 0.675
+     },
+     "top3": {
+      "k": 27,
+      "n": 40,
+      "rate": 0.675
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": 1.07
+    },
+    "en": {
+     "detect": {
+      "k": 7,
+      "n": 17,
+      "rate": 0.412
+     },
+     "top1": {
+      "k": 7,
+      "n": 17,
+      "rate": 0.412
+     },
+     "top3": {
+      "k": 7,
+      "n": 17,
+      "rate": 0.412
+     },
+     "false_words": {
+      "k": 0,
+      "n": 178,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "cands_mean": 1
+    }
+   }
+  },
+  {
+   "method": "phone",
+   "theta": 0.15,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 30,
+      "n": 40,
+      "rate": 0.75
+     },
+     "top1": {
+      "k": 30,
+      "n": 40,
+      "rate": 0.75
+     },
+     "top3": {
+      "k": 30,
+      "n": 40,
+      "rate": 0.75
+     },
+     "false_words": {
+      "k": 0,
+      "n": 198,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "cands_mean": 1.13
+    },
+    "en": {
+     "detect": {
+      "k": 11,
+      "n": 17,
+      "rate": 0.647
+     },
+     "top1": {
+      "k": 11,
+      "n": 17,
+      "rate": 0.647
+     },
+     "top3": {
+      "k": 11,
+      "n": 17,
+      "rate": 0.647
+     },
+     "false_words": {
+      "k": 0,
+      "n": 178,
+      "rate": 0.0
+     },
+     "clean_false": {
+      "k": 0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "cands_mean": 1.09
+    }
+   }
+  },
+  {
+   "method": "phone",
+   "theta": 0.2,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 36,
+      "n": 40,
+      "rate": 0.9
+     },
+     "top1": {
+      "k": 36,
+      "n": 40,
+      "rate": 0.9
+     },
+     "top3": {
+      "k": 36,
+      "n": 40,
+      "rate": 0.9
+     },
+     "false_words": {
+      "k": 1,
+      "n": 198,
+      "rate": 0.005
+     },
+     "clean_false": {
+      "k": 1,
+      "n": 24,
+      "rate": 0.042
+     },
+     "cands_mean": 1.22
+    },
+    "en": {
+     "detect": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top1": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top3": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "false_words": {
+      "k": 1,
+      "n": 178,
+      "rate": 0.006
+     },
+     "clean_false": {
+      "k": 1,
+      "n": 16,
+      "rate": 0.062
+     },
+     "cands_mean": 1.2
+    }
+   }
+  },
+  {
+   "method": "phone",
+   "theta": 0.25,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 38,
+      "n": 40,
+      "rate": 0.95
+     },
+     "top1": {
+      "k": 38,
+      "n": 40,
+      "rate": 0.95
+     },
+     "top3": {
+      "k": 38,
+      "n": 40,
+      "rate": 0.95
+     },
+     "false_words": {
+      "k": 7,
+      "n": 198,
+      "rate": 0.035
+     },
+     "clean_false": {
+      "k": 5,
+      "n": 24,
+      "rate": 0.208
+     },
+     "cands_mean": 1.45
+    },
+    "en": {
+     "detect": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top1": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "top3": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824
+     },
+     "false_words": {
+      "k": 3,
+      "n": 178,
+      "rate": 0.017
+     },
+     "clean_false": {
+      "k": 2,
+      "n": 16,
+      "rate": 0.125
+     },
+     "cands_mean": 1.47
+    }
+   }
+  },
+  {
+   "method": "phone",
+   "theta": 0.3,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 38,
+      "n": 40,
+      "rate": 0.95
+     },
+     "top1": {
+      "k": 38,
+      "n": 40,
+      "rate": 0.95
+     },
+     "top3": {
+      "k": 38,
+      "n": 40,
+      "rate": 0.95
+     },
+     "false_words": {
+      "k": 11,
+      "n": 198,
+      "rate": 0.056
+     },
+     "clean_false": {
+      "k": 8,
+      "n": 24,
+      "rate": 0.333
+     },
+     "cands_mean": 1.62
+    },
+    "en": {
+     "detect": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top1": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top3": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "false_words": {
+      "k": 7,
+      "n": 178,
+      "rate": 0.039
+     },
+     "clean_false": {
+      "k": 5,
+      "n": 16,
+      "rate": 0.312
+     },
+     "cands_mean": 1.77
+    }
+   }
+  },
+  {
+   "method": "phone",
+   "theta": 0.35,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 39,
+      "n": 40,
+      "rate": 0.975
+     },
+     "top1": {
+      "k": 39,
+      "n": 40,
+      "rate": 0.975
+     },
+     "top3": {
+      "k": 39,
+      "n": 40,
+      "rate": 0.975
+     },
+     "false_words": {
+      "k": 16,
+      "n": 198,
+      "rate": 0.081
+     },
+     "clean_false": {
+      "k": 11,
+      "n": 24,
+      "rate": 0.458
+     },
+     "cands_mean": 1.58
+    },
+    "en": {
+     "detect": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top1": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top3": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "false_words": {
+      "k": 15,
+      "n": 178,
+      "rate": 0.084
+     },
+     "clean_false": {
+      "k": 9,
+      "n": 16,
+      "rate": 0.562
+     },
+     "cands_mean": 2
+    }
+   }
+  },
+  {
+   "method": "phone",
+   "theta": 0.4,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 39,
+      "n": 40,
+      "rate": 0.975
+     },
+     "top1": {
+      "k": 39,
+      "n": 40,
+      "rate": 0.975
+     },
+     "top3": {
+      "k": 39,
+      "n": 40,
+      "rate": 0.975
+     },
+     "false_words": {
+      "k": 23,
+      "n": 198,
+      "rate": 0.116
+     },
+     "clean_false": {
+      "k": 14,
+      "n": 24,
+      "rate": 0.583
+     },
+     "cands_mean": 1.88
+    },
+    "en": {
+     "detect": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top1": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "top3": {
+      "k": 16,
+      "n": 17,
+      "rate": 0.941
+     },
+     "false_words": {
+      "k": 26,
+      "n": 178,
+      "rate": 0.146
+     },
+     "clean_false": {
+      "k": 11,
+      "n": 16,
+      "rate": 0.688
+     },
+     "cands_mean": 2.33
+    }
+   }
+  },
+  {
+   "method": "phone",
+   "theta": 0.5,
+   "sum": {
+    "ko": {
+     "detect": {
+      "k": 40,
+      "n": 40,
+      "rate": 1.0
+     },
+     "top1": {
+      "k": 40,
+      "n": 40,
+      "rate": 1.0
+     },
+     "top3": {
+      "k": 40,
+      "n": 40,
+      "rate": 1.0
+     },
+     "false_words": {
+      "k": 71,
+      "n": 198,
+      "rate": 0.359
+     },
+     "clean_false": {
+      "k": 21,
+      "n": 24,
+      "rate": 0.875
+     },
+     "cands_mean": 2.5
+    },
+    "en": {
+     "detect": {
+      "k": 17,
+      "n": 17,
+      "rate": 1.0
+     },
+     "top1": {
+      "k": 17,
+      "n": 17,
+      "rate": 1.0
+     },
+     "top3": {
+      "k": 17,
+      "n": 17,
+      "rate": 1.0
+     },
+     "false_words": {
+      "k": 82,
+      "n": 178,
+      "rate": 0.461
+     },
+     "clean_false": {
+      "k": 16,
+      "n": 16,
+      "rate": 1.0
+     },
+     "cands_mean": 2.9
+    }
+   }
+  }
+ ],
+ "observed": {
+  "syllable": {
+   "ko": {
+    "detect": {
+     "k": 1,
+     "n": 4,
+     "rate": 0.25
+    },
+    "top1": {
+     "k": 1,
+     "n": 4,
+     "rate": 0.25
+    },
+    "top3": {
+     "k": 1,
+     "n": 4,
+     "rate": 0.25
+    },
+    "false_words": {
+     "k": 0,
+     "n": 15,
+     "rate": 0.0
+    },
+    "clean_false": {
+     "k": 0,
+     "n": 0,
+     "rate": null
+    },
+    "cands_mean": 1
+   },
+   "en": {
+    "detect": {
+     "k": 0,
+     "n": 2,
+     "rate": 0.0
+    },
+    "top1": {
+     "k": 0,
+     "n": 2,
+     "rate": 0.0
+    },
+    "top3": {
+     "k": 0,
+     "n": 2,
+     "rate": 0.0
+    },
+    "false_words": {
+     "k": 0,
+     "n": 13,
+     "rate": 0.0
+    },
+    "clean_false": {
+     "k": 0,
+     "n": 0,
+     "rate": null
+    },
+    "cands_mean": null
+   }
+  },
+  "jamo": {
+   "ko": {
+    "detect": {
+     "k": 1,
+     "n": 4,
+     "rate": 0.25
+    },
+    "top1": {
+     "k": 1,
+     "n": 4,
+     "rate": 0.25
+    },
+    "top3": {
+     "k": 1,
+     "n": 4,
+     "rate": 0.25
+    },
+    "false_words": {
+     "k": 0,
+     "n": 15,
+     "rate": 0.0
+    },
+    "clean_false": {
+     "k": 0,
+     "n": 0,
+     "rate": null
+    },
+    "cands_mean": 2
+   },
+   "en": {
+    "detect": {
+     "k": 0,
+     "n": 2,
+     "rate": 0.0
+    },
+    "top1": {
+     "k": 0,
+     "n": 2,
+     "rate": 0.0
+    },
+    "top3": {
+     "k": 0,
+     "n": 2,
+     "rate": 0.0
+    },
+    "false_words": {
+     "k": 0,
+     "n": 13,
+     "rate": 0.0
+    },
+    "clean_false": {
+     "k": 0,
+     "n": 0,
+     "rate": null
+    },
+    "cands_mean": null
+   }
+  },
+  "phone": {
+   "ko": {
+    "detect": {
+     "k": 3,
+     "n": 4,
+     "rate": 0.75
+    },
+    "top1": {
+     "k": 3,
+     "n": 4,
+     "rate": 0.75
+    },
+    "top3": {
+     "k": 3,
+     "n": 4,
+     "rate": 0.75
+    },
+    "false_words": {
+     "k": 0,
+     "n": 15,
+     "rate": 0.0
+    },
+    "clean_false": {
+     "k": 0,
+     "n": 0,
+     "rate": null
+    },
+    "cands_mean": 1.33
+   },
+   "en": {
+    "detect": {
+     "k": 1,
+     "n": 2,
+     "rate": 0.5
+    },
+    "top1": {
+     "k": 1,
+     "n": 2,
+     "rate": 0.5
+    },
+    "top3": {
+     "k": 1,
+     "n": 2,
+     "rate": 0.5
+    },
+    "false_words": {
+     "k": 0,
+     "n": 13,
+     "rate": 0.0
+    },
+    "clean_false": {
+     "k": 0,
+     "n": 0,
+     "rate": null
+    },
+    "cands_mean": 1
+   }
+  }
+ },
+ "types": {
+  "자음": {
+   "n": 10,
+   "top3": 10,
+   "ids": []
+  },
+  "받침+자음": {
+   "n": 1,
+   "top3": 1,
+   "ids": []
+  },
+  "자음+받침": {
+   "n": 1,
+   "top3": 1,
+   "ids": []
+  },
+  "다른 낱말": {
+   "n": 8,
+   "top3": 4,
+   "ids": [
+    "ko-o04",
+    "ko-s25",
+    "en-s04",
+    "en-s07"
+   ]
+  },
+  "모음": {
+   "n": 13,
+   "top3": 13,
+   "ids": []
+  },
+  "ㅎ 빠짐": {
+   "n": 2,
+   "top3": 2,
+   "ids": []
+  },
+  "받침": {
+   "n": 7,
+   "top3": 7,
+   "ids": []
+  },
+  "연음 표기": {
+   "n": 2,
+   "top3": 2,
+   "ids": []
+  },
+  "음절 빠짐": {
+   "n": 2,
+   "top3": 0,
+   "ids": [
+    "ko-s23",
+    "ko-s24"
+   ]
+  },
+  "외래어 표기": {
+   "n": 5,
+   "top3": 5,
+   "ids": []
+  },
+  "잘림": {
+   "n": 1,
+   "top3": 0,
+   "ids": [
+    "en-o01"
+   ]
+  },
+  "띄어쓰기+모음": {
+   "n": 4,
+   "top3": 4,
+   "ids": []
+  },
+  "띄어쓰기+자음": {
+   "n": 1,
+   "top3": 1,
+   "ids": []
+  }
+ },
+ "auto_band": {
+  "syllable": {
+   "ko": [
+    {
+     "max_d": 0.0,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    },
+    {
+     "max_d": 0.05,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    },
+    {
+     "max_d": 0.1,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    },
+    {
+     "max_d": 0.15,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    }
+   ],
+   "en": [
+    {
+     "max_d": 0.0,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    },
+    {
+     "max_d": 0.05,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    },
+    {
+     "max_d": 0.1,
+     "good": 4,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    },
+    {
+     "max_d": 0.15,
+     "good": 9,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    }
+   ]
+  },
+  "jamo": {
+   "ko": [
+    {
+     "max_d": 0.0,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    },
+    {
+     "max_d": 0.05,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    },
+    {
+     "max_d": 0.1,
+     "good": 4,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    },
+    {
+     "max_d": 0.15,
+     "good": 23,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    }
+   ],
+   "en": [
+    {
+     "max_d": 0.0,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    },
+    {
+     "max_d": 0.05,
+     "good": 0,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    },
+    {
+     "max_d": 0.1,
+     "good": 4,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    },
+    {
+     "max_d": 0.15,
+     "good": 9,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    }
+   ]
+  },
+  "phone": {
+   "ko": [
+    {
+     "max_d": 0.0,
+     "good": 15,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    },
+    {
+     "max_d": 0.05,
+     "good": 16,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    },
+    {
+     "max_d": 0.1,
+     "good": 27,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    },
+    {
+     "max_d": 0.15,
+     "good": 30,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 40
+    }
+   ],
+   "en": [
+    {
+     "max_d": 0.0,
+     "good": 2,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    },
+    {
+     "max_d": 0.05,
+     "good": 3,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    },
+    {
+     "max_d": 0.1,
+     "good": 7,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    },
+    {
+     "max_d": 0.15,
+     "good": 11,
+     "wrong_term": 0,
+     "normal_word": 0,
+     "errors": 17
+    }
+   ]
+  }
+ },
+ "timing_ms": {
+  "syllable": {
+   "ko": {
+    "21": {
+     "p50": 0.144,
+     "p90": 0.192,
+     "max": 0.216
+    },
+    "300": {
+     "p50": 0.912,
+     "p90": 1.182,
+     "max": 1.479
+    },
+    "1000": {
+     "p50": 2.749,
+     "p90": 3.38,
+     "max": 3.959
+    }
+   },
+   "en": {
+    "21": {
+     "p50": 0.168,
+     "p90": 0.22,
+     "max": 0.283
+    },
+    "300": {
+     "p50": 1.006,
+     "p90": 1.304,
+     "max": 1.586
+    },
+    "1000": {
+     "p50": 3.085,
+     "p90": 4.008,
+     "max": 4.435
+    }
+   }
+  },
+  "jamo": {
+   "ko": {
+    "21": {
+     "p50": 0.194,
+     "p90": 0.276,
+     "max": 0.36
+    },
+    "300": {
+     "p50": 0.845,
+     "p90": 1.208,
+     "max": 1.6
+    },
+    "1000": {
+     "p50": 2.633,
+     "p90": 3.376,
+     "max": 4.226
+    }
+   },
+   "en": {
+    "21": {
+     "p50": 0.181,
+     "p90": 0.245,
+     "max": 0.388
+    },
+    "300": {
+     "p50": 0.954,
+     "p90": 1.3,
+     "max": 1.637
+    },
+    "1000": {
+     "p50": 3.373,
+     "p90": 4.414,
+     "max": 5.037
+    }
+   }
+  },
+  "phone": {
+   "ko": {
+    "21": {
+     "p50": 0.284,
+     "p90": 0.375,
+     "max": 0.638
+    },
+    "300": {
+     "p50": 1.672,
+     "p90": 2.156,
+     "max": 3.319
+    },
+    "1000": {
+     "p50": 5.457,
+     "p90": 7.442,
+     "max": 11.186
+    }
+   },
+   "en": {
+    "21": {
+     "p50": 0.381,
+     "p90": 0.523,
+     "max": 0.589
+    },
+    "300": {
+     "p50": 3.125,
+     "p90": 4.791,
+     "max": 5.867
+    },
+    "1000": {
+     "p50": 10.267,
+     "p90": 16.096,
+     "max": 16.837
+    }
+   }
+  }
+ },
+ "rows": {
+  "syllable": {
+   "ko": [
+    {
+     "id": "ko-o01",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "트레인 내려올 때 밑에 서 있지 마세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "트레인",
+       "term": "크레인",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "ko-o02",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "무정낀 채널 3번으로 맞춰 주세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "무정낀",
+       "term": "무전기",
+       "type": "받침+자음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-o03",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "홈크리트 오후에 들어옵니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "홈크리트",
+       "cands": [
+        [
+         0.25,
+         "콘크리트"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "홈크리트",
+       "term": "콘크리트",
+       "type": "자음+받침",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-o04",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "거품 해체는 내일 합니다",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "거품",
+       "term": "거푸집",
+       "type": "다른 낱말",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s01",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "비게 위에서는 뛰지 마세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "비게",
+       "term": "비계",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s02",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "신오수 손짓을 보고 움직이세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "신오수",
+       "term": "신호수",
+       "type": "ㅎ 빠짐",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s03",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안정모 턱끈을 꽉 매세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "안정모",
+       "term": "안전모",
+       "type": "받침",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s04",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워 트레인 점검이 끝났습니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 6,
+       "heard": "타워 트레인",
+       "cands": [
+        [
+         0.2,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "타워 트레인",
+       "term": "타워크레인",
+       "type": "자음",
+       "start": 0,
+       "end": 6,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s05",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "무전끼 배터리를 바꿔 주세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "무전끼",
+       "term": "무전기",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s06",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "둘래길 쪽으로 대피하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "둘래길",
+       "term": "둘레길",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s07",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "레미컨 차가 정문에 왔습니다",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "레미컨",
+       "term": "레미콘",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s08",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "범프카 위치를 옮겨 주세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "범프카",
+       "term": "펌프카",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s09",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "철군 간격을 다시 재세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "철군",
+       "term": "철근",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s10",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "굴찹기 뒤로 지나가지 마세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "굴찹기",
+       "term": "굴착기",
+       "type": "받침",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s11",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "지개차 지나갑니다 비켜 주세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "지개차",
+       "term": "지게차",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s12",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전데 고리를 난간에 거세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "안전데",
+       "term": "안전대",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s13",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "동발이 빼기 전에 저한테 말하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "동발이",
+       "term": "동바리",
+       "type": "연음 표기",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s14",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "다설 시작합니다 물러나세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "다설",
+       "term": "타설",
+       "type": "자음",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s15",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전남간 잡고 올라가세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "안전남간",
+       "cands": [
+        [
+         0.25,
+         "안전난간"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안전남간",
+       "term": "안전난간",
+       "type": "받침",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s16",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "고소자겁대 올리기 전에 바퀴를 고정하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "고소자겁대",
+       "term": "고소작업대",
+       "type": "연음 표기",
+       "start": 0,
+       "end": 5,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s17",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "용젭 불꽃 조심하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "용젭",
+       "term": "용접",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s18",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콩크리트 양생 중입니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "콩크리트",
+       "cands": [
+        [
+         0.25,
+         "콘크리트"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "콩크리트",
+       "term": "콘크리트",
+       "type": "받침",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s19",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "거프집 못을 정리하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "거프집",
+       "term": "거푸집",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s20",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크래인 작업 반경에 들어가지 마세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "크래인",
+       "term": "크레인",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s21",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전와 끈을 묶으세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "안전와",
+       "term": "안전화",
+       "type": "ㅎ 빠짐",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s22",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "비개 해체 순서를 지키세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "비개",
+       "term": "비계",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s23",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "고소작대 위에서 안전대를 거세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "고소작대",
+       "cands": [
+        [
+         0.2,
+         "고소작업대"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "고소작대",
+       "term": "고소작업대",
+       "type": "음절 빠짐",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s24",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워크인 신호는 신호수가 줍니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "타워크인",
+       "cands": [
+        [
+         0.2,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "타워크인",
+       "term": "타워크레인",
+       "type": "음절 빠짐",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s25",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "철거 이음 길이를 확인하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "철거",
+       "term": "철근",
+       "type": "다른 낱말",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s26",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "동아리 간격이 너무 넓어요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "동아리",
+       "term": "동바리",
+       "type": "다른 낱말",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s27",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "구착기 기사님 잠깐 내려오세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "구착기",
+       "term": "굴착기",
+       "type": "받침",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s28",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전무 벗지 마세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "안전무",
+       "term": "안전모",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s29",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "트레인 기사한테 무정기로 알려 주세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "트레인",
+       "term": "크레인",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      },
+      {
+       "heard": "무정기로",
+       "term": "무전기",
+       "type": "받침",
+       "start": 9,
+       "end": 13,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s30",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "용적 끝나면 불씨를 확인하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "용적",
+       "term": "용접",
+       "type": "받침",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s31",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콘크릿 다 굳었나요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "콘크릿",
+       "term": "콘크리트",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s32",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "펌푸카 기사님 오셨어요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "펌푸카",
+       "term": "펌프카",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s33",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워크래인 작업 끝났어요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 5,
+       "heard": "타워크래인",
+       "cands": [
+        [
+         0.2,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "타워크래인",
+       "term": "타워크레인",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 5,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s34",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "래미콘 몇 대 왔어요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "래미콘",
+       "term": "레미콘",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s35",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크레잉 고리를 확인하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "크레잉",
+       "term": "크레인",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c01",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "오늘 오후에 비가 온다고 합니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c02",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "신호 보내면 천천히 내리세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c03",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전이 제일 중요합니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c04",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "거품이 생기면 다시 섞으세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c05",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "철거 작업은 다음 주에 합니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c06",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "점심은 열두 시에 먹습니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c07",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "물을 자주 마시세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c08",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "계단으로 천천히 내려가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c09",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "트럭이 정문으로 들어옵니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c10",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "다들 모였으면 시작하겠습니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c11",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "무전으로 연락 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c12",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "동그라미 표시한 곳만 파세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c13",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "용지에 이름을 적어 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c14",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크게 말씀해 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c15",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "지게를 지고 올라가면 안 됩니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c16",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전모를 쓰고 비계에 올라가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c17",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워크레인 신호는 신호수가 줍니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c18",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콘크리트 타설은 내일 아침입니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c19",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "펌프 소리가 너무 큽니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c20",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "다시 한번 말해 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c21",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콘센트에 꽂으세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c22",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크레파스로 표시해 두세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c23",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "펌프장 쪽으로 가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c24",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크레인 타워 쪽으로 가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    }
+   ],
+   "en": [
+    {
+     "id": "en-o01",
+     "lang": "en",
+     "source": "관측",
+     "heard": "Stay clear of the cr while it is moving",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "cr",
+       "term": "crane",
+       "type": "잘림",
+       "start": 18,
+       "end": 20,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 8,
+     "false_words": 0
+    },
+    {
+     "id": "en-o02",
+     "lang": "en",
+     "source": "관측",
+     "heard": "Wear your hard head at all times",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "hard head",
+       "term": "hard hat",
+       "type": "다른 낱말",
+       "start": 10,
+       "end": 19,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s01",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The scuffolding on the east side is loose",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 15,
+       "heard": "scuffolding",
+       "cands": [
+        [
+         0.091,
+         "scaffolding"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "scuffolding",
+       "term": "scaffolding",
+       "type": "모음",
+       "start": 4,
+       "end": 15,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-s02",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Watch the signal or before you move",
+     "underlines": [
+      {
+       "start": 10,
+       "end": 19,
+       "heard": "signal or",
+       "cands": [
+        [
+         0.125,
+         "signaler"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "signal or",
+       "term": "signaler",
+       "type": "띄어쓰기+모음",
+       "start": 10,
+       "end": 19,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s03",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The tower train is out of service today",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "tower train",
+       "term": "tower crane",
+       "type": "자음",
+       "start": 4,
+       "end": 15,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-s04",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Check your ready oh battery",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "ready oh",
+       "term": "radio",
+       "type": "다른 낱말",
+       "start": 11,
+       "end": 19,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "en-s05",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The con creed truck is at the gate",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "con creed",
+       "term": "concrete",
+       "type": "띄어쓰기+자음",
+       "start": 4,
+       "end": 13,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-s06",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Remove the foam work after three days",
+     "underlines": [
+      {
+       "start": 11,
+       "end": 20,
+       "heard": "foam work",
+       "cands": [
+        [
+         0.125,
+         "formwork"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "foam work",
+       "term": "formwork",
+       "type": "띄어쓰기+모음",
+       "start": 11,
+       "end": 20,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s07",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Cut the rebel to two meters",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "rebel",
+       "term": "rebar",
+       "type": "다른 낱말",
+       "start": 8,
+       "end": 13,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s08",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Keep away from the escalator arm",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "escalator",
+       "term": "excavator",
+       "type": "다른 낱말",
+       "start": 19,
+       "end": 28,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s09",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The fork left is coming through",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 13,
+       "heard": "fork left",
+       "cands": [
+        [
+         0.125,
+         "forklift"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "fork left",
+       "term": "forklift",
+       "type": "띄어쓰기+모음",
+       "start": 4,
+       "end": 13,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-s10",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Clip your safety hardness to the rail",
+     "underlines": [
+      {
+       "start": 10,
+       "end": 25,
+       "heard": "safety hardness",
+       "cands": [
+        [
+         0.071,
+         "safety harness"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "safety hardness",
+       "term": "safety harness",
+       "type": "자음",
+       "start": 10,
+       "end": 25,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s11",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Wear safety shoos on site",
+     "underlines": [
+      {
+       "start": 5,
+       "end": 17,
+       "heard": "safety shoos",
+       "cands": [
+        [
+         0.091,
+         "safety shoes"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "safety shoos",
+       "term": "safety shoes",
+       "type": "모음",
+       "start": 5,
+       "end": 17,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "en-s12",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Hold the guard real when you climb",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "guard real",
+       "term": "guardrail",
+       "type": "띄어쓰기+모음",
+       "start": 9,
+       "end": 19,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s13",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The welling sparks can start a fire",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 11,
+       "heard": "welling",
+       "cands": [
+        [
+         0.143,
+         "welding"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "welling",
+       "term": "welding",
+       "type": "자음",
+       "start": 4,
+       "end": 11,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-s14",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Do not remove the shoving yet",
+     "underlines": [
+      {
+       "start": 18,
+       "end": 25,
+       "heard": "shoving",
+       "cands": [
+        [
+         0.143,
+         "shoring"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "shoving",
+       "term": "shoring",
+       "type": "다른 낱말",
+       "start": 18,
+       "end": 25,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s15",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The concrete bump is blocked",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 17,
+       "heard": "concrete bump",
+       "cands": [
+        [
+         0.083,
+         "concrete pump"
+        ],
+        [
+         0.333,
+         "concrete"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "concrete bump",
+       "term": "concrete pump",
+       "type": "자음",
+       "start": 4,
+       "end": 17,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "en-c01",
+     "lang": "en",
+     "source": "합성",
+     "heard": "It is going to rain this afternoon",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c02",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Wait for the signal before you lift",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c03",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The train was late this morning",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-c04",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Fill out the form at the office",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c05",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Turn left at the main gate",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-c06",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Are you ready to start",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-c07",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The concert was canceled",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c08",
+     "lang": "en",
+     "source": "합성",
+     "heard": "He is a hard worker",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-c09",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Take the stairs, not the elevator",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-c10",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Drink plenty of water",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c11",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Put on your hard hat and safety harness",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 8,
+     "false_words": 0
+    },
+    {
+     "id": "en-c12",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The tower crane is checked every morning",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c13",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Pour the concrete after lunch",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-c14",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Please say that again",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c15",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Keep the escalator clear",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c16",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The concrete truck is at the gate",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    }
+   ]
+  },
+  "jamo": {
+   "ko": [
+    {
+     "id": "ko-o01",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "트레인 내려올 때 밑에 서 있지 마세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "트레인",
+       "cands": [
+        [
+         0.143,
+         "크레인"
+        ],
+        [
+         0.364,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "트레인",
+       "term": "크레인",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "ko-o02",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "무정낀 채널 3번으로 맞춰 주세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "무정낀",
+       "term": "무전기",
+       "type": "받침+자음",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-o03",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "홈크리트 오후에 들어옵니다",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "홈크리트",
+       "term": "콘크리트",
+       "type": "자음+받침",
+       "start": 0,
+       "end": 4,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-o04",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "거품 해체는 내일 합니다",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "거품",
+       "term": "거푸집",
+       "type": "다른 낱말",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s01",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "비게 위에서는 뛰지 마세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "비게",
+       "term": "비계",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s02",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "신오수 손짓을 보고 움직이세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "신오수",
+       "cands": [
+        [
+         0.143,
+         "신호수"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "신오수",
+       "term": "신호수",
+       "type": "ㅎ 빠짐",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s03",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안정모 턱끈을 꽉 매세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안정모",
+       "cands": [
+        [
+         0.125,
+         "안전모"
+        ],
+        [
+         0.375,
+         "안전대"
+        ],
+        [
+         0.375,
+         "안전화"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안정모",
+       "term": "안전모",
+       "type": "받침",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s04",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워 트레인 점검이 끝났습니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 6,
+       "heard": "타워 트레인",
+       "cands": [
+        [
+         0.091,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "타워 트레인",
+       "term": "타워크레인",
+       "type": "자음",
+       "start": 0,
+       "end": 6,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s05",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "무전끼 배터리를 바꿔 주세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "무전끼",
+       "cands": [
+        [
+         0.143,
+         "무전기"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "무전끼",
+       "term": "무전기",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s06",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "둘래길 쪽으로 대피하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "둘래길",
+       "cands": [
+        [
+         0.125,
+         "둘레길"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "둘래길",
+       "term": "둘레길",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s07",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "레미컨 차가 정문에 왔습니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "레미컨",
+       "cands": [
+        [
+         0.143,
+         "레미콘"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "레미컨",
+       "term": "레미콘",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s08",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "범프카 위치를 옮겨 주세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "범프카",
+       "cands": [
+        [
+         0.143,
+         "펌프카"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "범프카",
+       "term": "펌프카",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s09",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "철군 간격을 다시 재세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "철군",
+       "cands": [
+        [
+         0.167,
+         "철근"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "철군",
+       "term": "철근",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s10",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "굴찹기 뒤로 지나가지 마세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "굴찹기",
+       "cands": [
+        [
+         0.125,
+         "굴착기"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "굴찹기",
+       "term": "굴착기",
+       "type": "받침",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s11",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "지개차 지나갑니다 비켜 주세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "지개차",
+       "cands": [
+        [
+         0.167,
+         "지게차"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "지개차",
+       "term": "지게차",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s12",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전데 고리를 난간에 거세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안전데",
+       "cands": [
+        [
+         0.125,
+         "안전대"
+        ],
+        [
+         0.25,
+         "안전모"
+        ],
+        [
+         0.25,
+         "안전화"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안전데",
+       "term": "안전대",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s13",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "동발이 빼기 전에 저한테 말하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "동발이",
+       "cands": [
+        [
+         0.125,
+         "동바리"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "동발이",
+       "term": "동바리",
+       "type": "연음 표기",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s14",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "다설 시작합니다 물러나세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "다설",
+       "cands": [
+        [
+         0.2,
+         "타설"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "다설",
+       "term": "타설",
+       "type": "자음",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s15",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전남간 잡고 올라가세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "안전남간",
+       "cands": [
+        [
+         0.083,
+         "안전난간"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안전남간",
+       "term": "안전난간",
+       "type": "받침",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s16",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "고소자겁대 올리기 전에 바퀴를 고정하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 5,
+       "heard": "고소자겁대",
+       "cands": [
+        [
+         0.083,
+         "고소작업대"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "고소자겁대",
+       "term": "고소작업대",
+       "type": "연음 표기",
+       "start": 0,
+       "end": 5,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s17",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "용젭 불꽃 조심하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "용젭",
+       "cands": [
+        [
+         0.167,
+         "용접"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "용젭",
+       "term": "용접",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s18",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콩크리트 양생 중입니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "콩크리트",
+       "cands": [
+        [
+         0.111,
+         "콘크리트"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "콩크리트",
+       "term": "콘크리트",
+       "type": "받침",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s19",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "거프집 못을 정리하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "거프집",
+       "cands": [
+        [
+         0.143,
+         "거푸집"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "거프집",
+       "term": "거푸집",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s20",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크래인 작업 반경에 들어가지 마세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "크래인",
+       "cands": [
+        [
+         0.143,
+         "크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "크래인",
+       "term": "크레인",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s21",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전와 끈을 묶으세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안전와",
+       "cands": [
+        [
+         0.125,
+         "안전화"
+        ],
+        [
+         0.25,
+         "안전대"
+        ],
+        [
+         0.25,
+         "안전모"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안전와",
+       "term": "안전화",
+       "type": "ㅎ 빠짐",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s22",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "비개 해체 순서를 지키세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "비개",
+       "term": "비계",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s23",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "고소작대 위에서 안전대를 거세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "고소작대",
+       "term": "고소작업대",
+       "type": "음절 빠짐",
+       "start": 0,
+       "end": 4,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s24",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워크인 신호는 신호수가 줍니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "타워크인",
+       "cands": [
+        [
+         0.182,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "타워크인",
+       "term": "타워크레인",
+       "type": "음절 빠짐",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s25",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "철거 이음 길이를 확인하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "철거",
+       "term": "철근",
+       "type": "다른 낱말",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s26",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "동아리 간격이 너무 넓어요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "동아리",
+       "cands": [
+        [
+         0.143,
+         "동바리"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "동아리",
+       "term": "동바리",
+       "type": "다른 낱말",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s27",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "구착기 기사님 잠깐 내려오세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "구착기",
+       "cands": [
+        [
+         0.125,
+         "굴착기"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "구착기",
+       "term": "굴착기",
+       "type": "받침",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s28",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전무 벗지 마세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안전무",
+       "cands": [
+        [
+         0.125,
+         "안전모"
+        ],
+        [
+         0.25,
+         "안전대"
+        ],
+        [
+         0.25,
+         "안전화"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안전무",
+       "term": "안전모",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s29",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "트레인 기사한테 무정기로 알려 주세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "트레인",
+       "cands": [
+        [
+         0.143,
+         "크레인"
+        ],
+        [
+         0.364,
+         "타워크레인"
+        ]
+       ]
+      },
+      {
+       "start": 9,
+       "end": 12,
+       "heard": "무정기",
+       "cands": [
+        [
+         0.143,
+         "무전기"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "트레인",
+       "term": "크레인",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      },
+      {
+       "heard": "무정기로",
+       "term": "무전기",
+       "type": "받침",
+       "start": 9,
+       "end": 13,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s30",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "용적 끝나면 불씨를 확인하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "용적",
+       "cands": [
+        [
+         0.167,
+         "용접"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "용적",
+       "term": "용접",
+       "type": "받침",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s31",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콘크릿 다 굳었나요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "콘크릿",
+       "term": "콘크리트",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s32",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "펌푸카 기사님 오셨어요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "펌푸카",
+       "cands": [
+        [
+         0.143,
+         "펌프카"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "펌푸카",
+       "term": "펌프카",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s33",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워크래인 작업 끝났어요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 5,
+       "heard": "타워크래인",
+       "cands": [
+        [
+         0.091,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "타워크래인",
+       "term": "타워크레인",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 5,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s34",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "래미콘 몇 대 왔어요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "래미콘",
+       "cands": [
+        [
+         0.143,
+         "레미콘"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "래미콘",
+       "term": "레미콘",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s35",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크레잉 고리를 확인하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "크레잉",
+       "cands": [
+        [
+         0.143,
+         "크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "크레잉",
+       "term": "크레인",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c01",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "오늘 오후에 비가 온다고 합니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c02",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "신호 보내면 천천히 내리세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c03",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전이 제일 중요합니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c04",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "거품이 생기면 다시 섞으세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c05",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "철거 작업은 다음 주에 합니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c06",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "점심은 열두 시에 먹습니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c07",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "물을 자주 마시세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c08",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "계단으로 천천히 내려가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c09",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "트럭이 정문으로 들어옵니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c10",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "다들 모였으면 시작하겠습니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c11",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "무전으로 연락 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c12",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "동그라미 표시한 곳만 파세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c13",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "용지에 이름을 적어 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c14",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크게 말씀해 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c15",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "지게를 지고 올라가면 안 됩니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c16",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전모를 쓰고 비계에 올라가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c17",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워크레인 신호는 신호수가 줍니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c18",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콘크리트 타설은 내일 아침입니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c19",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "펌프 소리가 너무 큽니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c20",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "다시 한번 말해 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c21",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콘센트에 꽂으세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c22",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크레파스로 표시해 두세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c23",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "펌프장 쪽으로 가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c24",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크레인 타워 쪽으로 가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    }
+   ],
+   "en": [
+    {
+     "id": "en-o01",
+     "lang": "en",
+     "source": "관측",
+     "heard": "Stay clear of the cr while it is moving",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "cr",
+       "term": "crane",
+       "type": "잘림",
+       "start": 18,
+       "end": 20,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 8,
+     "false_words": 0
+    },
+    {
+     "id": "en-o02",
+     "lang": "en",
+     "source": "관측",
+     "heard": "Wear your hard head at all times",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "hard head",
+       "term": "hard hat",
+       "type": "다른 낱말",
+       "start": 10,
+       "end": 19,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s01",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The scuffolding on the east side is loose",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 15,
+       "heard": "scuffolding",
+       "cands": [
+        [
+         0.091,
+         "scaffolding"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "scuffolding",
+       "term": "scaffolding",
+       "type": "모음",
+       "start": 4,
+       "end": 15,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-s02",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Watch the signal or before you move",
+     "underlines": [
+      {
+       "start": 10,
+       "end": 19,
+       "heard": "signal or",
+       "cands": [
+        [
+         0.125,
+         "signaler"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "signal or",
+       "term": "signaler",
+       "type": "띄어쓰기+모음",
+       "start": 10,
+       "end": 19,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s03",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The tower train is out of service today",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "tower train",
+       "term": "tower crane",
+       "type": "자음",
+       "start": 4,
+       "end": 15,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-s04",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Check your ready oh battery",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "ready oh",
+       "term": "radio",
+       "type": "다른 낱말",
+       "start": 11,
+       "end": 19,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "en-s05",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The con creed truck is at the gate",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "con creed",
+       "term": "concrete",
+       "type": "띄어쓰기+자음",
+       "start": 4,
+       "end": 13,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-s06",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Remove the foam work after three days",
+     "underlines": [
+      {
+       "start": 11,
+       "end": 20,
+       "heard": "foam work",
+       "cands": [
+        [
+         0.125,
+         "formwork"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "foam work",
+       "term": "formwork",
+       "type": "띄어쓰기+모음",
+       "start": 11,
+       "end": 20,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s07",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Cut the rebel to two meters",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "rebel",
+       "term": "rebar",
+       "type": "다른 낱말",
+       "start": 8,
+       "end": 13,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s08",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Keep away from the escalator arm",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "escalator",
+       "term": "excavator",
+       "type": "다른 낱말",
+       "start": 19,
+       "end": 28,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s09",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The fork left is coming through",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 13,
+       "heard": "fork left",
+       "cands": [
+        [
+         0.125,
+         "forklift"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "fork left",
+       "term": "forklift",
+       "type": "띄어쓰기+모음",
+       "start": 4,
+       "end": 13,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-s10",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Clip your safety hardness to the rail",
+     "underlines": [
+      {
+       "start": 10,
+       "end": 25,
+       "heard": "safety hardness",
+       "cands": [
+        [
+         0.071,
+         "safety harness"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "safety hardness",
+       "term": "safety harness",
+       "type": "자음",
+       "start": 10,
+       "end": 25,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s11",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Wear safety shoos on site",
+     "underlines": [
+      {
+       "start": 5,
+       "end": 17,
+       "heard": "safety shoos",
+       "cands": [
+        [
+         0.091,
+         "safety shoes"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "safety shoos",
+       "term": "safety shoes",
+       "type": "모음",
+       "start": 5,
+       "end": 17,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "en-s12",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Hold the guard real when you climb",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "guard real",
+       "term": "guardrail",
+       "type": "띄어쓰기+모음",
+       "start": 9,
+       "end": 19,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s13",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The welling sparks can start a fire",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 11,
+       "heard": "welling",
+       "cands": [
+        [
+         0.143,
+         "welding"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "welling",
+       "term": "welding",
+       "type": "자음",
+       "start": 4,
+       "end": 11,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-s14",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Do not remove the shoving yet",
+     "underlines": [
+      {
+       "start": 18,
+       "end": 25,
+       "heard": "shoving",
+       "cands": [
+        [
+         0.143,
+         "shoring"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "shoving",
+       "term": "shoring",
+       "type": "다른 낱말",
+       "start": 18,
+       "end": 25,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s15",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The concrete bump is blocked",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 17,
+       "heard": "concrete bump",
+       "cands": [
+        [
+         0.083,
+         "concrete pump"
+        ],
+        [
+         0.333,
+         "concrete"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "concrete bump",
+       "term": "concrete pump",
+       "type": "자음",
+       "start": 4,
+       "end": 17,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "en-c01",
+     "lang": "en",
+     "source": "합성",
+     "heard": "It is going to rain this afternoon",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c02",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Wait for the signal before you lift",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c03",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The train was late this morning",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-c04",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Fill out the form at the office",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c05",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Turn left at the main gate",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-c06",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Are you ready to start",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-c07",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The concert was canceled",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c08",
+     "lang": "en",
+     "source": "합성",
+     "heard": "He is a hard worker",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-c09",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Take the stairs, not the elevator",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-c10",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Drink plenty of water",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c11",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Put on your hard hat and safety harness",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 8,
+     "false_words": 0
+    },
+    {
+     "id": "en-c12",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The tower crane is checked every morning",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c13",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Pour the concrete after lunch",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-c14",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Please say that again",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c15",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Keep the escalator clear",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c16",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The concrete truck is at the gate",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    }
+   ]
+  },
+  "phone": {
+   "ko": [
+    {
+     "id": "ko-o01",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "트레인 내려올 때 밑에 서 있지 마세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "트레인",
+       "cands": [
+        [
+         0.167,
+         "크레인"
+        ],
+        [
+         0.333,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "트레인",
+       "term": "크레인",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "ko-o02",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "무정낀 채널 3번으로 맞춰 주세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "무정낀",
+       "cands": [
+        [
+         0.188,
+         "무전기"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "무정낀",
+       "term": "무전기",
+       "type": "받침+자음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-o03",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "홈크리트 오후에 들어옵니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "홈크리트",
+       "cands": [
+        [
+         0.167,
+         "콘크리트"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "홈크리트",
+       "term": "콘크리트",
+       "type": "자음+받침",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-o04",
+     "lang": "ko",
+     "source": "관측",
+     "heard": "거품 해체는 내일 합니다",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "거품",
+       "term": "거푸집",
+       "type": "다른 낱말",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s01",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "비게 위에서는 뛰지 마세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "비게",
+       "cands": [
+        [
+         0.0,
+         "비계"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "비게",
+       "term": "비계",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s02",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "신오수 손짓을 보고 움직이세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "신오수",
+       "cands": [
+        [
+         0.0,
+         "신호수"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "신오수",
+       "term": "신호수",
+       "type": "ㅎ 빠짐",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s03",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안정모 턱끈을 꽉 매세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안정모",
+       "cands": [
+        [
+         0.071,
+         "안전모"
+        ],
+        [
+         0.357,
+         "안전대"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안정모",
+       "term": "안전모",
+       "type": "받침",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s04",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워 트레인 점검이 끝났습니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 6,
+       "heard": "타워 트레인",
+       "cands": [
+        [
+         0.111,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "타워 트레인",
+       "term": "타워크레인",
+       "type": "자음",
+       "start": 0,
+       "end": 6,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s05",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "무전끼 배터리를 바꿔 주세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "무전끼",
+       "cands": [
+        [
+         0.0,
+         "무전기"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "무전끼",
+       "term": "무전기",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s06",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "둘래길 쪽으로 대피하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "둘래길",
+       "cands": [
+        [
+         0.0,
+         "둘레길"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "둘래길",
+       "term": "둘레길",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s07",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "레미컨 차가 정문에 왔습니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "레미컨",
+       "cands": [
+        [
+         0.071,
+         "레미콘"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "레미컨",
+       "term": "레미콘",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s08",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "범프카 위치를 옮겨 주세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "범프카",
+       "cands": [
+        [
+         0.0,
+         "펌프카"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "범프카",
+       "term": "펌프카",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s09",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "철군 간격을 다시 재세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "철군",
+       "cands": [
+        [
+         0.083,
+         "철근"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "철군",
+       "term": "철근",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s10",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "굴찹기 뒤로 지나가지 마세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "굴찹기",
+       "cands": [
+        [
+         0.062,
+         "굴착기"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "굴찹기",
+       "term": "굴착기",
+       "type": "받침",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s11",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "지개차 지나갑니다 비켜 주세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "지개차",
+       "cands": [
+        [
+         0.0,
+         "지게차"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "지개차",
+       "term": "지게차",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s12",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전데 고리를 난간에 거세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안전데",
+       "cands": [
+        [
+         0.0,
+         "안전대"
+        ],
+        [
+         0.286,
+         "안전모"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안전데",
+       "term": "안전대",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s13",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "동발이 빼기 전에 저한테 말하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "동발이",
+       "cands": [
+        [
+         0.0,
+         "동바리"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "동발이",
+       "term": "동바리",
+       "type": "연음 표기",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s14",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "다설 시작합니다 물러나세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "다설",
+       "cands": [
+        [
+         0.0,
+         "타설"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "다설",
+       "term": "타설",
+       "type": "자음",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s15",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전남간 잡고 올라가세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "안전남간",
+       "cands": [
+        [
+         0.045,
+         "안전난간"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안전남간",
+       "term": "안전난간",
+       "type": "받침",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s16",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "고소자겁대 올리기 전에 바퀴를 고정하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 5,
+       "heard": "고소자겁대",
+       "cands": [
+        [
+         0.0,
+         "고소작업대"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "고소자겁대",
+       "term": "고소작업대",
+       "type": "연음 표기",
+       "start": 0,
+       "end": 5,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s17",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "용젭 불꽃 조심하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "용젭",
+       "cands": [
+        [
+         0.2,
+         "용접"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "용젭",
+       "term": "용접",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s18",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콩크리트 양생 중입니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 4,
+       "heard": "콩크리트",
+       "cands": [
+        [
+         0.056,
+         "콘크리트"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "콩크리트",
+       "term": "콘크리트",
+       "type": "받침",
+       "start": 0,
+       "end": 4,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s19",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "거프집 못을 정리하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "거프집",
+       "cands": [
+        [
+         0.071,
+         "거푸집"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "거프집",
+       "term": "거푸집",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s20",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크래인 작업 반경에 들어가지 마세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "크래인",
+       "cands": [
+        [
+         0.0,
+         "크레인"
+        ],
+        [
+         0.333,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "크래인",
+       "term": "크레인",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s21",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전와 끈을 묶으세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안전와",
+       "cands": [
+        [
+         0.0,
+         "안전화"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안전와",
+       "term": "안전화",
+       "type": "ㅎ 빠짐",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s22",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "비개 해체 순서를 지키세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "비개",
+       "cands": [
+        [
+         0.0,
+         "비계"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "비개",
+       "term": "비계",
+       "type": "모음",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s23",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "고소작대 위에서 안전대를 거세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "고소작대",
+       "term": "고소작업대",
+       "type": "음절 빠짐",
+       "start": 0,
+       "end": 4,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s24",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워크인 신호는 신호수가 줍니다",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "타워크인",
+       "term": "타워크레인",
+       "type": "음절 빠짐",
+       "start": 0,
+       "end": 4,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s25",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "철거 이음 길이를 확인하세요",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "철거",
+       "term": "철근",
+       "type": "다른 낱말",
+       "start": 0,
+       "end": 2,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s26",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "동아리 간격이 너무 넓어요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "동아리",
+       "cands": [
+        [
+         0.143,
+         "동바리"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "동아리",
+       "term": "동바리",
+       "type": "다른 낱말",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s27",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "구착기 기사님 잠깐 내려오세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "구착기",
+       "cands": [
+        [
+         0.125,
+         "굴착기"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "구착기",
+       "term": "굴착기",
+       "type": "받침",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s28",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전무 벗지 마세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안전무",
+       "cands": [
+        [
+         0.071,
+         "안전모"
+        ],
+        [
+         0.286,
+         "안전대"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "안전무",
+       "term": "안전모",
+       "type": "모음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s29",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "트레인 기사한테 무정기로 알려 주세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "트레인",
+       "cands": [
+        [
+         0.167,
+         "크레인"
+        ],
+        [
+         0.333,
+         "타워크레인"
+        ]
+       ]
+      },
+      {
+       "start": 9,
+       "end": 12,
+       "heard": "무정기",
+       "cands": [
+        [
+         0.071,
+         "무전기"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "트레인",
+       "term": "크레인",
+       "type": "자음",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      },
+      {
+       "heard": "무정기로",
+       "term": "무전기",
+       "type": "받침",
+       "start": 9,
+       "end": 13,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s30",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "용적 끝나면 불씨를 확인하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 2,
+       "heard": "용적",
+       "cands": [
+        [
+         0.1,
+         "용접"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "용적",
+       "term": "용접",
+       "type": "받침",
+       "start": 0,
+       "end": 2,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s31",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콘크릿 다 굳었나요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 5,
+       "heard": "콘크릿 다",
+       "cands": [
+        [
+         0.2,
+         "콘크리트"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "콘크릿",
+       "term": "콘크리트",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s32",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "펌푸카 기사님 오셨어요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "펌푸카",
+       "cands": [
+        [
+         0.071,
+         "펌프카"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "펌푸카",
+       "term": "펌프카",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s33",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워크래인 작업 끝났어요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 5,
+       "heard": "타워크래인",
+       "cands": [
+        [
+         0.0,
+         "타워크레인"
+        ],
+        [
+         0.333,
+         "크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "타워크래인",
+       "term": "타워크레인",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 5,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s34",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "래미콘 몇 대 왔어요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "래미콘",
+       "cands": [
+        [
+         0.0,
+         "레미콘"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "래미콘",
+       "term": "레미콘",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-s35",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크레잉 고리를 확인하세요",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "크레잉",
+       "cands": [
+        [
+         0.083,
+         "크레인"
+        ],
+        [
+         0.389,
+         "타워크레인"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "크레잉",
+       "term": "크레인",
+       "type": "외래어 표기",
+       "start": 0,
+       "end": 3,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c01",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "오늘 오후에 비가 온다고 합니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c02",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "신호 보내면 천천히 내리세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c03",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전이 제일 중요합니다",
+     "underlines": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안전이",
+       "cands": [
+        [
+         0.167,
+         "안전화"
+        ]
+       ]
+      }
+     ],
+     "errors": [],
+     "false": [
+      {
+       "start": 0,
+       "end": 3,
+       "heard": "안전이",
+       "cands": [
+        [
+         0.167,
+         "안전화"
+        ]
+       ]
+      }
+     ],
+     "normal_words": 3,
+     "false_words": 1
+    },
+    {
+     "id": "ko-c04",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "거품이 생기면 다시 섞으세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c05",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "철거 작업은 다음 주에 합니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c06",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "점심은 열두 시에 먹습니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c07",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "물을 자주 마시세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c08",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "계단으로 천천히 내려가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c09",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "트럭이 정문으로 들어옵니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c10",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "다들 모였으면 시작하겠습니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c11",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "무전으로 연락 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c12",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "동그라미 표시한 곳만 파세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c13",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "용지에 이름을 적어 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c14",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크게 말씀해 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c15",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "지게를 지고 올라가면 안 됩니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c16",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "안전모를 쓰고 비계에 올라가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c17",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "타워크레인 신호는 신호수가 줍니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c18",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콘크리트 타설은 내일 아침입니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c19",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "펌프 소리가 너무 큽니다",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c20",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "다시 한번 말해 주세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c21",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "콘센트에 꽂으세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 2,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c22",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크레파스로 표시해 두세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c23",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "펌프장 쪽으로 가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "ko-c24",
+     "lang": "ko",
+     "source": "합성",
+     "heard": "크레인 타워 쪽으로 가세요",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    }
+   ],
+   "en": [
+    {
+     "id": "en-o01",
+     "lang": "en",
+     "source": "관측",
+     "heard": "Stay clear of the cr while it is moving",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "cr",
+       "term": "crane",
+       "type": "잘림",
+       "start": 18,
+       "end": 20,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 8,
+     "false_words": 0
+    },
+    {
+     "id": "en-o02",
+     "lang": "en",
+     "source": "관측",
+     "heard": "Wear your hard head at all times",
+     "underlines": [
+      {
+       "start": 10,
+       "end": 19,
+       "heard": "hard head",
+       "cands": [
+        [
+         0.125,
+         "hard hat"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "hard head",
+       "term": "hard hat",
+       "type": "다른 낱말",
+       "start": 10,
+       "end": 19,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s01",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The scuffolding on the east side is loose",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 15,
+       "heard": "scuffolding",
+       "cands": [
+        [
+         0.05,
+         "scaffolding"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "scuffolding",
+       "term": "scaffolding",
+       "type": "모음",
+       "start": 4,
+       "end": 15,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-s02",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Watch the signal or before you move",
+     "underlines": [
+      {
+       "start": 10,
+       "end": 19,
+       "heard": "signal or",
+       "cands": [
+        [
+         0.062,
+         "signaler"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "signal or",
+       "term": "signaler",
+       "type": "띄어쓰기+모음",
+       "start": 10,
+       "end": 19,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s03",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The tower train is out of service today",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 15,
+       "heard": "tower train",
+       "cands": [
+        [
+         0.2,
+         "tower crane"
+        ],
+        [
+         0.4,
+         "guardrail"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "tower train",
+       "term": "tower crane",
+       "type": "자음",
+       "start": 4,
+       "end": 15,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-s04",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Check your ready oh battery",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "ready oh",
+       "term": "radio",
+       "type": "다른 낱말",
+       "start": 11,
+       "end": 19,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "en-s05",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The con creed truck is at the gate",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 13,
+       "heard": "con creed",
+       "cands": [
+        [
+         0.0,
+         "concrete"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "con creed",
+       "term": "concrete",
+       "type": "띄어쓰기+자음",
+       "start": 4,
+       "end": 13,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-s06",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Remove the foam work after three days",
+     "underlines": [
+      {
+       "start": 11,
+       "end": 20,
+       "heard": "foam work",
+       "cands": [
+        [
+         0.125,
+         "formwork"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "foam work",
+       "term": "formwork",
+       "type": "띄어쓰기+모음",
+       "start": 11,
+       "end": 20,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s07",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Cut the rebel to two meters",
+     "underlines": [],
+     "errors": [
+      {
+       "heard": "rebel",
+       "term": "rebar",
+       "type": "다른 낱말",
+       "start": 8,
+       "end": 13,
+       "detect": false,
+       "top1": false,
+       "top3": false
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s08",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Keep away from the escalator arm",
+     "underlines": [
+      {
+       "start": 19,
+       "end": 28,
+       "heard": "escalator",
+       "cands": [
+        [
+         0.2,
+         "excavator"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "escalator",
+       "term": "excavator",
+       "type": "다른 낱말",
+       "start": 19,
+       "end": 28,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s09",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The fork left is coming through",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 13,
+       "heard": "fork left",
+       "cands": [
+        [
+         0.062,
+         "forklift"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "fork left",
+       "term": "forklift",
+       "type": "띄어쓰기+모음",
+       "start": 4,
+       "end": 13,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-s10",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Clip your safety hardness to the rail",
+     "underlines": [
+      {
+       "start": 10,
+       "end": 25,
+       "heard": "safety hardness",
+       "cands": [
+        [
+         0.077,
+         "safety harness"
+        ],
+        [
+         0.346,
+         "safety shoes"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "safety hardness",
+       "term": "safety harness",
+       "type": "자음",
+       "start": 10,
+       "end": 25,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s11",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Wear safety shoos on site",
+     "underlines": [
+      {
+       "start": 5,
+       "end": 17,
+       "heard": "safety shoos",
+       "cands": [
+        [
+         0.1,
+         "safety shoes"
+        ],
+        [
+         0.375,
+         "safety harness"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "safety shoos",
+       "term": "safety shoes",
+       "type": "모음",
+       "start": 5,
+       "end": 17,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "en-s12",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Hold the guard real when you climb",
+     "underlines": [
+      {
+       "start": 9,
+       "end": 19,
+       "heard": "guard real",
+       "cands": [
+        [
+         0.111,
+         "guardrail"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "guard real",
+       "term": "guardrail",
+       "type": "띄어쓰기+모음",
+       "start": 9,
+       "end": 19,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s13",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The welling sparks can start a fire",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 11,
+       "heard": "welling",
+       "cands": [
+        [
+         0.143,
+         "welding"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "welling",
+       "term": "welding",
+       "type": "자음",
+       "start": 4,
+       "end": 11,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-s14",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Do not remove the shoving yet",
+     "underlines": [
+      {
+       "start": 18,
+       "end": 25,
+       "heard": "shoving",
+       "cands": [
+        [
+         0.167,
+         "shoring"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "shoving",
+       "term": "shoring",
+       "type": "다른 낱말",
+       "start": 18,
+       "end": 25,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-s15",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The concrete bump is blocked",
+     "underlines": [
+      {
+       "start": 4,
+       "end": 17,
+       "heard": "concrete bump",
+       "cands": [
+        [
+         0.0,
+         "concrete pump"
+        ]
+       ]
+      }
+     ],
+     "errors": [
+      {
+       "heard": "concrete bump",
+       "term": "concrete pump",
+       "type": "자음",
+       "start": 4,
+       "end": 17,
+       "detect": true,
+       "top1": true,
+       "top3": true
+      }
+     ],
+     "false": [],
+     "normal_words": 3,
+     "false_words": 0
+    },
+    {
+     "id": "en-c01",
+     "lang": "en",
+     "source": "합성",
+     "heard": "It is going to rain this afternoon",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c02",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Wait for the signal before you lift",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c03",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The train was late this morning",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-c04",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Fill out the form at the office",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c05",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Turn left at the main gate",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-c06",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Are you ready to start",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-c07",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The concert was canceled",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c08",
+     "lang": "en",
+     "source": "합성",
+     "heard": "He is a hard worker",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-c09",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Take the stairs, not the elevator",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 6,
+     "false_words": 0
+    },
+    {
+     "id": "en-c10",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Drink plenty of water",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c11",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Put on your hard hat and safety harness",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 8,
+     "false_words": 0
+    },
+    {
+     "id": "en-c12",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The tower crane is checked every morning",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    },
+    {
+     "id": "en-c13",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Pour the concrete after lunch",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 5,
+     "false_words": 0
+    },
+    {
+     "id": "en-c14",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Please say that again",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 4,
+     "false_words": 0
+    },
+    {
+     "id": "en-c15",
+     "lang": "en",
+     "source": "합성",
+     "heard": "Keep the escalator clear",
+     "underlines": [
+      {
+       "start": 9,
+       "end": 18,
+       "heard": "escalator",
+       "cands": [
+        [
+         0.2,
+         "excavator"
+        ]
+       ]
+      }
+     ],
+     "errors": [],
+     "false": [
+      {
+       "start": 9,
+       "end": 18,
+       "heard": "escalator",
+       "cands": [
+        [
+         0.2,
+         "excavator"
+        ]
+       ]
+      }
+     ],
+     "normal_words": 4,
+     "false_words": 1
+    },
+    {
+     "id": "en-c16",
+     "lang": "en",
+     "source": "합성",
+     "heard": "The concrete truck is at the gate",
+     "underlines": [],
+     "errors": [],
+     "false": [],
+     "normal_words": 7,
+     "false_words": 0
+    }
+   ]
+  }
+ }
+}
