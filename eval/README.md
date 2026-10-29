@@ -10,7 +10,9 @@
 ```
 eval/
   run_mt_eval.py        MT 평가 (텍스트). litert-lm serve 의 OpenAI 호환 API 사용. 표준 라이브러리만
+  term_suggest.py       의심 낱말 밑줄과 용어 후보(D-98 H2). 거리 방법 3개 비교 → reports/term-suggest-run-<일시>-<커밋>.md/.json. 표준 라이브러리만
   data/mt_v0.jsonl      임시 20문장 (v0). WP-40 나오면 mt_v1.jsonl
+  data/suggest_*.jsonl  밑줄·후보 시험 문장(관측·합성 오인식 + 정상 문장)과 임시 용어 보충 (v0)
   prompts/mt_v1.txt     프롬프트 템플릿 (ID = 파일 이름 → 보고서에 기록)
   confirm_window.py     발화 확인 창(D-98) 시간 모델. mt-*.json 실측으로 확인 창이 번역 시간 뒤에 숨는지 계산. 표준 라이브러리만
   reports/              mt-<일시>-<커밋>.md/.json + README.md(추이 표). git 에 커밋한다
@@ -52,6 +54,14 @@ uv run eval/confirm_window.py --windows 1 1.5 2 --tts 1.5        # 확인 창 �
 2. `eval/reports/mt-*.md|json` 과 `reports/README.md` 변경을 **같은 MR** 에 넣는다 → 커밋 = 버전
 3. 발표용 그래프는 `reports/README.md` 표에서 chrF·TTFT·완료 시간 열을 그대로 그린다
 4. `--dry-run` 결과는 추이 표에 들어가지 않는다
+
+## 밑줄·후보 시험 (D-98 H2, 모델 없이)
+```bash
+python3 eval/term_suggest.py                    # glossary.yaml + data/suggest_terms_v0.jsonl, 3분쯤 (처리 시간 재기가 대부분)
+python3 eval/term_suggest.py --pad              # 용어를 늘린 처리 시간은 빼고 (빠르다)
+python3 eval/term_suggest.py --no-extra-terms   # 진짜 용어집이 ai/glossary/glossary.yaml 에 들어온 뒤
+```
+STT 녹음 세트의 실제 오인식이 나오면 `data/suggest_v0.jsonl` 에 `"source":"관측"` 으로 더하고 다시 돌린다. 보고서는 추이 표에 넣지 않는다.
 
 ## CI (.gitlab-ci.yml)
 | 잡 | 러너 | 언제 | 하는 일 |
