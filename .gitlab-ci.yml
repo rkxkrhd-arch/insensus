@@ -1,6 +1,6 @@
 # E111 GitLab CI 뼈대 (인프라, 2026-10-20) — 레포 루트에 둔다. 경로는 레포 구조 확정 뒤 infra/·eval/ 로 맞춘다.
 # 잡 설명: eval/README.md "CI" 절. SSAFY GitLab 공유 러너·Pi 러너 등록 가능 여부 ⚠️ 미확인 → 안 되면 해당 잡은 수동(when: manual) 유지.
-stages: [lint, eval, portability]
+stages: [lint, test, eval, portability]
 
 variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
@@ -23,6 +23,24 @@ lint:
           if l.strip() and not l.startswith("#"): json.loads(l); n+=1
       print("dataset ok:", n)
       PY
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 1.5 백엔드 단위 시험 (모든 MR) ----------
+# backend/*/tests 의 pytest 를 MR 마다 돌린다. 시험은 PortAudio 없이 돈다(10/29 python:3.13-slim 확인) → apt 설치 없음.
+test-backend:
+  stage: test
+  image: python:3.13-slim
+  before_script:
+    - pip install -q -r backend/requirements-dev.txt
+  script:
+    - python -m pytest backend -q --junitxml=junit-backend.xml
+  artifacts:
+    when: always
+    reports:
+      junit: junit-backend.xml
+    expire_in: 1 week
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "develop"
