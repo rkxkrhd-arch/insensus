@@ -24,3 +24,12 @@ models:
     url: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
     archive: tar.bz2                         # 받아서 풀면 같은 이름의 폴더가 생긴다 (약 140MB)
     used_by: [tts.supertonic]
+
+  - name: quickmt-e111-v1
+    source: manual
+    used_by: [mt.quickmt]
+    note: >-
+      우리 분야(현장·안전·관광)로 미세조정한 quickmt 185M, CTranslate2 int8 (S15P31E111-131, 2026-10-29).
+      공개 URL 이 아직 없다. speech_pipeline/reports/20261029-mt-finetune/models 의 B_ko-en, B_en-ko 를
+      models/quickmt-e111-v1/ko-en, en-ko 로 복사한다 (각 ~180MB, model.bin + src.spm.model + tgt.spm.model).
+      팀 공유 저장소(GitLab 패키지 등)가 정해지면 source: url 로 바꾼다.

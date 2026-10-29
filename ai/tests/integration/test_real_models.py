@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from interp import create_all, load_config
+from interp import create_all, create_translator, load_config
 from interp.common.audio import float_to_pcm16, read_pcm16
 
 pytestmark = pytest.mark.integration
@@ -73,3 +73,27 @@ def test_tts_streams_int16_clauses(wrappers):
     assert tts.samplerate == 44_100 and len(chunks) == 2 and 1.0 < seconds < 6.0
     ko = tts.synthesize_all("잠깐 멈춰 주세요.", "ko")
     assert len(ko) // 2 / tts.samplerate > 0.5
+
+
+@pytest.mark.integration
+def test_quickmt_engine_streams_and_respects_glossary():
+    """미세조정 quickmt: 모델 폴더가 있을 때만. 조각 스트리밍·토큰 수·중단·용어 치환."""
+    from interp import Glossary, load_config
+    from interp.common.config import AI_ROOT
+
+    if not (AI_ROOT / "models/quickmt-e111-v1/ko-en/model.bin").is_file():
+        pytest.skip("models/quickmt-e111-v1 없음")
+    config = load_config("mock").with_overrides({"mt": {"engine": "quickmt"}})
+    mt = create_translator(config)
+    mt.load()
+    pieces = list(mt.translate("안전모를 꼭 착용하세요.", "ko", "en"))
+    text = "".join(pieces).strip()
+    print("\nquickmt:", text, "| pieces", len(pieces))
+    assert len(pieces) > 1 and text and 0 < mt.count_tokens("안전모를 꼭 착용하세요.", "ko", "en") <= mt.max_input_tokens
+    assert "hard hat" in mt.translate_text("안전모를 꼭 착용하세요.", "ko", "en", Glossary.load(AI_ROOT / "glossary/glossary.yaml")).lower()
+    assert mt.translate_text("Put on your gloves.", "en", "ko")
+    gen = mt.translate("오늘 작업은 오전 아홉 시에 시작해서 오후 다섯 시에 끝납니다. " * 3, "ko", "en")
+    next(gen)
+    mt.cancel()
+    assert len(list(gen)) < 50
+    assert mt.translate_text("잠깐 멈춰 주세요.", "ko", "en")

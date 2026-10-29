@@ -6,7 +6,7 @@
 | 래퍼 | 모델 | 부르는 법 (계약 v2) |
 |---|---|---|
 | `Transcriber` (ASR) | Silero VAD → SenseVoice int8 (sherpa-onnx) → 걸러내기 7가지 → Kiwi 띄어쓰기 | `start(lang, on_utterance)` · `feed(pcm)` · `stop()` |
-| `Translator` (MT) | Gemma 4 E2B `.litertlm`, LiteRT-LM 0.13.1 | `translate(text, src, tgt, glossary) → Iterator[str]` · `count_tokens(…)` · `cancel()` |
+| `Translator` (MT) | Gemma 4 E2B `.litertlm`, LiteRT-LM 0.13.1 (기본) · 또는 미세조정 quickmt 185M, CTranslate2 int8 (`mt.engine: quickmt`, Pi 0.4~0.55초) | `translate(text, src, tgt, glossary) → Iterator[str]` · `count_tokens(…)` · `cancel()` |
 | `Synthesizer` (TTS) | Supertonic 3 int8 (sherpa-onnx), 44100Hz | `synthesize(text, lang) → Iterator[bytes]` · `samplerate` · `cancel()` |
 
 셋 다 `load()` · `is_ready` 가 있고, 실패는 `NotReady`(기다림) 와 `WrapperError`(그 발화를 버림) 둘로만 온다.
@@ -50,7 +50,7 @@ ai/
 ├── src/interp/
 │   ├── common/    types(Lang·Utterance·소리 형식) · errors · config · audio · logging · registry
 │   ├── asr/       base · sensevoice · filters · spacing · mock · factory
-│   ├── mt/        base · gemma · prompt(v2, 토큰 예산) · glossary · mock · factory
+│   ├── mt/        base · gemma · quickmt(미세조정, 용어 치환) · prompt(v2, 토큰 예산) · glossary · mock · factory
 │   └── tts/       base · supertonic · clauses(구 나누기) · mock · factory
 ├── tools/         check_e2e.py — 세 래퍼를 백엔드 순서대로 이어 돌리는 참고 구현
 ├── tests/         unit(목, 모델 불필요) / integration(실제 모델)

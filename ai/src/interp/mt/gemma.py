@@ -12,6 +12,9 @@
 (GeneratorExit) 같이 cancel_process 를 부른다.
 
 Pi 5 실측 (2026-10-27, 50+50문장): 번역 평균 2.8~3.2초, 첫 조각 1.27초, 메모리 +1.2GB. 목표 1~2초는 아직 못 미침.
+엔진 옵션 (2026-10-29 Pi 20문장): max_num_tokens=512 → 첫 조각 1.37→1.24초, 전체 3.24→3.00초. speculative decoding 은
+전체 5% 빠르지만 첫 조각이 0.26초 늦어져 쓰지 않는다. 지시문을 한 줄로 줄이면 설명문을 붙여 10초 넘게 걸린다 (두 줄 유지).
+1~2초가 꼭 필요하면 미세조정 quickmt 엔진(mt.engine: quickmt, 0.4~0.55초)을 쓴다 (S15P31E111-131).
 """
 from __future__ import annotations
 
@@ -42,6 +45,7 @@ class GemmaTranslator(Translator):
         self.top_k = int(c.get("top_k", 1))
         self.seed = int(c.get("seed", 0))
         self.max_output_tokens = c.get("max_output_tokens")
+        self.max_num_tokens = c.get("max_num_tokens")      # KV 캐시 크기 (None 이면 모델 기본값). 512 가 7% 빠름 (Pi 2026-10-29)
         self.warmup = bool(c.get("warmup", True))
         self._lib = None
         self._engine = None
@@ -62,7 +66,8 @@ class GemmaTranslator(Translator):
             import litert_lm
 
             self._lib = litert_lm
-            self._engine = litert_lm.Engine(str(self.model_path), backend=litert_lm.Backend.CPU())
+            engine_kwargs = {"max_num_tokens": int(self.max_num_tokens)} if self.max_num_tokens else {}
+            self._engine = litert_lm.Engine(str(self.model_path), backend=litert_lm.Backend.CPU(), **engine_kwargs)
             self._scratch = self._new_conversation()
         except Exception as e:
             raise ModelLoadError(f"Gemma 모델을 불러오지 못했습니다: {e}") from e

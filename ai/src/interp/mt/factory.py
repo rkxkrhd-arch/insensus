@@ -8,6 +8,7 @@ from .glossary import Glossary
 REGISTRY = {
     "mock": "interp.mt.mock:MockTranslator",
     "gemma": "interp.mt.gemma:GemmaTranslator",
+    "quickmt": "interp.mt.quickmt:QuickMTTranslator",   # 미세조정 quickmt (CTranslate2). Pi 0.4~0.55초
 }
 
 

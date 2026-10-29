@@ -46,9 +46,22 @@ mt:
     model_path: models/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm
     max_input_tokens: 128    # 넘으면 첫 조각 1.3초 → 10.5초 (Pi 실측)
     max_output_tokens: null  # null 이면 모델 기본값
+    max_num_tokens: 512      # KV 캐시 크기. 기본값보다 7% 빠름, 첫 조각 1.37→1.24초 (Pi 실측 2026-10-29). 입력 한도 128 이라 충분
     top_k: 1                 # 같은 입력 → 같은 번역
     seed: 0
     warmup: true             # load() 때 한 문장 번역해 첫 번역이 느린 것을 미리 치른다
+
+  quickmt:             # 우리 분야로 미세조정한 quickmt 185M (CTranslate2 int8). Pi 0.36~0.55초, chrF 한→영 64.8 / 영→한 51.2 (S15P31E111-131)
+    model_dir: models/quickmt-e111-v1   # 아래에 ko-en/, en-ko/ (각 model.bin + src.spm.model + tgt.spm.model, ~180MB)
+    threads: 4
+    beam_size: 1             # 1 = 탐욕, 조각 스트리밍. 2 이상은 통째로 한 번에 (품질 +0~1, 속도 2배 느림)
+    max_input_tokens: 128    # SentencePiece 토큰. 넘어도 번역은 되지만 품질이 떨어진다
+    max_output_tokens: 256
+    preload: [ko-en, en-ko]  # load() 때 올릴 방향. 듣는 단말은 한 방향이면 되니 하나만 적어 메모리를 아낀다
+    glossary_mode:           # 프롬프트가 없어 용어집을 이렇게 쓴다 (quickmt.py 머리말)
+      ko-en: replace         #   원문의 용어를 번역어로 바꿔 넣음 (용어 누락 7→2건)
+      en-ko: check           #   번역 뒤 누락만 로그 (영어 원문에 한글을 넣으면 깨짐)
+    warmup: true
 
 # ---------------------------------------------------------------- TTS (글자 → 소리)
 tts:

@@ -55,6 +55,8 @@ def download(entry: dict) -> None:
 
         print(f"[다운로드] {entry['repo']} → {target}")
         snapshot_download(repo_id=entry["repo"], local_dir=target, allow_patterns=entry.get("patterns"))
+    elif entry["source"] == "manual":   # 공개 URL 이 없는 모델 (미세조정 결과 등). 손으로 복사한다
+        print(f"[직접 복사] {entry['name']} → {target}\n  {entry.get('note', '').strip()}")
     else:
         raise ValueError(f"알 수 없는 source: {entry['source']}")
 
