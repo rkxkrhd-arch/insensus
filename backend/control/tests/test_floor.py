@@ -4,13 +4,14 @@
 #   .venv/bin/python -m pytest backend/control/tests/test_floor.py -q
 #
 # 시험 이름 앞의 숫자는 floor-control.md §5 처리표 행 번호다 (test_01_ … test_15_).
-# 그 뒤에 §4 진행자 단말 표, 10/26 결정(끼어들기·진행자 시간 초과), 멱등(같은 이벤트 두 번), 불변식이 있다.
+# 그 뒤에 §4 진행자 단말 표, 10/26 결정(끼어들기·진행자 시간 초과), 진행자 조작의 거부 사유(-137),
+# 멱등(같은 이벤트 두 번), 불변식이 있다.
 
 import random
 
 import pytest
 
-from contract.events import ScreenToggle
+from contract.events import RejectReason, ScreenToggle
 from control.floor import (
     Cancel,
     Change,
@@ -27,6 +28,7 @@ from control.floor import (
     Revoke,
     SessionEnd,
     SessionStart,
+    refusal,
     step,
 )
 
@@ -84,6 +86,13 @@ def test_02_요청은_대기열_끝에_도착_순서로_넣는다(idle):
     assert floor.queue == (A, B)
     assert notice.change == Change(Kind.REQUEST, B)
     assert notice.queue == (A, B)
+
+
+def test_02_진행자_이름으로_온_요청은_넣지_않고_다시_알린다(idle):
+    # !54 리뷰 중 재현. 넣으면 진행자가 버튼으로 발언할 때 발언자이면서 대기열에 남는다
+    floor, notice = step(idle, Request(MOD))
+    assert floor == idle
+    assert notice.change == Change(Kind.RESYNC)
 
 
 def test_02_같은_단말_중복_요청은_한_번만_넣는다(idle):
@@ -306,6 +315,56 @@ def test_승인_뒤에_늦게_온_화면_토글은_끼어들지_않는다(idle):
     assert step(before, ScreenToggle(0)) == (before, None)
 
 
+# ---- 진행자 조작의 거부 사유 (-137, SRS IF-W07). 화면 앱에 돌려준다 ----
+
+
+@pytest.mark.parametrize(
+    "setup, event, reason",
+    [
+        pytest.param([SessionEnd()], SessionEnd(), RejectReason.NO_SESSION, id="end-no-session"),
+        pytest.param([SessionEnd()], Grant(A), RejectReason.NO_SESSION, id="grant-no-session"),
+        pytest.param([SessionEnd()], Revoke(A), RejectReason.NO_SESSION, id="revoke-no-session"),
+        pytest.param([SessionEnd()], ModeratorButton(), RejectReason.NO_SESSION, id="button-no-session"),
+        pytest.param([SessionEnd()], ScreenToggle(0), RejectReason.NO_SESSION, id="toggle-no-session"),
+        pytest.param([], SessionStart("s-7f3a9c21-2"), RejectReason.SESSION_ACTIVE, id="start-in-session"),
+        pytest.param([Request(A), Request(B), Grant(A)], Grant(B), RejectReason.SPEAKER_BUSY, id="grant-busy"),
+        pytest.param([ModeratorButton(), Request(A)], Grant(A), RejectReason.SPEAKER_BUSY, id="grant-mod-busy"),
+        pytest.param([Request(A), Disconnect(A)], Grant(A), RejectReason.DEVICE_DISCONNECTED, id="grant-gone"),
+        pytest.param([], Grant(A), RejectReason.NOT_IN_QUEUE, id="grant-not-queued"),
+        pytest.param([], Revoke(A), RejectReason.NO_SPEAKER, id="revoke-no-speaker"),
+        pytest.param([Request(A), Grant(A)], Revoke(B), RejectReason.NOT_SPEAKER, id="revoke-other"),
+        pytest.param([ModeratorButton()], Revoke(MOD), RejectReason.MODERATOR_SPEAKING, id="revoke-mod"),
+        pytest.param([ModeratorButton()], ScreenToggle(0), RejectReason.STALE_TURN, id="toggle-late"),
+    ],
+)
+def test_진행자_조작을_거부하면_사유가_있고_상태는_그대로다(idle, setup, event, reason):
+    before, _ = run(idle, *setup)
+    assert refusal(before, event) == reason
+    assert step(before, event) == (before, None)
+
+
+@pytest.mark.parametrize(
+    "setup, event",
+    [
+        pytest.param([SessionEnd()], SessionStart("s-7f3a9c21-2"), id="start"),
+        pytest.param([], SessionEnd(), id="end"),
+        pytest.param([Request(A)], Grant(A), id="grant"),
+        pytest.param([Request(A), Grant(A)], Revoke(A), id="revoke"),
+        pytest.param([], ModeratorButton(), id="button"),
+        pytest.param([], ScreenToggle(0), id="toggle"),
+    ],
+)
+def test_진행자_조작을_받으면_사유가_없고_알린다(idle, setup, event):
+    before, _ = run(idle, *setup)
+    assert refusal(before, event) is None
+    assert step(before, event)[1] is not None
+
+
+@pytest.mark.parametrize("event", [Request(A), Cancel(A), Release(A, 1, Reason.SELF), Disconnect(A), Reconnect(A)])
+def test_진행자_조작이_아닌_사건에는_거부_사유가_없다(event):
+    assert refusal(Floor(MOD), event) is None
+
+
 def test_모르는_이벤트는_오류(idle):
     with pytest.raises(TypeError):
         step(idle, "request")
@@ -380,7 +439,12 @@ def test_무작위_이벤트_3000개에도_불변식이_지켜진다():
     rng = random.Random(97)
     floor = Floor(MOD)
     for _ in range(3000):
-        floor, notice = step(floor, _random_event(rng, floor))
+        event = _random_event(rng, floor)
+        reason = refusal(floor, event)
+        floor, notice = step(floor, event)
+
+        if isinstance(event, (Grant, Revoke, ModeratorButton, ScreenToggle, SessionStart, SessionEnd)):
+            assert (reason is None) == (notice is not None)  # 진행자 조작은 거부 사유가 있을 때만 알리지 않는다
 
         assert len(set(floor.queue)) == len(floor.queue)  # 대기열에 같은 단말 둘 없음
         assert floor.speaker not in floor.queue  # 발언자는 대기열에 없음

@@ -12,6 +12,9 @@
 #
 # 입력은 가짜 B(fake_b.py)가 받는다: / 로 시작하면 명령, 아니면 발화(마이크가 열렸을 때만 Spoken, F-04-R4)
 #   참여자 /btn · 진행자 /btn /start /end /grant <단말> /revoke <단말>. 진행자 조작은 MQTT 를 거치지 않는다(D-06)
+#   화면 앱 흉내는 /screen start · end · grant <단말> · revoke <단말> · toggle. 가짜 B 가 화면 조작 사건으로
+#   넘긴다(진짜 화면 앱과 같은 길, on_screen). 조작마다 결과(CommandResult)를 B 에 하나 돌려준다 (-137)
+#   진행자 단말이 브로커와 끊긴 동안에는 버튼·화면 조작을 받지 않는다 (D-91)
 #
 # 표준 출력에는 재생할 발화([보낸 단말] 원문)만 찍는다(가짜 B 의 Play). 접속·발언권·보냄·버림은 표준 오류로 간다.
 # 그래서 `... 2>/dev/null` 로 돌리면 "찍힌 발화"만 남아 횟수를 셀 수 있다.
@@ -40,12 +43,34 @@ import paho.mqtt.client as mqtt
 from paho.mqtt.subscribeoptions import SubscribeOptions
 
 from contract.eventlog import EventLog
-from contract.events import DeviceStatus, Play, SilenceReached, Spoken
+from contract.events import (
+    CommandResult,
+    DeviceStatus,
+    Play,
+    RejectReason,
+    ScreenGrant,
+    ScreenRevoke,
+    ScreenSessionEnd,
+    ScreenSessionStart,
+    ScreenToggle,
+    SilenceReached,
+    Spoken,
+)
 from control import mqtt_log
 from control.device_info import INFO_ALL, Roster, announce_info, new_run_id
 from control.device_link import DeviceLink
 from control.fake_b import FakeB
-from control.floor import Disconnect, Grant, ModeratorButton, Reason, Reconnect, Release, Revoke, SessionEnd
+from control.floor import (
+    Disconnect,
+    Grant,
+    ModeratorButton,
+    Reason,
+    Reconnect,
+    Release,
+    Revoke,
+    SessionEnd,
+    refusal,
+)
 from control.floor_link import (
     CMD_ALL,
     CMD_FMT,
@@ -89,6 +114,8 @@ LINK_UP = "link_up"  # paho: 접속했다. 값 = reason code 글자
 LINK_DOWN = "link_down"  # paho: 끊겼다. 값 = reason code 글자
 STOP = "stop"  # 신호: Ctrl+C·SIGTERM. 값 = None. consume 이 돌아온다
 
+SCREEN = (ScreenGrant, ScreenRevoke, ScreenSessionStart, ScreenSessionEnd, ScreenToggle)  # contract 화면 조작 절
+
 
 def parse_args(argv=None, parents=()):
     parser = argparse.ArgumentParser(parents=parents)  # parents: main.py 의 --gpio
@@ -119,6 +146,7 @@ class Node:
         self.turns = Turns(self.view)  # 수신 판정 #4·#5
         self.roster = Roster(name, err) if role == MODERATOR else None
         self.peers = {}  # 다른 단말 → 마지막 presence. 바뀔 때만 link_down·link_up 을 쓴다
+        self.link_down = False  # 브로커와 끊긴 동안(LINK_DOWN 부터 LINK_UP 까지) True
 
     @property
     def session_id(self):
@@ -309,11 +337,44 @@ def run_command(node, client, line):
     else:
         err(f"모르는 명령: {line} (진행자는 /btn /start /end /grant <단말> /revoke <단말>)")
         return
-    msg = mod.handle(event)
+    moderate(node, client, event, line)
+
+
+def moderate(node, client, event, what):
+    """진행자 조작(D-06) 하나를 판정해 알린다. 거부 사유, 받아들였으면 None. 표준 입력과 화면 조작이 같이 쓴다."""
+    mod = node.moderator
+    if node.link_down:
+        reason = RejectReason.DISCONNECTED  # D-91. 보내도 참여자에게 닿지 않는다. 다시 붙으면 snapshot 으로 알린다
+    else:
+        reason = refusal(mod.floor, event)
+    msg = None if reason else mod.handle(event)
     if msg is None:
-        err(f"그대로: {line}")
+        err(f"그대로: {what} ({reason.value})" if reason else f"그대로: {what}")
     else:
         publish_state(node, client, msg)
+    return reason
+
+
+def on_screen(node, client, link, event):
+    """B 가 넘긴 화면 조작 하나 (IF-C02). 진행자 단말만 판정한다. 조작마다 결과를 하나 B 에 돌려준다 (IF-C12)."""
+    mod = node.moderator
+    if mod is None:
+        err(f"버림: 참여자 단말의 화면 조작 {event!r}")  # B 는 거르지 않고 넘긴다 (contract 화면 조작 절)
+        reason = RejectReason.NOT_MODERATOR
+    else:
+        match event:
+            case ScreenGrant(device):
+                floor_event = Grant(device)
+            case ScreenRevoke(device):
+                floor_event = Revoke(device)  # 대상이 지금 발언자가 아니면 거부한다 (두 번 누름)
+            case ScreenSessionStart():
+                floor_event = mod.session_start()  # 세션 ID 는 A 가 만든다 (분담안 A-10)
+            case ScreenSessionEnd():
+                floor_event = SessionEnd()
+            case ScreenToggle():
+                floor_event = event  # floor.step 이 그대로 받는다. 화면이 본 turn 이 지금과 다르면 거부한다
+        reason = moderate(node, client, floor_event, repr(event))
+    link.send(CommandResult(event, reason is None, reason))
 
 
 def on_cmd(node, client, topic, payload):
@@ -377,8 +438,10 @@ def on_device(node, client, link, event):
             msg = cmd_message(node.name, RELEASE, turn, Reason.TIMEOUT.value)
             client.publish(CMD_FMT.format(node.name), json.dumps(msg, ensure_ascii=False), qos=1)
             err("보냄: floor_release timeout")
+    elif isinstance(event, SCREEN):
+        on_screen(node, client, link, event)
     else:
-        err(f"아직 안 받는 사건: {type(event).__name__}")  # 화면 조작
+        err(f"아직 안 받는 사건: {type(event).__name__}")
 
 
 def on_state(node, payload):
@@ -434,6 +497,7 @@ async def consume(inbox, node, client, link):
         elif kind == LINK_UP:
             err(f"접속: {value}")
             mqtt_log.broker(node.log, True, value)
+            node.link_down = False
             if node.moderator:
                 # 앱 시작이면 새 epoch 로 지난 retained 를 덮어쓴다 (§4.4)
                 publish_state(node, client, node.moderator.snapshot())
@@ -441,6 +505,7 @@ async def consume(inbox, node, client, link):
         elif kind == LINK_DOWN:
             err(f"끊김: {value}")
             mqtt_log.broker(node.log, False, value)
+            node.link_down = True
             node.view.link_lost()  # 마이크를 바로 닫는다 (§5)
 
         elif kind == INPUT_END:

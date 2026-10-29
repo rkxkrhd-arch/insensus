@@ -451,6 +451,58 @@ class ScreenToggle:
     turn: int
 
 
+class RejectReason(str, Enum):
+    """화면 조작을 받지 않은 사유. CommandResult 가 쓴다. (SRS IF-W07 사유 코드, -137)
+
+    A 가 판정에서 정한다(control/floor.py refusal). B 는 화면 문구로 바꿔 보인다(F-09-R5).
+    not_speaker · stale_turn 은 IF-W07 에 없다. 화면 조작이 대상과 발언 번호를 싣기 때문에 생긴 사유다.
+    """
+
+    NOT_MODERATOR = "not_moderator"  # 참여자 단말에 왔다
+    DISCONNECTED = "disconnected"  # 이 단말이 자기 브로커와 끊긴 동안이다 (D-91)
+    NO_SESSION = "no_session"  # 세션 전이다
+    SESSION_ACTIVE = "session_active"  # 이미 세션 중이다
+    SPEAKER_BUSY = "speaker_busy"  # 누군가 발언 중이다. 먼저 회수한다 (F-07-R8)
+    DEVICE_DISCONNECTED = "device_disconnected"  # 승인 대상이 끊겼다 (처리표 #7)
+    NOT_IN_QUEUE = "not_in_queue"  # 승인 대상이 대기열에 없다
+    NO_SPEAKER = "no_speaker"  # 회수할 발언자가 없다
+    NOT_SPEAKER = "not_speaker"  # 회수 대상이 지금 발언자가 아니다 (두 번 누름)
+    MODERATOR_SPEAKING = "moderator_speaking"  # 진행자 발언은 회수하지 않는다. 토글로 반납한다
+    STALE_TURN = "stale_turn"  # 토글이 본 발언 번호가 지금과 다르다 (늦게 온 누름)
+
+
+@dataclass(frozen=True)
+class CommandResult:
+    """화면 조작 하나의 결과. A → B. (SRS IF-C12 "명령 결과", -137)
+
+    누가    A 가 보내고 B(WebSocket 서버 B-8)가 받는다. 거부면 B 가 화면에 사유를 보인다(IF-W07, F-09-R5).
+    스레드  A 가 루프 스레드에서 보낸다. B 는 바로 돌아온다.
+    언제    화면 조작을 하나 받을 때마다 하나. A 가 받은 순서대로. 받아들였어도 거부했어도 보낸다.
+            참여자 단말에 온 화면 조작도 not_moderator 로 돌려준다.
+
+    왜 필요한가
+      거부는 A 가 판정한다. 화면 앱이 버튼을 막아도 A 가 다시 검사한다(F-09-R4).
+      상태가 그대로라서 FloorView 로는 거부를 알 수 없다. 그래서 따로 돌려준다.
+
+    버린 대안
+      거부일 때만 보낸다 → 조작마다 보낸다. 화면 조작에는 cmd_id 가 없다.
+        B 가 기다리는 cmd_id 를 언제 지울지 알려면 받아들인 것도 알아야 한다.
+      화면 조작 다섯에 cmd_id 를 더한다 → command 에 받은 사건을 그대로 싣는다. 같은 프로세스라서
+        B 는 넘긴 사건과 `is` 로 맞춰 제 cmd_id 를 찾는다. 다섯의 모양은 MR !41 합의 그대로다.
+        ⚠️ 사건을 사전 키로 쓰지 않는다. 다섯은 frozen dataclass 라 값이 같으면 해시도 같다.
+        같은 단말에 승인을 두 번 누르면 두 사건이 한 키가 되어 첫 cmd_id 가 남는다.
+    """
+
+    # 받은 화면 조작. B 가 넘긴 객체 그대로다.
+    command: ScreenGrant | ScreenRevoke | ScreenSessionStart | ScreenSessionEnd | ScreenToggle
+
+    # 받아들였나. True 면 발언권 상태가 바뀌었다. 바뀐 값은 FloorView 로 따로 온다.
+    accepted: bool
+
+    # 거부 사유. 받아들였으면 None.
+    reason: RejectReason | None
+
+
 # =====================================================================
 # B 객체 (A 가 B 를 부르는 길, MR !47 에서 합의)
 # =====================================================================
@@ -468,7 +520,7 @@ class ScreenToggle:
 
 # 방향별 묶음. 받는 쪽이 match · isinstance 로 가를 때 쓴다.
 # 사건을 더하면 여기에도 넣는다. 안 넣으면 tests/test_events.py 가 잡는다.
-ToDevice = MicOpen | MicClose | Play | StopPlay | DeviceState | FloorView  # A → B
+ToDevice = MicOpen | MicClose | Play | StopPlay | DeviceState | FloorView | CommandResult  # A → B
 ToControl = (  # B → A
     Spoken
     | SilenceReached

@@ -182,14 +182,12 @@ class Moderator:
         self.floor = Floor(me)
         self.epoch = epoch or new_epoch()
         self.seq = 0
-        self.sessions = 0  # 세션 id 끝 번호
+        self.sessions = 0  # 시작한 세션 수. 세션 id 끝 번호
         self.cmds = CmdDeduper()
 
     def session_start(self):
-        """새 세션 시작 사건. 세션 id 는 s-{epoch}-{n} (§4.4)."""
-        if self.floor.session_id is None:
-            self.sessions += 1
-        return SessionStart(f"s-{self.epoch}-{self.sessions}")
+        """새 세션 시작 사건. 세션 id 는 s-{epoch}-{n} (§4.4). 번호는 handle 이 받아들일 때 센다(거부되면 비지 않게)."""
+        return SessionStart(f"s-{self.epoch}-{self.sessions + 1}")
 
     def is_duplicate(self, msg_id):
         """명령 msg_id 를 본 적 있으면 True. 처음이면 기억하고 False."""
@@ -198,6 +196,8 @@ class Moderator:
     def handle(self, event):
         """사건 하나를 판정한다. 알릴 것이 있으면 floor_state dict, 없으면 None."""
         self.floor, notice = step(self.floor, event)
+        if notice and notice.change.kind == Kind.SESSION_START:
+            self.sessions += 1
         return self._message(notice) if notice else None
 
     def snapshot(self):

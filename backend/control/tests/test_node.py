@@ -17,7 +17,18 @@ from paho.mqtt.packettypes import PacketTypes
 from paho.mqtt.reasoncodes import ReasonCode
 
 import control.node as node_mod
-from contract.events import DeviceStatus, Play, Spoken
+from contract.events import (
+    CommandResult,
+    DeviceStatus,
+    Play,
+    RejectReason,
+    ScreenGrant,
+    ScreenRevoke,
+    ScreenSessionEnd,
+    ScreenSessionStart,
+    ScreenToggle,
+    Spoken,
+)
 from control.device_info import INFO_FMT, info_message
 from control.device_link import DeviceLink
 from control.fake_b import FakeB
@@ -47,6 +58,7 @@ from control.pub import make_utterance
 
 ME = "ssafy-02"
 MOD = "ssafy-01"
+OTHER = "ssafy-03"
 SESSION = "s-1"
 EPOCH = "e0000001"
 
@@ -466,7 +478,7 @@ def test_진행자_거부는_보내지_않고_그대로라고_찍는다(capsys):
     client = FakeClient()
     run_consume(feed((TYPED, "/start"), (TYPED, f"/grant {ME}")), moderator(), client)  # 대기열에 없는 단말
     assert len(client.sent(FLOOR_STATE)) == 1
-    assert capsys.readouterr().err.splitlines()[-1] == f"그대로: /grant {ME}"
+    assert capsys.readouterr().err.splitlines()[-1] == f"그대로: /grant {ME} (not_in_queue)"
 
 
 def test_옛_취소가_QoS_1_로_다시_와도_새_발언을_끝내지_않는다(capsys):
@@ -500,6 +512,132 @@ def test_진행자는_다른_자리에서_온_명령을_버린다(capsys):
     run_consume(from_threads, moderator(), client)
     assert len(client.sent(FLOOR_STATE)) == 1
     assert capsys.readouterr().err.splitlines()[-1] == "버림: 명령 토픽과 sender 다름"
+
+
+# ---- 진행자 화면 조작 (-137, IF-C02 · IF-C12) ----
+
+
+class ResultB(FakeB):
+    """가짜 B. 받은 명령 결과(CommandResult)를 적어 둔다."""
+
+    def __init__(self, lang="ko"):
+        super().__init__(lang)
+        self.results = []
+
+    def handle(self, event):
+        if isinstance(event, CommandResult):
+            self.results.append(event)
+        super().handle(event)
+
+    def reasons(self):
+        return [r.reason for r in self.results]
+
+
+def test_진행자는_화면_조작_다섯을_판정해_알리고_조작마다_결과를_하나_돌려준다():
+    ops = [ScreenSessionStart(), ScreenGrant(ME), ScreenRevoke(ME)]
+    ops += [ScreenToggle(1), ScreenToggle(2), ScreenSessionEnd()]
+
+    def from_threads(put, paho):
+        put((FROM_B, ops[0]))
+        on_cmd(paho, cmd_bytes("floor_request"))
+        for op in ops[1:]:
+            put((FROM_B, op))
+        put((STOP, None))
+
+    client, b = FakeClient(), ResultB()
+    run_consume(from_threads, moderator(), client, b)
+
+    assert changes(client) == [
+        ("session_start", None, None, None, 0, []),
+        ("request", ME, None, None, 0, [ME]),
+        ("grant", ME, None, ME, 1, []),
+        ("revoke", ME, "moderator", None, 1, []),
+        ("grant", MOD, None, MOD, 2, []),  # 토글: 진행자 발언 시작
+        ("release", MOD, "self", None, 2, []),  # 토글: 진행자 반납
+        ("session_end", None, None, None, 2, []),
+    ]
+    assert client.sent(FLOOR_STATE)[0]["session_id"] == f"s-{EPOCH}-1"  # 세션 ID 는 A 가 만든다 (A-10)
+    assert [(r.accepted, r.reason) for r in b.results] == [(True, None)] * len(ops)
+    assert all(r.command is op for r, op in zip(b.results, ops, strict=True))  # 받은 순서대로, 넘긴 객체 그대로
+
+
+def test_참여자_단말에_온_화면_조작은_버리고_not_moderator_로_돌려준다(capsys):
+    op = ScreenGrant(ME)
+    client, b = FakeClient(), ResultB()
+    run_consume(feed((FROM_B, op)), node_in(), client, b)
+    assert client.published == []
+    assert b.results == [CommandResult(op, False, RejectReason.NOT_MODERATOR)]
+    assert f"버림: 참여자 단말의 화면 조작 {op!r}" in capsys.readouterr().err.splitlines()
+
+
+def test_회수를_두_번_눌러도_그_사이_승인된_다음_발언자는_회수하지_않는다(capsys):
+    def from_threads(put, paho):
+        put((FROM_B, ScreenSessionStart()))
+        on_cmd(paho, cmd_bytes("floor_request"))
+        on_cmd(paho, cmd_bytes("floor_request", sender=OTHER), sender=OTHER)
+        put((FROM_B, ScreenGrant(ME)))
+        put((FROM_B, ScreenRevoke(ME)))
+        put((FROM_B, ScreenGrant(OTHER)))
+        put((FROM_B, ScreenRevoke(ME)))  # 첫 누름 때 본 발언자를 싣고 한 번 더 왔다
+        put((STOP, None))
+
+    client, b, node = FakeClient(), ResultB(), moderator()
+    run_consume(from_threads, node, client, b)
+
+    assert changes(client)[-1] == ("grant", OTHER, None, OTHER, 2, [])
+    assert node.moderator.floor.speaker == OTHER
+    assert b.reasons() == [None, None, None, None, RejectReason.NOT_SPEAKER]
+    assert f"그대로: ScreenRevoke(device='{ME}') (not_speaker)" in capsys.readouterr().err.splitlines()
+
+
+def test_같은_발언_번호의_토글은_한_번만_바꾸고_승인_뒤_늦게_온_토글은_끼어들지_않는다():
+    def from_threads(put, paho):
+        put((FROM_B, ScreenSessionStart()))
+        put((FROM_B, ScreenToggle(0)))
+        put((FROM_B, ScreenToggle(0)))  # 같은 누름이 두 번 왔다
+        put((FROM_B, ScreenToggle(1)))
+        on_cmd(paho, cmd_bytes("floor_request"))
+        put((FROM_B, ScreenGrant(ME)))
+        put((FROM_B, ScreenToggle(1)))  # 화면이 승인 전 발언 번호를 보고 눌렀다
+        put((STOP, None))
+
+    client, b = FakeClient(), ResultB()
+    run_consume(from_threads, moderator(), client, b)
+
+    assert changes(client) == [
+        ("session_start", None, None, None, 0, []),
+        ("grant", MOD, None, MOD, 1, []),
+        ("release", MOD, "self", None, 1, []),
+        ("request", ME, None, None, 1, [ME]),
+        ("grant", ME, None, ME, 2, []),
+    ]
+    assert b.reasons() == [None, None, RejectReason.STALE_TURN, None, None, RejectReason.STALE_TURN]
+
+
+def test_진행자는_브로커와_끊긴_동안_버튼과_화면_조작을_거부하고_다시_붙으면_받는다(capsys):
+    # D-91 ①: 끊긴 동안 보낸 상태는 참여자에게 닿지 않는다. 다시 붙으면 같은 epoch 로 지금 상태를 다시 알린다
+    client, b = FakeClient(), ResultB()
+    run_consume(
+        feed(
+            (LINK_UP, "접속: Success"),
+            (TYPED, "/start"),
+            (LINK_DOWN, "끊김: Unspecified error"),
+            (FROM_B, ScreenToggle(0)),
+            (TYPED, "/btn"),
+            (FROM_B, ScreenSessionEnd()),
+            (LINK_UP, "접속: Success"),
+            (FROM_B, ScreenToggle(0)),
+        ),
+        moderator(),
+        client,
+        b,
+    )
+
+    kinds = [c[:2] for c in changes(client)]
+    assert kinds == [("resync", None), ("session_start", None), ("resync", None), ("grant", MOD)]
+    assert client.sent(FLOOR_STATE)[2]["session_id"] == f"s-{EPOCH}-1"  # 세션은 그대로다
+    assert b.reasons() == [RejectReason.DISCONNECTED, RejectReason.DISCONNECTED, None]
+    assert "그대로: /btn (disconnected)" in capsys.readouterr().err.splitlines()
 
 
 def test_발언자가_offline_이면_회수하고_online_이면_다시_알린다():
