@@ -1,0 +1,60 @@
+// alloy.alloy: 단말이 올린 jsonl → Loki (S15P31E111-115)
+// 줄 형식 v1 은 pi/e111-logship 머리 주석. 바꾸면 여기와 대시보드도 같이 고친다
+//
+// 라벨: job="e111", host(단말 이름), kind(log|status), 로그 줄이면 unit·level 도
+// 로그 줄(kind=log)은 Loki 에 msg 만 남긴다 → 대시보드에서 |~ "^접속: " 처럼 바로 센다. boot 는 구조화 메타데이터로
+// 상태 줄(kind=status)은 JSON 그대로 남긴다 → | json | unwrap temp_c 로 그린다
+
+local.file_match "e111" {
+  path_targets = [{"__path__" = "/srv/e111-logs/**/*.jsonl"}]
+  sync_period  = "10s"
+}
+
+loki.source.file "e111" {
+  targets       = local.file_match.e111.targets
+  forward_to    = [loki.process.e111.receiver]
+  tail_from_end = false
+}
+
+loki.process "e111" {
+  stage.json {
+    expressions = {ts = "", host = "", kind = "", unit = "", level = "", boot = "", msg = ""}
+  }
+
+  stage.timestamp {
+    source = "ts"
+    format = "RFC3339Nano"
+  }
+
+  stage.labels {
+    values = {host = "", kind = "", unit = "", level = ""}
+  }
+
+  stage.static_labels {
+    values = {job = "e111"}
+  }
+
+  stage.label_drop {
+    values = ["filename"]
+  }
+
+  stage.match {
+    selector = "{kind=\"log\"}"
+
+    stage.structured_metadata {
+      values = {boot = ""}
+    }
+
+    stage.output {
+      source = "msg"
+    }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -1,0 +1,428 @@
+#!/usr/bin/env python3
+# e111-logship: 개발·시험용 로그 운반. 1분마다 journald 의 E111 줄과 상태 한 줄을 파일로 남기고,
+# EC2 에 닿으면 rsync 로 올린다 (S15P31E111-115). 운용 이미지에는 깔지 않는다.
+#
+# 켜고 끄기: ~/.config/e111/logship.env 가 있을 때만 일한다. 없으면 아무것도 하지 않고 끝난다.
+#
+# 돌려 보기 (단말에서. 평소에는 e111-logship.timer 가 1분마다 부른다)
+#   python3 ~/e111/infra/monitoring/pi/e111-logship            모으기 → 올리기 → 정리
+#   python3 ~/e111/infra/monitoring/pi/e111-logship collect    모으기만
+#   python3 ~/e111/infra/monitoring/pi/e111-logship sync       올리기·정리만
+# 노트북에서 표본 만들기 (설정 파일 필요 없음. 대시보드 확인용)
+#   python3 infra/monitoring/pi/e111-logship sample <폴더> [단말 이름 …]
+#
+# 흐름
+#   journalctl --after-cursor=<지난 커서> -o json   → 한 줄 JSON 으로 줄인다 (to_record)
+#   + 상태 한 줄 (온도·CPU·메모리·throttled)         → ~/e111-logship/out/<단말>-<날짜>.jsonl 끝에 붙인다
+#   커서는 파일에 붙이고 fsync 한 뒤에 저장한다. 그 사이에 죽으면 다음 번에 같은 줄을 한 번 더 읽는다 (잃지 않고, 겹칠 수 있다)
+#   rsync --append-verify → EC2 ${EC2_LOG_DIR}/<단말>/   파일은 끝에 붙이기만 하므로 늘어난 부분만 간다
+#   올리기에 성공한 크기를 기록해 두고, KEEP_DAYS 보다 오래되고 다 올라간 파일만 지운다
+#
+# 모으는 줄: 시스템 유닛 e111-* · mosquitto.service, 사용자 유닛 e111-* (백엔드는 사용자 유닛 e111-backend)
+#   이 프로그램 자신(e111-logship.service)의 줄은 뺀다. 1분마다 제 줄을 다시 올리지 않게
+#   시스템 저널을 읽으려면 사용자가 adm 또는 systemd-journal 그룹이어야 한다 (Pi OS 첫 사용자는 adm)
+#
+# 줄 형식 v1 (Alloy 가 ts·host·kind·unit·level 을 읽는다. 바꾸면 ec2/alloy.alloy 와 대시보드도 같이)
+#   {"ts": "2026-10-28T12:34:56.123456+09:00", "host": "ssafy-02", "kind": "log",
+#    "unit": "e111-backend.service", "level": "info", "boot": "7a4c0f17", "msg": "접속: Success"}
+#   {"ts": …, "host": …, "kind": "status", "temp_c": 51.2, "cpu_pct": 23.5, "load1": 0.8, "mem_avail_mb": 6012,
+#    "disk_free_mb": 41000, "arm_mhz": 2400, "uptime_s": 3600, "throttled": "0x0",
+#    "uv_now": 0, "cap_now": 0, "thr_now": 0, "soft_now": 0, "uv_seen": 0, "cap_seen": 0, "thr_seen": 0, "soft_seen": 0}
+#   값을 못 읽은 칸은 넣지 않는다 (null 대신 빠짐)
+#
+# 의존성: python3 표준 라이브러리, journalctl, rsync, ssh. pip 설치 없음
+
+import datetime
+import json
+import os
+import re
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+CONF = Path(os.environ.get("E111_LOGSHIP_CONF") or Path.home() / ".config" / "e111" / "logship.env")
+BASE = Path(os.environ.get("E111_LOGSHIP_DIR") or Path.home() / "e111-logship")
+
+SELF_UNIT = "e111-logship.service"
+FIRST_SINCE = "-10min"  # 커서가 없을 때(처음 켤 때) 이만큼만 거슬러 읽는다. 저널 전체(최대 200MB)를 올리지 않게
+KEEP_DAYS = 7  # 다 올라간 파일을 로컬에 남기는 날 수. 설정의 LOGSHIP_KEEP_DAYS 로 바꾼다
+DEFAULT_LOG_DIR = "/srv/e111-logs"
+NAME_OK = re.compile(r"[A-Za-z0-9._-]{1,64}")
+FILE_DATE = re.compile(r"-(\d{4}-\d{2}-\d{2})\.jsonl$")
+
+# journald PRIORITY(0~7) → level. 0~3 은 error 로 묶는다
+LEVELS = {0: "error", 1: "error", 2: "error", 3: "error", 4: "warning", 5: "info", 6: "info", 7: "debug"}
+
+# vcgencmd get_throttled 비트 (infra/scripts/pi_check.sh 와 같은 표)
+THROTTLE_BITS = {
+    "uv_now": 0x1,
+    "cap_now": 0x2,
+    "thr_now": 0x4,
+    "soft_now": 0x8,
+    "uv_seen": 0x10000,
+    "cap_seen": 0x20000,
+    "thr_seen": 0x40000,
+    "soft_seen": 0x80000,
+}
+
+
+def say(line):
+    print(line, file=sys.stderr, flush=True)
+
+
+# ---------- 설정 ----------
+
+
+def load_conf(path):
+    """KEY=VALUE 줄만 읽는다. # 주석, 빈 줄, 값의 양쪽 따옴표는 버린다. 셸로 실행하지 않는다."""
+    conf = {}
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        conf[key.strip()] = value
+    return conf
+
+
+def device_name(conf):
+    name = conf.get("E111_NAME") or socket.gethostname()
+    if not NAME_OK.fullmatch(name):
+        raise SystemExit(f"단말 이름으로 쓸 수 없다: {name!r} (E111_NAME 으로 정한다)")
+    return name
+
+
+# ---------- journald → 한 줄 ----------
+
+
+def iso_from_us(us):
+    """journald 의 마이크로초 → 단말 시간대가 붙은 RFC3339. float 를 거치지 않아 마이크로초가 그대로 남는다."""
+    sec, frac = divmod(int(us), 1_000_000)
+    local = datetime.datetime.fromtimestamp(sec).astimezone()
+    return local.replace(microsecond=frac).isoformat(timespec="microseconds")
+
+
+def message_text(value):
+    """MESSAGE 는 보통 문자열이다. UTF-8 이 아니면 journalctl 이 바이트 목록으로 준다."""
+    if isinstance(value, list):
+        return bytes(b & 0xFF for b in value).decode("utf-8", "replace")
+    return value
+
+
+def unit_of(entry):
+    """줄을 낸 유닛. 관리자가 유닛에 대해 쓴 줄(Started … 등)은 그 유닛으로 센다."""
+    about = entry.get("UNIT") or entry.get("USER_UNIT")
+    if about:
+        return about
+    sys_unit = entry.get("_SYSTEMD_UNIT") or ""
+    if sys_unit.startswith("user@") and entry.get("_SYSTEMD_USER_UNIT"):
+        return entry["_SYSTEMD_USER_UNIT"]
+    return sys_unit or entry.get("SYSLOG_IDENTIFIER") or "-"
+
+
+def to_record(entry, host):
+    """journalctl -o json 한 항목 → 줄 형식 v1. 뺄 줄이면 None."""
+    msg = message_text(entry.get("MESSAGE"))
+    if msg is None:
+        return None
+    unit = unit_of(entry)
+    if unit == SELF_UNIT:
+        return None
+    try:
+        level = LEVELS.get(int(entry.get("PRIORITY", 6)), "info")
+    except ValueError:
+        level = "info"
+    rec = {
+        "ts": iso_from_us(entry["__REALTIME_TIMESTAMP"]),
+        "host": host,
+        "kind": "log",
+        "unit": unit,
+        "level": level,
+        "boot": (entry.get("_BOOT_ID") or "")[:8],
+        "msg": msg,
+    }
+    return {k: v for k, v in rec.items() if v != ""}
+
+
+def journal_cmd(after_cursor):
+    cmd = ["journalctl", "-o", "json", "--no-pager", "-q",
+           "-u", "e111-*", "-u", "mosquitto.service", "--user-unit", "e111-*"]
+    if after_cursor:
+        cmd.append(f"--after-cursor={after_cursor}")
+    else:
+        cmd.append(f"--since={FIRST_SINCE}")
+    return cmd
+
+
+def read_journal(after_cursor):
+    """새 항목을 오래된 것부터 돌려준다. 커서가 깨졌으면 FIRST_SINCE 부터 다시 읽는다."""
+    out = subprocess.run(journal_cmd(after_cursor), capture_output=True, text=True)
+    if out.returncode != 0 and after_cursor:
+        say(f"커서로 못 읽었다 ({out.stderr.strip()}). {FIRST_SINCE} 부터 다시 읽는다")
+        out = subprocess.run(journal_cmd(None), capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(f"journalctl 실패 rc={out.returncode}: {out.stderr.strip()}")
+    return [json.loads(line) for line in out.stdout.splitlines() if line.strip()]
+
+
+# ---------- 상태 한 줄 ----------
+
+
+def read_text(path):
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return None
+
+
+def cpu_sample(root):
+    """/proc/stat 첫 줄 → (전체, 쉰 시간). 쉰 시간 = idle + iowait. guest 는 user 에 이미 들어 있어 뺀다."""
+    first = (read_text(root / "proc/stat") or "").splitlines()[:1]
+    if not first or not first[0].startswith("cpu "):
+        return None
+    v = [int(x) for x in first[0].split()[1:9]]
+    return sum(v), v[3] + v[4]
+
+
+def cpu_pct(root, state_dir):
+    """지난 실행 뒤로 CPU 를 쓴 비율(%). 처음 실행이면 None. 지난 표본은 state/cpu.prev 에 둔다."""
+    now = cpu_sample(root)
+    if now is None:
+        return None
+    prev_file = state_dir / "cpu.prev"
+    prev = (read_text(prev_file) or "").split()
+    write_atomic(prev_file, f"{now[0]} {now[1]}\n")
+    if len(prev) != 2:
+        return None
+    total, idle = now[0] - int(prev[0]), now[1] - int(prev[1])
+    if total <= 0:
+        return None
+    return round(100.0 * (total - idle) / total, 1)
+
+
+def throttled(vcgencmd):
+    """vcgencmd get_throttled → {"throttled": "0x50000", "uv_now": 0, …}. vcgencmd 가 없으면 빈 dict."""
+    if not shutil.which(vcgencmd):
+        return {}
+    try:
+        out = subprocess.run([vcgencmd, "get_throttled"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    m = re.search(r"throttled=(0x[0-9a-fA-F]+)", out)
+    if not m:
+        return {}
+    n = int(m.group(1), 16)
+    return {"throttled": m.group(1), **{k: int(bool(n & bit)) for k, bit in THROTTLE_BITS.items()}}
+
+
+def read_status(host, state_dir, root=Path("/"), vcgencmd="vcgencmd", now=None):
+    rec = {"ts": (now or datetime.datetime.now().astimezone()).isoformat(timespec="microseconds"),
+           "host": host, "kind": "status"}
+    temp = read_text(root / "sys/class/thermal/thermal_zone0/temp")
+    if temp and temp.lstrip("-").isdigit():
+        rec["temp_c"] = round(int(temp) / 1000, 1)
+    rec["cpu_pct"] = cpu_pct(root, state_dir)
+    load = read_text(root / "proc/loadavg")
+    if load:
+        rec["load1"] = float(load.split()[0])
+    mem = re.search(r"^MemAvailable:\s+(\d+) kB", read_text(root / "proc/meminfo") or "", re.M)
+    if mem:
+        rec["mem_avail_mb"] = int(mem.group(1)) // 1024
+    try:
+        st = os.statvfs(root / "home") if (root / "home").exists() else os.statvfs(root)
+        rec["disk_free_mb"] = st.f_bavail * st.f_frsize // (1024 * 1024)
+    except OSError:
+        pass
+    khz = read_text(root / "sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
+    if khz and khz.isdigit():
+        rec["arm_mhz"] = int(khz) // 1000
+    up = read_text(root / "proc/uptime")
+    if up:
+        rec["uptime_s"] = int(float(up.split()[0]))
+    rec.update(throttled(vcgencmd))
+    return {k: v for k, v in rec.items() if v is not None}
+
+
+# ---------- 파일 ----------
+
+
+def write_atomic(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def append_lines(path, records):
+    """줄을 끝에 붙이고 fsync 한다. 지난번에 쓰다 끊긴 줄이 있으면 줄바꿈부터 넣어 다음 줄과 섞이지 않게 한다."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    head = ""
+    if path.exists() and path.stat().st_size > 0:
+        with open(path, "rb") as f:
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                head = "\n"
+    body = "".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in records)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(head + body)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def out_file(base, host, day):
+    return base / "out" / f"{host}-{day.isoformat()}.jsonl"
+
+
+def collect(base, host, journal=read_journal, status=read_status, today=None):
+    """새 저널 줄 + 상태 한 줄을 오늘 파일에 붙인다. 붙인 줄 수를 돌려준다."""
+    state = base / "state"
+    cursor_file = state / "cursor"
+    cursor = read_text(cursor_file) or None
+    try:
+        entries = journal(cursor)
+    except RuntimeError as e:
+        say(f"{e}. 상태 줄만 남긴다")  # 커서는 그대로라 다음 번에 이어 읽는다
+        entries = []
+    records = [r for r in (to_record(e, host) for e in entries) if r]
+    records.append(status(host, state))
+    append_lines(out_file(base, host, today or datetime.date.today()), records)
+    if entries:
+        write_atomic(cursor_file, entries[-1]["__CURSOR"] + "\n")
+    return len(records)
+
+
+# ---------- 올리기·정리 ----------
+
+
+def sizes(base, host):
+    return {p.name: p.stat().st_size for p in sorted((base / "out").glob(f"{host}-*.jsonl"))}
+
+
+def rsync_cmd(conf, base, host):
+    ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new",
+           "-p", conf.get("EC2_SSH_PORT") or "22"]
+    if conf.get("EC2_KEY"):
+        ssh += ["-i", os.path.expanduser(conf["EC2_KEY"])]
+    dest_dir = (conf.get("EC2_LOG_DIR") or DEFAULT_LOG_DIR).rstrip("/")
+    dest = f"{conf['EC2_USER']}@{conf['EC2_HOST']}:{dest_dir}/{host}/"
+    files = [str(base / "out" / name) for name in sizes(base, host)]
+    # --append-verify: 받는 쪽 파일 끝에 늘어난 부분만 붙인다(제자리 쓰기). Alloy 는 같은 파일을 계속 따라 읽는다
+    return ["rsync", "-t", "--append-verify", "--timeout=30", "-e", shlex.join(ssh), *files, dest]
+
+
+def sync(conf, base, host, run=subprocess.run):
+    """EC2 에 닿으면 올린다. 못 올려도 실패로 치지 않는다(다음 분에 다시). 올린 파일 크기를 state/synced.json 에 남긴다."""
+    if not (conf.get("EC2_HOST") and conf.get("EC2_USER")):
+        say("EC2_HOST·EC2_USER 가 비어 있어 올리지 않는다 (파일만 남긴다)")
+        return False
+    before = sizes(base, host)
+    if not before:
+        return True
+    out = run(rsync_cmd(conf, base, host), capture_output=True, text=True)
+    if out.returncode != 0:
+        tail = (out.stderr or "").strip().splitlines()[-1:] or [""]
+        say(f"EC2 에 못 올렸다 (rsync rc={out.returncode} {tail[0]}). 다음에 다시 한다")
+        return False
+    write_atomic(base / "state" / "synced.json", json.dumps(before, ensure_ascii=False, indent=0) + "\n")
+    return True
+
+
+def cleanup(base, host, keep_days, today=None):
+    """keep_days 보다 오래되고, 마지막으로 올린 크기와 지금 크기가 같은 파일만 지운다. 지운 이름을 돌려준다."""
+    today = today or datetime.date.today()
+    try:
+        synced = json.loads(read_text(base / "state" / "synced.json") or "{}")
+    except ValueError:
+        synced = {}
+    removed, waiting = [], []
+    for name, size in sizes(base, host).items():
+        m = FILE_DATE.search(name)
+        if not m or (today - datetime.date.fromisoformat(m.group(1))).days <= keep_days:
+            continue
+        if synced.get(name) == size:
+            (base / "out" / name).unlink()
+            removed.append(name)
+        else:
+            waiting.append(name)
+    if waiting:
+        say(f"{keep_days}일 지났지만 아직 안 올라간 파일 {len(waiting)}개는 남긴다: {waiting[0]} …")
+    return removed
+
+
+# ---------- 표본 (노트북에서 대시보드 확인용) ----------
+
+
+def sample(folder, hosts, minutes=90):
+    """가짜 단말들의 지난 minutes 분 치 줄을 <폴더>/<단말>/<단말>-<날짜>.jsonl 로 쓴다 (EC2 에 올라간 모양).
+    로그 줄은 가짜 journald 항목을 to_record 에 넣어 만든다. 실제 운반과 같은 형식이 나온다."""
+    now = datetime.datetime.now().astimezone().replace(second=0, microsecond=0)
+    for i, host in enumerate(hosts):
+        records = []
+        for m in range(minutes, 0, -1):
+            t = now - datetime.timedelta(minutes=m)
+            us = int(t.timestamp()) * 1_000_000
+            lines = [(6, f"보냄 #{m}: 시험 발화 {m}")] if m % 2 == 0 else []
+            if m % 7 == i:
+                lines.append((4, "버림: duplicate"))
+            if m % 30 == 5 + i:
+                lines += [(6, "끊김: Unspecified error"), (6, "접속: Success")]
+            for k, (prio, msg) in enumerate(lines):
+                entry = {"__REALTIME_TIMESTAMP": str(us + k * 1000), "PRIORITY": str(prio), "MESSAGE": msg,
+                         "_SYSTEMD_UNIT": "user@1000.service", "_SYSTEMD_USER_UNIT": "e111-backend.service",
+                         "_BOOT_ID": "sample0000000000"}
+                records.append(to_record(entry, host))
+            hot = 1 if 40 <= m <= 45 and i == 0 else 0
+            records.append({
+                "ts": (t + datetime.timedelta(seconds=30)).isoformat(timespec="microseconds"), "host": host,
+                "kind": "status", "temp_c": round(48 + i * 4 + (m % 13) * 0.7 + hot * 30, 1),
+                "cpu_pct": round(10 + (m * 17 + i * 23) % 70, 1), "load1": round(0.3 + (m % 5) * 0.4, 2),
+                "mem_avail_mb": 5200 - (m % 9) * 40, "disk_free_mb": 41000, "arm_mhz": 1500 if hot else 2400,
+                "uptime_s": (minutes - m) * 60 + 300, "throttled": "0x60006" if hot else "0x0",
+                **{k: int(hot and k in ("cap_now", "thr_now", "cap_seen", "thr_seen")) for k in THROTTLE_BITS},
+            })
+        path = Path(folder) / host / f"{host}-{now.date().isoformat()}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in records),
+                        encoding="utf-8")
+        print(f"{path}: {len(records)}줄")
+
+
+# ---------- 시작 ----------
+
+
+def main(argv):
+    cmd = argv[0] if argv else "run"
+    if cmd == "sample":
+        if len(argv) < 2:
+            raise SystemExit("사용: e111-logship sample <폴더> [단말 이름 …]")
+        sample(argv[1], argv[2:] or ["ssafy-91", "ssafy-92"])
+        return 0
+    if cmd not in ("run", "collect", "sync"):
+        raise SystemExit("사용: e111-logship [run|collect|sync|sample <폴더>]")
+    if not CONF.exists():
+        say(f"설정 파일 없음: {CONF} → 아무것도 하지 않는다")
+        return 0
+    conf = load_conf(CONF)
+    host = device_name(conf)
+    if cmd in ("run", "collect"):
+        n = collect(BASE, host)
+        say(f"{n}줄 남김 → {out_file(BASE, host, datetime.date.today())}")
+    if cmd in ("run", "sync"):
+        if sync(conf, BASE, host):
+            keep = int(conf.get("LOGSHIP_KEEP_DAYS") or KEEP_DAYS)
+            for name in cleanup(BASE, host, keep):
+                say(f"다 올라가서 지움: {name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

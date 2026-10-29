@@ -1,0 +1,52 @@
+# infra/monitoring/ec2/compose.yaml: 개발용 로그 보기 서버 (S15P31E111-115). EC2 에서, 이 폴더에서:
+#   sudo docker compose up -d     → Grafana http://127.0.0.1:${GRAFANA_PORT:-3000} (노트북에서는 ssh -L 로 연다. README)
+#
+#   alloy    단말이 rsync 로 올린 ${EC2_LOG_DIR:-/srv/e111-logs}/<단말>/*.jsonl 을 따라 읽어 Loki 로 넣는다
+#   loki     파일 저장, 14일 보존 (loki.yaml)
+#   grafana  데이터 소스·대시보드는 grafana/ 에서 자동으로 올린다. 관리자 비밀번호는 첫 로그인 때 화면에서 바꾼다
+#
+# 이미지 태그는 정확히 고정한다 (10/28: 나온 지 한 달 넘은 마이너의 마지막 패치). 올릴 때는 노트북에서 표본으로 먼저 확인한다
+# 포트는 127.0.0.1 에만 연다. Loki·Alloy 는 밖에 열지 않는다
+name: e111-logs
+
+services:
+  loki:
+    image: grafana/loki:3.7.9
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.20.1
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./alloy.alloy:/etc/alloy/config.alloy:ro
+      - ${EC2_LOG_DIR:-/srv/e111-logs}:/srv/e111-logs:ro
+      - alloy-data:/var/lib/alloy/data   # 파일마다 어디까지 읽었는지. 지우면 처음부터 다시 넣는다
+    depends_on: [loki]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.5
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/e111-pi.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [loki]
+    restart: unless-stopped
+
+volumes:
+  loki-data:
+  alloy-data:
+  grafana-data:

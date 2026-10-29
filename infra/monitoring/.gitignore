@@ -1,0 +1,7 @@
+# 비밀·주소는 저장소에 넣지 않는다. 빈 예시(*.example)만 둔다
+*.env
+.env
+secrets*
+*.key
+*.pem
+id_*

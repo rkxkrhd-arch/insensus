@@ -1,0 +1,536 @@
+{
+  "uid": "e111-pi",
+  "title": "E111 단말 (개발용)",
+  "description": "Pi → EC2 개발용 로그 (S15P31E111-115). 정본은 저장소 infra/monitoring/ec2/grafana/dashboards/e111-pi.json",
+  "tags": [
+    "e111",
+    "dev"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "단말",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "e111-loki"
+        },
+        "query": {
+          "refId": "LokiVariableQueryEditor-VariableQuery",
+          "type": 1,
+          "label": "host",
+          "stream": "{job=\"e111\"}"
+        },
+        "definition": "label_values({job=\"e111\"}, host)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".+",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Pi 온도",
+      "description": "상태 줄 temp_c (thermal_zone0). 85°C 넘으면 세션을 멈춘다 (ops-guide 13장)",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"temp_c\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "CPU 부하 (사용률 %)",
+      "description": "상태 줄 cpu_pct: 지난 실행(약 1분) 동안 CPU 를 쓴 비율. /proc/stat 차이",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (avg_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"cpu_pct\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "throttled (지금 켜진 비트)",
+      "description": "vcgencmd get_throttled 의 '지금' 비트. 1 = 켜짐. 저전압이 한 번이라도 켜지면 전원부터 본다 (N-07)",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"uv_now\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 저전압",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"thr_now\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 스로틀",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"cap_now\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 클럭 제한",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"soft_now\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 온도 제한",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "max": 1,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "남은 메모리",
+      "description": "상태 줄 mem_avail_mb (/proc/meminfo MemAvailable)",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "min by (host) (min_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"mem_avail_mb\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "단말별 접속·끊김",
+      "description": "백엔드(node.py) 표준 오류의 '접속:'·'끊김:'·'접속 실패:' 줄 수. 사람용 한 줄을 정규식으로 센다. -55 에서 JSON 로그가 정해지면 바꾼다",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"^접속: \" [$__interval]))",
+          "legendFormat": "{{host}} 접속",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"^끊김: \" [$__interval]))",
+          "legendFormat": "{{host}} 끊김",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"^접속 실패: \" [$__interval]))",
+          "legendFormat": "{{host}} 접속 실패",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "MQTT 사건 수",
+      "description": "백엔드(node.py) 표준 오류의 '보냄 #N:'·'버림:' 줄 수. 정규식으로 센다. -55 에서 바꾼다",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"^보냄 #\" [$__interval]))",
+          "legendFormat": "{{host}} 보냄",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"^버림: \" [$__interval]))",
+          "legendFormat": "{{host}} 버림",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "E111 로그 (e111-* · mosquitto)",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "{job=\"e111\", kind=\"log\", host=~\"$host\"}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+# 단말·EC2 에 그대로 올라가는 파일은 Windows checkout 에서도 LF 유지 (루트 .gitattributes 에 없는 확장자)
+e111-logship text eol=lf
+*.service    text eol=lf
+*.timer      text eol=lf
+*.alloy      text eol=lf
+*.example    text eol=lf
+*.json       text eol=lf
