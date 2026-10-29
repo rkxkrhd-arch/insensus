@@ -14,7 +14,9 @@
                                    /srv/e111-logs/<단말>/<단말>-<날짜>.jsonl
                                       │ Alloy 가 따라 읽는다
                                       ▼
-                                   Loki (14일) ─▶ Grafana 127.0.0.1:3000 ◀─ 노트북 ssh -L
+                                   Loki (14일) ─▶ Grafana 127.0.0.1:3000/grafana/ ◀─ 노트북 ssh -L
+                                                    ▲
+                                                    └─ nginx https://k15e111.p.ssafy.io/grafana/ ◀─ 팀원 웹 브라우저 (-123)
 ```
 
 | 파일 | 하는 일 |
@@ -25,16 +27,19 @@
 | `ec2/compose.yaml` | grafana 13.2.5 · loki 3.7.9 · alloy v1.20.1 (태그 고정) |
 | `ec2/loki.yaml` · `ec2/alloy.alloy` | 파일 저장·14일 보존 / jsonl 을 읽어 Loki 로 (단말 이름이 `host` 라벨) |
 | `ec2/grafana/` | 데이터 소스와 대시보드 `E111 단말 (개발용)` 자동 등록 |
+| `ec2/nginx/e111-grafana.conf` | 공개 주소. EC2 nginx 가 `/grafana/` 만 Grafana 로 넘긴다 (아래 "공개 주소") |
 | `ec2.env.example` | 노트북 설정 `~/.config/e111/ec2.env` 의 빈 예시 |
 
 ## 설정 파일과 비밀
 
 - 노트북: `~/.config/e111/ec2.env`. 단말: `~/.config/e111/logship.env`. 둘 다 저장소 밖에 두고 권한을 600으로 한다.
-- 변수 이름은 같다: `EC2_HOST` `EC2_USER` `EC2_KEY`(키 파일 경로) `EC2_SSH_PORT` `EC2_LOG_DIR`(기본 `/srv/e111-logs`). 노트북에는 `GRAFANA_PORT`(기본 3000)도 있다.
+- 변수 이름은 같다: `EC2_HOST` `EC2_USER` `EC2_KEY`(키 파일 경로) `EC2_SSH_PORT` `EC2_LOG_DIR`(기본 `/srv/e111-logs`). 노트북에는 `GRAFANA_PORT`(기본 3000)와 `GRAFANA_ROOT_URL`(공개 주소)도 있다. `GRAFANA_ROOT_URL` 은 EC2 의 `~/e111-monitoring/.env` 에도 둔다 (아래 "공개 주소").
 - 단말의 `EC2_LOG_DIR` 은 `.` 이다. 단말 키는 rrsync 로 `/srv/e111-logs` 에만 쓰게 묶이고, rrsync 는 그 폴더를 기준으로 경로를 읽는다 (아래 "단말마다").
 - 단말 쪽 선택 값: `LOGSHIP_KEEP_DAYS`(다 올라간 파일을 남기는 날 수, 기본 7), `E111_NAME`(기본 hostname).
-- 저장소에는 빈 예시(`*.example`)만 둔다. 키·비밀번호·EC2 주소는 넣지 않는다. `infra/monitoring/.gitignore` 가 `*.env` 를 막는다.
+- 저장소에는 빈 예시(`*.example`)만 둔다. 키·비밀번호·EC2 접속 정보(IP·사용자)는 넣지 않는다. `infra/monitoring/.gitignore` 가 `*.env` 를 막는다.
+  공개 도메인 `k15e111.p.ssafy.io` 는 nginx 설정과 이 README 에 들어간다 (-123).
 - **비밀번호는 어떤 파일에도 넣지 않는다.** EC2 는 키로만 접속한다. Grafana 관리자 비밀번호는 아래 "EC2 처음 한 번"의 4번처럼 첫 로그인 때 화면에서 바꾼다.
+  비밀번호 규칙이 켜져 있다 (`GF_AUTH_BASIC_PASSWORD_POLICY`): 12자 이상, 대문자·소문자·숫자·기호를 하나씩. 정하거나 바꿀 때만 검사한다.
 
 ## 켜는 법
 
@@ -59,12 +64,12 @@
    ```bash
    sudo docker run --rm --network e111-logs_default curlimages/curl:8.11.1 -s http://loki:3100/loki/api/v1/labels
    ```
-4. 노트북에서 터널을 열고 http://127.0.0.1:3000 에 들어간다. 처음에는 `admin` / `admin` 이다.
+4. 노트북에서 터널을 열고 http://127.0.0.1:3000/grafana/ 에 들어간다 (-123 부터 `/grafana/` 하위 경로. `/` 로 들어가도 넘겨 준다). 처음에는 `admin` / `admin` 이다.
    Grafana 가 곧바로 새 비밀번호를 묻는다. **건너뛰지 말고 바꾼다.** 바꾼 비밀번호는 파일에 적지 않는다.
    ```bash
    ssh -p "${EC2_SSH_PORT:-22}" -i "$EC2_KEY" -N -L "${GRAFANA_PORT:-3000}:127.0.0.1:${GRAFANA_PORT:-3000}" "$EC2_USER@$EC2_HOST"
    ```
-   Grafana 는 EC2 의 127.0.0.1 에만 열려 있다. Loki·Alloy 는 밖에 열지 않는다. 밖에 열려면 보안 그룹과 비밀번호를 먼저 정한다.
+   Grafana 컨테이너는 EC2 의 127.0.0.1 에만 열려 있다. Loki·Alloy 는 밖에 열지 않는다. 밖에서는 nginx 가 `/grafana/` 만 넘긴다 (아래 "공개 주소").
 
 ### 단말마다 (사람이 보는 터미널에서)
 
@@ -155,6 +160,89 @@ rm -rf ~/e111-logship
 
 `~/e111/infra/monitoring/` 파일은 남아 있어도 설정 파일과 유닛(또는 cron 줄)이 없으면 아무 일도 하지 않는다.
 
+## 공개 주소: https://k15e111.p.ssafy.io/grafana/
+
+팀원이 키와 터널 없이 웹 브라우저로 본다. (S15P31E111-123)
+EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 만 `127.0.0.1:3000` 으로 넘긴다.
+도메인 뿌리 `/` 는 다른 개발 도구용으로 비워 두고 404 를 준다. 80 은 인증서 발급과 HTTPS 로 넘기기에만 쓴다.
+
+```
+웹 브라우저 ─ https://k15e111.p.ssafy.io/grafana/ ─▶ EC2 nginx :443 (Let's Encrypt, certbot 이 갱신)
+                                                        │ /grafana/ 만 그대로 넘긴다. 웹소켓 /grafana/api/live/ 포함
+                                                        ▼
+                                                     Grafana 127.0.0.1:3000/grafana/ ─ 로그인
+```
+
+**-115 에서 바뀌는 점 (리뷰 포인트).** -115 는 "Grafana 는 127.0.0.1 에만 연다"였다.
+컨테이너는 지금도 127.0.0.1:3000 에만 묶여 있다. 그러나 nginx 가 `/grafana/` 를 인터넷으로 넘기므로 로그인 화면은 누구나 연다.
+막는 것은 Grafana 로그인뿐이다: 관리자 비밀번호, 비밀번호 규칙, 가입 끔(`GF_USERS_ALLOW_SIGN_UP=false`). Loki·Alloy 는 여전히 밖에 열지 않는다.
+
+### 여는 순서 (사람이 보는 터미널에서)
+
+1·2 를 끝낸 뒤에 3 부터 한다. ufw 가 꺼져 있으면 4 를 하는 순간 HTTP 로 밖에 열리므로, 3~7 은 이어서 한다.
+
+1. 새 compose 를 올린다. 하위 경로와 비밀번호 규칙이 이 판부터 켜진다.
+   ```bash
+   # 노트북
+   set -a; . ~/.config/e111/ec2.env; set +a
+   scp -P "${EC2_SSH_PORT:-22}" -i "$EC2_KEY" infra/monitoring/ec2/compose.yaml "$EC2_USER@$EC2_HOST:~/e111-monitoring/"
+   scp -P "${EC2_SSH_PORT:-22}" -i "$EC2_KEY" -r infra/monitoring/ec2/nginx "$EC2_USER@$EC2_HOST:~/e111-monitoring/"
+   ```
+   ```bash
+   # EC2. compose 는 이 폴더의 .env 를 sudo 아래에서도 읽는다. sudo VAR=… 와 달리 다음 up 때도 남는다
+   cd ~/e111-monitoring
+   echo 'GRAFANA_ROOT_URL=https://k15e111.p.ssafy.io/grafana/' > .env
+   sudo docker compose up -d
+   ```
+2. 관리자 비밀번호를 바꾼다. 터널로 http://127.0.0.1:3000/grafana/ 에 들어가 오른쪽 위 프로필 → 비밀번호 바꾸기.
+   -115 때 이미 바꿨어도 규칙(12자 이상, 대문자·소문자·숫자·기호)에 맞지 않으면 다시 바꾼다. 규칙은 바꿀 때만 검사하고, 로그인 때는 검사하지 않는다.
+   비밀번호는 화면에만 친다. 파일·명령줄·대화창에 적지 않는다.
+3. nginx 와 certbot 을 깐다 (EC2).
+   ```bash
+   sudo apt update && sudo apt install -y nginx certbot python3-certbot-nginx
+   ```
+4. 설정을 넣고 켠다 (EC2). apt nginx 의 기본 사이트는 IP 로 들어온 요청에 nginx 환영 화면을 준다. 뿌리 404 원칙에 맞춰 끈다.
+   **저장소의 nginx 파일을 다시 복사하면 certbot 이 넣은 TLS 줄이 사라진다. 그때는 6번 `certbot --nginx` 를 다시 돌린다.**
+   ```bash
+   sudo cp ~/e111-monitoring/nginx/e111-grafana.conf /etc/nginx/sites-available/
+   sudo ln -s /etc/nginx/sites-available/e111-grafana.conf /etc/nginx/sites-enabled/
+   sudo rm -f /etc/nginx/sites-enabled/default
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+5. 80·443 을 연다 (EC2). `ufw status` 가 inactive 면 규칙만 쌓이고 아무 일도 없다.
+   EC2 보안 그룹은 확인하지 않았다. 7 에서 닿지 않으면 보안 그룹의 80·443 을 본다.
+   ```bash
+   sudo ufw status
+   sudo ufw allow 80,443/tcp
+   ```
+6. 인증서를 받는다 (EC2). 처음에는 이메일과 약관 동의를 묻는다.
+   certbot 이 EC2 의 사본(`/etc/nginx/sites-available/e111-grafana.conf`)에 `listen 443 ssl`·인증서 경로를 넣고, 80 은 HTTPS 로 넘기는 블록으로 바꾼다.
+   갱신은 apt 의 certbot 이 깐 `certbot.timer` 가 한다.
+   ```bash
+   sudo certbot --nginx -d k15e111.p.ssafy.io --redirect
+   systemctl list-timers certbot.timer
+   sudo certbot renew --dry-run
+   ```
+7. 확인 (노트북).
+   ```bash
+   curl -sI http://k15e111.p.ssafy.io/grafana/ | head -3                         # 301, Location: https://k15e111.p.ssafy.io/grafana/
+   curl -s -o /dev/null -w '%{http_code}\n' https://k15e111.p.ssafy.io/              # 404
+   curl -s -o /dev/null -w '%{http_code}\n' https://k15e111.p.ssafy.io/grafana/api/health   # 200
+   ```
+   웹 브라우저로 https://k15e111.p.ssafy.io/grafana/ 에 들어가 로그인한다. 대시보드를 연 채 개발자 도구 Network 의 WS 에 `/grafana/api/live/ws` 가 101 이면 실시간 갱신이 된다.
+
+저장소의 `e111-grafana.conf` 에는 80 블록만 있다. EC2 에 다시 복사하면 certbot 이 넣은 TLS 줄이 사라진다.
+복사한 뒤 6번의 `certbot --nginx` 를 다시 돌려 이미 있는 인증서를 다시 넣는다(reinstall).
+
+### 닫는 법 (EC2)
+
+| 하고 싶은 것 | 명령 |
+|---|---|
+| 공개만 닫기 (터널은 그대로) | `sudo rm /etc/nginx/sites-enabled/e111-grafana.conf && sudo systemctl reload nginx` |
+| 다시 열기 | `sudo ln -s /etc/nginx/sites-available/e111-grafana.conf /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx` |
+| 포트까지 닫기 | `sudo ufw delete allow 80,443/tcp`. 닫아 둔 동안에는 인증서 갱신(80 으로 확인)이 안 된다. 다시 열면 `sudo certbot renew --dry-run` 으로 본다 |
+| 인증서까지 지우기 | `sudo certbot delete --cert-name k15e111.p.ssafy.io` 뒤 `/etc/nginx/sites-available/e111-grafana.conf` 도 지운다 |
+
 ## 운용 때 로깅
 
 운용(현장) 단말은 인터넷과 EC2 에 닿지 않는다. 그래서 이 운반은 켜지 않는다. 운용 때는 지금 그대로다.
@@ -184,7 +272,15 @@ rm -rf ~/e111-logship
 # 가짜 단말 2대의 지난 90분 치 (실제 운반과 같은 함수로 만든다)
 python3 infra/monitoring/pi/e111-logship sample /tmp/e111-logs ssafy-91 ssafy-92
 EC2_LOG_DIR=/tmp/e111-logs GRAFANA_PORT=3300 docker compose -f infra/monitoring/ec2/compose.yaml -p e111-logs-test up -d
-# http://127.0.0.1:3300 (admin/admin) → 대시보드 E111 단말 (개발용)
+# http://127.0.0.1:3300/grafana/ (admin/admin) → 대시보드 E111 단말 (개발용)
+
+# nginx 설정 (-123): nginx 를 시험용 Grafana 컨테이너의 네트워크 안에 붙인다. 그 안에서는 conf 의 127.0.0.1:3000 이 시험용 Grafana 다
+docker run -d --name e111-nginx-test --network container:e111-logs-test-grafana-1 \
+  -v "$PWD/infra/monitoring/ec2/nginx/e111-grafana.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.28.0-alpine
+docker run --rm --network container:e111-logs-test-grafana-1 curlimages/curl:8.11.1 -s -o /dev/null -w '%{http_code}\n' \
+  --resolve k15e111.p.ssafy.io:80:127.0.0.1 http://k15e111.p.ssafy.io/grafana/api/health    # 200
+docker rm -f e111-nginx-test
+
 EC2_LOG_DIR=/tmp/e111-logs docker compose -f infra/monitoring/ec2/compose.yaml -p e111-logs-test down -v
 ```
 
