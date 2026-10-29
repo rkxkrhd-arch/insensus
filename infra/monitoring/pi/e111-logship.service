@@ -1,0 +1,12 @@
+# e111-logship.service: 개발용 로그 운반 한 번 (S15P31E111-115). e111-logship.timer 가 1분마다 부른다
+# 사용자 유닛이다. 설치·켜고 끄기는 infra/monitoring/README.md
+# 설정 파일이 없으면 시작하지 않는다 (운용 이미지에서는 이 파일이 없다)
+[Unit]
+Description=E111 개발용 로그 운반 (journald → 파일 → EC2)
+ConditionPathExists=%h/.config/e111/logship.env
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/e111/infra/monitoring/pi/e111-logship
+Nice=10
+TimeoutStartSec=5min
