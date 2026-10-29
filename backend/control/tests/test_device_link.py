@@ -14,6 +14,7 @@ import paho.mqtt.client as mqtt
 import pytest
 
 from contract.events import (
+    CommandResult,
     DeviceState,
     DeviceStatus,
     EndReason,
@@ -21,6 +22,7 @@ from contract.events import (
     MicClose,
     MicOpen,
     Play,
+    RejectReason,
     ScreenGrant,
     SilenceReached,
     Spoken,
@@ -381,6 +383,11 @@ def test_B_입구에_A_로_가는_사건이_아니면_그_자리에서_터진다
     assert got == []
 
 
-def test_화면_조작은_아직_받지_않는다(capsys):
-    run(Node(MOD, role=MODERATOR, epoch=EPOCH), (FROM_B, ScreenGrant(ME)))
-    assert capsys.readouterr().err.splitlines() == ["아직 안 받는 사건: ScreenGrant"]
+def test_화면_조작은_B_입구로_받아_판정하고_결과를_하나_돌려준다(capsys):
+    op = ScreenGrant(ME)
+    b, client = run(Node(MOD, role=MODERATOR, epoch=EPOCH), from_threads=lambda put, to_control: to_control(op))
+    [result] = b.of(CommandResult)
+    assert result == CommandResult(op, False, RejectReason.NO_SESSION)
+    assert result.command is op  # B 는 넘긴 사건과 is 로 맞춰 제 cmd_id 를 찾는다
+    assert client.published == []
+    assert capsys.readouterr().err.splitlines() == [f"그대로: {op!r} (no_session)"]

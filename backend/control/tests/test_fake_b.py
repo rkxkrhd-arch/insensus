@@ -11,12 +11,20 @@ import threading
 import time
 
 from contract.events import (
+    CommandResult,
     DeviceState,
     DeviceStatus,
     EndReason,
+    FloorView,
     MicClose,
     MicOpen,
     Play,
+    RejectReason,
+    ScreenGrant,
+    ScreenRevoke,
+    ScreenSessionEnd,
+    ScreenSessionStart,
+    ScreenToggle,
     SilenceReached,
     Spoken,
     StopPlay,
@@ -151,3 +159,44 @@ def test_버튼_누름은_루프_스레드에서_친_btn_과_같은_길로_넘�
     asyncio.run(scenario())
     assert commands == [("/btn", True)]
     assert made[0].calls == ["open", "state_changed", "state_changed", "close"]
+
+
+def view(turn):
+    return FloorView("s-1", None, turn, (), (), (), (), None, None)
+
+
+def test_screen_명령은_화면_조작_사건으로_B_입구에_넘기고_토글은_마지막_발언_번호를_싣는다(capsys):
+    lines = queue.Queue()
+    got, commands = [], []
+
+    async def scenario():
+        b = FakeB("ko", iter(lines.get, None), commands.append)
+        b.start(got.append)
+        lines.put("/screen toggle\n")  # FloorView 를 받기 전
+        await until(lambda: got)
+        b.handle(view(3))
+        for line in ("/screen start", "/screen grant ssafy-02", "/screen revoke ssafy-02", "/screen toggle",
+                     "/screen end", "/screen", "/screen grant", "/screen fly", "/screenx", "/btn"):
+            lines.put(line + "\n")
+        lines.put(None)
+        await until(lambda: commands[-1:] == [None])
+        b.handle(CommandResult(ScreenGrant("ssafy-02"), False, RejectReason.NOT_IN_QUEUE))
+        b.handle(CommandResult(ScreenSessionEnd(), True, None))
+
+    asyncio.run(scenario())
+    assert got == [
+        ScreenToggle(0),
+        ScreenSessionStart(),
+        ScreenGrant("ssafy-02"),
+        ScreenRevoke("ssafy-02"),
+        ScreenToggle(3),
+        ScreenSessionEnd(),
+    ]
+    assert commands == ["/screenx", "/btn", None]  # /screen 이 아닌 / 줄은 A 에 그대로 넘긴다
+    help_ = "(/screen start · end · grant <단말> · revoke <단말> · toggle)"
+    assert capsys.readouterr().err.splitlines() == [
+        f"모르는 화면 조작: /screen {help_}",
+        f"모르는 화면 조작: /screen grant {help_}",
+        f"모르는 화면 조작: /screen fly {help_}",
+        "화면 조작 거부: ScreenGrant(device='ssafy-02') not_in_queue",
+    ]

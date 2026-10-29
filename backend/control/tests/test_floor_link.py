@@ -143,6 +143,13 @@ def test_세션_id_는_epoch_와_세션_번호다():
     assert mod.handle(mod.session_start())["session_id"] == f"s-{EPOCH}-2"
 
 
+def test_만들기만_하고_판정에_넣지_않은_세션_시작은_번호를_쓰지_않는다():
+    # 진행자가 브로커와 끊긴 동안 화면의 세션 시작은 판정 전에 거부된다 (D-91, node.moderate)
+    mod = Moderator(MOD, EPOCH)
+    mod.session_start()
+    assert mod.handle(mod.session_start())["session_id"] == f"s-{EPOCH}-1"
+
+
 def test_보낼_때마다_seq_가_1씩_는다():
     mod = Moderator(MOD, EPOCH)
     seqs = [mod.snapshot()["seq"], mod.handle(mod.session_start())["seq"], mod.handle(Request(A))["seq"]]

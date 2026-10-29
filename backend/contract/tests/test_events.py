@@ -15,6 +15,7 @@ import pytest
 
 from contract import events
 from contract.events import (
+    CommandResult,
     DeviceState,
     DeviceStatus,
     EndReason,
@@ -22,6 +23,7 @@ from contract.events import (
     MicClose,
     MicOpen,
     Play,
+    RejectReason,
     ScreenGrant,
     ScreenRevoke,
     ScreenSessionEnd,
@@ -68,6 +70,7 @@ SAMPLES = {
     ScreenSessionStart: {},
     ScreenSessionEnd: {},
     ScreenToggle: {"turn": 3},
+    CommandResult: {"command": ScreenGrant("ssafy-03"), "accepted": False, "reason": RejectReason.NOT_IN_QUEUE},
 }
 
 WITH_FIELDS = [cls for cls in SAMPLES if dataclasses.fields(cls)]
@@ -138,7 +141,7 @@ def test_screen_events_go_to_control():
 
 def test_enum_values_are_their_own_names():
     # 로그·화면에 글자로 나간다. 이름과 값이 어긋나면 읽는 사람이 헷갈린다
-    for enum in (EndReason, DeviceStatus):
+    for enum in (EndReason, DeviceStatus, RejectReason):
         for member in enum:
             assert member.value == member.name.lower()
 

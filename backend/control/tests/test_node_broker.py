@@ -273,6 +273,45 @@ def test_끼어들기(names):
 
 
 @needs_broker
+def test_진행자_화면으로_세션_승인_회수_종료(names):
+    # -137: 가짜 B 의 /screen 이 화면 조작 사건(Screen*)으로 A 에 들어간다. 진짜 화면 앱과 같은 길이다
+    m, a, b = names
+    mod = NodeProcess(m, MODERATOR)
+    mod.wait_err("발언권: resync")
+    pa, pb = NodeProcess(a), NodeProcess(b)
+    try:
+        for node in (pa, pb):
+            node.wait_err("나: 세션 대기")
+        mod.say("/screen start")
+        for node in (pa, pb):
+            node.wait_err("발언권: session_start")
+        pa.say("/btn")
+        mod.wait_err(f"발언권: request {a}")
+        mod.say(f"/screen grant {a}")
+        pa.wait_err("나: 발언 중")
+        pa.say("화면 승인으로 보낸 발화")
+        pa.wait_err("보냄 #1")
+        time.sleep(0.5)  # 발화가 닿을 시간. 회수 뒤에 닿은 발화는 버린다 (D-32)
+        mod.say(f"/screen revoke {a}")
+        for node in (pa, pb):
+            node.wait_err(f"발언권: revoke {a} moderator · 발언자 - · 발언 1")
+        pa.wait_err("나: 대기")
+        mod.say(f"/screen revoke {a}")  # 두 번 누름
+        mod.wait_err(f"화면 조작 거부: ScreenRevoke(device='{a}') no_speaker")
+        pa.say("/screen grant " + b)  # 참여자 단말의 화면 조작은 버린다
+        pa.wait_err("화면 조작 거부: ScreenGrant")
+        mod.say("/screen end")
+        for node in (pa, pb):
+            node.wait_err("발언권: session_end")
+        time.sleep(1)
+    finally:
+        mod_out, a_out, b_out = finish_all(mod, pa, pb)
+    assert mod_out == b_out == [f"[{a}] 화면 승인으로 보낸 발화"]
+    assert a_out == []
+    assert not [line for line in mod.err_seen if line.startswith("발언권: grant") and b in line]
+
+
+@needs_broker
 def test_끊기면_발언자는_회수되고_대기열에서_빠지며_다시_켜면_상태를_다시_받는다(names):
     # 처리표 #9 · #10 · #14
     m, a, b = names

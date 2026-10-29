@@ -20,7 +20,7 @@
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
-from contract.events import ScreenToggle
+from contract.events import RejectReason, ScreenToggle
 
 
 class Kind(str, Enum):
@@ -88,6 +88,7 @@ class FloorState:
 # 참여자가 MQTT 로 보낸 것: Request · Cancel · Release
 # 진행자 단말 안에서 바로 들어오는 것 (D-06): Grant · Revoke · ModeratorButton · ScreenToggle(contract) ·
 #   SessionStart · SessionEnd, 그리고 진행자 자신의 시간 초과 Release
+#   앞의 여섯(진행자 조작)을 받지 않는 사유는 refusal() 이 정한다. 화면 앱에 돌려준다 (-137)
 # presence 에서 온 것: Disconnect · Reconnect
 
 
@@ -164,21 +165,21 @@ def step(floor, event):
     같은 이벤트가 두 번 와도 두 번째는 상태를 바꾸지 않는다 (§5 끝 문단).
 
     정한 것 (10/27, 상해님이 뒤집을 수 있다)
-      - 거부(#7 끊긴 단말 승인, §4 발언 중 승인)는 (그대로, None). 화면 앱 표시는 화면 앱 연결 스토리 몫
+      - 진행자 조작의 거부(#7 끊긴 단말 승인, §4 발언 중 승인 …)는 (그대로, None). 사유는 refusal 이 정한다 (-137)
       - 끊김 표시된 단말의 요청은 넣지 않고 상태만 다시 알린다. 대기열에 끊긴 단말이 없게 한다(#7 비고)
       - 지금 발언자가 다시 요청하면 상태만 다시 알린다. 승인 뒤 늦게 온 중복 요청이 대기열에 다시 들어가지 않게 한다
+      - 진행자 이름으로 온 요청도 넣지 않고 상태만 다시 알린다. 진행자는 요청 없이 버튼으로 발언한다 (-137)
       - 세션 종료 알림은 kind 가 늘 SESSION_END 다. 발언 중이던 사람이 있으면 device 에 그 단말, reason 에 SESSION_END
     """
+    if refusal(floor, event):
+        return floor, None
+
     match event:
         case SessionStart(session_id):
-            if floor.session_id is not None:
-                return floor, None
             floor = replace(floor, session_id=session_id, speaker=None, turn=0, queue=())
             return floor, _notice(floor, Kind.SESSION_START)
 
         case SessionEnd():
-            if floor.session_id is None:
-                return floor, None
             cut = floor.speaker
             floor = replace(floor, session_id=None, speaker=None, queue=())  # 15
             return floor, _notice(floor, Kind.SESSION_END, cut, Reason.SESSION_END if cut else None)
@@ -199,14 +200,14 @@ def step(floor, event):
             floor = replace(floor, disconnected=floor.disconnected - {x})
             return _resync(floor)
 
-        # 여기부터는 세션 중에만 뜻이 있다
-        case (
-            Request() | Cancel() | Release() | Grant() | Revoke() | ModeratorButton() | ScreenToggle()
-        ) if floor.session_id is None:
-            return floor, None  # 1. 세션 전 요청·취소·반납, 버튼, 승인·회수는 무시
+        # 여기부터는 세션 중에만 뜻이 있다. 세션 전 진행자 조작은 refusal 이 거른다
+        case Request() | Cancel() | Release() if floor.session_id is None:
+            return floor, None  # 1. 세션 전 요청·취소·반납은 무시
 
         case Request(x):
             if x in floor.disconnected or x == floor.speaker or x in floor.queue:  # 2 중복 요청
+                return _resync(floor)
+            if x == floor.moderator:  # 진행자 번호로 온 floor/cmd. 넣으면 버튼으로 발언할 때 발언자이면서 대기열에 남는다
                 return _resync(floor)
             floor = replace(floor, queue=floor.queue + (x,))  # 2
             return floor, _notice(floor, Kind.REQUEST, x)
@@ -227,31 +228,51 @@ def step(floor, event):
             return _resync(floor)  # 13. 늦게 온 반납
 
         case Grant(x):
-            if floor.speaker is not None:  # §4 Q4. 먼저 회수해야 한다
-                return floor, None
-            if x in floor.disconnected:  # 7
-                return floor, None
-            if x not in floor.queue:  # §4. 대기열에 있는 사람만
-                return floor, None
             floor = replace(floor, speaker=x, turn=floor.turn + 1, queue=_without(floor.queue, x))  # 6
             return floor, _notice(floor, Kind.GRANT, x)
 
         case Revoke(x):
-            if floor.speaker != x or x == floor.moderator:
-                return floor, None
             floor = replace(floor, speaker=None)  # 11
             return floor, _notice(floor, Kind.REVOKE, x, Reason.MODERATOR)
 
-        case ModeratorButton():
-            return _moderator_button(floor)
-
-        case ScreenToggle(turn):  # D-87 ②. 물리 진행자 버튼과 같다
-            if turn != floor.turn:  # 화면이 본 발언 번호가 지금과 다르면 늦게 온 것이다
-                return floor, None
+        case ModeratorButton() | ScreenToggle():  # ScreenToggle 은 D-87 ②. 물리 진행자 버튼과 같다
             return _moderator_button(floor)
 
         case _:
             raise TypeError(f"모르는 이벤트: {event!r}")
+
+
+def refusal(floor, event):
+    """진행자 조작(Grant · Revoke · ModeratorButton · ScreenToggle · SessionStart · SessionEnd)을 받지 않는 사유.
+
+    받으면 None. 다른 사건에는 늘 None 이다. step 은 이것으로 거부한다.
+    그래서 진행자 조작은 사유가 있을 때만, 그리고 그때는 늘 (그대로, None) 이다.
+    사유는 화면 앱에 돌려준다 (node.py on_screen → contract.CommandResult, SRS IF-W07).
+    """
+    match event:
+        case SessionStart():
+            if floor.session_id is not None:
+                return RejectReason.SESSION_ACTIVE
+        case SessionEnd() | Grant() | Revoke() | ModeratorButton() | ScreenToggle() if floor.session_id is None:
+            return RejectReason.NO_SESSION  # 1
+        case Grant(x):
+            if floor.speaker is not None:  # §4 Q4. 먼저 회수해야 한다
+                return RejectReason.SPEAKER_BUSY
+            if x in floor.disconnected:  # 7
+                return RejectReason.DEVICE_DISCONNECTED
+            if x not in floor.queue:  # §4. 대기열에 있는 사람만
+                return RejectReason.NOT_IN_QUEUE
+        case Revoke(x):  # 화면이 본 발언자를 싣는다. 두 번 눌려도 다음 발언자는 회수하지 않는다
+            if floor.speaker is None:
+                return RejectReason.NO_SPEAKER
+            if floor.speaker != x:
+                return RejectReason.NOT_SPEAKER
+            if x == floor.moderator:  # §4. 진행자 발언은 버튼·토글로 반납한다
+                return RejectReason.MODERATOR_SPEAKING
+        case ScreenToggle(turn):
+            if turn != floor.turn:  # 화면이 본 발언 번호가 지금과 다르면 늦게 온 것이다
+                return RejectReason.STALE_TURN
+    return None
 
 
 def _moderator_button(floor):
