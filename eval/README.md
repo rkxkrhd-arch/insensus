@@ -12,7 +12,9 @@ eval/
   run_mt_eval.py        MT 평가 (텍스트). litert-lm serve 의 OpenAI 호환 API 사용. 표준 라이브러리만
   data/mt_v0.jsonl      임시 20문장 (v0). WP-40 나오면 mt_v1.jsonl
   prompts/mt_v1.txt     프롬프트 템플릿 (ID = 파일 이름 → 보고서에 기록)
+  confirm_window.py     발화 확인 창(D-98) 시간 모델. mt-*.json 실측으로 확인 창이 번역 시간 뒤에 숨는지 계산. 표준 라이브러리만
   reports/              mt-<일시>-<커밋>.md/.json + README.md(추이 표). git 에 커밋한다
+                        confirm-<일시>-<커밋>.md/.json (추이 표에는 안 넣는다)
 ```
 예정: `run_asr_eval.py`(CER/WER, 녹음 세트), `run_e2e_eval.py`(말 끝 → 첫 음성, 래퍼 IF-A01~A03 나온 뒤)
 
@@ -37,6 +39,13 @@ uv run eval/run_mt_eval.py --dry-run
 
 옵션: `--runs 3`(지연 분산), `--limit 5`, `--prompt eval/prompts/mt_v2.txt`(프롬프트 비교), `--server`, `--model`.
 chrF 는 `pip install sacrebleu` 가 있으면 그 값(표준), 없으면 내장 근사값. 보고서에 어느 쪽인지 적힌다.
+
+**확인 창 시간 모델** (모델 없이, 노트북에서. MT 실측 보고서를 읽어 계산만 한다)
+```bash
+uv run eval/confirm_window.py                                   # reports/ 의 최신 mt-*.json
+uv run eval/confirm_window.py --windows 1 1.5 2 --tts 1.5        # 확인 창 길이·구 합성 시간 바꿔 보기
+```
+새 MT 실측(mt-*.json)이 들어오거나 ASR·TTS 실측이 바뀌면 다시 돌린다. 입력 상수와 출처는 스크립트 머리에 있다.
 
 ## 보고서를 git 에 남기는 규칙
 1. 모델·프롬프트·lock·데이터 중 하나라도 바뀌면 한 번 돌린다 (`--label` 에 어디서 돌렸는지)
