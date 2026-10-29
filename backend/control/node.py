@@ -14,6 +14,7 @@
 #
 # 표준 출력에는 재생할 발화([보낸 단말] 원문)만 찍는다(가짜 B 의 Play). 접속·발언권·보냄·버림은 표준 오류로 간다.
 # 그래서 `... 2>/dev/null` 로 돌리면 "찍힌 발화"만 남아 횟수를 셀 수 있다.
+# --log 를 주면 계측 로그 JSON 줄({ 로 시작)도 표준 출력에 섞인다 (-55, control/mqtt_log.py)
 #
 # 상태를 만지는 것은 루프 스레드 하나뿐이다 (mqtt-protocol §8, python-backend.md §3)
 #
@@ -37,7 +38,9 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 from paho.mqtt.subscribeoptions import SubscribeOptions
 
+from contract.eventlog import EventLog
 from contract.events import DeviceStatus, Play, SilenceReached, Spoken
+from control import mqtt_log
 from control.device_info import INFO_ALL, Roster, announce_info, new_run_id
 from control.device_link import DeviceLink
 from control.fake_b import FakeB
@@ -100,14 +103,16 @@ def parse_args(argv=None, parents=()):
     parser.add_argument("--port", type=int, default=PORT)  # 노트북에서 브로커를 하나 더 띄워 시험할 때만
     parser.add_argument("--lang", choices=LANGS)
     parser.add_argument("--config", type=Path, default=config_path())
+    parser.add_argument("--log", action="store_true")  # 계측 로그를 표준 출력에 쓴다 (N-02, F-04-AC2)
     return apply_config(parser.parse_args(argv), err)
 
 
 class Node:
     """루프 스레드에서만 만지는 단말 상태. 다른 스레드는 이것을 모른다."""
 
-    def __init__(self, name, role=PARTICIPANT, lang="ko", epoch=None):
+    def __init__(self, name, role=PARTICIPANT, lang="ko", epoch=None, log=None):
         self.name = name
+        self.log = log or EventLog(name)
         self.role = role
         self.lang = lang
         self.view = LocalFloor(name)  # 진행자 단말도 자기가 보낸 상태를 여기에 넣는다
@@ -135,6 +140,7 @@ class Node:
         try:
             data = json.loads(payload.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
+            mqtt_log.received(self.log, None, mqtt_log.NOT_JSON)
             return None, "버림: JSON 아님"
 
         got = judge(
@@ -145,6 +151,7 @@ class Node:
             my_lang=self.lang,
             turns=self.turns,
         )
+        mqtt_log.received(self.log, data, got)
         if got.verdict == Verdict.PLAY:
             play = Play(data["sender"], data["turn"], data["index"], data["lang"], data["text"], got.translate)
             return play, got.detail or None
@@ -251,10 +258,11 @@ def publish_state(node, client, msg):
     err(state_line(node.view))
 
 
-def send_utterance(node, client, msg):
+def send_utterance(node, client, msg, local_id=None):
     payload = json.dumps(msg, ensure_ascii=False)
     # QoS 1, retained 아님 (mqtt-protocol §2). paho 는 다른 스레드에서 publish 를 불러도 된다
     info = client.publish(TOPIC_FMT.format(node.name), payload, qos=1)
+    mqtt_log.published(node.log, msg, info.rc, local_id)  # local_id: B 의 asr_done 줄과 잇는 값
     if info.rc == mqtt.MQTT_ERR_SUCCESS:
         err(f"보냄 #{msg['index']}: {msg['text']}")
     elif info.rc == mqtt.MQTT_ERR_NO_CONN:
@@ -349,7 +357,7 @@ def on_device(node, client, link, event):
         if msg is None:
             err(f"못 보냄: 발언권 없음 (나: {STATUS_KO[link.status()]})")
         else:
-            send_utterance(node, client, msg)
+            send_utterance(node, client, msg, event.local_id)
     elif isinstance(event, SilenceReached):
         turn = link.timeout(event)
         if turn is None:
@@ -449,7 +457,7 @@ async def run(args, stdin=sys.stdin, device=None, buttons=None):
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, inbox.put_nowait, (STOP, None))
 
-    node = Node(args.name, args.role, args.lang)
+    node = Node(args.name, args.role, args.lang, log=EventLog(args.name, sys.stdout if args.log else None))
     client = make_client(args.name, put, args.role, args.lang)
     props = prepare(client, args.name)  # Will 과 Session Expiry. connect() 전에
 

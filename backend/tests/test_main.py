@@ -33,6 +33,11 @@ def test_gpio_는_기본이_꺼짐이다():
     assert main.parse_args(["--name", "ssafy-02", "--gpio"]).gpio is True
 
 
+def test_log_와_gpio_를_같이_준다():
+    args = main.parse_args(["--name", "ssafy-02", "--gpio", "--log"])  # 계측 로그 (S15P31E111-55)
+    assert (args.gpio, args.log) == (True, True)
+
+
 def test_핀_버튼_누름은_루프_스레드에서_btn_으로_오고_상태가_바뀐_직후는_막힌다():
     from gpiozero.pins.mock import MockFactory
 
