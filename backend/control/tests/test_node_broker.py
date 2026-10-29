@@ -81,11 +81,11 @@ class Broker:
 class NodeProcess:
     """python -m control.node 하나. 표준 오류를 줄 단위로 모은다."""
 
-    def __init__(self, name, role=PARTICIPANT, stdin=subprocess.PIPE, host=HOST, port=PORT):
+    def __init__(self, name, role=PARTICIPANT, stdin=subprocess.PIPE, host=HOST, port=PORT, lang="ko"):
         self.name = name
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "control.node", "--name", name, "--role", role, "--host", host,
-             "--port", str(port)],
+             "--port", str(port), "--lang", lang],
             cwd=BACKEND, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8",
         )
@@ -201,7 +201,7 @@ def test_요청_승인_발화_반납(names):
         mod.wait_err(f"발언권: release {a} self")
         pa.wait_err(f"발언권: release {a} self")
         pa.say("반납한 뒤 발화")
-        pa.wait_err("못 보냄: 발언권 없음")
+        pa.wait_err("못 보냄: 마이크 닫힘")
         time.sleep(1)  # QoS 1 이 늦게 한 번 더 오는지 볼 시간
     finally:
         mod_out, a_out, b_out = finish_all(mod, pa, pb)
@@ -212,12 +212,37 @@ def test_요청_승인_발화_반납(names):
 
 
 @needs_broker
+def test_보낸_발화는_상대_단말에서_재생되고_언어가_다르면_번역_표시가_붙는다(names):
+    # -99: A 단말의 Spoken → 상대 단말의 Play. 자기 단말에는 Play 가 없다
+    m, a, b = names
+    mod = NodeProcess(m, MODERATOR)
+    mod.wait_err("발언권: resync")
+    pa, pb = NodeProcess(a), NodeProcess(b, lang="en")
+    try:
+        for node in (pa, pb):
+            node.wait_err("나: 세션 대기")
+        mod.say("/start")
+        for node in (pa, pb):
+            node.wait_err("발언권: session_start")
+        grant(mod, pa)
+        pa.say("출구는 어디에 있나요?")
+        pa.wait_err("보냄 #1")
+        time.sleep(1)
+    finally:
+        mod_out, a_out, b_out = finish_all(mod, pa, pb)
+
+    assert b_out == [f"[{a}] 출구는 어디에 있나요? (번역 ko→en)"]
+    assert mod_out == [f"[{a}] 출구는 어디에 있나요?"]
+    assert a_out == []
+
+
+@needs_broker
 def test_발언권_없이_친_발화는_보내지_않는다(names):
     m, a, b = names
     mod, (pa, pb) = start(m, a, b)
     try:
         pa.say("승인 전 발화")
-        pa.wait_err("못 보냄: 발언권 없음 (나: 대기)")
+        pa.wait_err("못 보냄: 마이크 닫힘")
         time.sleep(0.5)
     finally:
         mod_out, _, b_out = finish_all(mod, pa, pb)

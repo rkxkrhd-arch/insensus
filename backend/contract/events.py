@@ -451,6 +451,21 @@ class ScreenToggle:
     turn: int
 
 
+# =====================================================================
+# B 객체 (A 가 B 를 부르는 길, MR !47 에서 합의)
+# =====================================================================
+#
+# B 는 control/ 을 import 하지 않는다. 이름만 맞춘다. 셋 다 A 의 루프 스레드에서 부른다.
+#   start(to_control)  처음 한 번. to_control 이 B → A 입구다. B 는 제 스레드에서 불러도 된다
+#   handle(event)      A → B 사건 하나 (ToDevice)
+#   close()            끝낼 때 한 번
+#
+# handle 은 받아서 큐에 넣고 돌아온다. 느린 일(마이크 열기 · 재생)은 B 가 제 스레드에서 한다.
+#   마이크 열기는 Pi 에서 처음 100.2 ms, 그 뒤 38.1 ms 걸린다(!36 실측). 루프에서 하면 그동안 MQTT 를 못 받는다.
+# 버튼 입력의 state_changed() 는 DeviceState.status 가 바뀔 때만 부른다. has_requests(대기열)만 바뀐 것은 보지 않는다.
+#   A 는 대기열만 바뀌어도 DeviceState 를 다시 보낸다. 그때마다 부르면 버튼이 settle_s(0.3초)씩 계속 막힌다.
+
+
 # 방향별 묶음. 받는 쪽이 match · isinstance 로 가를 때 쓴다.
 # 사건을 더하면 여기에도 넣는다. 안 넣으면 tests/test_events.py 가 잡는다.
 ToDevice = MicOpen | MicClose | Play | StopPlay | DeviceState | FloorView  # A → B

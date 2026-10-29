@@ -7,26 +7,23 @@
 #   창 1 /start → 창 2 /btn → 창 1 /grant ssafy-02 → 창 2 에 친 줄이 창 1 에 [ssafy-02] … 로 한 번 찍힌다
 #   끝내기: Ctrl+C 또는 SIGTERM. Ctrl+D(입력 끝)는 보내기만 끝내고 받기는 계속한다
 #   받기 전용: `... < /dev/null` 이나 서비스로 띄워도 입력이 바로 끝날 뿐 받기는 계속한다
+#   --name·--role·--lang 이 없으면 단말 설정 파일(settings.py)에서 읽는다
 #
-# 입력: / 로 시작하면 명령, 아니면 발화(발언 중일 때만 보냄, F-04-R4)
+# 입력은 가짜 B(fake_b.py)가 받는다: / 로 시작하면 명령, 아니면 발화(마이크가 열렸을 때만 Spoken, F-04-R4)
 #   참여자 /btn · 진행자 /btn /start /end /grant <단말> /revoke <단말>. 진행자 조작은 MQTT 를 거치지 않는다(D-06)
 #
-# 표준 출력에는 재생할 발화([보낸 단말] 원문)만 찍는다. 접속·발언권·보냄·버림은 표준 오류로 간다.
+# 표준 출력에는 재생할 발화([보낸 단말] 원문)만 찍는다(가짜 B 의 Play). 접속·발언권·보냄·버림은 표준 오류로 간다.
 # 그래서 `... 2>/dev/null` 로 돌리면 "찍힌 발화"만 남아 횟수를 셀 수 있다.
 #
-# 스레드는 셋이고, 상태를 만지는 것은 루프 스레드 하나뿐이다 (mqtt-protocol §8, python-backend.md §3)
+# 상태를 만지는 것은 루프 스레드 하나뿐이다 (mqtt-protocol §8, python-backend.md §3)
 #
 #   paho 네트워크 스레드   on_connect·on_message …  ─┐
-#   입력 스레드            표준 입력 한 줄           ─┼─ loop.call_soon_threadsafe(inbox.put_nowait, 사건)
+#   B 의 스레드            Spoken·SilenceReached     ─┼─ loop.call_soon_threadsafe(inbox.put_nowait, 사건)
+#   gpiozero 스레드        버튼 누름 (main.py --gpio)─┤
 #                                                    │
-#   루프 스레드 (메인)     await inbox.get() ← ──────┘   발언권 판정·거르기(judge)·Deduper·발화 번호·찍기·보내기
+#   루프 스레드 (메인)     await inbox.get() ← ──────┘   발언권 판정·거르기(judge)·Deduper·발화 번호·B 에 알리기·보내기
 #
-#   다른 스레드는 사건을 큐에 넣기만 한다. 그래서 락이 없다. 나중에 버튼(GPIO) 스레드도 같은 자리에 붙는다.
-#
-# 표준 입력을 왜 따로 스레드에서 읽는가
-#   루프 안에서 input() 을 부르면 루프가 멈춰 그동안 받은 발화를 못 찍는다.
-#   asyncio.to_thread(input) 은 Ctrl+C 때 끝나지 않는 readline 을 기다리느라 종료가 걸린다
-#   (asyncio.run 은 끝날 때 기본 실행기 스레드를 기다린다). 데몬 스레드는 프로세스와 같이 끝난다.
+#   다른 스레드는 사건을 큐에 넣기만 한다. 그래서 락이 없다. A·B 경계는 device_link.py.
 #
 # ⚠️ 발언 중에 보내는 쪽을 다시 켜면 발화 번호가 1부터라 받는 쪽에서 "버림: duplicate" 가 난다
 
@@ -35,19 +32,22 @@ import asyncio
 import json
 import signal
 import sys
-import threading
+from pathlib import Path
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.subscribeoptions import SubscribeOptions
 
-from contract.events import DeviceStatus
-from control.floor import Disconnect, Grant, ModeratorButton, Reconnect, Revoke, SessionEnd
+from contract.events import DeviceStatus, Play, SilenceReached, Spoken
+from control.device_link import DeviceLink
+from control.fake_b import FakeB
+from control.floor import Disconnect, Grant, ModeratorButton, Reason, Reconnect, Release, Revoke, SessionEnd
 from control.floor_link import (
     CMD_ALL,
     CMD_FMT,
     FLOOR_STATE,
     MODERATOR,
     PARTICIPANT,
+    RELEASE,
     LocalFloor,
     Moderator,
     cmd_message,
@@ -56,7 +56,8 @@ from control.floor_link import (
 )
 from control.presence import OFFLINE, PRESENCE_ALL, announce_online, parse_presence, prepare, say_offline
 from control.pub import TOPIC_FMT, make_utterance
-from control.receive_filter import Deduper, Verdict, judge
+from control.receive_filter import LANGS, Deduper, Verdict, judge
+from control.settings import apply_config, config_path
 from control.sub import TOPIC
 
 PORT = 1883
@@ -79,22 +80,24 @@ RECEIVED = "received"  # paho: 발화가 왔다. 값 = payload(bytes)
 STATE = "state"  # paho: floor_state. 값 = payload(bytes)
 CMD = "cmd"  # paho: 발언권 명령 (진행자만). 값 = (토픽, payload)
 PRESENCE = "presence"  # paho: presence. 값 = (토픽, payload)
-TYPED = "typed"  # 입력 스레드: 한 줄을 쳤다. 값 = 원문(str)
-INPUT_END = "input_end"  # 입력 스레드: 입력이 끝났다(Ctrl+D). 값 = None. 받기는 계속한다
+TYPED = "typed"  # 가짜 B: / 로 시작하는 명령 한 줄. 값 = 원문(str)
+INPUT_END = "input_end"  # 가짜 B: 입력이 끝났다(Ctrl+D). 값 = None. 받기는 계속한다
+FROM_B = "from_b"  # B: contract.events 의 B → A 사건. 값 = 사건
 LINK = "link"  # paho: 구독 결과·접속 실패. 값 = 표준 오류에 찍을 한 줄
 LINK_UP = "link_up"  # paho: 접속했다. 값 = 한 줄
 LINK_DOWN = "link_down"  # paho: 끊겼다. 값 = 한 줄
 STOP = "stop"  # 신호: Ctrl+C·SIGTERM. 값 = None. consume 이 돌아온다
 
 
-def parse_args(argv=None):
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--name", required=True)  # 내 단말 번호 = Client ID = sender
-    parser.add_argument("--role", choices=(MODERATOR, PARTICIPANT), default=PARTICIPANT)
+def parse_args(argv=None, parents=()):
+    parser = argparse.ArgumentParser(parents=parents)  # parents: main.py 의 --gpio
+    parser.add_argument("--name")  # 내 단말 번호 = Client ID = sender
+    parser.add_argument("--role", choices=(MODERATOR, PARTICIPANT))
     parser.add_argument("--host", default="localhost")
     parser.add_argument("--port", type=int, default=PORT)  # 노트북에서 브로커를 하나 더 띄워 시험할 때만
-    parser.add_argument("--lang", default="ko")
-    return parser.parse_args(argv)
+    parser.add_argument("--lang", choices=LANGS)
+    parser.add_argument("--config", type=Path, default=config_path())
+    return apply_config(parser.parse_args(argv), err)
 
 
 class Node:
@@ -122,26 +125,27 @@ class Node:
         return True
 
     def receive(self, payload):
-        """받은 바이트 하나를 거른다. (표준 출력 줄, 표준 오류 줄)을 돌려준다. 안 찍을 쪽은 None."""
+        """받은 바이트 하나를 거른다. (B 에 보낼 Play, 표준 오류 줄)을 돌려준다. 없는 쪽은 None."""
         try:
             data = json.loads(payload.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             return None, "버림: JSON 아님"
 
-        got = judge(data, my_device=self.name, session_id=self.session_id, deduper=self.deduper)
+        got = judge(data, my_device=self.name, session_id=self.session_id, deduper=self.deduper, my_lang=self.lang)
         if got.verdict == Verdict.PLAY:
-            return f"[{data['sender']}] {data['text']}", None
+            return Play(data["sender"], data["turn"], data["index"], data["lang"], data["text"], got.translate), None
         if got.verdict == Verdict.SELF:
-            return None, None  # 자기 발화는 찍지 않는다 (T-NET-02)
+            return None, None  # 자기 발화는 재생하지 않는다 (T-NET-02)
         return None, f"버림: {got.reason.value} {got.detail}".rstrip()
 
-    def next_utterance(self, text):
-        """내가 보낼 발화 하나. 세션·발언 번호는 floor_state 값(D-07), 발화 번호는 발언마다 1부터."""
-        if self.view.turn != self.index_turn:
-            self.index_turn = self.view.turn
+    def next_utterance(self, text, turn=None, lang=None):
+        """내가 보낼 발화 하나. 세션 번호는 floor_state 값(D-07), 발언 번호는 B 가 실어 온 값, 발화 번호는 발언마다 1부터."""
+        turn = self.view.turn if turn is None else turn
+        if (self.session_id, turn) != self.index_turn:  # 새 세션의 발언 1 도 1부터 센다
+            self.index_turn = (self.session_id, turn)
             self.index = 0
         self.index += 1
-        return make_utterance(self.name, self.session_id, self.view.turn, self.index, self.lang, text)
+        return make_utterance(self.name, self.session_id, turn, self.index, lang or self.lang, text)
 
 
 def subscriptions(role):
@@ -206,15 +210,6 @@ def make_client(name, put, role=PARTICIPANT):
     return client
 
 
-def read_lines(stream, put):
-    """입력 스레드 본체. 한 줄 = 발화 하나. 빈 줄은 보내지 않는다(F-01: 빈 결과는 넘기지 않는다)."""
-    for line in stream:
-        text = line.strip()
-        if text:
-            put((TYPED, text))
-    put((INPUT_END, None))
-
-
 def err(line):
     print(line, file=sys.stderr, flush=True)
 
@@ -236,16 +231,12 @@ def publish_state(node, client, msg):
     err(state_line(node.view))
 
 
-def send_utterance(node, client, text):
-    if not node.view.can_speak():
-        err(f"못 보냄: 발언권 없음 (나: {STATUS_KO[node.view.status]})")
-        return
-    msg = node.next_utterance(text)
+def send_utterance(node, client, msg):
     payload = json.dumps(msg, ensure_ascii=False)
     # QoS 1, retained 아님 (mqtt-protocol §2). paho 는 다른 스레드에서 publish 를 불러도 된다
     info = client.publish(TOPIC_FMT.format(node.name), payload, qos=1)
     if info.rc == mqtt.MQTT_ERR_SUCCESS:
-        err(f"보냄 #{msg['index']}: {text}")
+        err(f"보냄 #{msg['index']}: {msg['text']}")
     elif info.rc == mqtt.MQTT_ERR_NO_CONN:
         # paho 가 메시지를 들고 있다가 다시 접속하면 보낸다 (client.py publish, QoS 1 이상)
         err(f"연결 없음 #{msg['index']}: 다시 접속하면 보낸다")
@@ -329,6 +320,30 @@ def on_presence(node, client, topic, payload):
             publish_state(node, client, msg)
 
 
+def on_device(node, client, link, event):
+    """B 가 넘긴 사건 하나. 보낼지는 link 가 가리고 여기서는 보내기만 한다."""
+    if isinstance(event, Spoken):
+        msg = link.utterance(event)
+        if msg is None:
+            err(f"못 보냄: 발언권 없음 (나: {STATUS_KO[link.status()]})")
+        else:
+            send_utterance(node, client, msg)
+    elif isinstance(event, SilenceReached):
+        turn = link.timeout(event)
+        if turn is None:
+            err(f"버림: 늦은 무음 신호 (발언 {event.turn})")
+        elif node.moderator:
+            msg = node.moderator.handle(Release(node.name, turn, Reason.TIMEOUT))  # D-03
+            if msg is not None:
+                publish_state(node, client, msg)
+        else:
+            msg = cmd_message(node.name, RELEASE, turn, Reason.TIMEOUT.value)
+            client.publish(CMD_FMT.format(node.name), json.dumps(msg, ensure_ascii=False), qos=1)
+            err("보냄: floor_release timeout")
+    else:
+        err(f"아직 안 받는 사건: {type(event).__name__}")  # 화면 조작
+
+
 def on_state(node, payload):
     data, problem = parse_state(payload)
     if problem:
@@ -338,7 +353,7 @@ def on_state(node, payload):
         err(state_line(node.view))
 
 
-async def consume(inbox, node, client):
+async def consume(inbox, node, client, link):
     """루프 스레드의 일. 큐에서 사건을 하나씩 꺼내 처리한다. STOP 이 오면 돌아온다."""
     while True:
         kind, value = await inbox.get()
@@ -347,15 +362,15 @@ async def consume(inbox, node, client):
         if kind == RECEIVED:
             out, warn = node.receive(value)
             if out:
-                print(out, flush=True)
+                link.send(out)
             if warn:
                 err(warn)
 
         elif kind == TYPED:
-            if value.startswith("/"):
-                run_command(node, client, value)
-            else:
-                send_utterance(node, client, value)
+            run_command(node, client, value)
+
+        elif kind == FROM_B:
+            on_device(node, client, link, value)
 
         elif kind == STATE:
             on_state(node, value)
@@ -365,6 +380,7 @@ async def consume(inbox, node, client):
 
         elif kind == PRESENCE:
             on_presence(node, client, *value)
+            link.presence(*value)
 
         elif kind == LINK:
             err(value)
@@ -385,11 +401,12 @@ async def consume(inbox, node, client):
         elif kind == STOP:
             return
 
+        link.sync()  # "나: 발언 중" 을 찍기 전에 마이크를 연다. 그 줄을 보고 친 발화가 닫힌 마이크에 가지 않게
         if node.view.status != before:
             err(f"나: {STATUS_KO[node.view.status]}")
 
 
-async def run(args, stdin=sys.stdin):
+async def run(args, stdin=sys.stdin, device=None, buttons=None):
     loop = asyncio.get_running_loop()
     inbox = asyncio.Queue()
 
@@ -413,22 +430,26 @@ async def run(args, stdin=sys.stdin):
         client.on_connect_fail(client, None)
 
     client.loop_start()  # paho 네트워크 스레드. 끊기면 이 스레드가 다시 접속한다
-    threading.Thread(target=read_lines, args=(stdin, put), daemon=True).start()
-    err(f"{args.name}: {args.role}. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝")
+    if device is None:
+        device = FakeB(args.lang, stdin, lambda line: put((TYPED, line) if line else (INPUT_END, None)), buttons)
+    link = DeviceLink(node, device)
+    link.start(lambda event: put((FROM_B, event)))
+    err(f"{args.name}: {args.role} {args.lang}. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝")
 
     try:
-        await consume(inbox, node, client)
+        await consume(inbox, node, client, link)
     finally:
+        link.close()
         # 정상 종료는 offline 을 보내고 끊는다(D-17). PUBACK 을 최대 1초 기다리지만 루프는 이미 끝났다
         say_offline(client, args.name)
         client.disconnect()
         client.loop_stop()
 
 
-def main():
-    args = parse_args()
+def main(args=None, buttons=None):
+    args = args or parse_args()
     try:
-        asyncio.run(run(args))
+        asyncio.run(run(args, buttons=buttons))
     except KeyboardInterrupt:
         pass  # 신호 처리기를 달기 전(시작 직후)의 Ctrl+C. asyncio.run 이 run() 을 취소해 끝낸다
     err("끝")
