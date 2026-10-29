@@ -69,8 +69,9 @@
     "gateway": "10.42.0.1",
     "prefix": 24
   },
-  "mqtt": { "host": "10.42.0.1", "port": 1883, "keepalive_s": 10 },
-  "link": { "rssi_warn_dbm": -70, "lost_after_s": 10 },
+  "mqtt": { "host": "10.42.0.1", "port": 1883, "keepalive_s": 7 },
+  "link": { "rssi_warn_dbm": -70, "lost_after_s": 10,
+            "will_delay_s": 5, "session_expiry_s": 60, "reconnect_min_s": 1, "reconnect_max_s": 8 },
   "gpio": { "button": 17, "led_r": 22, "led_g": 27, "led_b": 23 },
   "led": { "idle": "off", "requested": "orange_blink", "speaking": "green" },
   "audio": { "input_card": "", "output_card": "", "capture_gain_db": 0, "volume_pct": 70 },
@@ -82,6 +83,12 @@
 ```
 
 - 값은 **전부 잠정** ⚠️. 핀 번호·LED 색·RSSI·큐 한도는 담당자(이정범·김상해·권준선)가 채움. 인프라는 `network`·`mqtt`·`paths`·`backend.port`만 책임
+- 브로커 주소와 끊김 값은 백엔드가 읽음 (`backend/control/settings.py`, S15P31E111-139). 읽는 키: `mqtt.host`·`port`·`keepalive_s`, `link.will_delay_s`·`session_expiry_s`·`reconnect_min_s`·`reconnect_max_s`
+  - 우선순위: 명령 인자(`--host`·`--port`) > 이 파일 > 코드 기본값(위 예시와 같은 값). 경로는 `--common`으로 바꿈
+  - 파일이 없으면 기본값으로 돔(노트북). 깨졌거나 값이 틀리면 경고 한 줄 남기고 파일을 통째로 무시
+  - `keepalive_s` 7 · `will_delay_s` 5 는 -100 실측값(T-NET-03, D-17): 멈춤은 10.7~16.7초 뒤 끊김, 강제 종료는 5.1~6.0초 뒤 offline. `keepalive_s`는 브로커 `max_keepalive 10` 이하여야 함
+  - `session_expiry_s`는 `will_delay_s` 이상이어야 Will Delay가 의미 있음. `reconnect_*`는 재접속 간격(1초부터 두 배씩, F-12-R9)
+  - `link.rssi_warn_dbm`·`lost_after_s`는 아직 안 읽음
 - 비밀번호는 여기 없음. `/etc/e111/secrets.env`:
   ```
   E111_WIFI_PSK=<이미지 만들 때 손으로>
@@ -104,9 +111,9 @@ e111-firstboot.service (oneshot, Before=NetworkManager.service)
 - 읽기: `json.load`, 경로 `Path(os.environ.get("XDG_CONFIG_HOME", Path.home()/".config"))/"e111"/"device.json"`
 - 쓰기: 임시 파일 → `fsync` → `os.replace`. `role`·`lang`·`updated_at`·`app_version`만 바꿈. `device_id`·`schema`는 보존
 - 오류: 없음/깨짐/schema≠1 → `config_error` 상태 이벤트, 설정 화면
-- 공통: `/etc/e111/common.json` 읽기 전용. 없으면 기동 실패(이미지 오류)
+- 공통: `/etc/e111/common.json` 읽기 전용. 없으면 코드 기본값으로 돔(노트북. S15P31E111-139, §4)
 
 ## 7. 남은 것
 - [ ] 이정범 확인: JSON OK? 키 이름 OK?
-- [ ] 김상해: `mqtt.keepalive_s`·`link.*` 값
+- [x] 김상해: `mqtt.keepalive_s`와 `link.*` 끊김 값 (S15P31E111-139). `link.rssi_warn_dbm`·`lost_after_s`는 RSSI 거리 실측 뒤
 - [ ] 10/23 팀 확인 후 SRS §6.1에 옮기고 "확정"으로

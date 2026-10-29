@@ -11,6 +11,7 @@
 import json
 import os
 import queue
+import re
 import shutil
 import signal
 import socket
@@ -26,9 +27,10 @@ import pytest
 
 from control.device_info import INFO_FMT
 from control.floor_link import FLOOR_STATE, MODERATOR, PARTICIPANT
-from control.node import KEEPALIVE, LINK, RECEIVED, make_client
+from control.node import LINK, RECEIVED, make_client
 from control.presence import PRESENCE_FMT, WILL_DELAY
 from control.pub import TOPIC_FMT, make_utterance
+from control.settings import KEEPALIVE
 
 HOST = os.environ.get("E111_TEST_MQTT_HOST", "localhost")
 PORT = int(os.environ.get("E111_TEST_MQTT_PORT", "1883"))
@@ -62,11 +64,12 @@ class Broker:
                  for line in E111_CONF.read_text(encoding="utf-8").splitlines()]
         self.conf = tmp_path / "e111-test.conf"
         self.conf.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.log = tmp_path / "mosquitto.log"  # e111.conf 가 log_dest stdout. 접속 줄에 Keep Alive 가 찍힌다
         self.proc = None
 
     def start(self, timeout=5):
-        self.proc = subprocess.Popen([MOSQUITTO, "-c", str(self.conf)],
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(self.log, "a", encoding="utf-8") as log:
+            self.proc = subprocess.Popen([MOSQUITTO, "-c", str(self.conf)], stdout=log, stderr=subprocess.STDOUT)
         end = time.monotonic() + timeout
         while not broker_up(self.HOST, self.port):
             if time.monotonic() > end or self.proc.poll() is not None:
@@ -82,11 +85,11 @@ class Broker:
 class NodeProcess:
     """python -m control.node 하나. 표준 오류를 줄 단위로 모은다."""
 
-    def __init__(self, name, role=PARTICIPANT, stdin=subprocess.PIPE, host=HOST, port=PORT, lang="ko"):
+    def __init__(self, name, role=PARTICIPANT, stdin=subprocess.PIPE, host=HOST, port=PORT, lang="ko", extra=()):
         self.name = name
+        where = ["--host", host, "--port", str(port)] if host else []  # host=None 이면 공통 설정에서 읽는다 (-139)
         self.proc = subprocess.Popen(
-            [sys.executable, "-m", "control.node", "--name", name, "--role", role, "--host", host,
-             "--port", str(port), "--lang", lang],
+            [sys.executable, "-m", "control.node", "--name", name, "--role", role, *where, "--lang", lang, *extra],
             cwd=BACKEND, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8",
         )
@@ -404,6 +407,58 @@ def test_브로커를_다시_켜면_발언권까지_다시_구독하고_그_뒤_
 
     assert mod_out == b_out == [f"[{a}] 다시 붙은 뒤"]
     assert a_out == []
+
+
+@needs_mosquitto
+def test_공통_설정의_주소와_끊김_값으로_돌고_끊김_종류를_계측_로그에_남긴다(tmp_path):
+    # -139 F-12-R11·R13. 두 단말 모두 --host 없이 공통 설정으로 붙는다. Keep Alive 3초, Will Delay 1초
+    broker = Broker(tmp_path)
+    broker.start()
+    common = tmp_path / "common.json"
+    common.write_text(json.dumps({
+        "schema": 1,
+        "mqtt": {"host": Broker.HOST, "port": broker.port, "keepalive_s": 3},
+        "link": {"will_delay_s": 1, "reconnect_max_s": 2},
+    }), encoding="utf-8")
+    from_common = {"host": None, "extra": ("--common", str(common), "--log")}
+    m, a, _ = new_names()
+    mod = NodeProcess(m, MODERATOR, **from_common)
+    pa = None
+    try:
+        mod.wait_err("발언권: resync")
+        pa = NodeProcess(a, **from_common)
+        pa.wait_err("나: 세션 대기")
+
+        mod.kill()  # 진행자 앱만 멈춤. 브로커는 산다
+        killed = time.monotonic()
+        pa.wait_err(f"presence: {m} offline", timeout=WILL_DELAY + 3)
+        took = pa.times_of(f"presence: {m} offline")[0] - killed
+        mod = NodeProcess(m, MODERATOR, **from_common)
+        pa.wait_err(f"presence: {m} online", count=2)  # 첫 줄은 켤 때 받은 retained 다
+
+        broker.stop()  # 진행자 Pi 전체가 꺼진 것과 같다. 브로커가 사라진다
+        pa.wait_err("끊김:")
+        broker.start()
+        pa.wait_err("접속:", timeout=10, count=2)
+    finally:
+        a_out = pa.finish() if pa else []
+        mod.finish()
+        broker.stop()
+
+    print(f"\n[진행자 SIGKILL → 참여자 offline] {took:.2f}초 (공통 설정 Will Delay 1, 기본 {WILL_DELAY})")
+    assert 0.8 <= took < WILL_DELAY - 2
+    assert re.search(rf"as {a} \(p5, c\d, k3\)", broker.log.read_text(encoding="utf-8"))
+
+    logged = [json.loads(line) for line in a_out if line.startswith("{")]
+    links = [(line["stage"], line["extra"]["kind"], line["extra"].get("peer"))
+             for line in logged if line["stage"].startswith("link_")]
+    assert links[0] == ("link_up", "broker", None)
+    # 브로커가 꺼질 때 mosquitto 가 진행자 Will 을 바로 보내기도 한다. 그래서 순서만 본다
+    want = iter(links)
+    assert all(step in want for step in [
+        ("link_down", "moderator", m), ("link_up", "moderator", m),  # 진행자 앱만 멈춤
+        ("link_down", "broker", None), ("link_up", "broker", None),  # 진행자 Pi 전체
+    ]), links
 
 
 @needs_mosquitto

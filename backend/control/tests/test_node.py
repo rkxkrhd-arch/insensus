@@ -328,7 +328,7 @@ def test_브로커와_끊기면_연결_끊김이고_다시_온_retained_로_돌�
     node = node_in(same)
 
     def from_paho(put, paho):
-        put((LINK_DOWN, "끊김: Unspecified error"))
+        put((LINK_DOWN, "Unspecified error"))
         put(said("끊긴 동안 발화", 1))
         paho.on_message(paho, None, fake_message(json.dumps(same).encode(), FLOOR_STATE))
         put((STOP, None))
@@ -417,7 +417,7 @@ def changes(client):
 
 def test_진행자는_접속하면_새_epoch_로_세션_없음을_알린다():
     client = FakeClient()
-    run_consume(feed((LINK_UP, "접속: Success")), moderator(), client)
+    run_consume(feed((LINK_UP, "Success")), moderator(), client)
     [msg] = client.sent(FLOOR_STATE)
     assert (msg["epoch"], msg["seq"], msg["session_id"], msg["change"]["kind"]) == (EPOCH, 1, None, "resync")
 
@@ -610,7 +610,7 @@ def test_접속하면_역할별로_구독하고_device_info_와_online_을_알�
     info, online = fake.published
     assert (info[0], info[1]["role"], info[2], info[3]) == (INFO_FMT.format(ME), role, 1, True)
     assert (online[0], online[1]["status"], online[2], online[3]) == (PRESENCE_FMT.format(ME), "online", 1, True)
-    assert events == [(LINK_UP, "접속: Success")]
+    assert events == [(LINK_UP, "Success")]
 
 
 def test_접속이_거절되면_구독하지_않는다():
@@ -674,7 +674,7 @@ def test_끊기면_LINK_DOWN_사건을_넘긴다():
     events = []
     client = make_client(ME, events.append)
     client.on_disconnect(client, None, None, ReasonCode(PacketTypes.DISCONNECT, "Unspecified error"), None)
-    assert events == [(LINK_DOWN, "끊김: Unspecified error")]
+    assert events == [(LINK_DOWN, "Unspecified error")]
 
 
 def test_역할은_기본이_참여자이고_세션과_발언_번호_인자는_없다():

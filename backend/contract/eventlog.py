@@ -14,7 +14,7 @@ from enum import Enum
 
 
 class Stage(str, Enum):
-    """사건 이름. SRS N-02 stage 표 + mqtt_drop. 표에 없는 이름은 EventLog.event 가 거부한다."""
+    """사건 이름. SRS N-02 stage 표 + A 가 더한 넷(아래 "SRS 에 더할 줄"). 표에 없는 이름은 EventLog.event 가 거부한다."""
 
     # 발언 단말 · B(ASR)
     SPEECH_START = "speech_start"
@@ -27,6 +27,9 @@ class Stage(str, Enum):
     MQTT_PUB = "mqtt_pub"  # 발언 단말. utterance 발행
     MQTT_RECV = "mqtt_recv"  # 수신 단말. 받아서 재생 쪽으로 넘김
     MQTT_DROP = "mqtt_drop"  # 수신 단말. 받아서 버림. SRS v1.1 에 더할 줄
+    MQTT_UNSENT = "mqtt_unsent"  # 발언 단말. 만든 utterance 를 보내지 않음(text 한도 넘음). SRS 에 더할 줄 (-139)
+    LINK_DOWN = "link_down"  # 모든 단말. 브로커 끊김 · 다른 단말 offline (F-12-R11·R14). SRS 에 더할 줄 (-139)
+    LINK_UP = "link_up"  # 모든 단말. 브로커 접속 · 다른 단말 online. SRS 에 더할 줄 (-139)
 
     # 수신 단말 · B
     PLAY_CMD = "play_cmd"  # 적체 판정 기준 시각 (D-35)

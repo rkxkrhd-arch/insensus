@@ -1,8 +1,10 @@
 # test_mqtt_log.py: node.py 가 쓰는 mqtt_pub · mqtt_recv · mqtt_drop 줄 — 브로커 없이 (S15P31E111-55)
+#                   mqtt_unsent · link_down · link_up 줄 (S15P31E111-139)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/control/tests/test_mqtt_log.py -q
 
+import asyncio
 import io
 import json
 
@@ -13,10 +15,11 @@ from contract.eventlog import EventLog
 from contract.events import Spoken
 from control.device_link import DeviceLink
 from control.floor import Change, FloorState, Kind
-from control.floor_link import state_message
-from control.node import Node, on_device, parse_args
+from control.floor_link import MODERATOR, state_message
+from control.node import LINK_DOWN, LINK_UP, PRESENCE, STOP, Node, consume, on_device, parse_args
+from control.presence import PRESENCE_FMT, presence_message
 from control.pub import make_utterance
-from control.receive_filter import Reason
+from control.receive_filter import MAX_TEXT, Reason
 
 ME = "ssafy-02"
 OTHER = "ssafy-03"
@@ -50,11 +53,11 @@ class NullB:
         pass
 
 
-def say(node, client, local_id="l-1"):
+def say(node, client, local_id="l-1", text="출구는 어디에 있나요?"):
     """B 가 Spoken 하나를 넘긴 것처럼 on_device 를 부른다. 발언 중이면 link.start 에서 마이크가 열린다."""
     link = DeviceLink(node, NullB())
     link.start(lambda event: None)
-    on_device(node, client, link, Spoken(node.view.turn, node.lang, "출구는 어디에 있나요?", local_id))
+    on_device(node, client, link, Spoken(node.view.turn, node.lang, text, local_id))
 
 
 def logged_node(name, speaker=OTHER):
@@ -159,3 +162,88 @@ def test_log_를_안_주면_안_쓴다(capsys):
     assert parse_args(["--name", ME, "--log"]).log is True
     Node(ME).receive(payload_of())
     assert capsys.readouterr().out == ""
+
+
+def test_한도를_넘는_text_는_보내지_않고_mqtt_unsent_를_쓴다(capsys):
+    # mqtt-protocol §4.6. 받는 쪽이 schema 로 버릴 것을 보내지 않는다. 한도는 받는 쪽 검사와 같은 상수다
+    sender, out = logged_node(OTHER, speaker=OTHER)
+    client = FakeClient()
+    say(sender, client, "l-1", "가" * (MAX_TEXT + 1))
+    say(sender, client, "l-2", "나" * MAX_TEXT)
+
+    unsent, pub = lines(out)
+    assert (unsent["stage"], unsent["utt"], unsent["local_id"]) == ("mqtt_unsent", f"{SESSION}/1/{OTHER}/1", "l-1")
+    assert (unsent["extra"]["reason"], unsent["extra"]["chars"]) == ("too_long", MAX_TEXT + 1)
+    assert (pub["stage"], pub["utt"]) == ("mqtt_pub", f"{SESSION}/1/{OTHER}/2")  # 안 보낸 1번은 빈다
+    assert len(client.payloads) == 1
+    assert f"못 보냄 #1: text {MAX_TEXT + 1}자, 한도 {MAX_TEXT}자" in capsys.readouterr().err.splitlines()
+
+    receiver, receiver_out = logged_node(ME, speaker=OTHER)
+    receiver.receive(client.payloads[0])
+    assert [line["stage"] for line in lines(receiver_out)] == ["mqtt_recv"]  # 한도 그대로는 받는 쪽도 받는다
+
+
+def consumed(node, *events):
+    """사건을 루프 큐에 넣고 consume 을 돌린다. paho 스레드 없이 node.py 가 사건마다 쓰는 줄을 본다."""
+
+    async def scenario():
+        inbox = asyncio.Queue()
+        for event in (*events, (STOP, None)):
+            inbox.put_nowait(event)
+        link = DeviceLink(node, NullB())
+        link.start(lambda event: None)
+        await consume(inbox, node, FakeClient(), link)
+
+    asyncio.run(scenario())
+
+
+def presence_of(device, status):
+    return PRESENCE, (PRESENCE_FMT.format(device), json.dumps(presence_message(device, status)).encode())
+
+
+def link_lines(out):
+    return [(line["stage"], line["extra"]) for line in lines(out)]
+
+
+def test_브로커_끊김과_접속은_kind_broker_이고_표준_오류_줄은_그대로다(capsys):
+    node, out = logged_node(ME)
+    consumed(node, (LINK_DOWN, "Unspecified error"), (LINK_UP, "Success"))
+    assert link_lines(out) == [
+        ("link_down", {"kind": "broker", "reason": "Unspecified error"}),
+        ("link_up", {"kind": "broker", "reason": "Success"}),
+    ]
+    err = capsys.readouterr().err.splitlines()
+    assert ("끊김: Unspecified error" in err, "접속: Success" in err) == (True, True)
+
+
+def test_참여자는_진행자_presence_를_moderator_로_가르고_바뀔_때만_쓴다():
+    # F-12-R11: broker 끊김 = 진행자 Pi 전체, moderator offline = 진행자 앱만
+    node, out = logged_node(ME)  # 진행자는 floor_state 를 보낸 MOD
+    consumed(
+        node,
+        presence_of(MOD, "online"),  # 켤 때 받는 retained. 처음 본 것이라 안 쓴다
+        presence_of(OTHER, "online"),
+        presence_of(MOD, "offline"),
+        presence_of(OTHER, "offline"),
+        presence_of(MOD, "online"),
+        presence_of(MOD, "online"),  # 재접속 때 다시 온 retained. 바뀌지 않았다
+        presence_of(ME, "offline"),  # 자기 것은 거른다
+    )
+    assert link_lines(out) == [
+        ("link_down", {"kind": "moderator", "peer": MOD}),
+        ("link_down", {"kind": "peer", "peer": OTHER}),
+        ("link_up", {"kind": "moderator", "peer": MOD}),
+    ]
+
+
+def test_진행자는_참여자_끊김_판정과_재접속을_peer_로_쓴다():
+    # F-12-R14: 단말 번호(peer), 종류(stage), 진행자 단말 시각(wall_ms)
+    out = io.StringIO()
+    node = Node(MOD, role=MODERATOR, epoch=EPOCH, log=EventLog(MOD, out))
+    consumed(node, (LINK_UP, "Success"), presence_of(ME, "online"), presence_of(ME, "offline"), presence_of(ME, "online"))
+    assert link_lines(out) == [
+        ("link_up", {"kind": "broker", "reason": "Success"}),
+        ("link_down", {"kind": "peer", "peer": ME}),
+        ("link_up", {"kind": "peer", "peer": ME}),
+    ]
+    assert all(isinstance(line["wall_ms"], int) for line in lines(out))
