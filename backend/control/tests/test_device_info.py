@@ -6,15 +6,14 @@ import json
 import paho.mqtt.client as mqtt
 import pytest
 
+from contract.events import DeviceWarning, WarningKind
 from control.device_info import (
     APP_VERSION,
     CLASH_HOLD,
     INFO_FMT,
     REQUIRED,
     DeviceInfo,
-    DeviceWarning,
     Roster,
-    WarningKind,
     announce_info,
     info_message,
     parse_info,

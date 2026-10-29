@@ -25,6 +25,8 @@ from contract.events import (
     ScreenSessionEnd,
     ScreenSessionStart,
     ScreenToggle,
+    SessionEnded,
+    SessionStarted,
     SilenceReached,
     Spoken,
     StopPlay,
@@ -122,6 +124,15 @@ def test_재생_지시는_표준_출력에_찍고_번역이면_표시를_단다(
     assert err.splitlines() == ["재생 멈춤: ssafy-01"]
 
 
+def test_세션_시작과_끝은_표준_오류에_한_줄씩_찍는다(capsys):
+    b = FakeB("ko")
+    b.handle(SessionStarted("s-e0000001-1"))
+    b.handle(SessionEnded("s-e0000001-1"))
+    out, err = capsys.readouterr()
+    assert out == ""  # 표준 출력은 재생한 발화만 (node.py 머리 주석)
+    assert err.splitlines() == ["세션 로그 시작: s-e0000001-1", "세션 로그 끝: s-e0000001-1"]
+
+
 class Buttons:
     """device/gpio_in.GpioInput 자리. 부른 것을 적는다."""
 
@@ -162,7 +173,7 @@ def test_버튼_누름은_루프_스레드에서_친_btn_과_같은_길로_넘�
 
 
 def view(turn):
-    return FloorView("s-1", None, turn, (), (), (), (), None, None)
+    return FloorView("s-1", None, turn, (), (), (), (), (), None, None)
 
 
 def test_screen_명령은_화면_조작_사건으로_B_입구에_넘기고_토글은_마지막_발언_번호를_싣는다(capsys):

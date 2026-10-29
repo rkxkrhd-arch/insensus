@@ -204,7 +204,7 @@ def utterance_key(data):
     return (data["session_id"], data["turn"], data["sender"], data["index"])
 
 
-def judge(data, *, my_device, session_id, deduper, my_lang=None, turns=None):
+def judge(data, *, my_device, session_id, deduper, turns, my_lang=None):
     """받은 발화 하나를 #1 → #2 → #3 → #4 → #5 → #6 순서로 거른다. 먼저 걸린 칸에서 멈춘다.
     PLAY 면 #7 번역 필요 여부를 translate 에 붙인다.
 
@@ -212,8 +212,8 @@ def judge(data, *, my_device, session_id, deduper, my_lang=None, turns=None):
     my_device : 내 단말 번호 (예: "ssafy-02")
     session_id: 지금 세션 id. 세션 전이면 None
     deduper   : 이 단말의 Deduper (같은 것을 계속 넘긴다)
+    turns     : 이 단말의 Turns. 기본값이 없다. None 을 넘기면 #4·#5 를 건너뛴다
     my_lang   : 내 단말 언어 ("ko" / "en"). None 이면 translate 는 늘 False
-    turns     : 이 단말의 Turns. None 이면 #4·#5 를 건너뛴다
 
     돌려주는 것: Judgement
 
@@ -223,6 +223,8 @@ def judge(data, *, my_device, session_id, deduper, my_lang=None, turns=None):
       - 명세 순서대로 #3 이 #6 보다 먼저다. 그래서 자기 발화도 #3 기억에 들어간다.
       - my_lang 은 기본값 None 인 키워드 인자다. my_lang 없이 부르는 곳(node.py, 열린 MR !31)이
         깨지지 않게 했다. 단말 설정 언어를 넘기는 것은 -99.
+      - turns 는 기본값 없는 키워드 인자다(-138, !48 리뷰). 기본값 None 이 있으면 새로 부르는 곳이
+        빠뜨려도 #4·#5 를 조용히 건너뛴다. 건너뛰려면 turns=None 을 적는다.
 
     #4 에서 정한 것 (mqtt-protocol §6 D-08 의 두 안 중 "건너뛴다")
       - 지금 발언 번호보다 큰 발언의 발화는 #4·#5 를 건너뛰고 재생한다. 발언자는 승인을 받은 뒤에만 보내므로

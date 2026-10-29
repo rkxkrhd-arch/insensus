@@ -9,7 +9,8 @@
 #   무음 한도       마지막 줄(없으면 연 때)부터 MicOpen.silence_limit_s 가 지나면 SilenceReached 한 번
 #   Play           표준 출력에 [보낸 단말] 원문. 번역해야 하면 끝에 (번역 ko→en)
 #   StopPlay       표준 오류에 한 줄
-#   버튼           buttons 가 있으면(main.py --gpio) 누름을 친 /btn 과 같은 길로 넘긴다. 버튼 사건은 계약에 아직 없다("뺀 셋")
+#   SessionStarted · SessionEnded  표준 오류에 한 줄 (세션 로그 B-10 자리)
+#   버튼           buttons 가 있으면(main.py --gpio) 누름을 친 /btn 과 같은 길로 넘긴다. 버튼 사건은 계약에 아직 없다(계약 "남은 둘")
 #   DeviceState    상태가 바뀌면 buttons.state_changed(). 바뀐 직후 누름을 안 받는다 (F-08-R8)
 #
 # 표준 입력은 따로 스레드에서 읽고 줄을 루프에 넘기기만 한다. 나머지는 루프 스레드에서 돈다.
@@ -34,6 +35,8 @@ from contract.events import (
     ScreenSessionEnd,
     ScreenSessionStart,
     ScreenToggle,
+    SessionEnded,
+    SessionStarted,
     SilenceReached,
     Spoken,
     StopPlay,
@@ -93,6 +96,10 @@ class FakeB:
                 print(play_line(event, self.lang), flush=True)
             case StopPlay(sender):
                 err(f"재생 멈춤: {sender}")
+            case SessionStarted(session_id):
+                err(f"세션 로그 시작: {session_id}")
+            case SessionEnded(session_id):
+                err(f"세션 로그 끝: {session_id}")
             case DeviceState(status):
                 if status != self._status and self._buttons is not None:
                     self._buttons.state_changed()

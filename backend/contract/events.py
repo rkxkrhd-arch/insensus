@@ -16,11 +16,12 @@
 # 만드는 자리에서 바로 터진다. 시험(tests/test_events.py)이 모양을 지킨다.
 # MR 리뷰가 합의 자리다. 이정범이 승인하면 합의한 것이다. 이 파일의 주석이 합의 문서다.
 # 첫 합의는 MR !41 에서 했다(10/28). 합의한 질문은 결론만 남겼다.
+# S15P31E111-138 에서 세션 시작·종료와 FloorView.warnings 를 더했다.
 #
 # 출발점은 분담안(backend-split.md) 5절 "A와 B 사이의 계약" 열한 줄이다.
 # docs 는 저장소에서 뺐다. `git show 80e99d8:docs/04-architecture/backend-split.md` 로 읽는다.
 #
-# ---- 이번에 넣은 여덟 줄 ----
+# ---- 들어 있는 아홉 줄 ----
 #
 #   방향     5절의 줄              여기 이름
 #   A → B   마이크 지시            MicOpen · MicClose
@@ -28,19 +29,21 @@
 #   A → B   중단 지시              StopPlay
 #   A → B   단말 상태              DeviceState
 #   A → B   화면용 발언권 정보      FloorView
+#   A → B   세션 시작·종료          SessionStarted · SessionEnded
 #   B → A   발화 텍스트(보낼 발화)  Spoken
 #   B → A   무음 신호              SilenceReached
 #   B → A   화면 조작              ScreenGrant · ScreenRevoke · ScreenSessionStart · ScreenSessionEnd · ScreenToggle
 #
+# 여덟 줄은 !41 에서 넣었다.
 # 셋은 -99 에 원래 있던 줄이다(보낼 발화, 중단 지시, 무음 한도 도달).
 # 넷은 이정범이 10/28 에 "이것이 없으면 B 가 움직이지 못한다" 고 보낸 줄이다
 # (재생 지시, 단말 상태, 화면용 발언권 정보, 화면 조작).
 # 마이크 지시는 -99 안건 ⑤ 에서 같이 다뤘다. 보낼 발화와 무음 신호의 turn 이 여기서 나온다.
+# 세션 시작·종료는 -138 에서 넣었다. !41 에서 뺀 셋 가운데 하나였다(B-10).
 #
-# 뺀 셋은 다음 MR 이다. 이정범도 "지금 막고 있지 않다" 고 했다(10/28).
+# 남은 둘은 다음 MR 이다. 이정범도 "지금 막고 있지 않다" 고 했다(10/28).
 #   B → A   버튼 Event      B 는 지금 GPIO 콜백으로 두고 짜고 있다
 #   B → A   설정            단말 번호 · 역할 · 언어 (D-33 설정 파일)
-#   A → B   세션 시작·종료   세션 로그의 단위 (B-10)
 #
 # ---- 스레드 ----
 #
@@ -101,6 +104,31 @@ class DeviceStatus(str, Enum):
     REQUESTING = "requesting"  # 요청 중
     SPEAKING = "speaking"  # 발언 중
     DISCONNECTED = "disconnected"  # 연결 끊김. 진행자 단말과 끊겼다
+
+
+class WarningKind(str, Enum):
+    """진행자 단말이 거는 경고 2종 (S15P31E111-121, mqtt-protocol §4.2). FloorView.warnings 가 쓴다."""
+
+    TWO_MODERATORS = "two_moderators"  # 진행자 역할로 접속한 단말이 둘 이상이다
+    SAME_NUMBER = "same_number"  # 같은 단말 번호로 두 대가 번갈아 붙는다
+
+
+@dataclass(frozen=True)
+class DeviceWarning:
+    """경고 하나. 사건이 아니라 FloorView 안에 드는 값이다. 방향이 없다.
+
+    A(진행자 단말의 control/device_info.py Roster)가 만든다. 화면 문구는 B 가 정한다.
+    -121 에서 control/device_info.py 에 두었다가 -138 에서 여기로 옮겼다.
+    FloorView 가 이것을 담는데, contract 는 control 을 import 하지 않기 때문이다.
+    """
+
+    kind: WarningKind
+
+    # 그 경고의 단말 번호들. 이름순이다.
+    # TWO_MODERATORS 면 접속한 진행자 단말 전부(나 포함, 둘 이상).
+    # SAME_NUMBER 면 겹친 번호들. 같은 번호 두 대는 이름이 같아 한 번만 들어간다.
+    #   마지막으로 겹친 뒤 30초(device_info.CLASH_HOLD) 동안 남는다. 둘이 번갈아 붙는 동안은 겹칠 때마다 30초가 다시 시작된다.
+    devices: tuple[str, ...]
 
 
 # =====================================================================
@@ -195,7 +223,7 @@ class Play:
     translate: bool
 
     # 세션 ID 는 싣지 않는다. SRS IF-C08 에는 있고 5절에는 없다.
-    # B 가 세션 로그에 쓸 세션 ID 는 다음 MR 의 "세션 시작·종료" 로 받는다.
+    # B 가 세션 로그에 쓸 세션 ID 는 SessionStarted 로 받는다.
 
 
 @dataclass(frozen=True)
@@ -258,10 +286,10 @@ class FloorView:
     누가    A 가 보내고 B 가 받는다. B 의 WebSocket 서버(B-8)가 화면 앱에 민다.
             WebSocket 사건 모양은 B 가 정한다. A 는 이 값을 채워 주기만 한다.
     스레드  A 가 루프 스레드에서 보낸다. B 는 바로 돌아온다.
-    언제    발언권 상태나 단말 접속 현황이 바뀔 때마다.
+    언제    발언권 상태나 단말 접속 현황이나 경고가 바뀔 때마다. 칸 하나라도 바뀌면 보낸다.
 
     왜 필요한가
-      화면 앱이 세션 · 발언자 · 대기열 · 접속 현황을 보여 준다. 그 값은 A 가 MQTT 로 받아 가진다.
+      화면 앱이 세션 · 발언자 · 대기열 · 접속 현황 · 경고를 보여 준다. 그 값은 A 가 MQTT 로 받아 가진다.
       B 는 MQTT 를 보지 않는다(분담안 7절). 그래서 A 가 화면에 필요한 값만 골라 넘긴다.
 
     버린 대안
@@ -293,12 +321,71 @@ class FloorView:
 
     # 이탈 경고가 뜬 단말(A-8 범위 이탈 판정). 진행자가 화면에서 보고 그 사람에게 알린다.
     # leaving 은 online 의 부분집합이다 (접속은 되어 있고 경고만 뜬 상태). 화면은 한 단말을 한 번만 그린다(안건 15).
+    # 범위 이탈 판정(A-8)이 생기기 전까지 A 는 늘 () 를 보낸다. 이 () 는 "이탈 없음" 이 아니다.
+    #   판정이 생기면 이 주석을 고친다. 그때까지 화면은 이 칸으로 "모두 범위 안" 이라고 띄우지 않는다.
     leaving: tuple[str, ...]
+
+    # 진행자 둘 · 단말 번호 겹침 경고(-121, !49 리뷰). 진행자가 화면에서 보고 단말을 정리한다.
+    # 진행자 단말만 채운다. device_info 는 진행자 단말만 구독한다(control/node.py subscriptions).
+    #   진행자 단말에서 () 는 "경고 없음" 이다. 경고가 풀리면 () 가 다시 온다.
+    # 참여자 단말은 늘 () 이고, 그때 () 는 "경고 없음" 이 아니다. 참여자 화면은 이 칸으로 무엇도 정하지 않는다.
+    # 순서는 TWO_MODERATORS 다음 SAME_NUMBER 다. 종류마다 많아야 하나다.
+    # 버린 대안: 참여자 단말은 None 을 보낸다 → () 를 보낸다. leaving 과 모양을 맞추고, 받는 쪽에 None 검사를 늘리지 않는다.
+    warnings: tuple[DeviceWarning, ...]
 
     # 방금 발언이 끝난 단말과 그 사유. 화면이 "ssafy-02 발언 끝: 시간 초과" 처럼 띄운다.
     # 반납 · 회수가 아닌 변화(요청, 승인 등)면 둘 다 None 이다.
     ended: str | None
     reason: EndReason | None
+
+
+# ---- 세션 시작 · 종료 (-138, 분담안 B-10) ----
+#
+# 두 사건이 아래를 같이 쓴다.
+#
+#   누가    A 가 보내고 B(세션 로그, B-10)가 받는다. 진행자 단말도 참여자 단말도 보낸다.
+#   스레드  A 가 루프 스레드에서 보낸다. B 는 바로 돌아온다. 로그 파일을 열고 닫는 일은 B 의 작업 스레드로 넘긴다.
+#   언제    이 단말이 아는 세션 ID(floor_state 의 session_id)가 바뀔 때 한 번씩.
+#             없음 → X   SessionStarted(X)
+#             X → 없음   SessionEnded(X)
+#             X → Y      SessionEnded(X) 뒤 SessionStarted(Y)
+#           프로그램이 처음 떠서 retained floor_state 로 이미 세션 중이면 SessionStarted 한 번이다.
+#           같은 세션의 floor_state 가 다시 와도(resync, 재접속) 다시 보내지 않는다.
+#           연결이 끊겨도 보내지 않는다. 세션 ID 는 다음 floor_state 까지 그대로다.
+#           진행자가 다시 켜져 세션이 없어진 floor_state 가 오면 그때 SessionEnded 다.
+#           이 단말 프로그램이 세션 중에 끝날 때도 SessionEnded 를 보내지 않는다. A 는 close() 만 부른다.
+#             열린 세션 로그는 B 가 close() 에서 닫는다. 다시 켜지면 retained floor_state 로 SessionStarted 가 또 온다.
+#   순서    SessionEnded 는 그 세션의 MicClose 뒤에, SessionStarted 는 새 세션의 MicOpen 앞에 온다.
+#           그래서 마이크 사건은 늘 제 세션 안에 든다. 같은 변화의 FloorView 보다도 앞이다.
+#           SessionEnded 뒤에도 B 의 재생 큐에는 그 세션의 발화가 남아 끝까지 재생된다(StopPlay "언제").
+#           그 재생을 어느 세션 로그에 쓸지는 B 가 정한다.
+#
+# 왜 필요한가
+#   B 가 세션 로그를 세션 단위로 나눈다(B-10). Play 에는 세션 ID 를 싣지 않았다(Play 끝 주석).
+#
+# 버린 대안
+#   B 가 FloorView.session_id 가 바뀌는 것을 보고 스스로 가른다 → A 가 따로 보낸다.
+#     FloorView 는 화면용이다. 화면 서버와 세션 로그가 같은 비교를 따로 하게 되고,
+#     X → Y 를 끝과 시작 둘로 푸는 일도 B 에 들어간다.
+#   SessionChanged(전, 후) 하나 → 둘로 나눈다. 로그를 닫는 일과 여는 일이 따로라 match 로 바로 가른다.
+#   끝난 사유를 싣는다 → 싣지 않는다. 참여자 단말은 진행자가 끝냈는지, 진행자가 다시 켜져 세션이 없어졌는지 모른다.
+
+
+@dataclass(frozen=True)
+class SessionStarted:
+    """세션이 시작됐다. A → B. 위 "세션 시작 · 종료" 절."""
+
+    # 새 세션 ID. floor_state 의 session_id 그대로다(예: "s-e0000001-1"). None 은 오지 않는다. 세션이 없으면 보내지 않는다.
+    session_id: str
+
+
+@dataclass(frozen=True)
+class SessionEnded:
+    """세션이 끝났다. A → B. 위 "세션 시작 · 종료" 절."""
+
+    # 끝난 세션 ID. 바로 앞 SessionStarted 의 session_id 와 같다.
+    # B 가 지금 세션을 따로 기억하지 않아도 어느 로그를 닫는지 안다.
+    session_id: str
 
 
 # =====================================================================
@@ -520,7 +607,7 @@ class CommandResult:
 
 # 방향별 묶음. 받는 쪽이 match · isinstance 로 가를 때 쓴다.
 # 사건을 더하면 여기에도 넣는다. 안 넣으면 tests/test_events.py 가 잡는다.
-ToDevice = MicOpen | MicClose | Play | StopPlay | DeviceState | FloorView | CommandResult  # A → B
+ToDevice = MicOpen | MicClose | Play | StopPlay | DeviceState | FloorView | CommandResult | SessionStarted | SessionEnded  # A → B
 ToControl = (  # B → A
     Spoken
     | SilenceReached
