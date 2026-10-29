@@ -13,6 +13,8 @@ from contract.events import (
     FloorView,
     MicClose,
     MicOpen,
+    SessionEnded,
+    SessionStarted,
     StopPlay,
     ToControl,
 )
@@ -55,6 +57,7 @@ class DeviceLink:
         self.closed = None  # 마지막으로 닫은 (세션, 발언 번호, 사유)
         self.held = None  # 시간 초과로 반납한 때의 floor_state (epoch, seq). 다음 floor_state 까지 대기로 본다
         self.seen = None  # B 에 알린 마지막 floor_state (epoch, seq)
+        self.session = None  # B 에 SessionStarted 로 알리고 아직 SessionEnded 를 안 보낸 세션
         self.peers = {}  # 다른 단말 → online·offline
         self.sent = {}  # 사건 종류 → 마지막으로 보낸 값. 같으면 다시 보내지 않는다
 
@@ -75,7 +78,11 @@ class DeviceLink:
             self.peers[got[0]] = got[1]
 
     def sync(self):
-        """사건 하나를 처리한 뒤 부른다. 재생 멈춤 → 마이크 → 단말 상태 → 화면 순서다. 소리와 마이크가 급하다."""
+        """사건 하나를 처리한 뒤 부른다. 소리와 마이크가 급하다.
+
+        재생 멈춤 → 마이크 닫기 → 세션 끝·시작 → 마이크 열기 → 단말 상태 → 화면 순서다.
+        마이크 사건이 늘 제 세션 안에 들게 세션 사건을 닫기와 열기 사이에 둔다 (contract "세션 시작 · 종료").
+        """
         view = self.node.view
         if (view.epoch, view.seq) != self.seen:
             self.seen = (view.epoch, view.seq)
@@ -86,12 +93,12 @@ class DeviceLink:
 
         status = self.status()
         want = (view.session_id, view.turn) if status == DeviceStatus.SPEAKING else None
-        if want != self.mic:
-            if self.mic is not None:
-                self._close(self._end_reason())
-            if want is not None:
-                self.mic = want
-                self.send(MicOpen(view.turn, self.silence_limit_s))
+        if self.mic is not None and want != self.mic:
+            self._close(self._end_reason())
+        self._session(view.session_id)
+        if want is not None and want != self.mic:
+            self.mic = want
+            self.send(MicOpen(view.turn, self.silence_limit_s))
 
         self._send_changed(DeviceState(status, self.node.moderator is not None and bool(view.queue)))
         self._send_changed(self._floor_view())
@@ -119,6 +126,16 @@ class DeviceLink:
         if view.status == DeviceStatus.SPEAKING and self.held == (view.epoch, view.seq):
             return DeviceStatus.IDLE
         return view.status
+
+    def _session(self, session_id):
+        """세션 ID 가 바뀌었으면 끝을 먼저, 시작을 나중에 알린다. 같은 세션의 resync 는 다시 알리지 않는다."""
+        if session_id == self.session:
+            return
+        if self.session is not None:
+            self.send(SessionEnded(self.session))
+        if session_id is not None:
+            self.send(SessionStarted(session_id))
+        self.session = session_id
 
     def _close(self, reason):
         self.closed = (*self.mic, reason)
@@ -150,7 +167,9 @@ class DeviceLink:
             queue=view.queue,
             online=tuple(sorted(d for d, s in self.peers.items() if s == ONLINE)),
             offline=tuple(sorted(d for d, s in self.peers.items() if s != ONLINE)),
-            leaving=(),  # 범위 이탈 판정(A-8)은 아직 없다
+            leaving=(),  # 범위 이탈 판정(A-8)이 생기기 전까지 늘 (). 이 () 는 "이탈 없음" 이 아니다
+            # 진행자 단말만 채운다. 참여자 단말은 늘 () 이고, 그때 () 는 "경고 없음" 이 아니다
+            warnings=self.node.roster.shown if self.node.roster is not None else (),
             ended=ended,
             reason=_reason(change.get("reason")) if ended else None,
         )

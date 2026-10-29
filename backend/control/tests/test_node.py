@@ -76,6 +76,8 @@ def state_of(
 
 
 SPEAKING = state_of(speaker="ssafy-01", turn=1)  # 발화 기본값(ssafy-01 의 발언 1)이 발언 중
+# 가짜 B 가 찍는 줄. node_in() 은 세션 중이라 link.start 가 SessionStarted 를 먼저 보낸다
+STARTED = f"세션 로그 시작: {SESSION}"
 
 
 def node_in(state=None, name=ME, **kwargs):
@@ -190,7 +192,7 @@ def test_받은_발화를_판정대로_찍는다(capsys):
 
     out, err = capsys.readouterr()
     assert out.splitlines() == ["[ssafy-01] 출구는 어디에 있나요?"]
-    assert err.splitlines() == ["버림: duplicate", "버림: other_session", "버림: JSON 아님"]
+    assert err.splitlines() == [STARTED, "버림: duplicate", "버림: other_session", "버림: JSON 아님"]
 
 
 def test_입력이_끝나도_받기는_계속한다(capsys):
@@ -204,7 +206,7 @@ def test_입력이_끝나도_받기는_계속한다(capsys):
 
     out, err = capsys.readouterr()
     assert out.splitlines() == ["[ssafy-01] 출구는 어디에 있나요?"]
-    assert err.splitlines() == ["입력 끝, 받기는 계속 (Ctrl+C 로 끝)"]
+    assert err.splitlines() == [STARTED, "입력 끝, 받기는 계속 (Ctrl+C 로 끝)"]
 
 
 def test_모양이_틀리면_이유까지_찍는다():
@@ -256,7 +258,7 @@ def test_발언_중이면_친_줄마다_발화를_보내고_발언_번호는_flo
         ("ssafy-01", SESSION, 3, 1, "en", "하나"),
         ("ssafy-01", SESSION, 3, 2, "en", "둘"),
     ]
-    assert capsys.readouterr().err.splitlines() == ["보냄 #1: 하나", "보냄 #2: 둘"]
+    assert capsys.readouterr().err.splitlines() == [STARTED, "보냄 #1: 하나", "보냄 #2: 둘"]
 
 
 def test_발언_번호가_바뀌면_발화_번호를_1부터_다시_센다():
@@ -273,13 +275,13 @@ def test_발언자가_아니면_발화를_보내지_않는다(capsys):
     client = FakeClient()
     run_consume(feed(said("하나", 1)), node_in(state_of(speaker="ssafy-03", turn=1)), client)
     assert client.published == []
-    assert capsys.readouterr().err.splitlines() == ["못 보냄: 발언권 없음 (나: 대기)"]
+    assert capsys.readouterr().err.splitlines() == [STARTED, "못 보냄: 발언권 없음 (나: 대기)"]
 
 
 def test_연결이_없으면_다시_접속할_때_보낸다고_알린다(capsys):
     node = node_in(state_of(speaker=ME, turn=1))
     run_consume(feed(said("하나", 1)), node, FakeClient(rc=mqtt.MQTT_ERR_NO_CONN))
-    assert capsys.readouterr().err.splitlines() == ["연결 없음 #1: 다시 접속하면 보낸다"]
+    assert capsys.readouterr().err.splitlines() == [STARTED, "연결 없음 #1: 다시 접속하면 보낸다"]
 
 
 def test_참여자_버튼은_요청_취소를_보내고_표시를_바로_바꾼다(capsys):
@@ -291,6 +293,7 @@ def test_참여자_버튼은_요청_취소를_보내고_표시를_바로_바꾼�
         (CMD_FMT.format(ME), "floor_cancel", 1, False),
     ]
     assert capsys.readouterr().err.splitlines() == [
+        STARTED,
         "보냄: floor_request",
         "나: 요청 중",
         "보냄: floor_cancel",
@@ -330,6 +333,7 @@ def test_floor_state_를_받으면_내_상태를_덮어쓴다(capsys):
 
     assert (node.view.speaker, node.view.turn, node.view.seq) == (ME, 1, 2)
     assert capsys.readouterr().err.splitlines() == [
+        STARTED,
         f"발언권: grant {ME} · 발언자 {ME} · 발언 1 · 대기열 - · 세션 {SESSION} (#2)",
         "나: 발언 중",
     ]
@@ -350,7 +354,7 @@ def test_브로커와_끊기면_연결_끊김이고_다시_온_retained_로_돌�
 
     assert client.published == []
     err = capsys.readouterr().err.splitlines()
-    assert err[:3] == ["끊김: Unspecified error", "나: 연결 끊김", "못 보냄: 발언권 없음 (나: 연결 끊김)"]
+    assert err[:4] == [STARTED, "끊김: Unspecified error", "나: 연결 끊김", "못 보냄: 발언권 없음 (나: 연결 끊김)"]
     assert err[-1] == "나: 발언 중"
 
 
@@ -370,11 +374,13 @@ def test_진행자가_offline_이면_연결_끊김이고_새_floor_state_로_돌
     run_consume(from_paho, node, client)
     assert client.published == []
     assert capsys.readouterr().err.splitlines() == [
+        STARTED,
         f"presence: {MOD} offline",
         "나: 연결 끊김",
         f"presence: {MOD} online",
         "못 보냄: 발언권 없음 (나: 연결 끊김)",
         "발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)",
+        f"세션 로그 끝: {SESSION}",  # 진행자가 다시 켜져 세션이 없어졌다
         "나: 세션 대기",
     ]
 
@@ -401,7 +407,7 @@ def test_자기_presence_는_거른다(capsys):
     node = node_in()
     run_consume(from_paho, node, FakeClient())
     assert node.view.offline == set()
-    assert capsys.readouterr().err == ""
+    assert capsys.readouterr().err.splitlines() == [STARTED]
 
 
 def moderator(epoch=EPOCH):

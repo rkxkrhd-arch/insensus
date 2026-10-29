@@ -6,8 +6,8 @@ import json
 import time
 import uuid
 from dataclasses import dataclass
-from enum import Enum
 
+from contract.events import DeviceWarning, WarningKind
 from control.floor_link import COMMON, MODERATOR, PARTICIPANT
 from control.presence import ONLINE
 
@@ -31,18 +31,7 @@ class DeviceInfo:
     run_id: str | None  # None 이면 그 단말은 겹침을 가리지 않는다
 
 
-class WarningKind(str, Enum):
-    TWO_MODERATORS = "two_moderators"
-    SAME_NUMBER = "same_number"
-
-
-# ❓ 합의 필요: contract FloorView 에 warnings: tuple[DeviceWarning, ...] 칸을 더하고 이 둘을 contract 로 옮긴다
-@dataclass(frozen=True)
-class DeviceWarning:
-    kind: WarningKind
-    devices: tuple[str, ...]  # 이름순
-
-
+# 경고 모양(WarningKind · DeviceWarning)은 contract/events.py 에 있다. FloorView.warnings 로 B 에 간다 (-138)
 LABELS = {WarningKind.TWO_MODERATORS: "진행자 둘", WarningKind.SAME_NUMBER: "단말 번호 겹침"}
 
 
@@ -126,7 +115,7 @@ class Roster:
         self.me = me
         self.report = report
         self.hold = hold
-        self.shown = ()  # 마지막으로 알린 경고
+        self.shown = ()  # 마지막으로 알린 경고. device_link 가 FloorView.warnings 로 B 에 넘긴다
         self._info = {}
         self._status = {}
         self._runs = {}  # 단말 → 본 run_id 모두

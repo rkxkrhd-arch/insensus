@@ -5,6 +5,7 @@
 #
 # 완료 조건의 셋: 만들기, 값 바꾸기 금지(frozen), 필수 필드.
 # 더해서 둘: 사건마다 방향이 정확히 하나인가, contract/ 가 표준 라이브러리만 쓰는가.
+# 사건 안에 드는 값(DeviceWarning)은 방향이 없다. 만들기 · frozen · 필수 필드만 본다.
 
 import ast
 import dataclasses
@@ -18,6 +19,7 @@ from contract.events import (
     CommandResult,
     DeviceState,
     DeviceStatus,
+    DeviceWarning,
     EndReason,
     FloorView,
     MicClose,
@@ -29,11 +31,14 @@ from contract.events import (
     ScreenSessionEnd,
     ScreenSessionStart,
     ScreenToggle,
+    SessionEnded,
+    SessionStarted,
     SilenceReached,
     Spoken,
     StopPlay,
     ToControl,
     ToDevice,
+    WarningKind,
 )
 
 CONTRACT_DIR = Path(events.__file__).resolve().parent
@@ -60,9 +65,12 @@ SAMPLES = {
         "online": ("ssafy-01", "ssafy-03"),
         "offline": ("ssafy-02",),
         "leaving": (),
+        "warnings": (DeviceWarning(WarningKind.TWO_MODERATORS, ("ssafy-01", "ssafy-04")),),
         "ended": "ssafy-02",
         "reason": EndReason.DISCONNECT,
     },
+    SessionStarted: {"session_id": "s-e0000001-1"},
+    SessionEnded: {"session_id": "s-e0000001-1"},
     Spoken: {"turn": 3, "lang": "ko", "text": "출구는 어디에 있나요?", "local_id": "a1b2"},
     SilenceReached: {"turn": 3},
     ScreenGrant: {"device": "ssafy-03"},
@@ -73,32 +81,43 @@ SAMPLES = {
     CommandResult: {"command": ScreenGrant("ssafy-03"), "accepted": False, "reason": RejectReason.NOT_IN_QUEUE},
 }
 
-WITH_FIELDS = [cls for cls in SAMPLES if dataclasses.fields(cls)]
+# 사건이 아니라 사건 안에 드는 값. 방향 묶음에 넣지 않는다
+VALUES = {
+    DeviceWarning: {"kind": WarningKind.SAME_NUMBER, "devices": ("ssafy-02",)},
+}
+
+SHAPES = {**SAMPLES, **VALUES}
+WITH_FIELDS = [cls for cls in SHAPES if dataclasses.fields(cls)]
+
+
+def all_dataclasses():
+    """events.py 에 있는 dataclass 전부. 빠진 것이 없는지 보려고 모듈에서 직접 센다."""
+    return {obj for obj in vars(events).values() if isinstance(obj, type) and dataclasses.is_dataclass(obj)}
 
 
 def all_events():
-    """events.py 에 있는 dataclass 전부. SAMPLES 에 빠진 사건이 없는지 보려고 모듈에서 직접 센다."""
-    return {obj for obj in vars(events).values() if isinstance(obj, type) and dataclasses.is_dataclass(obj)}
+    return all_dataclasses() - set(VALUES)
 
 
 def test_samples_cover_every_event():
     assert set(SAMPLES) == all_events()
+    assert set(SHAPES) == all_dataclasses()
 
 
-@pytest.mark.parametrize("cls", list(SAMPLES), ids=lambda c: c.__name__)
+@pytest.mark.parametrize("cls", list(SHAPES), ids=lambda c: c.__name__)
 def test_make(cls):
-    event = cls(**SAMPLES[cls])
-    for name, value in SAMPLES[cls].items():
+    event = cls(**SHAPES[cls])
+    for name, value in SHAPES[cls].items():
         assert getattr(event, name) == value
-    assert event == cls(**SAMPLES[cls])  # 값이 같으면 같은 사건이다
+    assert event == cls(**SHAPES[cls])  # 값이 같으면 같은 사건이다
 
 
 @pytest.mark.parametrize("cls", WITH_FIELDS, ids=lambda c: c.__name__)
 def test_frozen(cls):
-    event = cls(**SAMPLES[cls])
+    event = cls(**SHAPES[cls])
     name = dataclasses.fields(cls)[0].name
     with pytest.raises(dataclasses.FrozenInstanceError):
-        setattr(event, name, SAMPLES[cls][name])
+        setattr(event, name, SHAPES[cls][name])
 
 
 @pytest.mark.parametrize("cls", WITH_FIELDS, ids=lambda c: c.__name__)
@@ -111,8 +130,8 @@ def test_every_field_is_required(cls):
 
 @pytest.mark.parametrize("cls", WITH_FIELDS, ids=lambda c: c.__name__)
 def test_missing_field_fails(cls):
-    for name in SAMPLES[cls]:
-        partial = {k: v for k, v in SAMPLES[cls].items() if k != name}
+    for name in SHAPES[cls]:
+        partial = {k: v for k, v in SHAPES[cls].items() if k != name}
         with pytest.raises(TypeError, match=name):
             cls(**partial)
 
@@ -139,9 +158,20 @@ def test_screen_events_go_to_control():
             assert isinstance(cls(**SAMPLES[cls]), ToControl), cls.__name__
 
 
+def test_session_events_go_to_device():
+    # 세션 시작 · 종료는 A 가 floor_state 에서 읽어 B 에 알린다. 화면의 ScreenSession* 과 방향이 반대다
+    for cls in (SessionStarted, SessionEnded):
+        assert isinstance(cls(**SAMPLES[cls]), ToDevice), cls.__name__
+
+
+def test_warning_values_are_not_events():
+    warning = DeviceWarning(**VALUES[DeviceWarning])
+    assert not isinstance(warning, ToDevice) and not isinstance(warning, ToControl)
+
+
 def test_enum_values_are_their_own_names():
     # 로그·화면에 글자로 나간다. 이름과 값이 어긋나면 읽는 사람이 헷갈린다
-    for enum in (EndReason, DeviceStatus, RejectReason):
+    for enum in (EndReason, DeviceStatus, RejectReason, WarningKind):
         for member in enum:
             assert member.value == member.name.lower()
 

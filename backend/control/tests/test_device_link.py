@@ -9,6 +9,7 @@
 import asyncio
 import json
 import threading
+import time
 
 import paho.mqtt.client as mqtt
 import pytest
@@ -17,6 +18,7 @@ from contract.events import (
     CommandResult,
     DeviceState,
     DeviceStatus,
+    DeviceWarning,
     EndReason,
     FloorView,
     MicClose,
@@ -24,14 +26,18 @@ from contract.events import (
     Play,
     RejectReason,
     ScreenGrant,
+    SessionEnded,
+    SessionStarted,
     SilenceReached,
     Spoken,
     StopPlay,
+    WarningKind,
 )
+from control.device_info import INFO_FMT, info_message
 from control.device_link import DeviceLink, entry
 from control.floor import Change, FloorState, Kind
-from control.floor_link import CMD_FMT, FLOOR_STATE, cmd_message, state_message
-from control.node import CMD, FROM_B, LINK_DOWN, MODERATOR, PRESENCE, RECEIVED, STATE, STOP, TYPED, Node, consume
+from control.floor_link import CMD_FMT, FLOOR_STATE, PARTICIPANT, cmd_message, state_message
+from control.node import CMD, FROM_B, INFO, LINK_DOWN, MODERATOR, PRESENCE, RECEIVED, STATE, STOP, TYPED, Node, consume
 from control.presence import PRESENCE_FMT, presence_message
 from control.pub import make_utterance
 
@@ -82,6 +88,15 @@ def state(seq, speaker=None, turn=0, queue=(), kind=Kind.RESYNC, device=None, re
     """진행자 MOD 가 보낸 floor_state 의 바이트."""
     notice = FloorState(session_id, speaker, turn, tuple(queue), Change(kind, device, reason))
     return STATE, json.dumps(state_message(MOD, EPOCH, seq, notice)).encode()
+
+
+def presence(device, status):
+    return PRESENCE, (PRESENCE_FMT.format(device), json.dumps(presence_message(device, status)).encode())
+
+
+def info(device, role=PARTICIPANT, run_id="r-a"):
+    """device 가 보낸 device_info 의 바이트. 진행자 단말만 받는다."""
+    return INFO, (INFO_FMT.format(device), json.dumps(info_message(device, role, "ko", run_id)).encode())
 
 
 def speaking(name=ME, turn=1, lang="ko"):
@@ -197,9 +212,6 @@ def test_값이_같으면_단말_상태와_화면을_다시_보내지_않는다(
 
 
 def test_화면용_정보에_접속_현황과_끝난_발언을_싣는다():
-    def presence(device, status):
-        return PRESENCE, (PRESENCE_FMT.format(device), json.dumps(presence_message(device, status)).encode())
-
     b, _ = run(
         Node(ME),
         presence(OTHER, "online"),
@@ -218,6 +230,7 @@ def test_화면용_정보에_접속_현황과_끝난_발언을_싣는다():
         online=(MOD, OTHER),
         offline=("ssafy-04",),
         leaving=(),
+        warnings=(),
         ended=OTHER,
         reason=EndReason.TIMEOUT,
     )
@@ -227,6 +240,102 @@ def test_진행자_단말은_대기열에_요청이_있으면_알린다():
     cmd = json.dumps(cmd_message(ME, "floor_request")).encode()
     b, _ = run(Node(MOD, role=MODERATOR, epoch=EPOCH), (TYPED, "/start"), (CMD, (CMD_FMT.format(ME), cmd)))
     assert b.of(DeviceState)[-1] == DeviceState(DeviceStatus.IDLE, True)
+
+
+# ---- A → B: 화면용 경고 ----
+
+
+def warnings_sent(b):
+    """보낸 FloorView 의 warnings. 다른 칸 때문에 다시 보낸 것은 하나로 접는다."""
+    out = []
+    for view in b.of(FloorView):
+        if not out or out[-1] != view.warnings:
+            out.append(view.warnings)
+    return out
+
+
+def test_진행자_단말은_경고가_걸리고_풀릴_때마다_화면용_정보를_다시_보낸다():
+    b, _ = run(
+        Node(MOD, role=MODERATOR, epoch=EPOCH),
+        presence(OTHER, "online"),
+        info(OTHER, MODERATOR),
+        presence(OTHER, "offline"),
+    )
+    assert warnings_sent(b) == [(), (DeviceWarning(WarningKind.TWO_MODERATORS, (MOD, OTHER)),), ()]
+
+
+def test_번호_겹침이_시간이_지나_풀려도_화면용_정보를_다시_보낸다():
+    # 겹침은 사건 없이 풀린다. Roster 가 돌려준 초 뒤에 루프 타이머가 RECHECK 를 넣고, 그 뒤 sync 가 보낸다
+    node = Node(MOD, role=MODERATOR, epoch=EPOCH)
+    node.roster.hold = 0.05  # 30초를 기다리지 않는다
+
+    def from_threads(put, to_control):
+        for run_id in ("r-a", "r-b", "r-a"):  # run_id 가 A→B→A 로 되돌아오면 겹침이다
+            put(info(ME, run_id=run_id))
+        time.sleep(0.3)
+
+    b, _ = run(node, from_threads=from_threads)
+    assert warnings_sent(b) == [(), (DeviceWarning(WarningKind.SAME_NUMBER, (ME,)),), ()]
+
+
+def test_참여자_단말은_경고를_늘_빈_값으로_보낸다():
+    b, _ = run(Node(ME), info(OTHER, MODERATOR), info(MOD, MODERATOR), state(1, kind=Kind.SESSION_START))
+    assert {view.warnings for view in b.of(FloorView)} == {()}
+
+
+# ---- A → B: 세션 시작 · 종료 ----
+
+
+def sessions(b):
+    return b.of(SessionStarted, SessionEnded)
+
+
+def test_세션이_시작되고_끝나면_한_번씩_알린다():
+    b, _ = run(
+        Node(ME),
+        state(1, kind=Kind.SESSION_START),
+        state(2),  # 같은 세션의 resync
+        (LINK_DOWN, "끊김"),
+        state(2),  # 다시 붙어 retained 를 또 받는다
+        state(3, kind=Kind.SESSION_END, session_id=None),
+        state(4, session_id=None),
+    )
+    assert sessions(b) == [SessionStarted(SESSION), SessionEnded(SESSION)]
+
+
+def test_다른_세션으로_바로_바뀌면_끝을_먼저_알린다():
+    # 끊긴 동안 진행자가 세션을 끝내고 새로 열면 사이의 "세션 없음" 을 못 본다
+    b, _ = run(Node(ME), state(1, kind=Kind.SESSION_START), state(5, kind=Kind.SESSION_START, session_id="s-2"))
+    assert sessions(b) == [SessionStarted(SESSION), SessionEnded(SESSION), SessionStarted("s-2")]
+
+
+def test_켜질_때_이미_세션_중이면_시작을_한_번_알린다():
+    # 첫 floor_state 가 retained 다. 세션 시작 알림(kind=session_start)은 보지 못했다
+    b, _ = run(Node(ME), state(7, speaker=OTHER, turn=3), state(7, speaker=OTHER, turn=3), state(8, turn=3))
+    assert sessions(b) == [SessionStarted(SESSION)]
+
+
+def test_진행자_단말도_자기_세션의_시작과_끝을_알린다():
+    b, _ = run(Node(MOD, role=MODERATOR, epoch=EPOCH), (TYPED, "/start"), (TYPED, "/end"), (TYPED, "/start"))
+    first, second = f"s-{EPOCH}-1", f"s-{EPOCH}-2"
+    assert sessions(b) == [SessionStarted(first), SessionEnded(first), SessionStarted(second)]
+
+
+def test_마이크_사건은_제_세션_안에_든다():
+    # 세션 시작 → 마이크 열기 … 마이크 닫기 → 세션 끝. 화면용 정보도 세션 시작 뒤다
+    b, _ = run(
+        Node(ME),
+        state(1, speaker=ME, turn=1, kind=Kind.GRANT, device=ME),  # 켜질 때 이미 발언 중
+        state(2, turn=1, kind=Kind.SESSION_END, device=ME, reason=EndReason.SESSION_END, session_id=None),
+    )
+    assert b.of(SessionStarted, SessionEnded, MicOpen, MicClose) == [
+        SessionStarted(SESSION),
+        MicOpen(1, LIMIT),
+        MicClose(EndReason.SESSION_END),
+        SessionEnded(SESSION),
+    ]
+    in_session = next(i for i, e in enumerate(b.got) if isinstance(e, FloorView) and e.session_id == SESSION)
+    assert b.got.index(SessionStarted(SESSION)) < in_session
 
 
 # ---- A → B: 받은 발화 ----

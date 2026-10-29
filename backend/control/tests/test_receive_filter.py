@@ -49,46 +49,46 @@ def deduper():
 
 
 def test_정상_발화는_재생한다(deduper):
-    got = judge(make_utt(), my_device=ME, session_id=SESSION, deduper=deduper)
+    got = judge(make_utt(), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert got == Judgement(Verdict.PLAY, Reason.OK)
 
 
 def test_자기_발화는_재생하지_않는다(deduper):
     # F-05-R1·R2: 자기 발화 판단은 페이로드의 sender 로 한다
-    got = judge(make_utt(sender=ME), my_device=ME, session_id=SESSION, deduper=deduper)
+    got = judge(make_utt(sender=ME), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert (got.verdict, got.reason) == (Verdict.SELF, Reason.SELF)
 
 
 def test_다른_세션_발화는_버린다(deduper):
     # F-04-R9
-    got = judge(make_utt(session_id="s-0"), my_device=ME, session_id=SESSION, deduper=deduper)
+    got = judge(make_utt(session_id="s-0"), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert (got.verdict, got.reason) == (Verdict.DROP, Reason.OTHER_SESSION)
 
 
 def test_다른_세션이면_자기_발화라도_세션_칸에서_먼저_버린다(deduper):
     # 순서 #2 → #6. 처음 걸린 칸에서 멈춘다
-    got = judge(make_utt(sender=ME, session_id="s-0"), my_device=ME, session_id=SESSION, deduper=deduper)
+    got = judge(make_utt(sender=ME, session_id="s-0"), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert (got.verdict, got.reason) == (Verdict.DROP, Reason.OTHER_SESSION)
 
 
 def test_세션_시작_전에_온_발화는_버린다(deduper):
     # 10/27 결정: session_id 가 None 이면 #2 에서 other_session
-    got = judge(make_utt(), my_device=ME, session_id=None, deduper=deduper)
+    got = judge(make_utt(), my_device=ME, session_id=None, deduper=deduper, turns=None)
     assert (got.verdict, got.reason) == (Verdict.DROP, Reason.OTHER_SESSION)
 
 
 def test_같은_메시지_두_번이면_두_번째를_버린다(deduper):
     # F-04-R5: QoS 1 은 같은 발화가 두 번 올 수 있다
-    first = judge(make_utt(), my_device=ME, session_id=SESSION, deduper=deduper)
-    second = judge(make_utt(), my_device=ME, session_id=SESSION, deduper=deduper)
+    first = judge(make_utt(), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
+    second = judge(make_utt(), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert first.verdict == Verdict.PLAY
     assert (second.verdict, second.reason) == (Verdict.DROP, Reason.DUPLICATE)
 
 
 def test_msg_id가_달라도_네_값이_같으면_중복이다(deduper):
     # 키는 msg_id 가 아니라 (session_id, turn, sender, index) 다 (mqtt-protocol §6 #3)
-    judge(make_utt(msg_id="m-1"), my_device=ME, session_id=SESSION, deduper=deduper)
-    got = judge(make_utt(msg_id="m-2"), my_device=ME, session_id=SESSION, deduper=deduper)
+    judge(make_utt(msg_id="m-1"), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
+    got = judge(make_utt(msg_id="m-2"), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert (got.verdict, got.reason) == (Verdict.DROP, Reason.DUPLICATE)
 
 
@@ -101,15 +101,15 @@ def test_msg_id가_달라도_네_값이_같으면_중복이다(deduper):
     ],
 )
 def test_네_값_중_하나라도_다르면_중복이_아니다(deduper, over):
-    judge(make_utt(), my_device=ME, session_id=SESSION, deduper=deduper)
-    got = judge(make_utt(**over), my_device=ME, session_id=SESSION, deduper=deduper)
+    judge(make_utt(), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
+    got = judge(make_utt(**over), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert got == Judgement(Verdict.PLAY, Reason.OK)
 
 
 def test_자기_발화도_중복_기억에_들어간다(deduper):
     # 10/27 결정: 명세 순서대로 #3 이 #6 보다 먼저다
-    first = judge(make_utt(sender=ME), my_device=ME, session_id=SESSION, deduper=deduper)
-    second = judge(make_utt(sender=ME), my_device=ME, session_id=SESSION, deduper=deduper)
+    first = judge(make_utt(sender=ME), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
+    second = judge(make_utt(sender=ME), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert first.verdict == Verdict.SELF
     assert (second.verdict, second.reason) == (Verdict.DROP, Reason.DUPLICATE)
 
@@ -134,7 +134,7 @@ def test_자기_발화도_중복_기억에_들어간다(deduper):
     ],
 )
 def test_모양이_틀리면_버린다(deduper, broken):
-    got = judge(broken, my_device=ME, session_id=SESSION, deduper=deduper)
+    got = judge(broken, my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert (got.verdict, got.reason) == (Verdict.DROP, Reason.SCHEMA)
     assert got.detail  # 로그에 남길 이유
 
@@ -147,35 +147,35 @@ def test_모양이_틀리면_버린다(deduper, broken):
     ],
 )
 def test_경계와_모르는_필드는_통과한다(deduper, ok):
-    got = judge(ok, my_device=ME, session_id=SESSION, deduper=deduper)
+    got = judge(ok, my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert got == Judgement(Verdict.PLAY, Reason.OK)
 
 
 def test_같은_언어면_번역하지_않는다(deduper):
     # #7: 같으면 "번역 없이 재생" (mqtt-protocol §6)
-    got = judge(make_utt(lang="ko"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko")
+    got = judge(make_utt(lang="ko"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko", turns=None)
     assert got == Judgement(Verdict.PLAY, Reason.OK, translate=False)
 
 
 def test_다른_언어면_번역한다(deduper):
     # #7: 다르면 "번역 필요" (F-02, F-04-R7)
-    got = judge(make_utt(lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko")
+    got = judge(make_utt(lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko", turns=None)
     assert got == Judgement(Verdict.PLAY, Reason.OK, translate=True)
 
 
 def test_내_언어를_모르면_번역하지_않는다(deduper):
     # my_lang 없이 부르는 곳(node.py)이 지금처럼 동작해야 한다
-    got = judge(make_utt(lang="en"), my_device=ME, session_id=SESSION, deduper=deduper)
+    got = judge(make_utt(lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert got == Judgement(Verdict.PLAY, Reason.OK, translate=False)
 
 
 def test_자기_발화는_언어가_달라도_번역하지_않는다(deduper):
-    got = judge(make_utt(sender=ME, lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko")
+    got = judge(make_utt(sender=ME, lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko", turns=None)
     assert (got.verdict, got.translate) == (Verdict.SELF, False)
 
 
 def test_버린_발화는_언어가_달라도_번역하지_않는다(deduper):
-    got = judge(make_utt(session_id="s-0", lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko")
+    got = judge(make_utt(session_id="s-0", lang="en"), my_device=ME, session_id=SESSION, deduper=deduper, my_lang="ko", turns=None)
     assert (got.verdict, got.translate) == (Verdict.DROP, False)
 
 
@@ -365,9 +365,15 @@ def test_자기_발언의_발화는_4를_지나_자기_발화가_된다():
     assert (room.hear(ME, 1).verdict, room.hear(ME, 1, index=2).reason) == (Verdict.SELF, Reason.SELF)
 
 
-def test_turns_없이_부르면_4와_5를_건너뛴다(deduper):
-    got = judge(make_utt(sender=Y, turn=7), my_device=ME, session_id=SESSION, deduper=deduper)
+def test_turns_를_None_으로_넘기면_4와_5를_건너뛴다(deduper):
+    got = judge(make_utt(sender=Y, turn=7), my_device=ME, session_id=SESSION, deduper=deduper, turns=None)
     assert got == Judgement(Verdict.PLAY, Reason.OK)
+
+
+def test_turns_를_빠뜨리면_그_자리에서_터진다(deduper):
+    # 기본값이 있으면 새로 부르는 곳이 빠뜨려도 #4·#5 를 조용히 건너뛴다 (!48 리뷰)
+    with pytest.raises(TypeError, match="turns"):
+        judge(make_utt(), my_device=ME, session_id=SESSION, deduper=deduper)
 
 
 @pytest.mark.parametrize("reason", [None, "모름", 3, ["barge_in"], {"x": 1}])
