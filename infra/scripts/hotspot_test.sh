@@ -16,6 +16,7 @@
 #
 # 결과: ~/e111-hotspot/<일시>/stations.csv, summary.md  → infra/hotspot-test-results.md 로 옮기고 risk-register R-07 갱신
 set -u
+PATH="$PATH:/usr/sbin:/sbin"   # Debian 은 일반 사용자 PATH 에 sbin 이 없다. iw 는 /usr/sbin/iw (!53 리뷰: sudo 없는 monitor 에서 iw 를 못 찾던 원인)
 SSID="${HOTSPOT_SSID:-E111-TEST}"; CON="${HOTSPOT_CON:-e111-hotspot}"; BAND="${HOTSPOT_BAND:-bg}"; CHAN="${HOTSPOT_CHANNEL:-6}"
 BROKER="${BROKER:-10.42.0.1}"; IFACE="${HOTSPOT_IFACE:-wlan0}"; INTERVAL="${HOTSPOT_INTERVAL:-10}"
 USER_HOME="$(getent passwd "${SUDO_USER:-${USER:-$(id -un)}}" | cut -d: -f6)"; USER_HOME="${USER_HOME:-$HOME}"
@@ -24,7 +25,7 @@ MARK=/run/e111-hotspot.mosquitto-started   # start 가 mosquitto 를 켰을 때�
 log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
 die() { log "오류: $*"; exit 1; }
 need_root() { [ "$(id -u)" -eq 0 ] || die "sudo 로 실행"; }
-need_iw() { command -v iw >/dev/null || die "iw 가 없음 → sudo apt install iw (setup_base.sh 에 포함). 없으면 STA 수가 계속 0 으로 찍힌다"; }
+need_iw() { command -v iw >/dev/null || die "iw 가 없음 → ls -l /usr/sbin/iw 로 확인, 정말 없으면 sudo apt install iw (setup_base.sh 에 포함). 없으면 STA 수가 계속 0 으로 찍힌다"; }
 read_psk() {
   if [ -z "${HOTSPOT_PSK:-}" ]; then
     read -rsp "핫스팟 PSK (8자 이상, 입력 안 보임): " HOTSPOT_PSK </dev/tty; echo
@@ -77,7 +78,8 @@ do_monitor() {
     # $SYS 값은 sys_interval(기본 10초)마다 갱신되고, 이 mosquitto_sub 자신이 +1 로 잡힐 수 있다 → 결과 표에 옮길 때 감안
     clients="$(timeout 4 mosquitto_sub -V 5 -h 127.0.0.1 -t '$SYS/broker/clients/connected' -C 1 2>/dev/null || echo '-')"
     t="$(vcgencmd measure_temp 2>/dev/null | sed "s/temp=//;s/'C//")"; thr="$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
-    echo "$(date '+%Y-%m-%dT%H:%M:%S'),$n,${sig:--},$clients,$t,$thr,$macs" >>"$CSV"
+    ncsv="$n"; [ "$iwok" -eq 1 ] || ncsv="-"   # iw 가 실패한 샘플은 0 대가 아니라 빈 값
+    echo "$(date '+%Y-%m-%dT%H:%M:%S'),$ncsv,${sig:--},$clients,$t,$thr,$macs" >>"$CSV"
     # 끊김: 직전 샘플에 있던 MAC 이 사라지면 1회 (한 대 나가고 한 대 들어와 STA 수가 같아도 잡힌다)
     # shellcheck disable=SC2086
     gone="$(comm -23 <(printf '%s\n' $prev_macs) <(printf '%s\n' $macs) | tr '\n' ' ')"
@@ -127,6 +129,8 @@ run)
     log "백그라운드 실행 (pid $!). ${MIN}분 뒤 핫스팟을 내리고 SSAFY_202 로 돌아온다."
     log "진행 보기: 노트북을 $SSID 에 붙여  ssh ${SUDO_USER:-${USER:-$(id -un)}}@10.42.0.1  →  tail -f $LOG"
     log "중간에 끝내기: 같은 길로 들어가  sudo kill $!  (trap 이 stop 을 실행)"
+    sleep 3   # 핫스팟을 켜기 전에 멈췄으면(1883 점유, nmcli 실패 등) 여기서 보여 준다. 정상이면 이 사이에 SSH 가 끊긴다
+    kill -0 $! 2>/dev/null || { cat "$LOG"; die "백그라운드가 바로 끝났다. 위 로그를 보고 다시"; }
     exit 0
   fi
   trap 'log "중단 신호 → stop"; do_stop; exit 130' INT TERM
@@ -135,17 +139,19 @@ run)
 client)
   NAME="${2:-$(hostname)}"; command -v mosquitto_pub >/dev/null || die "mosquitto-clients 필요"
   log "클라이언트 $NAME → $BROKER: 연결 1개로 2초마다 QoS 1 발행 + 구독 (Ctrl-C 종료)"
-  mosquitto_sub -V 5 -h "$BROKER" -k 10 -i "sub-$NAME" -t 'e111/v1/test/#' >/dev/null 2>&1 &
-  SUB=$!; PUB=""
-  cleanup() { kill "$SUB" 2>/dev/null; [ -n "$PUB" ] && kill -- -"$PUB" 2>/dev/null; }
+  SUB=""; PUB=""
+  cleanup() { [ -n "$SUB" ] && kill "$SUB" 2>/dev/null; [ -n "$PUB" ] && kill -- -"$PUB" 2>/dev/null; }
   trap 'cleanup; exit 0' INT TERM; trap cleanup EXIT
   while :; do
+    # 구독: 첫 연결에 실패하면 mosquitto_sub 가 exit 1 로 끝나므로 돌 때마다 살아 있는지 보고 다시 띄운다 (!53 리뷰)
+    kill -0 "$SUB" 2>/dev/null || { mosquitto_sub -V 5 -h "$BROKER" -k 10 -i "sub-$NAME" -t 'e111/v1/test/#' >/dev/null 2>&1 & SUB=$!; }
     # 실제 단말처럼(node.py) 연결 하나를 유지하고 QoS 1 로 보낸다. 매번 connect/disconnect 하면 broker_clients 가 흔들린다.
-    # setsid 로 묶어 두면 종료 때 발행 파이프라인(생성 루프+mosquitto_pub)을 한 번에 내릴 수 있다
-    setsid bash -c 'while :; do date +%s; sleep 2; done | mosquitto_pub -V 5 -h "$0" -k 10 -q 1 -i "pub-$1" -t "e111/v1/test/$1" -l 2>/dev/null' "$BROKER" "$NAME" &
+    # setsid 로 묶어 두면 종료 때 발행 파이프라인(생성 루프+mosquitto_pub)을 한 번에 내릴 수 있다.
+    # `while date` 라서 mosquitto_pub 가 끝나면(연결 거부 등) 다음 date 가 SIGPIPE 로 실패하며 루프도 끝난다 → wait 가 돌아온다
+    setsid bash -c 'while date +%s; do sleep 2; done | mosquitto_pub -V 5 -h "$0" -k 10 -q 1 -i "pub-$1" -t "e111/v1/test/$1" -l 2>/dev/null' "$BROKER" "$NAME" &
     PUB=$!; wait "$PUB" 2>/dev/null; kill -- -"$PUB" 2>/dev/null; PUB=""
-    # 여기 오는 경우: 브로커가 아직 안 떠서 연결 거부(핫스팟 켜기 전에 client 를 먼저 띄운 경우) 등. mosquitto_pub -l 은
-    # 연결된 뒤 브로커가 죽어도 스스로 안 끝난다(2.0.21 에서 확인) → 브로커를 재시작했으면 client 도 Ctrl-C 로 다시 띄운다
+    # 여기 오는 경우: 브로커가 아직 안 떠서 연결 거부(핫스팟 켜기 전에 client 를 먼저 띄운 경우) 등.
+    # 연결된 뒤 브로커가 죽으면 mosquitto_pub -l 은 안 끝나고, 브로커가 같은 포트로 다시 뜨면 스스로 다시 붙어 발행을 잇는다(2.0.18 확인, 상해. 2.0.21 미확인)
     log "발행 연결 안 됨/끊김 → 2초 뒤 재시도"; sleep 2
   done
   ;;
