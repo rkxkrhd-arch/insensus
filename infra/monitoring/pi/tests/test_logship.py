@@ -261,7 +261,10 @@ def test_rsync_append_sends_only_growth(tmp_path):
     src = put(tmp_path, "ssafy-02-2026-10-28.jsonl", '{"n":1}\n')
     dest = tmp_path / "ec2" / "ssafy-02"
     dest.mkdir(parents=True)
-    cmd = ["rsync", "-t", "--append-verify", str(src), f"{dest}/"]
+    # e111-logship 이 만드는 명령줄 그대로 (ssh 와 원격 주소만 뺀다). rsync_cmd 의 인자 오타·충돌이 여기서 잡힌다 (!59 리뷰)
+    cmd = ls.rsync_cmd(CONF, tmp_path, "ssafy-02")
+    i = cmd.index("-e")
+    cmd = cmd[:i] + cmd[i + 2:-1] + [f"{dest}/"]
     subprocess.run(cmd, check=True)
     inode = (dest / src.name).stat().st_ino
     with open(src, "a") as f:
