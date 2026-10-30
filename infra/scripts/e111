@@ -8,6 +8,7 @@
 #   e111 deploy N|all [옵션]        코드 배포 (deploy.sh: tar over ssh → 검증 → 사용자 서비스 재시작)
 #   e111 logs N [unit] [-n 200]     단말 로그 따라가기 (기본 e111-backend, 사용자 유닛 → 시스템 유닛 순)
 #   e111 role N moderator|participant   단말 역할 바꾸기 (device.json + mosquitto 켜고 끔)
+#   e111 units N [--status|--remove|--no-kiosk]   단말 사용자 systemd 유닛 설치·상태·제거 (install_units.sh, sudo 없음)
 #   e111 broker-up | broker-down | broker-log   노트북에 mosquitto Docker (Pi 없이 MQTT 개발)
 #   e111 power N [--quick]          단말에서 전원·발열 시험 실행 (백그라운드, 결과는 ~/e111-power/)
 #   e111 ping                       3대 응답 여부
@@ -74,6 +75,8 @@ cmd_logs() {
     else echo '유닛 없음: $unit → 전체 로그'; journalctl -f ${*:-}; fi"
 }
 
+cmd_units() { [ $# -ge 1 ] || usage 2; read -r t _ < <(resolve "$1"); shift; ssh -t "${SSH_OPTS[@]}" "$t" "bash ~/e111/infra/scripts/install_units.sh $*"; }
+
 cmd_role() {
   [ $# -eq 2 ] || usage 2; read -r t l < <(resolve "$1"); local role="$2"
   case "$role" in moderator|participant) ;; *) die "role 은 moderator | participant" ;; esac
@@ -94,6 +97,8 @@ with open(tmp, "w") as f: json.dump(d, f, ensure_ascii=False, indent=2); f.flush
 os.replace(tmp, p); os.chmod(p, 0o600)
 print(f"{p}: role={role} device_id={d['device_id']}")
 PY
+  # 백엔드(-64 unit)는 device.json 을 시작할 때만 읽는다 → 돌고 있으면 다시 띄워 새 역할을 읽게 한다. unit 이 없으면 rc=5 → 무시 (!61 리뷰)
+  ssh "${SSH_OPTS[@]}" "$t" 'systemctl --user try-restart e111-backend.service 2>/dev/null && echo "e111-backend 재시작(새 역할 반영)" || true'
   if [ "$role" = "moderator" ]; then
     echo "mosquitto 기동 (sudo 비밀번호 — D-72 전까지)"; ssh -t "${SSH_OPTS[@]}" "$t" 'sudo systemctl enable --now mosquitto && systemctl is-active mosquitto'
   else
@@ -139,7 +144,7 @@ case "$sub" in
   hosts) cmd_hosts ;; ping) cmd_ping ;; check) cmd_check ;; keys) cmd_keys "$@" ;;
   ssh) cmd_ssh "$@" ;; deploy) cmd_deploy "$@" ;; logs) cmd_logs "$@" ;; role) cmd_role "$@" ;;
   broker-up) cmd_broker_up ;; broker-down) cmd_broker_down ;; broker-log) cmd_broker_log ;;
-  power) cmd_power "$@" ;;
+  power) cmd_power "$@" ;; units) cmd_units "$@" ;;
   mqtt-tail) cmd_mqtt_tail "$@" ;; sim-up) cmd_sim_up "$@" ;; sim-down) cmd_sim_down ;; sim-logs) cmd_sim_logs "$@" ;; sim-mod) cmd_sim_mod ;;
   help|-h|--help) usage 0 ;;
   *) echo "모르는 명령: $sub"; usage 2 ;;

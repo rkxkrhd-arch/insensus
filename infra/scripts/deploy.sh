@@ -7,6 +7,7 @@
 #   --dest DIR        단말 쪽 루트 (기본 ~/e111)
 #   --setup           배포 뒤 setup_base.sh 실행 (sudo 비밀번호 입력, -t)
 #   --model           배포 뒤 install_model.sh 실행 (인터넷 필요)
+#   --units           배포 뒤 install_units.sh 실행 (사용자 systemd 유닛 설치·enable, sudo 없음, -64)
 #   --no-restart      사용자 서비스 재시작 생략
 #   --no-verify       검증(version_check·healthz) 생략
 #   --force           백엔드가 실행 중(=세션 중일 수 있음)이어도 진행
@@ -20,7 +21,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$(cd "$HERE/../.." && pwd)"   # 레포 루트
 PATHS="${DEPLOY_PATHS:-infra eval backend}"   # develop 에 backend/ 가 생김(10/22). 없는 경로는 아래에서 건너뜀
 DEST='~/e111'
-TARGET=""; DO_SETUP=0; DO_MODEL=0; RESTART=1; VERIFY=1; FORCE=0; DRY=0
+TARGET=""; DO_SETUP=0; DO_MODEL=0; DO_UNITS=0; RESTART=1; VERIFY=1; FORCE=0; DRY=0
 SSH_OPTS=(-o ConnectTimeout=8 -o ServerAliveInterval=15 -o StrictHostKeyChecking=accept-new)
 UNITS="${DEPLOY_UNITS:-e111-backend.service}"      # 사용자 서비스. 여러 개면 공백 구분
 HEALTH="${DEPLOY_HEALTH:-http://127.0.0.1:8000/healthz}"
@@ -28,7 +29,7 @@ HEALTH="${DEPLOY_HEALTH:-http://127.0.0.1:8000/healthz}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET="$2"; shift ;; --src) SRC="$2"; shift ;; --paths) PATHS="$2"; shift ;; --dest) DEST="$2"; shift ;;
-    --setup) DO_SETUP=1 ;; --model) DO_MODEL=1 ;; --no-restart) RESTART=0 ;; --no-verify) VERIFY=0 ;;
+    --setup) DO_SETUP=1 ;; --model) DO_MODEL=1 ;; --units) DO_UNITS=1 ;; --no-restart) RESTART=0 ;; --no-verify) VERIFY=0 ;;
     --force) FORCE=1 ;; --dry-run) DRY=1 ;;
     -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown: $1"; exit 2 ;;
@@ -52,8 +53,19 @@ rssh 'echo "  host=$(hostname) user=$(id -un) uptime=$(uptime -p)"' || { echo "�
 if [ $FORCE -eq 0 ]; then
   for u in $UNITS; do
     if rssh "systemctl --user is-active $u 2>/dev/null | grep -qx active"; then
+      # unit(-64) 을 설치한 단말은 백엔드가 늘 active 다. "실행 중" 이 아니라 "세션이 열려 있나" 로 가른다 (!61 리뷰):
+      # 브로커(common.json mqtt.host, 없으면 127.0.0.1)의 retained e111/v1/floor/state 에 session_id 가 있으면 세션 중.
+      # 브로커가 없거나 retained 가 없으면 빈 값 → 진행. 단말에 mosquitto-clients 가 없어도 빈 값.
+      sess="$(rssh bash -s <<'REMOTE' 2>/dev/null || true
+host=$(python3 -c 'import json;print(json.load(open("/etc/e111/common.json"))["mqtt"]["host"])' 2>/dev/null || echo 127.0.0.1)
+command -v mosquitto_sub >/dev/null || exit 0
+timeout 4 mosquitto_sub -V 5 -h "$host" -t e111/v1/floor/state -C 1 -W 3 2>/dev/null \
+  | python3 -c 'import json,sys; d=json.loads(sys.stdin.readline() or "{}"); print(d.get("session_id") or "")' 2>/dev/null
+REMOTE
+)"
       role="$(rssh 'python3 -c "import json,os;print(json.load(open(os.path.expanduser(\"~/.config/e111/device.json\"))).get(\"role\",\"?\"))" 2>/dev/null' || echo '?')"
-      echo "  $u 실행 중 (role=$role). 세션 중일 수 있어 중단 — 확인 후 --force"; exit 3
+      if [ -n "$sess" ]; then echo "  $u 실행 중 (role=$role), 세션 열림 session_id=$sess → 중단. 세션이 끝난 뒤 다시, 또는 --force"; exit 3
+      else echo "  $u 실행 중 (role=$role), 열린 세션 없음 → 진행 (재시작은 4단계)"; fi
     fi
   done
 fi
@@ -75,13 +87,14 @@ echo "  $(printf '%s' "$STAMP" | head -1), git=$(printf '%s\n' "$STAMP" | sed -n
 # ---- 3. 선택: setup / model ----
 if [ $DO_SETUP -eq 1 ]; then log "setup_base.sh (sudo)"; ssh -t "${SSH_OPTS[@]}" "$TARGET" "bash $DEST/infra/scripts/setup_base.sh"; fi
 if [ $DO_MODEL -eq 1 ]; then log "install_model.sh"; rssh "bash $DEST/infra/scripts/install_model.sh"; fi
+if [ $DO_UNITS -eq 1 ]; then log "install_units.sh (사용자 유닛)"; rssh "bash $DEST/infra/scripts/install_units.sh"; fi
 
 # ---- 4. 사용자 서비스 재시작 ----
 if [ $RESTART -eq 1 ]; then
   for u in $UNITS; do
     if rssh "systemctl --user list-unit-files 2>/dev/null | grep -q '^$u'"; then
       rssh "systemctl --user restart $u" && echo "  재시작: $u ($(rssh "systemctl --user is-active $u" || true))"
-    else echo "  유닛 없음(아직 미등록, WP-111): $u"; fi
+    else echo "  유닛 없음: $u → e111 deploy N --units 또는 단말에서 bash ~/e111/infra/scripts/install_units.sh"; fi
   done
 fi
 
