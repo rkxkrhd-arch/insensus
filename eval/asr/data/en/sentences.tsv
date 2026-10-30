@@ -1,0 +1,51 @@
+id	length	category	number	keywords	text	alternatives
+en01	short	command	n	stop	Please stop for a moment.
+en02	short	command	n	hard hat	Make sure to wear your hard hat.
+en03	short	command	n	evacuate	Evacuate right now.
+en04	short	question	n	again	Could you say that again, please?
+en05	medium	notice	n	crane;radius	Do not enter the crane's working radius.
+en06	medium	notice	n	scaffolding;safety hook	You must clip on your safety hook when you are on the scaffolding.
+en07	medium	notice	n	materials	There will be material transport work after lunch.
+en08	medium	notice	n	tools;entrance	When the work is done, please put away your tools and gather at the entrance.
+en09	medium	notice	n	wind;height	The wind is strong today, so work at height is suspended.
+en10	short	question	n	hurt	Is anyone hurt?
+en11	medium	question	n	materials	Where should I move these materials?
+en12	short	question	n	radio	Can you hear me clearly on the radio?
+en13	medium	notice	y	starts;ends	Work starts at 9 a.m. and ends at 5 p.m.	Work starts at nine a.m. and ends at five p.m.
+en14	medium	notice	y	crane	The crane will start operating in 10 minutes.	The crane will start operating in ten minutes.
+en15	medium	notice	y	stairs;gate	Please use the stairs to the third floor next to Gate 2.	Please use the stairs to the third floor next to Gate two.|Please use the stairs to the 3rd floor next to Gate 2.
+en16	medium	loanword	n	signalers;radio	Tower crane signalers, please check your radio channel.
+en17	medium	loanword	n	excavator;reversing	Keep the area behind the excavator clear when it is reversing.
+en18	medium	proper_noun	n	jirisan	I will now explain the Jirisan trail course.
+en19	long	docent	y	sea level;slippery	This spot is more than 1,000 meters above sea level, so it is cold and the path is slippery. Please move slowly.	This spot is more than one thousand meters above sea level, so it is cold and the path is slippery. Please move slowly.
+en20	long	notice	n	rain;indoor	Rain is forecast for this afternoon, so we will finish the outdoor work in the morning and switch to indoor cleanup in the afternoon.
+en21	short	reply	n	understood	Understood.
+en22	short	reply	n	moment	Just a moment.
+en23	short	question	n	okay	Are you okay?
+en24	short	command	n	this way	Come this way.
+en25	short	command	n	gloves	Put on your gloves.
+en26	short	command	n	let go	Let go of it.
+en27	short	command	n	above	Watch out above you.
+en28	short	reply	n	done	We're all done.
+en29	short	request	y	person	We need one more person.	We need 1 more person.
+en30	medium	notice	n	water	It's hot, so drink some water and take it slow.
+en31	medium	command	n	elevator	Please stack the materials next to the elevator.
+en32	medium	command	n	welding;safety glasses	Always wear safety glasses during welding work.
+en33	medium	command	n	breaker	Check that the breaker is off before any electrical work.
+en34	medium	notice	y	workers	There are twelve workers on site today.	There are 12 workers on site today.
+en35	medium	docent	n	steep;railing	This path is steep, so hold the railing on the way down.
+en36	medium	notice	y	safety training	Safety training starts at seven thirty in the morning.	Safety training starts at 7:30 in the morning.
+en37	medium	command	n	ladder	Please have two people hold the ladder together.
+en38	medium	docent	y	tree	This tree is more than five hundred years old.	This tree is more than 500 years old.
+en39	medium	notice	y	break	The morning break is fifteen minutes long.	The morning break is 15 minutes long.
+en40	medium	command	n	phone	Use your phone only outside the work area.
+en41	long	notice	n	forklift;aisle	When a forklift passes, step to the edge of the aisle and wait until it has completely gone by.
+en42	long	notice	n	concrete;signs	After the concrete is poured, put up signs so that no one enters that area while it cures.
+en43	long	docent	n	rock;volcanic	The rock on your right was formed by volcanic activity long ago and is a typical landform of this area.
+en44	long	notice	n	dizzy;supervisor	If you feel unwell or dizzy, do not hold it in, and tell the person next to you or the supervisor right away.
+en45	long	notice	n	materials;entrance	Materials arrive tomorrow morning, so please clear the space in front of the entrance in advance.
+en46	long	docent	y	summit	It takes about forty minutes to reach the summit, and we will take one break on the way up.	It takes about 40 minutes to reach the summit, and we will take one break on the way up.
+en47	long	notice	n	fire extinguisher	There is a fire extinguisher next to the stairs on each floor, so if there is a fire, stay calm and use the nearest one.
+en48	long	notice	n	signaler;hand signals	If you do not understand the crane signaler's hand signals, stop working and check again.
+en49	xlong	notice	y	formwork;safety inspection	This morning we will do the formwork on the third floor, after lunch we will organize the materials, and from four o'clock we will run a safety inspection for next week's work. Please stay safe until the end.	This morning we will do the formwork on the 3rd floor, after lunch we will organize the materials, and from 4 o'clock we will run a safety inspection for next week's work. Please stay safe until the end.
+en50	xlong	docent	n	trail;temple	This trail is the old road that villagers used to walk to the market. As you walk along it, you can see old stone walls and a small temple. You may take photos, but please keep quiet inside the temple.

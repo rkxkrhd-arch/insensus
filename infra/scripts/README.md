@@ -67,4 +67,9 @@ infra/scripts/hotspot_test.sh   진행자 Pi:  sudo bash hotspot_test.sh run 30 
 4. 참여 Pi·노트북에서 `bash hotspot_test.sh client <이름>`, 휴대폰은 SSID 접속만. 끊김 교차 확인은 `e111 mqtt-tail` 을 같이 띄운다.
 5. 끝나면 summary.md 의 숫자를 옮긴다. broker_clients 는 `$SYS` 값이라 10초마다 갱신되고 모니터의 mosquitto_sub 자신이 +1 로 잡힐 수 있다. 끊김 횟수는 "직전 샘플에 있던 MAC 이 사라진 횟수"다(STA 수가 같아도 잡힘).
 start / monitor / stop 을 따로 칠 수도 있다(tmux 가 Pi 에 없으므로 start 뒤에는 3번처럼 10.42.0.1 로 다시 들어와야 한다). 환경변수: HOTSPOT_SSID·HOTSPOT_BAND(bg|a)·HOTSPOT_CHANNEL·HOTSPOT_IFACE·HOTSPOT_INTERVAL(샘플 간격 초, 기본 10).
+
+## 10/29 추가 — STT 모델·ASR 평가 세트 (권준선 전달자료 반영)
+```
+infra/scripts/install_stt_models.sh   SenseVoice int8·tokens·Silero VAD 다운로드+SHA256 검증 (--check 는 검증만). 저장 ~/e111/models/stt
+eval/asr/                             한·영 50문장 녹음(spkA)+무음·잡음 5개, evaluate.py(엔진 asr_twopass, -94 뒤 ai/)·metrics.py·test_metrics.py
 ```

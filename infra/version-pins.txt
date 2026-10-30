@@ -26,3 +26,15 @@ pip:numpy=2.5.1
 pip:sounddevice=0.5.5
 # 모델 SHA256 (10/21 3호기 실측 = ai-spec §9 181938…a63c 와 일치)
 sha256:/home/*/.litert-lm/models/gemma4-e2b/model.litertlm=181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+# --- STT (sherpa-onnx 구성, 권준선 10/29 전달 01_모델파일목록_SHA256.md). 단말에 아직 미설치 → 설치·검증 뒤 앞의 '#' 를 뗀다.
+# ⚠️ sherpa-onnx 버전 확정 필요: 준선 PC 실측 1.13.8 / Pi aarch64 prebuilt wheel 확인은 2.0.1(10/29 3호기) / ai/pyproject 는 >=2.0. numpy 는 단말 2.5.1(위) vs 준선 PC 2.4.6 → 단말 값 유지.
+#pip:sherpa-onnx=1.13.8
+#pip:kiwipiepy=0.24.1
+#pip:kiwipiepy_model=0.24.0
+#pip:soundfile=0.14.0
+# STT 모델 SHA256 (준선 PC 실측 10/29. 경로는 infra/scripts/install_stt_models.sh 의 E111_STT_MODELS 기본값 ~/e111/models/stt — asr_twopass 가 ai/ 로 옮겨지면(-94) 그 쪽 경로와 맞춘다)
+#sha256:/home/*/e111/models/stt/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/model.int8.onnx=c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51
+#sha256:/home/*/e111/models/stt/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tokens.txt=f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc
+#sha256:/home/*/e111/models/stt/silero_vad.onnx=9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6
+# Kiwi 사전은 파일로 넣지 않는다. pip kiwipiepy_model 0.24.0 안에 들어 있다(cong.mdl 75,854,705B sha256 5f64105e… 등 9개, 준선 표 참고).
+# Zipformer(스트리밍 자막)는 10/22 STT 구성에서 제외 → 이미지에 넣지 않는다.
