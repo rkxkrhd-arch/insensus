@@ -436,6 +436,58 @@ def test_다시_열어_봐도_같은_줄을_또_찍지_않는다(factory, caplog
     gpio.close()
 
 
+def test_close_는_핀을_놓기_전에_구간을_닫는다(factory, caplog):
+    """⚠️ **지금 코드로는 드러날 길이 없다.** 열린 부품의 그릇은 _open_device 가 곧바로
+    닫아서, _devices 에 든 부품이 장애 구간 안일 수가 없다. 그래서 짝을 억지로 만들어
+    **차례만** 박아 둔다.
+
+    차례가 뒤집히면 일부러 닫다 터진 것이 눌린다 — 다음 기동이 핀 점유 오류로 죽는데
+    로그가 조용하다 (gpio_led.close() 가 같은 이유로 같은 차례다, 코드 리뷰 2026-10-30).
+    """
+
+    class BoomClose:
+        def close(self):
+            raise OSError("닫지도 못한다")
+
+    gpio = GpioInput(pins=GpioPins(), pin_factory=factory)
+    assert gpio.open() is True
+    gpio._close_device("버튼", gpio._devices["버튼"])  # 진짜 핀은 제대로 놓고
+    gpio._devices["버튼"] = BoomClose()
+    gpio._part_gates["버튼"].fail()  # 있을 수 없는 짝이지만, 차례를 보려고 연다
+
+    with caplog.at_level(logging.ERROR, logger="device.gpio_in"):
+        gpio.close()
+    assert [r for r in caplog.records if "닫다 터졌다" in r.getMessage()], (
+        "일부러 닫다 터진 것을 눌렀다 — 구간을 놓은 **뒤에** 닫는다"
+    )
+
+
+def test_못_연_목록이_그대로여도_가끔은_다시_적는다(factory, caplog):
+    """처음 한 번만 적으면 부품이 하루 종일 빠져 있어도 로그에서 **사라진다.**
+
+    그래서 요약 줄은 1·10·100 그 뒤 1000 마다 한 번씩 벌려 둔다. 바로 위
+    test_다시_열어_봐도_같은_줄을_또_찍지_않는다 는 세 번만 돌려서 이 자리를 안 지킨다.
+    ⚠️ 추적은 그래도 구간에 하나다 — 비싼 쪽은 좁히고 한 줄짜리는 벌린다.
+    """
+    from gpiozero import Button
+
+    pins = GpioPins()
+    other = Button(pins.button, pin_factory=factory)  # 계속 쥐고 있다
+    gpio = GpioInput(pins=pins, pin_factory=factory)
+
+    with caplog.at_level(logging.INFO, logger="device.gpio_in"):
+        for _ in range(12):
+            assert gpio.open() is False
+
+    summaries = [r for r in caplog.records if r.getMessage().startswith("못 연 것")]
+    traces = [r for r in caplog.records if r.exc_info is not None]
+    assert len(summaries) == 2, f"12번 불렀는데 요약이 {len(summaries)}줄이다 — 1·10번째여야 한다"
+    assert len(traces) == 1, f"추적이 {len(traces)}개다 — 추적은 구간에 하나다"
+
+    other.close()
+    gpio.close()
+
+
 def test_모듈을_열_때_gpiozero_를_import_하지_않는다():
     """gpiozero 가 없는 노트북에서도 이 파일이 열려야 한다. open() 안에서만 import 한다."""
     code = (

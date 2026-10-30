@@ -1,8 +1,13 @@
 # audio_in.py: 마이크를 열고 닫고, 들어온 소리를 16kHz·모노·int16 블록으로 내놓는다 (S15P31E111-31)
 #
 # 돌려 보기 (실제 마이크. 3초 녹음해서 블록 수와 피크를 찍는다)
-#   .venv\Scripts\python backend\device\audio_in.py
-#   .venv\Scripts\python backend\device\audio_in.py --wav rec.wav     # 파일을 입력으로
+#   cd backend && ..\.venv\Scripts\python -m device.audio_in
+#   cd backend && ..\.venv\Scripts\python -m device.audio_in --wav rec.wav   # 파일을 입력으로
+#
+# ⚠️ `python backend\device\audio_in.py` 로는 **안 돈다** (S15P31E111-143 부터 바뀌었다).
+#    이 파일이 device.log_gate 를 import 하는데, 파일을 바로 주면 sys.path 머리가
+#    backend\device\ 라 device 가 안 보인다. gpio_in.py · gpio_led.py 도 같은 자리에 있다.
+#    ⚠️ 마이크·이어폰 실기는 **윈도 파이썬**으로 한다 — WSL 에서는 USB 오디오가 안 잡힌다.
 #
 # 두 가지만 한다.
 #   AudioSource  소리가 어디서 오는가.  장치(DeviceSource) 와 파일(WavSource) 을 바꿔 끼운다
@@ -71,6 +76,8 @@ from collections.abc import Callable
 from operator import mul
 from pathlib import Path
 from typing import Protocol
+
+from device.log_gate import LogGate
 
 _log = logging.getLogger(__name__)
 
@@ -539,18 +546,28 @@ class MicInput:
         self._on_block = on_block
         self._open = False
         self._deliver_thread: int | None = None
-        self._error_mark = 0
-        self.consumer_errors = 0  # on_block 이 터진 횟수 (누적)
+        # 로그를 누르는 그릇 (device/log_gate.py). 구간은 **한 번의 개방**이다 — open() 이
+        # 열고 close() 가 합계를 찍는다.
+        #
+        # ⚠️ 여기는 steps=(1,) 로 좁힌다. 이 로그는 소리를 읽는 콜백 안에서 쓰인다. 1·10·100
+        #    으로 벌리면 그 I/O 가 **다시 입력을 흘린다** — 로그가 입력을 망가뜨리는 자리다.
+        self._consumer_gate = LogGate(steps=(1,), every=0)
 
     @property
     def is_open(self) -> bool:
         return self._open
 
+    @property
+    def consumer_errors(self) -> int:
+        """on_block 이 터진 횟수. 누계다 — 그릇이 든다."""
+        return self._consumer_gate.total
+
     def open(self) -> None:
         if self._open:
             return
         self._open = True
-        self._error_mark = self.consumer_errors
+        # 이번 개방의 구간을 연다. 지난 개방에서 터진 것이 이번 개방의 자국을 누르면 안 된다.
+        self._consumer_gate.clear()
         try:
             self._source.start(self._deliver)
         except BaseException:
@@ -568,7 +585,7 @@ class MicInput:
             return
         self._open = False  # 블록은 이 순간 끊긴다. F-07-R5 는 여기서 지켜졌다
         self._source.stop()
-        dropped = self.consumer_errors - self._error_mark
+        dropped = self._consumer_gate.run  # 이번 개방에서 버린 블록 수 (누계가 아니다)
         if dropped:
             _log.warning("이번 개방에서 블록 %d개를 소비자 예외로 버렸다", dropped)
 
@@ -590,9 +607,8 @@ class MicInput:
             # 그걸 모르고 _open 을 참으로 둔다 — 그 발언이 통째로 사라진다.
             # on_block 은 ASR 래퍼를 부르는 자리이고 래퍼는 WrapperError 를 올릴 수 있다
             # (model-wrapper.md 2절). 그 발화 하나를 버리고 다음 블록으로 간다.
-            self.consumer_errors += 1
-            if self.consumer_errors - self._error_mark == 1:
-                # 첫 번째만 자국을 남긴다. 매번 쓰면 그 I/O 가 다시 입력을 흘린다.
+            # 이번 개방에서 첫 번째만 자국을 남긴다. 매번 쓰면 그 I/O 가 다시 입력을 흘린다.
+            if self._consumer_gate.fail():
                 _log.exception("블록을 넘기다 터졌다. 이 블록은 버리고 계속한다")
 
 

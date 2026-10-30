@@ -5,9 +5,10 @@
 #   cd backend && ../.venv/bin/python -m device.gpio_led --moderator --mock   # 진행자 표
 #   cd backend && ../.venv/bin/python -m device.gpio_led --seconds 3          # 실제 핀. 파이에서만
 #
-# ⚠️ gpio_in.py 와 달리 `python backend/device/gpio_led.py` 로는 안 돈다. 이 파일은
-#    contract.events 를 import 하는데, 파일을 바로 주면 sys.path 머리가 backend/device/ 라
-#    contract 가 안 보인다. `cd backend && python -m ...` 는 저장소가 정한 실행 모양이다
+# ⚠️ `python backend/device/gpio_led.py` 로는 안 돈다. 이 파일은 contract.events 를
+#    import 하는데, 파일을 바로 주면 sys.path 머리가 backend/device/ 라 contract 가 안 보인다
+#    (gpio_in.py 도 S15P31E111-143 부터 같은 자리에 왔다 — device.log_gate 를 import 한다).
+#    `cd backend && python -m ...` 는 저장소가 정한 실행 모양이다
 #    (contract/events.py 머리 "패키지 배치와 실행" 절: `cd backend && python -m main`).
 #
 # 하는 일은 둘이고 가름이 gpio_in.py 와 같다. **둘이 파일로도 갈려 있다.**
@@ -61,6 +62,7 @@ from __future__ import annotations
 import logging
 import math
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, fields
 
 from contract.events import DeviceState, DeviceStatus
@@ -75,6 +77,7 @@ from device.led_pattern import (
     pattern_for,
     table,
 )
+from device.log_gate import LogGate
 
 _log = logging.getLogger(__name__)
 
@@ -297,6 +300,7 @@ class StatusLed:
         colors: LedColors = LedColors(),
         timing: LedTiming = LedTiming(),
         pin_factory=None,
+        now: Callable[[], float] = time.monotonic,
     ) -> None:
         # ⚠️ 설정에서 글자로 올 수 있다. **여기서 한 번** 바꿔 받으면 그 뒤의 `is` 비교가
         #    전부 선다. pattern_for 에서만 바꾸면 show() 의 `self.role is Role.MODERATOR` 가
@@ -326,30 +330,88 @@ class StatusLed:
         self._state = DeviceState(status=DeviceStatus.SESSION_WAIT, has_requests=False)
         self._local = Local.NORMAL
         self._pattern = OFF  # 지금 보여 주는 것
-        self._open_failed = False  # 로그를 "바뀔 때만" 적으려고 지난번을 쥔다
+        # 로그를 누르는 그릇 (device/log_gate.py). 「누계」와 「이번 장애에서 몇 번째냐」를
+        # 한 칸으로 쓰지 않는 것이 이 그릇의 전부다.
+        #
+        # ⚠️ **핀 쪽은 그릇 하나를 여럿이 같이 쓴다.** 핀이 죽으면 열기·쓰기·끄기·닫기·점멸이
+        #    다 터지는데 그건 장애 **하나**다. 자리마다 따로 들면 장애 하나에 로그가 다섯이다.
+        # 가름이 하나다 — **구간은 핀이 들고, 벌림은 줄마다 든다.**
+        #   _pin_gate    이 핀이 지금 장애 구간인가 · 복구했나.  **줄을 정하지 않는다**
+        #   아래 셋       그 줄을 적을지만 정한다.  누계도 제 것이다
+        # ⚠️ 한 그릇이 둘을 다 하면 **먼저 난 실패가 다른 줄의 첫 번째를 삼킨다.** 열기가
+        #    먼저 터지면 그 뒤의 첫 점멸 죽음도, 첫 쓰기 실패도 통째로 조용했다
+        #    (코드 리뷰 2026-10-30). 둘 다 「처음 한 번」이 제일 중요한 줄이다.
+        self._pin_gate = LogGate(now=now)
+        self._open_gate = LogGate()  # "LED 핀을 못 열었다"
+        self._write_gate = LogGate()  # "LED 에 … 를 쓰다 터졌다"
+        self._blink_gate = LogGate()  # "점멸이 멈춰 있다"
+        self._line_gates = (self._open_gate, self._write_gate, self._blink_gate)
+        # 아래 넷은 핀 장애가 아니라 **계약이 어긋난 것**이라 구간을 닫아 줄 성공이 없다.
+        # 그래서 구간이 열린 채로 1·10·100·1000 으로 벌어지고 누계만 는다.
+        self._status_gate = LogGate()  # DeviceStatus 에 아예 없는 값이 왔다
+        self._off_table_gate = LogGate()  # 진행자 표에 없는 줄이 왔다
+        self._local_gate = LogGate()  # show_local 에 모르는 값이 왔다
+        self._no_pattern_gate = LogGate()  # 표가 못 그렸다
         self.applied = 0  # 실제로 핀에 건 횟수
         self.repeats = 0  # 같은 패턴이 또 와서 안 건 횟수. 0 이 "안 왔다" 인지 구별하려고 센다
-        self.off_table = 0  # 표에 없는 (역할, 상태) 가 온 횟수
-        # ⚠️ 이것은 **DeviceStatus 에 아예 없는 값**(설정·계약 밖에서 온 글자 등)만 센다.
-        #    계약에 member 가 늘어난 경우는 **여기서 못 센다** — KNOWN_STATUS 가 같은 enum 에서
-        #    나와서 같이 늘기 때문이다. 그쪽은 위 no_pattern 이 센다.
-        self.unknown_status = 0  # DeviceStatus 에 없는 값이 온 횟수
-        self.blink_died = 0  # 점멸이어야 하는데 점멸 스레드가 죽어 있던 횟수 (핀이 죽었다)
-        self.bad_local = 0  # show_local 에 모르는 값이 온 횟수
-        self.revived = 0  # 못 열었다가 다시 열린 횟수
+        # ⚠️ 「다시 열렸다」가 아니라 **「장애 구간이 닫혔다」**를 센다. 둘은 다르다 — 죽은 핀도
+        #    RGBLED() 생성은 되어서 watchdog 이 돌면 매 tick 이 한 번씩 다시 열린다
+        #    (log_gate.py 머리 주석). 그걸 세면 하루 86,400 이 찍힌다.
+        self.revived = 0  # 장애 구간이 닫힌 횟수 (= 복구한 횟수)
         # ⚠️ 이 칸이 없으면 **못 세는 쪽으로 조용히 틀린다.** 쓰다 터지는 것이 이어지면 추적은
-        #    처음 한 번만 남고(홍수를 막느라) 그 뒤로는 applied 가 **안 느는 것**만 남는다.
-        #    안 느는 것은 눈에 안 띈다 — 느는 칸을 따로 둔다.
-        self.write_failed = 0  # 패턴을 핀에 쓰다 터진 횟수 (색값이 틀렸거나 핀이 죽었다)
-        # ⚠️ 아래 unknown_status 가 **못 보는 자리**를 센다. 계약에 DeviceStatus 가 하나 늘면
-        #    KNOWN_STATUS 도 같이 늘어서 「모르는 값」으로 안 걸리는데, 표의 match 는 안 늘어서
-        #    _repick 이 소등으로 떨어뜨린다 — LED 가 깜깜해지는데 세는 칸이 전부 0 이었다.
-        #    Local 이 늘었을 때도 같은 자리로 온다.
-        self.no_pattern = 0  # 표가 못 그려서 소등으로 떨어뜨린 횟수
+        #    눌리고, 그 뒤로는 applied 가 **안 느는 것**만 남는다. 안 느는 것은 눈에 안 띈다 —
+        #    느는 칸을 따로 둔다.
+
 
     @property
     def is_open(self) -> bool:
         return self._led is not None
+
+    # 아래 넷은 **그릇이 드는 누계**다. 눌리는 수(이번 구간에서 몇 번째냐)와 한 칸으로 쓰면
+    # 어느 쪽으로 고쳐도 반대쪽이 깨진다 — 그래서 그릇이 둘을 따로 든다.
+    @property
+    def write_failed(self) -> int:
+        """패턴을 핀에 쓰다 터진 횟수 (색값이 틀렸거나 핀이 죽었다).
+
+        ⚠️ 이 칸이 없으면 **못 세는 쪽으로 조용히 틀린다.** 쓰다 터지는 것이 이어지면 추적은
+        눌리고, 그 뒤로는 applied 가 **안 느는 것**만 남는다. 안 느는 것은 눈에 안 띈다.
+        """
+        return self._write_gate.total
+
+    @property
+    def blink_died(self) -> int:
+        """점멸이어야 하는데 점멸 스레드가 죽어 있던 횟수 (핀이 죽었다)."""
+        return self._blink_gate.total
+
+    @property
+    def off_table(self) -> int:
+        """표에 없는 (역할, 상태) 가 온 횟수."""
+        return self._off_table_gate.total
+
+    @property
+    def unknown_status(self) -> int:
+        """**DeviceStatus 에 아예 없는 값**(설정·계약 밖에서 온 글자 등)이 온 횟수.
+
+        ⚠️ 계약에 member 가 늘어난 경우는 **여기서 못 센다** — KNOWN_STATUS 가 같은 enum 에서
+        나와서 같이 늘기 때문이다. 그쪽은 no_pattern 이 센다.
+        """
+        return self._status_gate.total
+
+    @property
+    def bad_local(self) -> int:
+        """show_local 에 모르는 값이 온 횟수."""
+        return self._local_gate.total
+
+    @property
+    def no_pattern(self) -> int:
+        """표가 못 그려서 소등으로 떨어뜨린 횟수.
+
+        ⚠️ unknown_status 가 **못 보는 자리**를 센다. 계약에 DeviceStatus 가 하나 늘면
+        KNOWN_STATUS 도 같이 늘어서 「모르는 값」으로 안 걸리는데, 표의 match 는 안 늘어서
+        _repick 이 소등으로 떨어뜨린다 — LED 가 깜깜해지는데 세는 칸이 전부 0 이었다.
+        Local 이 늘었을 때도 같은 자리로 온다.
+        """
+        return self._no_pattern_gate.total
 
     @property
     def pattern(self) -> Pattern:
@@ -374,15 +436,18 @@ class StatusLed:
         제 스레드에서 부르면, 루프가 close() 로 핀을 놓는 사이 watchdog 이 새 장치를 그 자리에 넣어
         **닫힌 StatusLed 에 핀을 쥔 장치가 남는다** (gpio_in.py 가 같은 규칙으로 같은 자리를 막는다).
 
-        로그는 **못 연 상태가 바뀔 때만** 적는다. 1초 watchdog 을 전제한 길이라 부를 때마다 적으면
-        그 I/O 가 쌓인다.
+        로그는 **장애 구간 기준으로** 눌린다 (device/log_gate.py). 1초 watchdog 을 전제한 길이라
+        부를 때마다 적으면 그 I/O 가 쌓인다.
         """
         if self._led is not None:
+            self._report_alive()
             return True
         try:
             import gpiozero
         except ImportError:
-            self._report_open(True, "gpiozero 가 없다. 상태 표시 LED 없이 돈다")
+            if self._open_gate.fail():
+                _log.error("gpiozero 가 없다. 상태 표시 LED 없이 돈다")
+            self._pin_gate.mark()
             return False
 
         p = self.pins
@@ -405,11 +470,11 @@ class StatusLed:
             # PinPWMUnsupported 가 온다. 하는 일이 같고, 빠뜨린 다섯째 때문에 백엔드가 멈추는
             # 쪽이 더 나쁘다 (gpio_in.py 의 부품을 여는 자리와 같은 판단).
             #
-            # 추적(traceback)은 **처음 못 열었을 때만** 적는다. 다시 열어 보는 길이 열려 있어서
-            # watchdog 이 1초마다 부르면 추적이 초당 하나씩 쌓인다.
-            if not self._open_failed:
+            # 추적(traceback)은 그릇이 누른다. 다시 열어 보는 길이 열려 있어서 watchdog 이
+            # 1초마다 부르면 그냥 두면 추적이 초당 하나씩 쌓인다.
+            if self._open_gate.fail():
                 _log.exception("LED 핀을 못 열었다. 상태 표시 없이 계속 간다 (핀 %s)", p)
-            self._open_failed = True
+            self._pin_gate.mark()
             return False
 
         self._led = led
@@ -421,31 +486,42 @@ class StatusLed:
         # ⚠️ 「다시 열었다」는 패턴이 정해진 **뒤에** 적는다. 앞에서 적으면 그 줄이 close() 가
         #    되돌려 놓은 소등을 찍어서, 정작 빨강 점멸로 되살아나는 경우에 **로그가 코드와
         #    반대말을 한다.**
-        self._report_open(self._led is None)
+        # ⚠️ 못 연 쪽은 여기서 안 적는다. 이 줄까지 와서 _led 가 비어 있는 길은 **위의
+        #    _repick 이 쓰다 터진 것**뿐이고, _apply 가 이미 그릇에 알리고 적었다.
+        if self._led is not None:
+            self._report_alive()
         # ⚠️ 위에서 쓰다 터지면 _apply 가 핀을 놓고 _led 를 비운다. 그때 참을 돌려주면
         #    다시 열어 보는 watchdog 이 「멀쩡하다」로 읽고 그 뒤로 영영 안 열어 본다.
         return self._led is not None
 
-    def _report_open(self, failed: bool, note: str = "") -> None:
-        """못 연 상태가 **바뀔 때만** 적는다 (gpio_in.py 의 빠진 것을 알리는 자리와 같은 이유)."""
-        if failed == self._open_failed:
-            return
-        if failed:
-            _log.error(note or "LED 핀을 못 열었다. 상태 표시 없이 계속 간다")
-        else:
-            # ⚠️ 이 줄도 눌러야 한다. check() 가 점멸 죽음에 _open_failed 를 세우면
-            #    다음 open() 은 **성공한다** — RGBLED() 생성은 되고 blink() 도 스레드를
-            #    띄우고 바로 돌아오기 때문이다. 그 스레드가 또 죽으면 같은 일이 반복된다.
-            #    1초 watchdog 이면 하루 86,400줄이고, 게다가 **거짓말이다**(LED 는 안 돈다).
-            #    _apply 에서 눌러 둔 홍수가 check() 를 통해 되살아나는 자리다.
+    def _report_alive(self) -> None:
+        """핀이 한 번 멀쩡했다. **장애 구간이 닫히면** 복구를 적는다.
+
+        ⚠️ **check() 와 open() 둘 다에서 부른다. 여러 번 불려도 된다.** 구간이 닫히는 기준이
+        「몇 번 멀쩡했나」가 아니라 **「언제부터 이어서 멀쩡한가」**라서다 (device/log_gate.py).
+        횟수로 세던 판은 부르는 자리 수에 답이 딸려 가서, 한 tick 에 둘이 부르면 기다리는
+        시간이 반이 되고 한 군데도 안 부르면 영영 안 닫혔다 — 코드 리뷰와 파이 실측이
+        차례로 같은 자리를 짚었다 (2026-10-30).
+
+        ⚠️ **한 번 열렸다고 적으면 안 된다.** check() 가 점멸 죽음에 장애를 세우면 다음
+        open() 은 **성공한다** — RGBLED() 생성은 되고 blink() 도 스레드를 띄우고 바로
+        돌아오기 때문이다. 그 스레드가 또 죽으면 같은 일이 반복된다. 1초 watchdog 이면
+        장애-복구가 번갈아 돌면서 하루 86,400줄이고, 게다가 **거짓말이다**(LED 는 안 돈다).
+        _apply 에서 눌러 둔 것이 check() 를 통해 되살아나는 자리다.
+
+        그래서 구간은 **연속으로 멀쩡해야** 닫힌다 (device/log_gate.py 의 settle).
+        """
+        if self._pin_gate.ok():
+            # 같은 핀의 같은 장애였다 — 줄 그릇도 같이 닫아 **다음 장애를 처음부터** 적게
+            # 한다. 안 닫으면 두 번째 장애가 조용해진다 (이 스토리의 목적).
+            for gate in self._line_gates:
+                gate.clear()
             self.revived += 1
-            count = self.revived
-            if count in (1, 10, 100) or count % 1000 == 0:
-                _log.info("LED 핀을 다시 열었다 (%d번째). 지금 패턴: %s", count, self._pattern)
-        self._open_failed = failed
+            _log.info("LED 핀을 다시 열었다 (%d번째). 지금 패턴: %s", self.revived, self._pattern)
 
     def check(self) -> bool:
         """지금도 멀쩡한지 본다. 멀쩡하면 참. 1초 watchdog 이 open() **앞에** 부른다.
+
 
         ⚠️ **점멸 중에 핀이 죽으면 _apply 의 try 로는 못 잡는다.**
         `blink(background=True)` 는 스레드를 띄우고 바로 돌아오고, 핀에 쓰는 일은 전부 그
@@ -455,7 +531,7 @@ class StatusLed:
 
         그래서 그대로 두면 이렇게 된다 (2026-10-29 재현).
 
-            점멸 스레드 죽음 · is_open True · _open_failed False · pattern "red 점멸"
+            점멸 스레드 죽음 · is_open True · 장애 구간 안 열림 · pattern "red 점멸"
 
         **가장 나쁜 칸이 이 파일이 가장 나쁘다고 적어 둔 칸이다** — 연결 끊김 빨강 점멸 중에
         핀이 죽으면, A 가 끊겨서 다음 DeviceState 가 안 오니 _apply 가 다시 불릴 일도 없다.
@@ -477,23 +553,27 @@ class StatusLed:
         if not self._pattern.blink:
             # 같은 색을 다시 쓴다. 터지면 _apply 가 핀을 놓고 write_failed 를 올린다.
             self._apply(self._pattern, force=True, count=False)
-            return self._led is not None
+            if self._led is None:
+                return False
+            self._report_alive()
+            return True
         thread = getattr(self._led, "_blink_thread", None)
         if thread is not None and thread.is_alive():
+            self._report_alive()
             return True
-        self.blink_died += 1
-        count = self.blink_died
-        if count in (1, 10, 100) or count % 1000 == 0:
+        # 적을지는 **이 줄의 그릇**이 정한다. 그래야 먼저 난 다른 실패에 첫 번째가 안 먹힌다.
+        if self._blink_gate.fail():
             _log.error(
                 "점멸이 멈춰 있다 (%d번째): %s. 핀이 죽은 것으로 보고 놓는다. "
                 "다음 open() 이 다시 잡아 본다",
-                count,
+                self.blink_died,
                 self._pattern,
             )
-        # ⚠️ **플래그를 먼저 세운다.** 여기서 놓는 핀은 **이미 죽은 핀**이라 _release() 안의
-        #    close() 도 같이 터지는데, 그 쪽 추적 억제가 _open_failed 를 본다. 순서가 반대면
-        #    억제가 안 걸려 점멸이 죽을 때마다 추적이 하나씩 쌓인다.
-        self._open_failed = True
+        # ⚠️ **핀 구간은 놓기 전에 연다.** 여기서 놓는 핀은 **이미 죽은 핀**이라 _release() 안의
+        #    끄기·닫기도 같이 터지는데, 그 쪽은 핀 그릇에게 「지금 장애 구간인가」를 물어 보고
+        #    누른다. 순서가 반대면 억제가 안 걸려 점멸이 죽을 때마다 추적이 하나씩 쌓인다.
+        #    mark() 지 fail() 이 아닌 이유 — 적을지는 위에서 이미 정했다.
+        self._pin_gate.mark()
         self._release()
         return False
 
@@ -511,26 +591,22 @@ class StatusLed:
         #    show_local() 이 불릴 때마다 같은 상태를 다시 세서 수가 도착 횟수도 전이 횟수도
         #    아니게 된다.
         if state.status not in KNOWN_STATUS:
-            self.unknown_status += 1
-            count = self.unknown_status
-            if count in (1, 10, 100) or count % 1000 == 0:
+            if self._status_gate.fail():
                 _log.error(
                     "표에 없는 상태가 왔다 (%d번째): %r. 소등으로 두고 계속 간다. "
                     "contract 의 DeviceStatus 가 늘었으면 이 파일의 표도 늘려야 한다",
-                    count,
+                    self.unknown_status,
                     state.status,
                 )
         if self.role is Role.MODERATOR and state.status == DeviceStatus.REQUESTING:
             # 표에 없는 줄이다 (_moderator 의 REQUESTING 주석). 그릴 수는 있지만 조용히 넘기지 않는다.
-            # 매번 적으면 시끄럽고 처음 한 번만 적으면 계속 오는 것을 못 본다 — 자리를 벌려 둔다.
-            self.off_table += 1
-            count = self.off_table
-            if count in (1, 10, 100) or count % 1000 == 0:
+            # 매번 적으면 시끄럽고 처음 한 번만 적으면 계속 오는 것을 못 본다 — 그릇이 벌려 준다.
+            if self._off_table_gate.fail():
                 _log.warning(
                     "진행자 단말에 '요청 중' 이 왔다 (%d번째). 진행자 표에 없는 줄이라 "
                     "참여자 표를 따라 고른다. ⚠️ 설정 화면·설정 오류면 그쪽이 이겨서 실제로 "
                     "보이는 것은 다르다. A 쪽이 진행자에게 이 상태를 보내는 것이 맞는지 본다",
-                    count,
+                    self.off_table,
                 )
         self._state = state
         self._repick()
@@ -547,12 +623,10 @@ class StatusLed:
         try:
             self._local = Local(local)
         except ValueError:
-            self.bad_local += 1
-            count = self.bad_local
-            if count in (1, 10, 100) or count % 1000 == 0:
+            if self._local_gate.fail():
                 _log.error(
                     "show_local 에 모르는 값이 왔다 (%d번째): %r. 지금 값(%s)을 그대로 둔다",
-                    count,
+                    self.bad_local,
                     local,
                     self._local.value,
                 )
@@ -579,11 +653,13 @@ class StatusLed:
             #    같은 enum 에서 나와 같이 늘기 때문이다. 그래서 LED 가 깜깜해지는데 세는 칸이
             #    전부 0 이었다. 이 칸은 「도착 횟수」가 아니라 **「못 그린 횟수」**다 —
             #    show_local() 마다 다시 그리니 같은 상태가 여러 번 세어진다. 이름이 그 뜻이다.
-            self.no_pattern += 1
-            if self.no_pattern == 1:
+            # ⚠️ 앞 판은 **처음 한 번만** 적었다. 그러면 계약이 어긋난 채로 계속 도는 것이
+            #    로그에서 사라진다 — 다른 세 자리와 같이 1·10·100·1000 으로 벌린다.
+            if self._no_pattern_gate.fail():
                 _log.error(
-                    "표가 못 그리는 조합이다 (상태 %r · local %r). 소등으로 둔다 — "
+                    "표가 못 그리는 조합이다 (%d번째, 상태 %r · local %r). 소등으로 둔다 — "
                     "contract 나 Local 이 늘었으면 led_pattern.py 의 표도 늘려야 한다",
+                    self.no_pattern,
                     self._state.status,
                     self._local,
                 )
@@ -629,17 +705,16 @@ class StatusLed:
             # ⚠️ 쓰다 터져도 백엔드는 안 멈춘다 (F-08-R12). 핀이 뽑히거나 공장이 죽은 경우다.
             # 장치를 놓고 못 연 상태로 되돌린다 — 그래야 다음 open() 이 다시 잡아 본다.
             # 안 놓으면 그 장치가 핀을 쥔 채 남아서 다시 여는 길이 GPIOPinInUse 로 영영 막힌다.
-            # 추적은 **처음 터졌을 때만** 적는다. 1초 watchdog 이 open() 을 다시 부르면
+            # 추적은 그릇이 누른다. 안 누르면 1초 watchdog 이 open() 을 다시 부르면서
             # 「다시 열었다」 INFO 와 이 추적이 **초당 한 쌍씩** 쌓인다 — 이 파일이 피하라고
-            # 적어 둔 바로 그 홍수다. gpio_in.py 의 부품을 여는 자리와 같은 길이다.
-            self.write_failed += 1
-            if not self._open_failed:
+            # 적어 둔 바로 그 모양이다. gpio_in.py 의 부품을 여는 자리와 같은 길이다.
+            if self._write_gate.fail():
                 _log.exception("LED 에 %s 를 쓰다 터졌다. 핀을 놓고 상태 표시 없이 계속 간다", pattern)
-            # ⚠️ **적은 뒤에 플래그를 세우고, 그다음에 놓는다.** 적는 것이 먼저라야 첫 장애가
-            #    남고, 플래그가 _release() 보다 먼저라야 **같은 장애 하나에 추적이 셋**
-            #    (쓰다·끄다·닫다) 쌓이지 않는다. 핀이 죽었으면 끄기도 닫기도 같이 터지는데
-            #    그건 「쓰다 터졌다」가 이미 말한 사실이다. check() 가 쓰는 차례와 같다.
-            self._open_failed = True
+            # ⚠️ **핀 구간은 놓기 전에 연다.** 구간이 _release() 보다 먼저 열려야 **같은 장애
+            #    하나에 추적이 셋**(쓰다·끄다·닫다) 쌓이지 않는다. 핀이 죽었으면 끄기도 닫기도
+            #    같이 터지는데 그건 「쓰다 터졌다」가 이미 말한 사실이다.
+            #    mark() 지 fail() 이 아닌 이유 — 적을지는 위에서 이미 정했다. check() 와 같다.
+            self._pin_gate.mark()
             self._release()
             return
         if count:
@@ -661,7 +736,10 @@ class StatusLed:
         try:
             led.off()
         except Exception:
-            if not self._open_failed:
+            # 이미 장애로 적은 뒤면 눌린다 (_pin_gate.failing). 멀쩡한 줄 알고 닫았는데
+            # 터진 것은 **소식**이라 그대로 적는다 — 여기서 fail() 을 부르지 않는 이유다.
+            # 장애 하나를 셋으로 세면 누계가 거짓말을 한다.
+            if not self._pin_gate.failing:
                 _log.exception("LED 를 끄다 터졌다. 그래도 핀은 놓는다")
         try:
             led.close()
@@ -685,11 +763,10 @@ class StatusLed:
                 except Exception:
                     pass  # 칸 하나가 더 터져도 나머지 칸의 순환은 끊어야 한다
             # 못 닫아도 계속 간다. 남으면 다음 기동이 점유 오류로 죽는다 — 그래서 적어는 둔다.
-            # ⚠️ 추적은 **처음 한 번만.** 핀 공장이 죽었는데 RGBLED() 생성은 되는 상태면
-            # 1초 watchdog 이 open() → _apply 터짐 → _release() → close() 도 터짐 으로 돈다.
-            # _apply 쪽은 _open_failed 로 눌리는데 여기만 안 눌려서 초당 하나씩 쌓인다
-            # (_apply 쪽에서 눌러 둔 것과 같은 모양이다).
-            if not self._open_failed:
+            # ⚠️ 핀 공장이 죽었는데 RGBLED() 생성은 되는 상태면 1초 watchdog 이
+            # open() → _apply 터짐 → _release() → close() 도 터짐 으로 돈다. 여기만 안 눌리면
+            # 초당 하나씩 쌓인다 — 위 off() 자리와 같은 길이다.
+            if not self._pin_gate.failing:
                 _log.exception("LED 를 닫다 터졌다")
 
     def close(self) -> None:
@@ -709,9 +786,15 @@ class StatusLed:
         않는 것은 일부러다 — 가르려면 상태를 하나 더 들어야 하는데, 그러면 열지도 않은
         LED 가 「멀쩡하다」로 나온다. 멈추는 쪽이 부르는 자리의 일이다.
         """
+        # ⚠️ **놓기 전에 구간을 닫는다.** 일부러 닫는 자리라, 여기서 끄다·닫다 터지는 것은
+        #    「이미 적은 장애의 뒷정리」가 아니라 **소식**이다. 뒤에서 닫으면 _release() 가
+        #    아직 열린 구간을 보고 그 둘을 눌러 버린다 — 다음 기동이 GPIOPinInUse 로 죽는데
+        #    로그가 조용하다 (코드 리뷰 2026-10-30).
+        self._pin_gate.clear()
+        for gate in self._line_gates:
+            gate.clear()
         self._release()  # 끄는 것도 여기서 한다
         self._pattern = OFF
-        self._open_failed = False
 
     def __enter__(self) -> StatusLed:
         self.open()

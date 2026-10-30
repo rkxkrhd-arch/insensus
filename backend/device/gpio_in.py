@@ -1,8 +1,13 @@
 # gpio_in.py: 다이얼과 버튼에서 올라오는 것을 사건으로 바꾼다 (S15P31E111-116)
 #
 # 돌려 보기 (핀이 없어도 된다 — 가짜 핀으로 돈다)
-#   .venv/bin/python backend/device/gpio_in.py --mock
-#   .venv/bin/python backend/device/gpio_in.py --seconds 10      # 실제 핀. 파이에서만
+#   cd backend && ../.venv/bin/python -m device.gpio_in --mock
+#   cd backend && ../.venv/bin/python -m device.gpio_in --seconds 10   # 실제 핀. 파이에서만
+#
+# ⚠️ `python backend/device/gpio_in.py` 로는 **안 돈다** (S15P31E111-143 부터 바뀌었다).
+#    이 파일이 device.log_gate 를 import 하는데, 파일을 바로 주면 sys.path 머리가
+#    backend/device/ 라 device 가 안 보인다. `cd backend && python -m ...` 는 저장소가 정한
+#    실행 모양이다 (contract/events.py 머리 "패키지 배치와 실행" 절: `cd backend && python -m main`).
 #
 # 세 가지를 낸다. **둘이 서로 다른 데로 간다.**
 #   on_press    아케이드 버튼이 눌렸다        → 백엔드 A (발언권 요청·취소·반납)
@@ -53,6 +58,8 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+
+from device.log_gate import LogGate
 
 _log = logging.getLogger(__name__)
 
@@ -157,13 +164,22 @@ class GpioInput:
         self._on_select = on_select
         self._pin_factory = pin_factory
         self._gate = _PressGate(timing.settle_s, now)
+        # 로그를 누르는 그릇 (device/log_gate.py). _PressGate 와 모양은 같고 거르는 것이
+        # 다르다 — 저쪽은 사건을, 이쪽은 로그를 거른다.
+        #
+        # ⚠️ 부품마다 따로 든다. 버튼만 빠졌는데 다이얼까지 눌리면 안 된다.
+        #    추적(traceback)이 붙는 자리라 구간에 한 번으로 좁힌다.
+        self._part_gates = {name: LogGate(steps=(1,), every=0) for name in PARTS}
+        self._missing_gate = LogGate()  # 요약 줄. **무엇이 빠졌나가 바뀌면** 다시 적는다
+        # 받는 쪽이 터지는 것은 구간을 닫아 줄 성공이 없다. 1·10·100·1000 으로 벌어진 채
+        # 누계만 는다 — 처음 한 번만 적으면 받는 쪽이 아예 고장 나도 로그가 통째로 조용하다.
+        self._consumer_gate = LogGate()
         self._devices: dict[str, object] = {}
         self._missing: tuple[str, ...] = ()
         self._in_callback: dict[int, int] = {}  # 스레드마다 몇 겹으로 들어와 있나
         self.steps = 0  # 내보낸 회전의 합. 오른쪽 3칸이면 +3
         self.presses = 0  # 내보낸 버튼 사건 수 (막힌 것은 _PressGate.blocked)
         self.selects = 0
-        self.consumer_errors = 0
 
     @property
     def is_open(self) -> bool:
@@ -178,6 +194,11 @@ class GpioInput:
     def blocked(self) -> int:
         return self._gate.blocked
 
+    @property
+    def consumer_errors(self) -> int:
+        """받는 쪽(콜백)이 터진 횟수. 누계다 — 그릇이 든다."""
+        return self._consumer_gate.total
+
     def open(self) -> bool:
         """핀을 잡는다. 전부 열렸으면 참. **못 열어도 예외를 올리지 않는다** (F-08-R12).
 
@@ -189,8 +210,9 @@ class GpioInput:
         **닫힌 GpioInput 에 핀을 쥔 장치가 남는다.** 다시 열어 보는 것도 루프에 넘긴다
         (/code-review 2026-10-28, 4회차).
 
-        로그는 **빠진 목록이 바뀔 때만** 적는다. 1초마다 부르는 감시자를 전제로 한 길이라,
-        부를 때마다 적으면 그 I/O 가 입력을 흘린다.
+        로그는 **빠진 목록이 바뀔 때** 적고, 안 바뀌어도 1·10·100·1000 번째에 한 번씩 적는다
+        (device/log_gate.py). 1초마다 부르는 감시자를 전제로 한 길이라 부를 때마다 적으면
+        그 I/O 가 입력을 흘리고, 그렇다고 아주 조용하면 **계속 빠져 있는 것**이 안 보인다.
         """
         if self._devices and not self._missing:
             return True
@@ -275,24 +297,37 @@ class GpioInput:
         self._missing = missing_parts
         return not missing
 
-    def _report_missing(self, missing_parts: tuple[str, ...], note : str = "") -> None:
-        """빠진 목록이 **바뀔 때만** 적는다.
+    def _report_missing(self, missing_parts: tuple[str, ...], note: str = "") -> None:
+        """빠진 목록이 **바뀔 때** 적는다. 안 바뀌어도 1·10·100·1000 번째는 적는다.
 
         ⚠️ 3회차에 추적만 지웠더니 줄은 그대로 남았다. 1초 감시자면 호출마다 네 줄이라
         하루 34만 줄이다 (/code-review 2026-10-28, 4회차). 그래서 「무엇이 빠졌나」가 바뀌는
-        순간에만 적는다 — 처음 빠질 때, 더 빠질 때, 되살아날 때.
+        순간에 적는다 — 처음 빠질 때, 더 빠질 때, 되살아날 때.
+
+        그릇의 key 가 그 「무엇이 빠졌나」다. 값이 바뀌면 구간을 새로 열어 다시 적는다.
+        값이 안 바뀌어도 **아주 조용해지지는 않는다** — 1·10·100 그 뒤 1000 마다 한 줄이다.
+        처음 한 번만 적으면 부품이 하루 종일 빠져 있어도 로그에서 사라진다. 1초 감시자면
+        하루에 90줄쯤이고, 추적이 안 붙는 요약 줄이라 싸다.
+
+        ⚠️ **여기는 settle 이 아니라 clear() 다.** 한 번 다 열리면 그것으로 결론이라서다 —
+        열린 부품은 _devices 에 들어가고 open() 이 그 뒤로 **다시 열어 보지 않는다**(291행).
+        그래서 gpio_led 의 핀과 달리 열렸다 빠졌다를 번갈아 하는 모양이 **이 층에서는 못
+        생긴다.** (gpio_led 는 죽은 핀도 RGBLED() 생성이 되어서 매 tick 이 복구로 보인다.)
         """
-        if missing_parts == self._missing:
-            return
         if not missing_parts:
-            _log.info("빠졌던 것을 다시 열었다: %s", " · ".join(self._missing))
-        elif len(missing_parts) == len(PARTS):
+            if self._missing_gate.clear():
+                _log.info("빠졌던 것을 다시 열었다: %s", " · ".join(self._missing))
+            return
+        if not self._missing_gate.fail(missing_parts):
+            return
+        if len(missing_parts) == len(PARTS):
             # 하나도 못 연 것과 하나만 못 연 것은 무게가 다르다. 전자는 입력이 통째로 없다
             _log.error(note or f"핀을 하나도 못 열었다. 다이얼·버튼 입력이 없는 채로 돈다: {' · '.join(missing_parts)}")
         else:
             _log.warning("못 연 것: %s. 나머지는 그대로 돈다", " · ".join(missing_parts))
 
     def _open_device(self, missing: list[str], name: str, make, attach):
+        gate = self._part_gates[name]
         try:
             device = make()
         except Exception:
@@ -300,11 +335,11 @@ class GpioInput:
             # gpiozero 의 GPIOPinInUse, 핀 공장이 없으면 BadPinFactory 가 온다. 셋을 따로
             # 적어도 하는 일이 같고, 빠뜨린 넷째 때문에 백엔드가 멈추는 쪽이 더 나쁘다.
             #
-            # 추적(traceback)은 **처음 못 열었을 때만** 적는다. 다시 열어 보는 길이 열려 있어서,
-            # 감시자가 1초마다 부르면 추적이 초당 셋씩 쌓인다 (/code-review 2026-10-28, 3회차).
-            # 또 못 연 것은 아무 줄도 안 남긴다 — 목록이 그대로면 _report_missing 도 조용하다 (4회차).
-            # self._missing 은 아직 지난번 값이라 그대로 쓴다.
-            if name not in self._missing:
+            # 추적(traceback)은 이 부품의 그릇이 누른다. 다시 열어 보는 길이 열려 있어서,
+            # 감시자가 1초마다 부르면 그냥 두면 추적이 초당 셋씩 쌓인다
+            # (/code-review 2026-10-28, 3회차). 또 못 연 것은 아무 줄도 안 남긴다 —
+            # 목록이 그대로면 _report_missing 도 조용하다 (4회차).
+            if gate.fail():
                 _log.exception("%s 핀을 못 열었다. 이 부품 없이 계속 간다", name)
             missing.append(name)
             return None
@@ -314,20 +349,27 @@ class GpioInput:
             # ⚠️ 만들어는 졌는데 붙이다 터진 경우다. 그냥 두면 그 장치가 **핀을 쥔 채** 남아서,
             # 다시 열어 보는 길(위 for 문)이 영영 GPIOPinInUse 로 막힌다. 놓고 나간다
             # (/code-review 2026-10-28).
-            _log.exception("%s 를 붙이다 터졌다. 핀을 놓고 이 부품 없이 계속 간다", name)
+            # ⚠️ 여기도 같은 그릇이다. 만들기와 붙이기는 **이 부품이 안 열린다**는 한 가지
+            #    장애의 두 얼굴이라, 따로 들면 번갈아 터질 때 둘 다 초당 하나씩 쌓인다.
+            if gate.fail():
+                _log.exception("%s 를 붙이다 터졌다. 핀을 놓고 이 부품 없이 계속 간다", name)
             self._close_device(name, device)
             missing.append(name)
             return None
         self._devices[name] = device
+        gate.clear()  # 열렸다. 다음에 빠지면 **처음부터** 적는다
         return device
 
-    @staticmethod
-    def _close_device(name: str, device) -> None:
+    def _close_device(self, name: str, device) -> None:
         try:
             device.close()
         except Exception:
             # 하나가 안 닫혀도 나머지는 닫는다. 남으면 다음 기동이 점유 오류로 죽는다.
-            _log.exception("%s 를 닫다 터졌다", name)
+            # ⚠️ 이미 이 부품을 장애로 적은 뒤면 눌린다 — 붙이다 터진 핀은 닫는 것도 같이
+            #    터지는데 그건 「붙이다 터졌다」가 이미 말한 사실이다. 멀쩡한 줄 알고 닫았는데
+            #    터지면 그건 소식이라 그대로 적는다 (gpio_led 의 _release 와 같은 길).
+            if not self._part_gates[name].failing:
+                _log.exception("%s 를 닫다 터졌다", name)
 
     def close(self) -> None:
         """핀을 놓는다. 다시 open() 하면 점유 오류 없이 다시 잡힌다 (F-08-R11)."""
@@ -339,6 +381,14 @@ class GpioInput:
                 "(backend/control/node.py 의 call_soon_threadsafe)."
             )
         devices, self._devices = self._devices, {}
+        # ⚠️ **놓기 전에 닫는다** (gpio_led.close() 와 같은 차례). 일부러 닫는 자리라, 여기서
+        #    닫다 터지는 것은 「이미 적은 장애의 뒷정리」가 아니라 **소식**이다. 뒤에서 닫으면
+        #    _close_device 가 아직 열린 구간을 보고 그 줄을 눌러 버린다 — 다음 기동이
+        #    GPIOPinInUse 로 죽는데 로그가 조용하다 (코드 리뷰 2026-10-30).
+        #    지금은 열린 부품의 그릇이 늘 닫혀 있어 티가 안 나지만, 차례로 막아 둔다.
+        self._missing_gate.clear()
+        for gate in self._part_gates.values():
+            gate.clear()
         for name, device in devices.items():
             self._close_device(name, device)
         self._missing = ()
@@ -423,13 +473,13 @@ class GpioInput:
             # ⚠️ 받는 쪽이 터져도 핀은 계속 돈다. 예외를 gpiozero 스레드로 올려 보내면 그
             # 장치의 이벤트 스레드가 죽고, 그 뒤로는 **눌러도 아무 일이 안 일어난다** —
             # 못 세는 쪽으로 조용히 틀리는 모양이다.
-            self.consumer_errors += 1
-            count = self.consumer_errors
             # 매번 쓰면 그 I/O 가 다시 입력을 흘린다. 그렇다고 **처음 한 번만** 쓰면, 시작할 때
             # 한 번 터진 뒤로 받는 쪽이 아예 고장 나도 로그가 통째로 조용하다 — 그 자리를
-            # 1·10·100… 으로 벌려 둔다 (/code-review 2026-10-28).
-            if count in (1, 10, 100) or count % 1000 == 0:
-                _log.exception("사건을 넘기다 터졌다 (%d번째). 이 사건은 버리고 계속한다", count)
+            # 1·10·100… 으로 벌려 둔다 (/code-review 2026-10-28). 그릇의 기본값이 그것이다.
+            if self._consumer_gate.fail():
+                _log.exception(
+                    "사건을 넘기다 터졌다 (%d번째). 이 사건은 버리고 계속한다", self.consumer_errors
+                )
 
 
 class MockDial:

@@ -37,8 +37,27 @@ from device.gpio_led import (
     StatusLed,
 )
 from device.led_pattern import KNOWN_STATUS, OFF, Color, Local, Pattern, Role
+from device.log_gate import DEFAULT_SETTLE_S
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+class FakeClock:
+    """가짜 시계. 판마다 새로 만든다 — 진짜 시계를 보면 시험이 느려지거나 흔들린다."""
+
+    def __init__(self) -> None:
+        self.t = 0.0
+
+    def __call__(self) -> float:
+        return self.t
+
+    def tick(self, dt: float = 1.0) -> None:
+        self.t += dt
+
+
+@pytest.fixture
+def clock():
+    return FakeClock()
 
 
 @pytest.fixture
@@ -299,7 +318,7 @@ def test_색값_검사는_되돌리기_뒤에_남는_그물이다():
 
 
 def test_쓰다_터진_것을_센다(factory, caplog):
-    """⚠️ 추적은 처음 한 번만 남는다(홍수를 막느라). 그 뒤로는 **applied 가 안 느는 것**만
+    """⚠️ 추적은 구간에 한 번만 남는다(suppress 된다). 그 뒤로는 **applied 가 안 느는 것**만
     남는데, 안 느는 것은 눈에 안 띈다 — 느는 칸을 따로 둔다 (CLAUDE.md 9절)."""
 
     class BoomColors(LedColors):
@@ -316,7 +335,7 @@ def test_쓰다_터진_것을_센다(factory, caplog):
     assert led.write_failed == 6, f"여섯 번 터졌는데 {led.write_failed} 로 센다"
     assert led.applied == 0, "쓰다 터졌는데 걸었다고 센다"
     closed = [r for r in caplog.records if "쓰다 터졌다" in r.getMessage()]
-    assert len(closed) == 1, f"홍수를 막는 자리가 깨졌다 — 추적이 {len(closed)}개다"
+    assert len(closed) == 1, f"suppress 하는 자리가 깨졌다 — 추적이 {len(closed)}개다"
     led.close()
 
 
@@ -434,17 +453,47 @@ def test_나중에_열리면_기억한_패턴을_건다(factory):
     led.close()
 
 
-def test_못_연_로그는_바뀔_때만_적는다(factory, caplog):
+def test_못_연_로그는_한_구간에_한_번만_적는다(factory, caplog):
     """1초 watchdog 이 전제다. 부를 때마다 적으면 하루 8만 줄이고 그 I/O 가 다른 것을 늦춘다."""
     led = StatusLed(pin_factory=BrokenFactory())
     with caplog.at_level(logging.DEBUG):
         for _ in range(5):
             led.open()
-        failed_lines = len(caplog.records)
-        assert failed_lines == 1, f"다섯 번 불렀는데 {failed_lines}줄 적었다"
-        led._pin_factory = factory
+    assert len(caplog.records) == 1, f"다섯 번 불렀는데 {len(caplog.records)}줄 적었다"
+    led.close()
+
+
+def test_한_번_열렸다고_복구로_읽지_않는다(factory, caplog):
+    """⚠️ 핀이 죽어도 RGBLED() 생성은 되고 blink() 는 스레드를 띄우고 바로 돌아온다.
+
+    한 tick 의 성공으로 구간을 닫으면 장애-복구가 번갈아 돌면서 **tick 마다 두 줄**이
+    적힌다 — MR !54 리뷰의 「복구할 때 카운터를 0 으로 돌리면」이 가는 길이다.
+    """
+    led = StatusLed(pin_factory=BrokenFactory())
+    led.open()
+    led._pin_factory = factory
+    with caplog.at_level(logging.INFO):
         assert led.open() is True
-        assert len(caplog.records) > failed_lines, "되살아난 것은 적어야 한다"
+    assert [r for r in caplog.records if "다시 열었다" in r.getMessage()] == []
+    assert led.revived == 0, "한 번 열린 것을 복구로 셌다"
+    led.close()
+
+
+def test_한동안_멀쩡하면_복구를_적는다(factory, clock, caplog):
+    """구간은 **한동안 이어서** 멀쩡해야 닫힌다. 기본은 10초다.
+
+    ⚠️ 그 10초는 짐작이다 — 요구사항에도 실측에도 근거가 없다 (log_gate.py 머리 주석).
+    """
+    led = StatusLed(pin_factory=BrokenFactory(), now=clock)
+    led.open()
+    led._pin_factory = factory
+    assert led.open() is True  # 여기서 연속 성공 한 번
+    with caplog.at_level(logging.INFO):
+        clock.tick(DEFAULT_SETTLE_S)  # 한동안 멀쩡했다
+        led.check()
+    lines = [r for r in caplog.records if "다시 열었다" in r.getMessage()]
+    assert len(lines) == 1, f"복구가 {len(lines)}번 적혔다"
+    assert led.revived == 1
     led.close()
 
 
@@ -527,7 +576,7 @@ def test_여는_중에_쓰다_터지면_참을_안_돌려준다(factory, caplog)
 
     def releases_and_fails(pattern, force=False):
         led._release()
-        led._open_failed = True
+        led._pin_gate.mark()
 
     led._apply = releases_and_fails
     with caplog.at_level(logging.ERROR):
@@ -638,13 +687,13 @@ def test_색값_칸이_없어도_백엔드가_안_멈춘다(factory, caplog):
     led.close()
 
 
-def test_되살아났다는_줄이_되살아난_패턴을_찍는다(factory, caplog):
+def test_되살아났다는_줄이_되살아난_패턴을_찍는다(factory, clock, caplog):
     """close() 는 _pattern 만 소등으로 되돌리고 _state 는 그대로 둔다.
 
     그래서 되살아날 때 로그를 먼저 적으면 **코드와 반대말**을 한다 — 빨강 점멸로 켜지면서
     「지금 패턴: 소등」이라고 찍는다.
     """
-    led = StatusLed(pin_factory=factory)
+    led = StatusLed(pin_factory=factory, now=clock)
     led.open()
     led.show(state_of(DeviceStatus.DISCONNECTED))
     led.close()
@@ -654,6 +703,8 @@ def test_되살아났다는_줄이_되살아난_패턴을_찍는다(factory, cap
     led._pin_factory = factory
     with caplog.at_level(logging.INFO):
         assert led.open() is True
+        clock.tick(DEFAULT_SETTLE_S)  # 한동안 멀쩡해야 구간이 닫힌다
+        led.check()
     msgs = [r.getMessage() for r in caplog.records if "다시 열었다" in r.getMessage()]
     assert msgs, "되살아났다는 줄이 없다"
     assert "red 점멸" in msgs[-1], f"되살아난 패턴을 틀리게 찍었다: {msgs[-1]}"
@@ -688,7 +739,7 @@ def test_점멸_중에_핀이_죽으면_check_가_잡는다(caplog):
     """⚠️ `blink()` 는 **딴 스레드**가 핀에 쓴다. 거기서 터지면 _apply 의 try 에 안 걸린다.
 
     고치기 전에는 이랬다 (2026-10-29 재현).
-        점멸 스레드 죽음 · is_open **True** · _open_failed **False** · pattern "red 점멸"
+        점멸 스레드 죽음 · is_open **True** · 장애 구간 **안 열림** · pattern "red 점멸"
     watchdog 이 is_open 만 보고 「멀쩡하다」로 읽어 **영영 다시 안 연다.**
     연결 끊김 중이면 A 가 끊겨서 다음 상태도 안 오니 스스로 고칠 기회도 없다.
     """
@@ -782,8 +833,8 @@ def test_점멸_중_죽은_핀이_살아나면_다음_open_이_잡는다(monkeyp
 def test_점멸이_죽어_핀을_놓을_때_추적을_안_쌓는다(factory, caplog):
     """check() 가 놓는 핀은 **이미 죽은 핀**이라 닫는 것도 같이 터진다.
 
-    _release() 의 추적 억제는 _open_failed 를 보는데, 플래그를 _release() **뒤에** 세우면
-    억제가 안 걸려 점멸이 죽을 때마다 추적이 하나씩 쌓인다 (MR !54 리뷰, 김상해님).
+    _release() 는 그릇에게 「지금 장애 구간인가」를 물어 보고 누르는데, 구간을 _release()
+    **뒤에** 열면 억제가 안 걸려 점멸이 죽을 때마다 추적이 하나씩 쌓인다 (MR !54 리뷰, 김상해님).
 
     ⚠️ **mock 핀으로는 이 모양이 안 나온다.** MockPWMPin 은 쓰다 터지게 만들어도 닫을 때는
     안 터져서, 처음 짠 시험은 순서를 되돌려도 안 빨개졌다. 닫는 것까지 터지는 핀이라야 한다 —
@@ -921,6 +972,143 @@ def test_일부러_닫다_터지는_것은_적는다(factory, caplog):
     assert msgs == ["LED 를 끄다 터졌다. 그래도 핀은 놓는다", "LED 를 닫다 터졌다"], msgs
 
 
+def test_open_만_부르는_쪽에서도_구간이_닫힌다(factory, clock, caplog):
+    """⚠️ 지금 저장소에 **check() 를 부르는 곳이 하나도 없다.** open() 만 부르는 watchdog 이
+    유일한 길인데, 거기서 구간이 안 닫히면 이 스토리의 목적(두 번째 장애도 적힌다)이
+    **아예 안 선다** (코드 리뷰 2026-10-30가 같은 자리를 짚었다).
+    """
+    led = StatusLed(pin_factory=BrokenFactory(), now=clock)
+    led.open()  # 장애 — 구간이 열린다
+    led._pin_factory = factory
+    with caplog.at_level(logging.INFO):
+        assert led.open() is True  # open() 만 부르는 watchdog
+        clock.tick(DEFAULT_SETTLE_S)
+        assert led.open() is True
+    assert led.revived == 1, "open() 만 부르면 복구가 영영 안 적힌다"
+    assert led._pin_gate.failing is False, "구간이 굳었다"
+    assert len([r for r in caplog.records if "다시 열었다" in r.getMessage()]) == 1
+    led.close()
+
+
+def test_여러_군데서_알려도_구간이_빨리_안_닫힌다(factory, clock):
+    """⚠️ **횟수를 버리고 시계로 온 이유다.**
+
+    watchdog 한 tick 은 check() 그다음 open() 인데, 횟수로 세던 판은 **둘 다** 알려서
+    기다리는 시간이 반이 됐다 (코드 리뷰 2026-10-30). 시계로 재면 몇 번 부르든
+    답이 같다 — 그래서 check() 도 open() 도 마음 놓고 알린다.
+    """
+    led = StatusLed(pin_factory=factory, now=clock)
+    led.open()
+    led.show(state_of(DeviceStatus.DISCONNECTED))
+    led._pin_gate.fail()  # 장애가 하나 났다 치고 구간을 연다
+
+    # ⚠️ 재기 시작하는 것은 **처음 멀쩡하다고 본 때**다. 장애와 그 사이는 모르는 구간이라
+    #    거기서부터 세지 않는다.
+    for _ in range(int(DEFAULT_SETTLE_S)):  # tick 마다 둘씩 알린다
+        clock.tick(1)
+        led.check()
+        led.open()
+    assert led._pin_gate.failing is True, "시각이 아니라 횟수로 셌다 — 절반 만에 닫혔다"
+
+    clock.tick(1)
+    led.check()
+    assert led._pin_gate.failing is False, "한동안 멀쩡했는데 안 닫혔다"
+    led.close()
+
+
+def test_일부러_닫을_때는_장애_구간_안이어도_적는다(factory, caplog):
+    """⚠️ 눌리는 것은 **이미 적은 장애의 뒷정리**뿐이다.
+
+    open() 만 부르는 쪽(지금 check() 를 부르는 곳이 없어 그게 유일한 길이다)에서는 구간이
+    안 닫힌다 — 그건 설계대로다. 하지만 그 상태로 close() 의 끄기·닫기 실패까지 눌리면
+    **다음 기동이 GPIOPinInUse 로 죽는데 로그가 조용하다.** 그래서 close() 는 핀을 놓기
+    **전에** 구간을 닫는다 (코드 리뷰 2026-10-30).
+    """
+    led = StatusLed(pin_factory=BrokenFactory())
+    led.open()  # 장애 — 구간이 열린다
+    led._pin_factory = factory
+    assert led.open() is True  # 다시 열렸다 (연속 성공 한 번)
+    assert led._pin_gate.failing is True, "한 번의 성공으로 구간이 닫혔다"
+
+    led._led.close()
+    led._led = BoomBoth()
+    caplog.clear()
+    with caplog.at_level(logging.ERROR):
+        led.close()
+    msgs = [r.getMessage() for r in caplog.records if r.exc_info]
+    assert msgs == ["LED 를 끄다 터졌다. 그래도 핀은 놓는다", "LED 를 닫다 터졌다"], msgs
+
+
+def test_다른_실패가_먼저여도_첫_열기_실패는_적힌다(factory, caplog):
+    """세 줄 중 마지막 자리다 — 쓰기·점멸과 **같은 모양**이고 차례만 거꾸로다.
+
+    쓰다 터진 것이 먼저 핀 구간을 열어 두면, 그 뒤 **처음** 못 연 것이 2번째로 세어져
+    눌린다. 그러면 「핀을 아예 못 잡는다」가 로그에서 사라진다.
+    """
+    led = StatusLed(pin_factory=factory)
+    led.open()
+    led._led = BoomBoth()
+    with caplog.at_level(logging.ERROR):
+        led.show(state_of(DeviceStatus.SPEAKING))  # 쓰다 터진다 — 구간이 열린다
+    assert led.write_failed == 1 and led.is_open is False
+
+    led._pin_factory = BrokenFactory()
+    caplog.clear()
+    with caplog.at_level(logging.ERROR):
+        assert led.open() is False  # **처음** 못 열었다
+    cant = [r.getMessage() for r in caplog.records if "못 열었다" in r.getMessage()]
+    assert len(cant) == 1, f"첫 열기 실패가 {len(cant)}줄이다 — 쓰기 실패가 먹었다"
+    led.close()
+
+
+def test_다른_실패가_먼저여도_첫_쓰기_실패는_적힌다(factory, caplog):
+    """점멸 죽음과 **같은 모양**이다 (코드 리뷰 2026-10-30의 고침이 여기도 걸린다).
+
+    먼저 난 열기 실패가 핀 구간을 열어 두면, 그 뒤 **처음** 쓰다 터진 것이 2번째로 세어져
+    눌린다. 그러면 남는 것은 applied 가 안 느는 것뿐인데 그건 눈에 안 띈다 (CLAUDE.md 9절).
+    """
+
+    class BoomColors(LedColors):
+        def rgb(self, color, brightness=1.0):
+            raise AttributeError("LedColors 에 그 칸이 없다")
+
+    led = StatusLed(pin_factory=BrokenFactory(), colors=BoomColors())
+    assert led.open() is False  # 열기 실패가 먼저 구간을 연다
+    led._pin_factory = factory
+
+    caplog.clear()
+    with caplog.at_level(logging.ERROR):
+        led.open()  # 핀이 돌아왔다 → _repick 이 쓰다 **처음** 터진다
+    wrote = [r.getMessage() for r in caplog.records if "쓰다 터졌다" in r.getMessage()]
+    assert len(wrote) == 1, f"첫 쓰기 실패가 {len(wrote)}줄이다 — 열기 실패가 먹었다"
+    assert led.write_failed == 1
+    led.close()
+
+
+def test_다른_실패가_먼저여도_첫_점멸_죽음은_적힌다(factory, caplog):
+    """⚠️ **가장 나쁜 칸이 통째로 조용해지던 자리다** (코드 리뷰 2026-10-30).
+
+    핀 그릇 하나로 열기 실패·쓰기 실패·점멸 죽음을 다 누르면, 먼저 난 열기 실패가 「점멸이
+    멈춰 있다」의 **첫 번째를 먹는다.** 부르는 쪽에 watchdog 이 없으면 구간이 안 닫혀서
+    그 침묵이 영영 간다 — 연결 끊김 빨강 점멸이 죽었는데 로그가 없는 모양이다.
+    """
+    led = StatusLed(pin_factory=BrokenFactory())
+    assert led.open() is False  # 열기 실패가 먼저 구간을 연다
+    led._pin_factory = factory
+    assert led.open() is True
+    led.show(state_of(DeviceStatus.DISCONNECTED))
+
+    caplog.clear()
+    with caplog.at_level(logging.ERROR):
+        led._led._blink_thread = None  # **첫 번째** 점멸 죽음
+        assert led.check() is False
+    died = [r.getMessage() for r in caplog.records if "점멸이 멈춰 있다" in r.getMessage()]
+    assert len(died) == 1, f"첫 점멸 죽음이 {len(died)}줄이다 — 다른 실패가 먹었다"
+    assert "1번째" in died[0], died[0]
+    assert led.blink_died == 1
+    led.close()
+
+
 def test_오타_난_역할로도_객체는_만들어진다(factory, caplog):
     """⚠️ 설정의 role 이 오타면 그것 자체가 설정 오류다.
 
@@ -940,21 +1128,53 @@ def test_오타_난_역할로도_객체는_만들어진다(factory, caplog):
     led.close()
 
 
-def test_되살아났다는_줄도_눌린다(factory, caplog):
-    """⚠️ check() 가 점멸 죽음에 못 연 표시를 세우면 **다음 open() 은 성공한다.**
+def test_두_번째_장애도_처음처럼_적힌다(factory, clock, caplog):
+    """⚠️ **이것이 이 스토리의 목적이다** (S15P31E111-143).
+
+    앞 판은 blink_died·revived 가 리셋 없이 올라가고 1·10·100번째에만 적어서, 한 번 복구된
+    뒤의 **두 번째 장애는 실패 로그도 복구 로그도 없었다** (MR !54 리뷰, 김상해님).
+    세는 칸(누계)과 누르는 수(이번 구간에서 몇 번째냐)를 한 칸으로 쓴 탓이다.
+    """
+    led = StatusLed(pin_factory=factory, now=clock)
+    led.open()
+    led.show(state_of(DeviceStatus.DISCONNECTED))  # 빨강 점멸 — check() 가 스레드를 보는 패턴
+
+    with caplog.at_level(logging.INFO):
+        led._led._blink_thread = None  # 점멸 스레드가 죽었다
+        assert led.check() is False
+
+        assert led.open() is True  # 다시 잡았다
+        clock.tick(DEFAULT_SETTLE_S)  # 한동안 멀쩡하다 — 여기서 구간이 닫힌다
+        assert led.check() is True
+
+        led._led._blink_thread = None  # 또 죽었다
+        assert led.check() is False
+
+    died = [r.getMessage() for r in caplog.records if "점멸이 멈춰 있다" in r.getMessage()]
+    revived = [r.getMessage() for r in caplog.records if "다시 열었다" in r.getMessage()]
+    assert len(died) == 2, f"두 번 죽었는데 {len(died)}번 적혔다"
+    assert "2번째" in died[1], f"두 번째 장애를 1번째로 적었다: {died[1]}"
+    assert len(revived) == 1, f"한 번 복구했는데 {len(revived)}번 적혔다"
+    assert (led.blink_died, led.revived) == (2, 1)
+    led.close()
+
+
+def test_장애와_복구가_번갈아_나도_되살아났다는_줄이_안_쌓인다(factory, caplog):
+    """⚠️ check() 가 점멸 죽음에 장애를 세우면 **다음 open() 은 성공한다.**
 
     RGBLED() 생성은 되고 blink() 도 스레드를 띄우고 바로 돌아오기 때문이다. 그 스레드가
     또 죽으면 같은 일이 반복된다 — 1초 watchdog 이면 하루 86,400줄이고 **게다가 거짓말이다.**
-    _apply 에서 눌러 둔 홍수가 check() 를 통해 되살아나는 자리다.
+    _apply 에서 눌러 둔 것이 check() 를 통해 되살아나는 자리다.
     """
     led = StatusLed(pin_factory=factory)
     with caplog.at_level(logging.INFO):
         for _ in range(5):
-            led._open_failed = True  # check() 가 세운 셈
-            led._report_open(False)  # open() 이 되살아났다고 적는 자리
+            led._pin_gate.fail()  # check() 가 점멸 죽음을 본 셈
+            led._report_alive()  # open() 이 되살아났다고 적는 자리
     lines = [r for r in caplog.records if "다시 열었다" in r.getMessage()]
-    assert len(lines) == 1, f"다섯 번 되살아났는데 {len(lines)}번 적혔다"
-    assert led.revived == 5, "눌렀다고 세는 것까지 멈추면 안 된다"
+    assert lines == [], f"번갈이인데 {len(lines)}번 적혔다"
+    assert led.revived == 0, "번갈이를 복구로 셌다"
+    assert led._pin_gate.total == 5, "눌렀다고 세는 것까지 멈추면 안 된다"
 
 
 def test_설정_오류_중에_온_모르는_상태도_센다(factory, caplog):
