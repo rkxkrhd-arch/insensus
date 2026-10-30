@@ -10,3 +10,6 @@
 Dockerfile text eol=lf
 infra/scripts/e111 text eol=lf
 *.md      text
+*.tsv     text eol=lf
+*.csv     text eol=lf
+*.wav     binary

@@ -15,7 +15,7 @@ lint:
   image: python:3.13-slim
   script:
     - for f in infra/scripts/*.sh infra/scripts/e111; do [ -f "$f" ] || continue; bash -n "$f"; done
-    - for f in infra/scripts/check_devices.py eval/run_mt_eval.py infra/monitoring/pi/e111-logship; do [ -f "$f" ] || continue; python -m py_compile "$f"; done
+    - for f in infra/scripts/check_devices.py eval/run_mt_eval.py eval/asr/evaluate.py eval/asr/metrics.py infra/monitoring/pi/e111-logship; do [ -f "$f" ] || continue; python -m py_compile "$f"; done
     - |
       python - <<'PY'
       import json; n=0
@@ -38,7 +38,7 @@ test-backend:
     - rsync --version | sed -n 1p
     - pip install -q -r backend/requirements-dev.txt
   script:
-    - python -m pytest backend infra/monitoring -q --junitxml=junit-backend.xml
+    - python -m pytest backend eval/asr/test_metrics.py infra/monitoring -q --junitxml=junit-backend.xml
   artifacts:
     when: always
     reports:
@@ -56,6 +56,28 @@ eval-dry:
     - python eval/run_mt_eval.py --dry-run --label ci --out ci-reports
   artifacts:
     paths: [ci-reports/]
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 2.5 ASR 평가 흐름 검증 (모델 없음, mock 엔진) ----------
+# eval/asr/evaluate.py 는 엔진으로 asr_twopass(권준선, ai/ 패키지로 이동 중 -94)를 쓴다. 아직 저장소에 없으면 건너뛴다.
+# -94 병합 뒤: 아래 PYTHONPATH 를 그 패키지 경로로 맞추고 건너뛰기 조건을 뺀다.
+eval-asr-dry:
+  stage: eval
+  image: python:3.13-slim
+  variables:
+    PYTHONPATH: ai/asr_twopass/src
+  script:
+    - pip install -q numpy soundfile
+    - |
+      if ! python -c "import asr_twopass" 2>/dev/null; then
+        echo "asr_twopass 없음 (ai/ 패키지 -94 병합 전) → mock 평가 건너뜀. test_metrics 는 test-backend 잡이 돌린다"; exit 0
+      fi
+    - cd eval/asr && python evaluate.py --lang ko --engine mock && python evaluate.py --lang en --engine mock --limit 10
+  artifacts:
+    paths: [eval/asr/reports/]
     expire_in: 1 week
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"

@@ -1,0 +1,101 @@
+id	length	category	number	keywords	text	alternatives
+ko01	short	지시	n	멈춰	잠깐 멈춰 주세요.
+ko02	short	지시	n	안전모	안전모를 꼭 착용하세요.
+ko03	short	지시	n	대피	지금 바로 대피하세요.
+ko04	short	질문	n	말씀	다시 한 번 말씀해 주세요.
+ko05	medium	안내	n	크레인;반경	크레인 작업 반경 안으로 들어가지 마세요.
+ko06	medium	안내	n	비계;안전고리	비계 위에서는 반드시 안전고리를 걸어야 합니다.
+ko07	medium	안내	n	자재;운반	점심시간 이후에는 자재 운반 작업이 있습니다.
+ko08	medium	안내	n	공구;출입구	작업이 끝나면 공구를 정리하고 출입구로 모여 주세요.
+ko09	medium	안내	n	고소;중지	오늘 바람이 강하니까 고소 작업은 중지합니다.
+ko10	short	질문	n	다친	혹시 다친 사람 있습니까?
+ko11	medium	질문	n	자재	이 자재는 어디로 옮기면 될까요?
+ko12	short	질문	n	무전	지금 무전 잘 들리세요?
+ko13	medium	안내	y	오전;오후	작업은 오전 9시에 시작해서 오후 5시에 끝납니다.	작업은 오전 아홉 시에 시작해서 오후 다섯 시에 끝납니다.
+ko14	medium	안내	y	크레인;작동	크레인은 10분 후에 작동을 시작합니다.	크레인은 십 분 후에 작동을 시작합니다.
+ko15	medium	안내	y	게이트;계단	2번 게이트 옆에 있는 3층 계단을 이용하세요.	이 번 게이트 옆에 있는 삼 층 계단을 이용하세요.|2번 게이트 옆에 있는 삼 층 계단을 이용하세요.
+ko16	medium	외래어	n	신호수;무전기;채널	타워크레인 신호수는 무전기 채널을 확인해 주세요.
+ko17	medium	외래어	n	포크레인;후진	포크레인이 후진할 때는 뒤쪽을 비워 주세요.
+ko18	medium	고유명사	n	지리산;둘레길	지금부터 지리산 둘레길 코스를 설명해 드리겠습니다.
+ko19	long	도슨트	y	해발;미끄러우니	이곳은 해발 천 미터가 넘는 지점이라 기온이 낮고 길이 미끄러우니 천천히 이동해 주시기 바랍니다.	이곳은 해발 1000미터가 넘는 지점이라 기온이 낮고 길이 미끄러우니 천천히 이동해 주시기 바랍니다.
+ko20	long	안내	n	비;실내	오늘 오후에는 비 예보가 있어서 외부 작업을 오전에 마무리하고, 오후에는 실내 정리 작업으로 바꾸겠습니다.
+ko21	short	응답	n	알겠습니다	알겠습니다.
+ko22	short	응답	n	잠시만요	잠시만요.
+ko23	short	질문	n	괜찮으세요	괜찮으세요?
+ko24	short	지시	n	이쪽	이쪽으로 오세요.
+ko25	short	지시	n	장갑	장갑 끼세요.
+ko26	short	지시	n	손	손 떼세요.
+ko27	short	지시	n	조심	위를 조심하세요.
+ko28	short	응답	n	끝났습니다	다 끝났습니다.
+ko29	short	요청	y	필요	한 명 더 필요해요.	1명 더 필요해요.
+ko30	medium	안내	n	물	더우니까 물 좀 마시고 천천히 하세요.
+ko31	medium	지시	n	엘리베이터	자재는 엘리베이터 옆에 쌓아 주세요.
+ko32	medium	지시	n	용접;보안경	용접 작업 중에는 보안경을 꼭 쓰세요.
+ko33	medium	지시	n	차단기	전기 작업 전에 차단기를 내렸는지 확인하세요.
+ko34	medium	안내	y	인원	오늘 작업 인원은 모두 열두 명입니다.	오늘 작업 인원은 모두 12명입니다.
+ko35	medium	도슨트	n	경사;난간	이 길은 경사가 심하니 난간을 잡고 내려가세요.
+ko36	medium	안내	y	안전 교육	안전 교육은 아침 일곱 시 반에 시작합니다.	안전 교육은 아침 7시 반에 시작합니다.|안전 교육은 아침 7시 30분에 시작합니다.
+ko37	medium	지시	n	사다리	사다리는 두 사람이 함께 잡아 주세요.
+ko38	medium	도슨트	y	나무	이 나무는 수령이 오백 년이 넘었습니다.	이 나무는 수령이 500년이 넘었습니다.
+ko39	medium	안내	y	쉬는 시간	오전 쉬는 시간은 십오 분입니다.	오전 쉬는 시간은 15분입니다.
+ko40	medium	지시	n	휴대폰	휴대폰은 작업 구역 밖에서만 사용하세요.
+ko41	long	안내	n	지게차;통로	지게차가 지나갈 때는 통로 가장자리로 비켜서서 차가 완전히 지나갈 때까지 기다려 주세요.
+ko42	long	안내	n	콘크리트;표지판	콘크리트 타설이 끝나면 양생 기간 동안 그 구역에는 아무도 들어가지 않도록 표지판을 세워 주세요.
+ko43	long	도슨트	n	바위;화산	오른쪽에 보이는 바위는 오래전 화산 활동으로 만들어진 것으로, 이 지역의 대표적인 지형입니다.
+ko44	long	안내	n	어지러우면;감독관	몸이 안 좋거나 어지러우면 참지 말고 바로 옆 사람이나 감독관에게 말씀해 주세요.
+ko45	long	안내	n	자재;출입구	내일은 오전에 자재가 들어오니 출입구 앞 공간을 미리 비워 두시기 바랍니다.
+ko46	long	도슨트	y	정상	정상까지는 약 사십 분 정도 걸리고, 중간에 한 번 쉬었다가 올라가겠습니다.	정상까지는 약 40분 정도 걸리고, 중간에 한 번 쉬었다가 올라가겠습니다.
+ko47	long	안내	n	소화기	소화기는 각 층 계단 옆에 있으니, 불이 나면 당황하지 말고 가장 가까운 소화기를 사용하세요.
+ko48	long	안내	n	신호수;수신호	크레인 신호수의 수신호를 이해하지 못했을 때는 작업을 멈추고 다시 확인하세요.
+ko49	xlong	안내	y	거푸집;안전 점검	오늘 오전에는 삼 층 거푸집 작업을 하고, 점심 이후에는 자재를 정리한 다음, 네 시부터는 다음 주 작업을 위해 안전 점검을 진행하겠습니다. 끝까지 안전에 유의해 주세요.	오늘 오전에는 3층 거푸집 작업을 하고, 점심 이후에는 자재를 정리한 다음, 4시부터는 다음 주 작업을 위해 안전 점검을 진행하겠습니다. 끝까지 안전에 유의해 주세요.
+ko50	xlong	도슨트	n	둘레길;사찰	이 둘레길은 옛날 마을 사람들이 장을 보러 다니던 길로, 길을 따라 걸으시다 보면 오래된 돌담과 작은 사찰을 보실 수 있습니다. 사진은 찍으셔도 되지만 사찰 안에서는 조용히 해 주세요.
+en01	short	command	n	stop	Please stop for a moment.
+en02	short	command	n	hard hat	Make sure to wear your hard hat.
+en03	short	command	n	evacuate	Evacuate right now.
+en04	short	question	n	again	Could you say that again, please?
+en05	medium	notice	n	crane;radius	Do not enter the crane's working radius.
+en06	medium	notice	n	scaffolding;safety hook	You must clip on your safety hook when you are on the scaffolding.
+en07	medium	notice	n	materials	There will be material transport work after lunch.
+en08	medium	notice	n	tools;entrance	When the work is done, please put away your tools and gather at the entrance.
+en09	medium	notice	n	wind;height	The wind is strong today, so work at height is suspended.
+en10	short	question	n	hurt	Is anyone hurt?
+en11	medium	question	n	materials	Where should I move these materials?
+en12	short	question	n	radio	Can you hear me clearly on the radio?
+en13	medium	notice	y	starts;ends	Work starts at 9 a.m. and ends at 5 p.m.	Work starts at nine a.m. and ends at five p.m.
+en14	medium	notice	y	crane	The crane will start operating in 10 minutes.	The crane will start operating in ten minutes.
+en15	medium	notice	y	stairs;gate	Please use the stairs to the third floor next to Gate 2.	Please use the stairs to the third floor next to Gate two.|Please use the stairs to the 3rd floor next to Gate 2.
+en16	medium	loanword	n	signalers;radio	Tower crane signalers, please check your radio channel.
+en17	medium	loanword	n	excavator;reversing	Keep the area behind the excavator clear when it is reversing.
+en18	medium	proper_noun	n	jirisan	I will now explain the Jirisan trail course.
+en19	long	docent	y	sea level;slippery	This spot is more than 1,000 meters above sea level, so it is cold and the path is slippery. Please move slowly.	This spot is more than one thousand meters above sea level, so it is cold and the path is slippery. Please move slowly.
+en20	long	notice	n	rain;indoor	Rain is forecast for this afternoon, so we will finish the outdoor work in the morning and switch to indoor cleanup in the afternoon.
+en21	short	reply	n	understood	Understood.
+en22	short	reply	n	moment	Just a moment.
+en23	short	question	n	okay	Are you okay?
+en24	short	command	n	this way	Come this way.
+en25	short	command	n	gloves	Put on your gloves.
+en26	short	command	n	let go	Let go of it.
+en27	short	command	n	above	Watch out above you.
+en28	short	reply	n	done	We're all done.
+en29	short	request	y	person	We need one more person.	We need 1 more person.
+en30	medium	notice	n	water	It's hot, so drink some water and take it slow.
+en31	medium	command	n	elevator	Please stack the materials next to the elevator.
+en32	medium	command	n	welding;safety glasses	Always wear safety glasses during welding work.
+en33	medium	command	n	breaker	Check that the breaker is off before any electrical work.
+en34	medium	notice	y	workers	There are twelve workers on site today.	There are 12 workers on site today.
+en35	medium	docent	n	steep;railing	This path is steep, so hold the railing on the way down.
+en36	medium	notice	y	safety training	Safety training starts at seven thirty in the morning.	Safety training starts at 7:30 in the morning.
+en37	medium	command	n	ladder	Please have two people hold the ladder together.
+en38	medium	docent	y	tree	This tree is more than five hundred years old.	This tree is more than 500 years old.
+en39	medium	notice	y	break	The morning break is fifteen minutes long.	The morning break is 15 minutes long.
+en40	medium	command	n	phone	Use your phone only outside the work area.
+en41	long	notice	n	forklift;aisle	When a forklift passes, step to the edge of the aisle and wait until it has completely gone by.
+en42	long	notice	n	concrete;signs	After the concrete is poured, put up signs so that no one enters that area while it cures.
+en43	long	docent	n	rock;volcanic	The rock on your right was formed by volcanic activity long ago and is a typical landform of this area.
+en44	long	notice	n	dizzy;supervisor	If you feel unwell or dizzy, do not hold it in, and tell the person next to you or the supervisor right away.
+en45	long	notice	n	materials;entrance	Materials arrive tomorrow morning, so please clear the space in front of the entrance in advance.
+en46	long	docent	y	summit	It takes about forty minutes to reach the summit, and we will take one break on the way up.	It takes about 40 minutes to reach the summit, and we will take one break on the way up.
+en47	long	notice	n	fire extinguisher	There is a fire extinguisher next to the stairs on each floor, so if there is a fire, stay calm and use the nearest one.
+en48	long	notice	n	signaler;hand signals	If you do not understand the crane signaler's hand signals, stop working and check again.
+en49	xlong	notice	y	formwork;safety inspection	This morning we will do the formwork on the third floor, after lunch we will organize the materials, and from four o'clock we will run a safety inspection for next week's work. Please stay safe until the end.	This morning we will do the formwork on the 3rd floor, after lunch we will organize the materials, and from 4 o'clock we will run a safety inspection for next week's work. Please stay safe until the end.
+en50	xlong	docent	n	trail;temple	This trail is the old road that villagers used to walk to the market. As you walk along it, you can see old stone walls and a small temple. You may take photos, but please keep quiet inside the temple.
