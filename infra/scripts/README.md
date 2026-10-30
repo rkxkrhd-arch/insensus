@@ -61,7 +61,7 @@ infra/scripts/hotspot_test.sh   진행자 Pi:  sudo bash hotspot_test.sh run 30 
                                  결과 ~/e111-hotspot/<일시>/stations.csv + summary.md + run.log → infra/hotspot-test-results.md, risk-register R-07 갱신
 ```
 절차 (진행자 Pi 가 SSAFY_202 에 wlan0 하나로 붙어 있고, 핫스팟이 같은 wlan0 을 AP 로 바꾸므로 **start 순간 SSAFY_202 경유 SSH 가 끊긴다**):
-1. 준비: `command -v iw` 가 비어 있으면 `sudo apt install iw` (setup_base.sh 에 들어 있으나 1호기에는 10/29 현재 없음). mosquitto 서비스가 꺼져 있는데 1883 을 손으로 띄운 mosquitto 가 잡고 있으면 start 가 멈추고 알려 준다 → 그 프로세스를 먼저 내린다.
+1. 준비: iw 는 `/usr/sbin/iw` 에 있다(세 대 모두, os-install.md:148). 일반 사용자 PATH 에 /usr/sbin 이 없어 `command -v iw` 가 비어 보일 뿐이고 스크립트가 PATH 를 보탠다. `ls -l /usr/sbin/iw` 가 없을 때만 `sudo apt install iw`. mosquitto 서비스가 꺼져 있는데 1883 을 손으로 띄운 mosquitto 가 잡고 있으면 start 가 멈추고 알려 준다 → 그 프로세스를 먼저 내린다.
 2. `sudo bash infra/scripts/hotspot_test.sh run 30` → PSK 를 프롬프트에 입력(명령줄·history 에 안 남음). 스크립트가 setsid 로 떨어져 나가고 SSH 는 끊긴다. 30분 뒤 스스로 stop 해서 SSAFY_202 로 돌아온다.
 3. 진행을 보려면 노트북을 E111-TEST 에 붙여 `ssh ssafy-01@10.42.0.1` → `tail -f ~/e111-hotspot/<일시>/run.log`. 중간에 끝내려면 같은 길로 `sudo kill <pid>` (run 이 찍어 준 pid, trap 이 stop 을 실행).
 4. 참여 Pi·노트북에서 `bash hotspot_test.sh client <이름>`, 휴대폰은 SSID 접속만. 끊김 교차 확인은 `e111 mqtt-tail` 을 같이 띄운다.
