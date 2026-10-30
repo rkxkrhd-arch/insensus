@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SessionProvider, useSession } from "../state/sessionStore";
 import { KioskFrame } from "../components/KioskFrame";
-import { DevPanel } from "../components/DevPanel";
 import { SetupScreen } from "./screens/SetupScreen";
 import { ListeningScreen } from "./screens/ListeningScreen";
 import { RequestingScreen } from "./screens/RequestingScreen";
@@ -49,7 +48,6 @@ export default function V2App() {
       <KioskFrame>
         <Screen />
       </KioskFrame>
-      {import.meta.env.DEV && <DevPanel />}
     </SessionProvider>
   );
 }

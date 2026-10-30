@@ -3,7 +3,6 @@ import { KioskFrame } from "./components/KioskFrame";
 import { SetupScreen } from "./screens/SetupScreen";
 import { ParticipantScreen } from "./screens/ParticipantScreen";
 import { HostScreen } from "./screens/HostScreen";
-import { DevPanel } from "./components/DevPanel";
 
 function Screen() {
   const { state } = useSession();
@@ -18,7 +17,6 @@ export default function App() {
       <KioskFrame>
         <Screen />
       </KioskFrame>
-      {import.meta.env.DEV && <DevPanel />}
     </SessionProvider>
   );
 }
