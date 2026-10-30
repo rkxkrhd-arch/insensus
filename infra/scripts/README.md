@@ -73,3 +73,13 @@ start / monitor / stop 을 따로 칠 수도 있다(tmux 가 Pi 에 없으므로
 infra/scripts/install_stt_models.sh   SenseVoice int8·tokens·Silero VAD 다운로드+SHA256 검증 (--check 는 검증만). 저장 ~/e111/models/stt
 eval/asr/                             한·영 50문장 녹음(spkA)+무음·잡음 5개, evaluate.py(엔진 asr_twopass, -94 뒤 ai/)·metrics.py·test_metrics.py
 ```
+
+## 10/30 추가 — systemd 유닛·부팅 순서·키오스크 (-64, WP-111/114)
+```
+infra/systemd/e111-backend.service   사용자 유닛: backend/main.py --gpio, Restart=on-failure 6초(will_delay 5초보다 길게), ExecStopPost 로 LED 끔
+infra/systemd/e111-kiosk.service     사용자 유닛: kiosk.sh → Chromium --kiosk (wayland). Restart=always. ~/.config/e111/kiosk.off 로 끔
+infra/scripts/kiosk.sh               wayland 소켓·/healthz 대기 → chromium. URL 은 common.json backend.port 또는 kiosk.env E111_KIOSK_URL
+infra/kiosk/waiting.html             백엔드가 아직 없을 때 대기 화면(480x320). healthz 응답 오면 화면 앱으로
+infra/scripts/install_units.sh       설치·--status·--remove·--no-kiosk (sudo 없음). 노트북: e111 units N [...] / e111 deploy N --units
+infra/systemd/README.md              부팅 순서 그림, AC 검증 절차, 10/30 1호기 실측
+```

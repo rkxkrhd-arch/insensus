@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E111 준비 중</title>
+<!-- kiosk.sh 가 백엔드 /healthz 가 아직 없을 때 여는 대기 화면 (S15P31E111-64). 480x320 기준.
+     ?id=ssafy-01&url=<화면 앱>&health=<healthz>  — 2초마다 healthz 를 찔러 응답이 오면 url 로 넘어간다.
+     file:// 에서 http://127.0.0.1 로 가는 fetch 는 CORS 로 내용을 못 보지만(no-cors), 연결만 되면 resolve 되고 안 되면 reject 된다. 그걸 쓴다 -->
+<style>
+  html, body { height: 100%; margin: 0; background: #0f1419; color: #e6edf3; font-family: system-ui, "Noto Sans CJK KR", sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+  .id { font-size: 44px; font-weight: 700; letter-spacing: 1px; }
+  .msg { font-size: 22px; color: #9fb0c0; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #f0a030; animation: blink 1.2s infinite; }
+  .t { font-size: 15px; color: #5c6b7a; }
+  @keyframes blink { 50% { opacity: .2; } }
+</style>
+</head>
+<body>
+  <div class="id" id="id">E111</div>
+  <div class="dot"></div>
+  <div class="msg" id="msg">화면 앱 준비 중…</div>
+  <div class="t" id="t"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const id = q.get('id') || 'E111', url = q.get('url'), health = q.get('health');
+  document.getElementById('id').textContent = id;
+  const t0 = Date.now();
+  async function poll() {
+    document.getElementById('t').textContent = Math.round((Date.now() - t0) / 1000) + '초 ' + (health || '');
+    if (!url || !health) { document.getElementById('msg').textContent = '화면 앱 주소가 없습니다 (kiosk.env E111_KIOSK_URL)'; return; }
+    try {
+      await fetch(health, { mode: 'no-cors', cache: 'no-store' });
+      document.getElementById('msg').textContent = '연결됨. 여는 중…';
+      location.replace(url);
+      return;
+    } catch (e) { /* 아직 안 뜸 */ }
+    setTimeout(poll, 2000);
+  }
+  poll();
+</script>
+</body>
+</html>
