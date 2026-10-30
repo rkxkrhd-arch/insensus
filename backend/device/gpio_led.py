@@ -1,0 +1,786 @@
+# gpio_led.py: 패턴을 실제 RGB LED 핀에 건다 (S15P31E111-117)
+#
+# 돌려 보기 (핀이 없어도 된다 — mock 핀으로 돈다)
+#   cd backend && ../.venv/bin/python -m device.gpio_led --mock
+#   cd backend && ../.venv/bin/python -m device.gpio_led --moderator --mock   # 진행자 표
+#   cd backend && ../.venv/bin/python -m device.gpio_led --seconds 3          # 실제 핀. 파이에서만
+#
+# ⚠️ gpio_in.py 와 달리 `python backend/device/gpio_led.py` 로는 안 돈다. 이 파일은
+#    contract.events 를 import 하는데, 파일을 바로 주면 sys.path 머리가 backend/device/ 라
+#    contract 가 안 보인다. `cd backend && python -m ...` 는 저장소가 정한 실행 모양이다
+#    (contract/events.py 머리 "패키지 배치와 실행" 절: `cd backend && python -m main`).
+#
+# 하는 일은 둘이고 가름이 gpio_in.py 와 같다. **둘이 파일로도 갈려 있다.**
+#   led_pattern.pattern_for   상태를 (색, 점멸) 로 바꾼다. 순수 함수다 — 핀도 설정값도 안 본다
+#   StatusLed                 그 패턴을 실제 핀에 건다. 이 파일이다
+#
+#   ⚠️ 왜 갈랐나. 표는 gpiozero 를 아예 안 쓰고 핀 쪽은 표의 규칙을 안 본다 — 서로 모르는
+#      둘이었다. 부르는 코드가 붙기 전이라 다른 파일을 안 건드리고 뗄 수 있었다.
+#
+# 핀 번호 — 설정값이다. 여기 기본값은 **잠정**이다
+#   배정(D-56)은 아직 열려 있고 이 파일은 그걸 기다리지 않는다. 번호가 정해지면 코드가 아니라
+#   LedPins 로 넣는다.
+#   고를 수 있는 칸이 GPIO 5·6·12·13·16·19·20·21·26 아홉이다 (infra/os-install.md 235행:
+#   화면 커넥터가 헤더 1~26번 핀을 덮어서 27~40번 핀에서 고른다).
+#   그중 5·6·13·16 은 gpio_in.py 의 GpioPins 기본값이 이미 쓴다. 남은 12·19·20·21·26 에서
+#   **12·19·20** 을 골랐다 — 12 와 19 는 하드웨어 PWM 이 되는 핀이라(12·13·18·19) 나중에
+#   밝기를 핀 공장 쪽으로 옮기게 되면 그 둘이 먼저 쓰인다.
+#   ⚠️ 지금은 하드웨어 PWM 을 안 쓴다. gpiozero 의 PWMLED 는 핀 공장이 주는 PWM 을 쓰고,
+#      lgpio 공장은 소프트웨어 PWM 이다. 그래서 이 선택은 **지금 효과가 없고 나중을 위한 것**이다.
+#   ⚠️ infra/device-config.md 74행의 "gpio" 칸은 led_r 22 · led_g 27 · led_b 23 인데 셋 다
+#      화면이 덮는 1~26번 구간이다. 그 파일은 인프라가 고친다 — 여기서 맞추지 않는다
+#      (gpio_in.py 가 button 17 을 두고 같은 말을 적어 두었다).
+#
+# 색값 · 점멸 주기 · 밝기 — 전부 설정값이다 (D-57 이 열려 있다)
+#   여기 기본값은 저장소 F-08 절의 시작값이다. 주황 (1.0, 0.35, 0.0) · 점멸 0.4초/0.4초.
+#   ⚠️ **실물에서 본 값이 아니다.** 기기가 없어서 색을 눈으로 확인하지 못했다 (2026-10-28).
+#      주황이 PWM 으로 고르게 나오는지는 부품이 오는 날 잰다. 값이 정해지면 LedColors ·
+#      LedTiming 에 넣는다 — 코드는 안 고친다.
+#
+# 스레드 계약 — 이 파일에 락이 없는 이유
+#   open() · show() · show_local() · check() · close() 는 **한 스레드에서만** 부른다
+#   (이벤트 루프).
+#   ⚠️ **check() 도 이 목록에 있다.** 이름이 「보기만 한다」처럼 읽히는데 아니다 — 핀을 놓고
+#      (_release) 세는 칸을 올린다. watchdog 을 붙일 때 **watchdog 제 스레드에서 부르지 않는다.**
+#      루프에 넘긴다 (gpio_in.py 가 부품을 다시 여는 자리에 같은 말을 적어 두었다).
+#      어기면 루프가 _apply 로 쓰는 중에 watchdog 이 그 장치를 닫는다.
+#   audio_in.MicInput · gpio_in.GpioInput 과 같은 규칙이다. A 가 DeviceState 를 루프 스레드에서
+#   건네므로(contract/events.py 의 스레드 절) 그대로 맞는다.
+#   점멸은 gpiozero 가 제 스레드에서 돌린다. 그 스레드와 우리가 같이 만지는 값은 없다 —
+#   패턴을 바꿀 때 gpiozero 가 먼저 그 스레드를 멈추고 join 한 뒤에 새 값을 쓴다
+#   (output_devices.py 917행 value setter → 1102행 _stop_blink).
+#
+#   ⚠️ 그 join 이 루프를 얼마나 잡아 두는가. 점멸 스레드가 Event.wait(delay) 에 걸려 있다가
+#      set 과 동시에 깨어나므로 on_time 만큼 기다리지 않는다 (threads.py 44행 stop →
+#      stopping.set() 후 join). test_gpio_led.py 가 on_time 5초짜리 점멸을 바꿔 보고
+#      그 시간을 잰다. ⚠️ 잰 곳은 노트북이고 파이가 아니다. 눌림부터 LED 까지 0.3초(D-58)는
+#      실물에서 다시 잰다.
+
+from __future__ import annotations
+
+import logging
+import math
+import time
+from dataclasses import dataclass, fields
+
+from contract.events import DeviceState, DeviceStatus
+
+from device.led_pattern import (
+    KNOWN_STATUS,
+    OFF,
+    Color,
+    Local,
+    Pattern,
+    Role,
+    pattern_for,
+    table,
+)
+
+_log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class LedPins:
+    """BCM 번호와 배선 모양. 전부 잠정이다 (D-56 이 열려 있다 — 위 주석)."""
+
+    red: int = 12
+    green: int = 19
+    blue: int = 20
+
+    # 공통 캐소드(공통 음극)다. 저항 셋이 GND 쪽이 아니라 **신호 쪽**에 붙는다.
+    # 공통 애노드 부품으로 바뀌면 이 값만 False 로 둔다. 부품은 공통 캐소드로 이미 받아 두었다.
+    active_high: bool = True
+
+    def __post_init__(self) -> None:
+        """LedTiming · LedColors 와 같은 규칙이다. 다만 **핀 번호는 안 건드린다.**
+
+        gpiozero 는 `12` 도 `"12"` 도 `"GPIO12"` 도 `"BOARD32"` 도 받는다 — 글자라고 틀린
+        것이 아니다. 틀린 번호와 이미 잡힌 번호는 open() 이 못 열고 로그로 남긴다.
+        여기서 미리 거르면 **맞는 설정을 틀렸다고 막게 된다.**
+
+        ⚠️ active_high 는 다르다. 설정에서 `"false"` 로 오면 **참으로 읽힌다** — 공통 애노드
+        부품을 공통 캐소드로 몰아서 **모든 색이 뒤집히는데** 터지지도, 적히지도, 세어지지도
+        않는다. 위 주석이 「이 값만 False 로 둔다」고 적어 둔 그 길이 글자 하나로 막힌다.
+        """
+        value = self.active_high
+        if isinstance(value, bool):
+            return
+        if value in (0, 1):
+            # 설정 형식에 따라 0·1 로 올 수 있다. 뜻이 분명하니 바꿔 받기만 한다
+            object.__setattr__(self, "active_high", bool(value))
+            return
+        # 뜻을 알 수 없다. 지금 부품이 공통 캐소드라 True 로 두고 **적는다**
+        _log.error(
+            "active_high 가 %r 이다 — 참/거짓이 아니다. True(공통 캐소드)로 둔다. "
+            "글자는 \"false\" 도 참으로 읽혀서 모든 색이 뒤집힌다",
+            value,
+        )
+        object.__setattr__(self, "active_high", True)
+
+
+@dataclass(frozen=True)
+class LedColors:
+    """색값. 전부 저장소 F-08 절의 시작값이고 실물에서 본 값이 아니다 ⚠️ (D-57)."""
+
+    orange: tuple[float, float, float] = (1.0, 0.35, 0.0)
+    green: tuple[float, float, float] = (0.0, 1.0, 0.0)
+    red: tuple[float, float, float] = (1.0, 0.0, 0.0)
+    blue: tuple[float, float, float] = (0.0, 0.0, 1.0)
+
+    def __post_init__(self) -> None:
+        """LedTiming 과 **같은 규칙**이다. 설정에서 오는 값이라 스스로 걸러 낸다.
+
+        ⚠️ 터뜨리기만 하면 **LED 가 영영 깜깜해진다.** rgb() 가 터지면 _apply 가 핀을 놓고,
+        watchdog 이 다시 열어도 같은 값에서 또 터진다. 빨강 칸이 틀어져 있으면 이 파일이
+        「절대 가리면 안 된다」고 적어 둔 연결 끊김 빨강 점멸이 바로 그 경우에만 안 보인다.
+        그래서 **기본값으로 돌리고 적는다.** rgb() 의 검사는 그 뒤에 남는 그물이다.
+        """
+        for f in fields(self):
+            value = getattr(self, f.name)
+            # ⚠️ **list 도 받는다.** 설정은 JSON·YAML 로 오고 거기서 [1.0, 0.5, 0.0] 은
+            #    tuple 이 아니라 list 다. tuple 만 받으면 **맞는 설정을 틀렸다고 막고**
+            #    기본값으로 되돌리면서 「세 칸짜리 수가 아니다」라고 거짓말까지 한다 —
+            #    LedPins 가 핀 번호를 두고 안 하기로 한 바로 그것이다.
+            ok = isinstance(value, (tuple, list)) and len(value) == 3 and all(
+                isinstance(c, (int, float)) and not isinstance(c, bool) and math.isfinite(c)
+                for c in value
+            )
+            if ok and not isinstance(value, tuple):
+                object.__setattr__(self, f.name, tuple(value))
+                continue
+            if not ok:
+                _log.error(
+                    "%s 색값이 %r 이다 — 세 칸짜리 수가 아니다. 기본값 %r 로 돌린다",
+                    f.name,
+                    value,
+                    f.default,
+                )
+                object.__setattr__(self, f.name, f.default)
+
+    def rgb(self, color: Color, brightness: float = 1.0) -> tuple[float, float, float]:
+        """색 이름을 핀에 쓸 값으로. 밝기는 세 칸에 똑같이 곱한다.
+
+        ⚠️ 밝기를 곱해도 **색이 그대로 어두워지지는 않는다** — 사람 눈과 LED 의 밝기는 선형이
+        아니라서 비율이 틀어져 보일 수 있다. 짐작이고 실물에서 안 봤다. 주황이 특히 위험하다
+        (세 칸 중 둘이 0 이 아니라서). 부품이 오면 여기부터 본다.
+        """
+        if color is Color.OFF:
+            return (0.0, 0.0, 0.0)
+        base = getattr(self, color.value)
+        if len(base) != 3:
+            # ⚠️ **조용히 틀리는 쪽을 막는다.** RGBLED 의 value setter 는 zip 이라 칸이 모자라면
+            #    남은 핀이 **앞 색 그대로** 남는다 — 파랑 다음 초록이 cyan 으로 보이는데
+            #    pattern 은 "green 점등" 이라고 답하고 세는 칸도 안 는다. 색값은 설정에서
+            #    온다 (D-57). 여기서 터뜨리면 _apply 의 except 가 받아 적고 센다.
+            raise ValueError(f"{color.value} 색값이 세 칸이 아니다: {base!r}")
+        return tuple(min(1.0, max(0.0, c * brightness)) for c in base)  # type: ignore[return-value]
+
+
+# 점멸 주기의 바닥과 천장. 이 값들은 D-57 이 정해지면 설정으로 들어올 것이라
+# **오타 하나가 그대로 단말에 간다.**
+#
+#   바닥   0 이나 음수면 gpiozero 의 `stopping.wait(delay)` 가 바로 돌아와
+#         (output_devices.py:1141) 핀 셋을 CPU 가 허락하는 만큼 빨리 쓴다 — 파이 5
+#         코어 하나를 100% 로 물고, 그 옆에서 ASR·MT·TTS 가 돈다
+#   천장   무한대면 `Event.wait(inf)` 가 OverflowError 로 터져 **점멸 스레드가 그 자리에서
+#         죽는다** — 켜져 있던 색이 그대로 굳는다. 터지지 않을 만큼 큰 값이어도 사람 눈에는
+#         점등과 구별이 안 되니, 점멸이라고 부를 수 있는 선에서 자른다
+#
+# ⚠️ **NaN 은 바닥도 천장도 못 거른다.** NaN 과의 크기 비교는 전부 거짓이라 `value < MIN` 도
+#    `value > MAX` 도 False 다. 그래서 **크기를 보기 전에** math.isfinite 로 먼저 가른다.
+#    설정 파일로 들어올 수 있는 값이다 — `json.loads('{"blink_on_s": NaN}')` 가 통과한다.
+MIN_BLINK_S = 0.05
+MAX_BLINK_S = 5.0
+# 숫자가 아니거나 NaN·무한대일 때 돌아갈 자리. 어느 쪽으로 자를지 알 수 없어 바닥도 천장도
+# 못 쓴다. 아래 dataclass 의 기본값과 같은 값을 쓴다 — 두 군데에 적지 않으려고 상수로 뺐다.
+_FALLBACK_BLINK_S = 0.4
+# 밝기가 쓸 수 없는 값일 때 돌아갈 자리. 아래 dataclass 의 기본값과 같다.
+_FALLBACK_BRIGHTNESS = 1.0
+
+
+@dataclass(frozen=True)
+class LedTiming:
+    """시간과 밝기. 전부 시작값이고 실물에서 잰 값이 아니다 ⚠️ (D-57).
+
+    설정에서 들어오는 값이라 **스스로 걸러 낸다.** 터지지는 않는다 — 설정이 이상하다고
+    백엔드를 멈추면 F-08-R12 가 깨진다. 대신 고치고 적는다.
+
+        작으면    바닥으로 올린다
+        크면      천장으로 내린다
+        NaN·무한대  어느 쪽인지 알 수 없어 기본값으로 돌린다
+        밝기       **안 고친다.** 적기만 한다 — 0 도 「꺼 두고 싶다」일 수 있다
+    """
+
+    blink_on_s: float = _FALLBACK_BLINK_S
+    blink_off_s: float = _FALLBACK_BLINK_S
+    brightness: float = _FALLBACK_BRIGHTNESS
+
+    def __post_init__(self) -> None:
+        for name in ("blink_on_s", "blink_off_s"):
+            value = getattr(self, name)
+            if not isinstance(value, (int, float)) or not math.isfinite(value):
+                _log.error(
+                    "점멸 주기 %s 가 %r 이다 — 숫자가 아니거나 NaN·무한대다. %s초로 돌린다. "
+                    "NaN 은 크기 비교가 전부 거짓이라 바닥·천장 검사를 그냥 지나간다",
+                    name,
+                    value,
+                    _FALLBACK_BLINK_S,
+                )
+                object.__setattr__(self, name, _FALLBACK_BLINK_S)
+            elif value < MIN_BLINK_S:
+                _log.error(
+                    "점멸 주기 %s 가 %r 이다. %s초로 올린다 — 이대로 두면 점멸 스레드가 "
+                    "쉬지 않고 돌아 코어 하나를 문다",
+                    name,
+                    value,
+                    MIN_BLINK_S,
+                )
+                object.__setattr__(self, name, MIN_BLINK_S)
+            elif value > MAX_BLINK_S:
+                _log.error(
+                    "점멸 주기 %s 가 %r 이다. %s초로 내린다 — 이대로 두면 점멸이 아니라 "
+                    "점등으로 보인다",
+                    name,
+                    value,
+                    MAX_BLINK_S,
+                )
+                object.__setattr__(self, name, MAX_BLINK_S)
+        # 밝기는 **쓸 수 있는 수인지만** 본다. 0 은 고치지 않는다 — 「꺼 두고 싶다」일 수 있어
+        # 내가 정할 자리가 아니다. 대신 조용히 두지도 않는다.
+        b = self.brightness
+        if not isinstance(b, (int, float)) or not math.isfinite(b):
+            # ⚠️ 글자면 **점등을 거는 순간 터진다.** 설정 파일에서 따옴표가 붙어 오는 흔한
+            #    모양이다("0.5"). rgb() 의 `c * brightness` 가 TypeError 를 내고, _apply 가
+            #    그걸 받아 핀을 놓는다 — watchdog 이 다시 열어도 같은 자리에서 또 터져서
+            #    **LED 가 영영 깜깜하다.** 추적은 처음 한 번만 남아서 조용하기까지 하다.
+            #    NaN 은 터지지 않는 대신 모든 칸이 0 으로 나간다. 조용한 쪽이 더 나쁘다.
+            _log.error(
+                "밝기가 %r 이다 — 숫자가 아니거나 NaN·무한대다. %s 로 돌린다",
+                b,
+                _FALLBACK_BRIGHTNESS,
+            )
+            object.__setattr__(self, "brightness", _FALLBACK_BRIGHTNESS)
+        elif b > 1.0:
+            # ⚠️ 1 을 넘기면 **색이 밝아지는 것이 아니라 비율이 틀어진다.** rgb() 가 칸마다
+            #    따로 1.0 에서 깎기 때문이다 — 주황 (1.0, 0.35, 0.0) 에 3 을 곱하면
+            #    (1.0, 1.0, 0.0) 노랑이 된다. 핀 값은 안 넘치니 아무도 안 터진다.
+            _log.error("밝기가 %r 이다. 1.0 으로 내린다 — 넘기면 색 비율이 틀어진다 (주황이 노랑이 된다)", b)
+            object.__setattr__(self, "brightness", 1.0)
+        elif b <= 0:
+            _log.warning(
+                "밝기가 %r 이다. 모든 패턴이 소등으로 나가는데 pattern 은 색을 답한다 — "
+                "LED 로는 아무것도 구별할 수 없다",
+                b,
+            )
+
+
+# =====================================================================
+# 핀
+# =====================================================================
+
+
+class StatusLed:
+    """패턴을 RGB LED 에 건다.
+
+    핀을 못 열어도 터지지 않는다 (F-08-R12). 배선이 없거나 핀이 이미 잡혀 있으면 LED 없이 돈다.
+    못 열었다는 것은 is_open 과 로그에 남는다 — 조용히 아무것도 안 하는 쪽으로 두지 않는다.
+
+    핀을 못 연 동안에도 show() 는 패턴을 **기억한다.** 나중에 open() 이 되면 그때 건다.
+    그래서 watchdog 이 1초마다 open() 을 다시 불러도 되고, 되살아난 LED 가 지금 상태를 보여 준다.
+    """
+
+    def __init__(
+        self,
+        *,
+        role: Role = Role.PARTICIPANT,
+        pins: LedPins = LedPins(),
+        colors: LedColors = LedColors(),
+        timing: LedTiming = LedTiming(),
+        pin_factory=None,
+    ) -> None:
+        # ⚠️ 설정에서 글자로 올 수 있다. **여기서 한 번** 바꿔 받으면 그 뒤의 `is` 비교가
+        #    전부 선다. pattern_for 에서만 바꾸면 show() 의 `self.role is Role.MODERATOR` 가
+        #    또 조용히 빗나가서 「표에 없는 줄」을 안 센다.
+        #
+        # ⚠️ 모르는 값이어도 **여기서 터지면 안 된다.** 설정의 role 이 오타면 그건 설정 오류고,
+        #    설정 오류를 빨강 점등으로 보여 주려면 StatusLed 객체가 있어야 한다. 생성자가
+        #    죽으면 show_local(CONFIG_ERROR) 를 부를 대상이 없다 — 알리려고 만든 표시가
+        #    정작 그 경우에만 못 켜진다. 참여자로 두고 센다.
+        #    설정 오류 패턴은 역할과 무관하므로 참여자로 두어도 보여 주는 데 지장이 없다.
+        self.bad_role = ""
+        try:
+            self.role = Role(role)
+        except ValueError:
+            self.bad_role = str(role)
+            self.role = Role.PARTICIPANT
+            _log.error(
+                "설정의 role 이 %r 이다. 아는 값이 아니라 참여자로 둔다 — "
+                "부르는 쪽이 show_local(Local.CONFIG_ERROR) 로 알려야 한다",
+                role,
+            )
+        self.pins = pins
+        self.colors = colors
+        self.timing = timing
+        self._pin_factory = pin_factory
+        self._led = None  # gpiozero.RGBLED. 못 열었으면 None
+        self._state = DeviceState(status=DeviceStatus.SESSION_WAIT, has_requests=False)
+        self._local = Local.NORMAL
+        self._pattern = OFF  # 지금 보여 주는 것
+        self._open_failed = False  # 로그를 "바뀔 때만" 적으려고 지난번을 쥔다
+        self.applied = 0  # 실제로 핀에 건 횟수
+        self.repeats = 0  # 같은 패턴이 또 와서 안 건 횟수. 0 이 "안 왔다" 인지 구별하려고 센다
+        self.off_table = 0  # 표에 없는 (역할, 상태) 가 온 횟수
+        # ⚠️ 이것은 **DeviceStatus 에 아예 없는 값**(설정·계약 밖에서 온 글자 등)만 센다.
+        #    계약에 member 가 늘어난 경우는 **여기서 못 센다** — KNOWN_STATUS 가 같은 enum 에서
+        #    나와서 같이 늘기 때문이다. 그쪽은 위 no_pattern 이 센다.
+        self.unknown_status = 0  # DeviceStatus 에 없는 값이 온 횟수
+        self.blink_died = 0  # 점멸이어야 하는데 점멸 스레드가 죽어 있던 횟수 (핀이 죽었다)
+        self.bad_local = 0  # show_local 에 모르는 값이 온 횟수
+        self.revived = 0  # 못 열었다가 다시 열린 횟수
+        # ⚠️ 이 칸이 없으면 **못 세는 쪽으로 조용히 틀린다.** 쓰다 터지는 것이 이어지면 추적은
+        #    처음 한 번만 남고(홍수를 막느라) 그 뒤로는 applied 가 **안 느는 것**만 남는다.
+        #    안 느는 것은 눈에 안 띈다 — 느는 칸을 따로 둔다.
+        self.write_failed = 0  # 패턴을 핀에 쓰다 터진 횟수 (색값이 틀렸거나 핀이 죽었다)
+        # ⚠️ 아래 unknown_status 가 **못 보는 자리**를 센다. 계약에 DeviceStatus 가 하나 늘면
+        #    KNOWN_STATUS 도 같이 늘어서 「모르는 값」으로 안 걸리는데, 표의 match 는 안 늘어서
+        #    _repick 이 소등으로 떨어뜨린다 — LED 가 깜깜해지는데 세는 칸이 전부 0 이었다.
+        #    Local 이 늘었을 때도 같은 자리로 온다.
+        self.no_pattern = 0  # 표가 못 그려서 소등으로 떨어뜨린 횟수
+
+    @property
+    def is_open(self) -> bool:
+        return self._led is not None
+
+    @property
+    def pattern(self) -> Pattern:
+        """지금 보여 주는 패턴. 핀을 못 열었어도 "보여 줬어야 할 것" 을 돌려준다."""
+        return self._pattern
+
+    @property
+    def state(self) -> DeviceState:
+        return self._state
+
+    @property
+    def local(self) -> Local:
+        return self._local
+
+    def open(self) -> bool:
+        """핀을 잡는다. 잡았으면 참. **못 잡아도 예외를 올리지 않는다** (F-08-R12).
+
+        이미 잡고 있으면 아무것도 안 하고 참이다. 못 잡았으면 **다시 불러서 또 열어 볼 수 있다** —
+        핀을 잠깐 다른 것이 쥐고 있던 경우에 되살아난다. gpio_in.GpioInput.open() 과 같은 길이다.
+
+        ⚠️ open() 도 close() 와 같은 스레드에서만 부른다 (이벤트 루프). 다시 열어 보는 watchdog 이
+        제 스레드에서 부르면, 루프가 close() 로 핀을 놓는 사이 watchdog 이 새 장치를 그 자리에 넣어
+        **닫힌 StatusLed 에 핀을 쥔 장치가 남는다** (gpio_in.py 가 같은 규칙으로 같은 자리를 막는다).
+
+        로그는 **못 연 상태가 바뀔 때만** 적는다. 1초 watchdog 을 전제한 길이라 부를 때마다 적으면
+        그 I/O 가 쌓인다.
+        """
+        if self._led is not None:
+            return True
+        try:
+            import gpiozero
+        except ImportError:
+            self._report_open(True, "gpiozero 가 없다. 상태 표시 LED 없이 돈다")
+            return False
+
+        p = self.pins
+        try:
+            led = gpiozero.RGBLED(
+                red=p.red,
+                green=p.green,
+                blue=p.blue,
+                active_high=p.active_high,
+                # ⚠️ pwm=True 여야 색을 섞는다. 주황이 PWM 없이는 안 나온다.
+                #    mock 핀으로 시험할 때 MockFactory(pin_class=MockPWMPin) 이 필요한 것도 이것 때문이다
+                #    — 기본 MockPin 은 PWM 을 못 해서 여기서 PinPWMUnsupported 로 떨어진다.
+                pwm=True,
+                initial_value=(0, 0, 0),  # 잡자마자 소등. 전원 켤 때 아무 색이나 뜨지 않게
+                pin_factory=self._pin_factory,
+            )
+        except Exception:
+            # ⚠️ Exception 으로 넓게 받는다. 배선이 없으면 OSError, 핀이 이미 잡혀 있으면
+            # GPIOPinInUse, 핀 공장이 없으면 BadPinFactory, PWM 이 안 되는 mock 핀이면
+            # PinPWMUnsupported 가 온다. 하는 일이 같고, 빠뜨린 다섯째 때문에 백엔드가 멈추는
+            # 쪽이 더 나쁘다 (gpio_in.py 의 부품을 여는 자리와 같은 판단).
+            #
+            # 추적(traceback)은 **처음 못 열었을 때만** 적는다. 다시 열어 보는 길이 열려 있어서
+            # watchdog 이 1초마다 부르면 추적이 초당 하나씩 쌓인다.
+            if not self._open_failed:
+                _log.exception("LED 핀을 못 열었다. 상태 표시 없이 계속 간다 (핀 %s)", p)
+            self._open_failed = True
+            return False
+
+        self._led = led
+        # ⚠️ 기억해 둔 _pattern 을 거는 것이 아니라 **지금 상태에서 다시 고른다.**
+        #    close() 가 _pattern 을 소등으로 되돌리기 때문에, 그것을 그대로 걸면
+        #    닫았다 다시 연 LED 가 깜깜하게 되살아난다. 연결 끊김일 때가 제일 나쁘다 —
+        #    A 가 끊겨서 다음 DeviceState 가 안 오니 **스스로 고칠 기회가 없다.**
+        self._repick(force=True)
+        # ⚠️ 「다시 열었다」는 패턴이 정해진 **뒤에** 적는다. 앞에서 적으면 그 줄이 close() 가
+        #    되돌려 놓은 소등을 찍어서, 정작 빨강 점멸로 되살아나는 경우에 **로그가 코드와
+        #    반대말을 한다.**
+        self._report_open(self._led is None)
+        # ⚠️ 위에서 쓰다 터지면 _apply 가 핀을 놓고 _led 를 비운다. 그때 참을 돌려주면
+        #    다시 열어 보는 watchdog 이 「멀쩡하다」로 읽고 그 뒤로 영영 안 열어 본다.
+        return self._led is not None
+
+    def _report_open(self, failed: bool, note: str = "") -> None:
+        """못 연 상태가 **바뀔 때만** 적는다 (gpio_in.py 의 빠진 것을 알리는 자리와 같은 이유)."""
+        if failed == self._open_failed:
+            return
+        if failed:
+            _log.error(note or "LED 핀을 못 열었다. 상태 표시 없이 계속 간다")
+        else:
+            # ⚠️ 이 줄도 눌러야 한다. check() 가 점멸 죽음에 _open_failed 를 세우면
+            #    다음 open() 은 **성공한다** — RGBLED() 생성은 되고 blink() 도 스레드를
+            #    띄우고 바로 돌아오기 때문이다. 그 스레드가 또 죽으면 같은 일이 반복된다.
+            #    1초 watchdog 이면 하루 86,400줄이고, 게다가 **거짓말이다**(LED 는 안 돈다).
+            #    _apply 에서 눌러 둔 홍수가 check() 를 통해 되살아나는 자리다.
+            self.revived += 1
+            count = self.revived
+            if count in (1, 10, 100) or count % 1000 == 0:
+                _log.info("LED 핀을 다시 열었다 (%d번째). 지금 패턴: %s", count, self._pattern)
+        self._open_failed = failed
+
+    def check(self) -> bool:
+        """지금도 멀쩡한지 본다. 멀쩡하면 참. 1초 watchdog 이 open() **앞에** 부른다.
+
+        ⚠️ **점멸 중에 핀이 죽으면 _apply 의 try 로는 못 잡는다.**
+        `blink(background=True)` 는 스레드를 띄우고 바로 돌아오고, 핀에 쓰는 일은 전부 그
+        스레드 안에서 일어난다 (output_devices.py:1140 `l._write(v)`). 거기서 터지면
+        **그 스레드만 조용히 죽는다** — 예외는 threading.excepthook 으로 stderr 에만 가고
+        우리 except 에는 안 온다. gpiozero 의 GPIOThread 도 안 잡아 둔다 (threads.py:44).
+
+        그래서 그대로 두면 이렇게 된다 (2026-10-29 재현).
+
+            점멸 스레드 죽음 · is_open True · _open_failed False · pattern "red 점멸"
+
+        **가장 나쁜 칸이 이 파일이 가장 나쁘다고 적어 둔 칸이다** — 연결 끊김 빨강 점멸 중에
+        핀이 죽으면, A 가 끊겨서 다음 DeviceState 가 안 오니 _apply 가 다시 불릴 일도 없다.
+        LED 는 깜깜한 채로 남고 「끊겼다」와 「세션 대기」가 구별이 안 된다.
+
+        ⚠️ **점등일 때도 볼 것이 있다.** 앞 판은 "쓰는 일이 _apply 안에서 끝나 try 가 이미
+        잡는다" 로 건너뛰었는데, 그건 **쓰는 순간**만 덮는다. 잘 써진 **뒤에** 핀이 죽으면
+        아무도 안 잡는다 — 같은 상태가 또 와도 _apply 가 「같은 패턴」으로 걸러서 다시 쓰지
+        않는다. 그러면 check() 도 is_open 도 write_failed 도 전부 「멀쩡하다」라고 답하는데
+        LED 는 깜깜하다. 발언 중 초록은 **마이크가 열려 있다**는 표시라 가장 나쁜 칸이다.
+        그래서 점등이면 **같은 색을 한 번 다시 쓴다.** 같은 값이라 눈에 보이는 변화는 없고,
+        죽어 있으면 그 쓰기가 터져 _apply 의 except 가 받는다.
+
+        ⚠️ 그래서 check() 는 **보기만 하는 함수가 아니다.** 핀에 쓰고, 핀을 놓고, 세는 칸을
+        올린다. 머리 주석의 스레드 계약이 이 함수를 같이 묶는 이유다.
+        """
+        if self._led is None:
+            return False
+        if not self._pattern.blink:
+            # 같은 색을 다시 쓴다. 터지면 _apply 가 핀을 놓고 write_failed 를 올린다.
+            self._apply(self._pattern, force=True, count=False)
+            return self._led is not None
+        thread = getattr(self._led, "_blink_thread", None)
+        if thread is not None and thread.is_alive():
+            return True
+        self.blink_died += 1
+        count = self.blink_died
+        if count in (1, 10, 100) or count % 1000 == 0:
+            _log.error(
+                "점멸이 멈춰 있다 (%d번째): %s. 핀이 죽은 것으로 보고 놓는다. "
+                "다음 open() 이 다시 잡아 본다",
+                count,
+                self._pattern,
+            )
+        # ⚠️ **플래그를 먼저 세운다.** 여기서 놓는 핀은 **이미 죽은 핀**이라 _release() 안의
+        #    close() 도 같이 터지는데, 그 쪽 추적 억제가 _open_failed 를 본다. 순서가 반대면
+        #    억제가 안 걸려 점멸이 죽을 때마다 추적이 하나씩 쌓인다.
+        self._open_failed = True
+        self._release()
+        return False
+
+    def show(self, state: DeviceState) -> None:
+        """A 가 보낸 단말 상태를 그린다 (contract/events.py 의 DeviceState).
+
+        같은 값이 다시 와도 결과가 같다 — 그리고 **점멸이 안 끊긴다.** 패턴이 그대로면 핀을
+        아예 안 건드린다. 건드리면 gpiozero 가 점멸 스레드를 멈췄다 다시 켜서, 켜져 있던
+        0.4초가 눈에 띄게 끊긴다. DeviceState 독스트링이 "같은 값이 다시 와도 결과가 같게
+        받는다" 고 한 자리다.
+        """
+        # ⚠️ 모르는 상태는 **여기서** 센다. 표(pattern_for)에서 세면 설정 오류·설정 화면일 때
+        #    표까지 가기 전에 돌아가 버려서 **0 으로 남는다** — 설정 오류는 흔한 운용 상태라
+        #    (infra/device-config.md 4번) 계약이 늘어도 아무도 모른다. 그리고 표에서 세면
+        #    show_local() 이 불릴 때마다 같은 상태를 다시 세서 수가 도착 횟수도 전이 횟수도
+        #    아니게 된다.
+        if state.status not in KNOWN_STATUS:
+            self.unknown_status += 1
+            count = self.unknown_status
+            if count in (1, 10, 100) or count % 1000 == 0:
+                _log.error(
+                    "표에 없는 상태가 왔다 (%d번째): %r. 소등으로 두고 계속 간다. "
+                    "contract 의 DeviceStatus 가 늘었으면 이 파일의 표도 늘려야 한다",
+                    count,
+                    state.status,
+                )
+        if self.role is Role.MODERATOR and state.status == DeviceStatus.REQUESTING:
+            # 표에 없는 줄이다 (_moderator 의 REQUESTING 주석). 그릴 수는 있지만 조용히 넘기지 않는다.
+            # 매번 적으면 시끄럽고 처음 한 번만 적으면 계속 오는 것을 못 본다 — 자리를 벌려 둔다.
+            self.off_table += 1
+            count = self.off_table
+            if count in (1, 10, 100) or count % 1000 == 0:
+                _log.warning(
+                    "진행자 단말에 '요청 중' 이 왔다 (%d번째). 진행자 표에 없는 줄이라 "
+                    "참여자 표를 따라 고른다. ⚠️ 설정 화면·설정 오류면 그쪽이 이겨서 실제로 "
+                    "보이는 것은 다르다. A 쪽이 진행자에게 이 상태를 보내는 것이 맞는지 본다",
+                    count,
+                )
+        self._state = state
+        self._repick()
+
+    def show_local(self, local: Local) -> None:
+        """설정 화면·설정 오류를 알린다. A 는 이것을 모른다 (contract/events.py 96행).
+
+        A 가 보낸 상태는 그대로 기억한다. NORMAL 로 돌아오면 그 상태를 다시 그린다.
+
+        ⚠️ **모르는 값이 와도 터지지 않는다.** __init__ 은 오타 난 역할을 받아 넘기는데
+        여기만 안 그러면, 부르는 쪽의 오타 하나가 이벤트 루프를 멈춰 오디오와 MQTT 까지
+        죽인다. 지금 값을 그대로 두고 센다.
+        """
+        try:
+            self._local = Local(local)
+        except ValueError:
+            self.bad_local += 1
+            count = self.bad_local
+            if count in (1, 10, 100) or count % 1000 == 0:
+                _log.error(
+                    "show_local 에 모르는 값이 왔다 (%d번째): %r. 지금 값(%s)을 그대로 둔다",
+                    count,
+                    local,
+                    self._local.value,
+                )
+            return
+        self._repick()
+
+    def _repick(self, force: bool = False) -> None:
+        try:
+            pattern = pattern_for(
+                self._state.status,
+                role=self.role,
+                has_requests=self._state.has_requests,
+                local=self._local,
+            )
+        except AssertionError:
+            # 표에 없는 상태다. 계약에 값이 늘었는데 이 층이 안 따라간 것이다.
+            # ⚠️ **올려 보내지 않는다.** 이 예외는 A 의 이벤트 루프로 올라가 백엔드를 통째로
+            #    멈춘다 — LED 가 색을 못 고른 것 때문에 오디오와 MQTT 까지 죽는다. 이 파일
+            #    전체가 「핀이 말썽이어도 백엔드는 안 멈춘다」(F-08-R12) 위에 서 있는데
+            #    여기만 예외로 두지 않는다.
+            # 소등으로 둔다. 「보여 줄 것이 없다」가 아무 색이나 켜는 것보다 정직하다.
+            # ⚠️ **여기서도 센다.** 앞 판은 「show() 가 도착할 때 센다」며 안 셌는데, show() 의
+            #    unknown_status 는 **계약에 member 가 늘어난 경우를 못 본다** — KNOWN_STATUS 가
+            #    같은 enum 에서 나와 같이 늘기 때문이다. 그래서 LED 가 깜깜해지는데 세는 칸이
+            #    전부 0 이었다. 이 칸은 「도착 횟수」가 아니라 **「못 그린 횟수」**다 —
+            #    show_local() 마다 다시 그리니 같은 상태가 여러 번 세어진다. 이름이 그 뜻이다.
+            self.no_pattern += 1
+            if self.no_pattern == 1:
+                _log.error(
+                    "표가 못 그리는 조합이다 (상태 %r · local %r). 소등으로 둔다 — "
+                    "contract 나 Local 이 늘었으면 led_pattern.py 의 표도 늘려야 한다",
+                    self._state.status,
+                    self._local,
+                )
+            pattern = OFF
+        self._apply(pattern, force=force)
+
+    def _apply(self, pattern: Pattern, force: bool = False, count: bool = True) -> None:
+        """패턴을 핀에 쓴다. 바뀐 것이 없으면 아무것도 안 한다.
+
+        count=False 는 check() 가 **같은 값을 다시 써 보는** 자리다. applied 는 「상태가 바뀌어
+        핀에 건 횟수」라서 1초마다 하나씩 올리면 진단에 못 쓴다. 터진 것은 그대로 센다.
+
+        ⚠️ 점멸을 멈추는 것은 gpiozero 가 한다. value setter 와 blink() 둘 다 맨 앞에서
+        _stop_blink() 를 부르고, 그것이 점멸 스레드를 멈춰 join 한 **뒤에** 새 값을 쓴다
+        (output_devices.py 917 · 1053 · 1102행). 그래서 두 패턴이 겹쳐 돌 수 없다.
+        우리가 따로 멈출 것이 없다 — 여기서 off() 를 먼저 부르면 패턴 사이에 쓸데없는
+        깜빡임만 하나 더 생긴다.
+        """
+        if pattern == self._pattern and not force:
+            self.repeats += 1
+            return
+        changed = pattern != self._pattern
+        self._pattern = pattern
+        if self._led is None:
+            return  # 핀이 없다. 패턴은 기억해 두었으니 open() 되면 그때 걸린다
+        t = self.timing
+        try:
+            # ⚠️ rgb() 도 try 안이다. Color 에 값을 더하고 LedColors 에 칸을 안 만들면
+            #    getattr 이 AttributeError 를 내는데, 그게 show() 밖으로 나가면 **백엔드가
+            #    멈춘다.** 아래 except 가 막는 것과 같은 종류인데 같은 함수 두 줄 위다.
+            color_value = self.colors.rgb(pattern.color, t.brightness)
+            if pattern.blink:
+                self._led.blink(
+                    on_time=t.blink_on_s,
+                    off_time=t.blink_off_s,
+                    on_color=color_value,
+                    off_color=(0, 0, 0),
+                    background=True,  # 돌려주고 점멸은 gpiozero 스레드가 잇는다
+                )
+            else:
+                self._led.color = color_value
+        except Exception:
+            # ⚠️ 쓰다 터져도 백엔드는 안 멈춘다 (F-08-R12). 핀이 뽑히거나 공장이 죽은 경우다.
+            # 장치를 놓고 못 연 상태로 되돌린다 — 그래야 다음 open() 이 다시 잡아 본다.
+            # 안 놓으면 그 장치가 핀을 쥔 채 남아서 다시 여는 길이 GPIOPinInUse 로 영영 막힌다.
+            # 추적은 **처음 터졌을 때만** 적는다. 1초 watchdog 이 open() 을 다시 부르면
+            # 「다시 열었다」 INFO 와 이 추적이 **초당 한 쌍씩** 쌓인다 — 이 파일이 피하라고
+            # 적어 둔 바로 그 홍수다. gpio_in.py 의 부품을 여는 자리와 같은 길이다.
+            self.write_failed += 1
+            if not self._open_failed:
+                _log.exception("LED 에 %s 를 쓰다 터졌다. 핀을 놓고 상태 표시 없이 계속 간다", pattern)
+            # ⚠️ **적은 뒤에 플래그를 세우고, 그다음에 놓는다.** 적는 것이 먼저라야 첫 장애가
+            #    남고, 플래그가 _release() 보다 먼저라야 **같은 장애 하나에 추적이 셋**
+            #    (쓰다·끄다·닫다) 쌓이지 않는다. 핀이 죽었으면 끄기도 닫기도 같이 터지는데
+            #    그건 「쓰다 터졌다」가 이미 말한 사실이다. check() 가 쓰는 차례와 같다.
+            self._open_failed = True
+            self._release()
+            return
+        if count:
+            self.applied += 1
+        if changed:
+            _log.debug("LED: %s", pattern)
+
+    def _release(self) -> None:
+        led, self._led = self._led, None
+        if led is None:
+            return
+        # ⚠️ **끄는 것을 먼저 한다.** rgb() 가 터지면 핀에 **아무것도 안 쓰고** 여기로 온다 —
+        #    앞 색이 켜진 채다. close() 는 점멸만 멈추고 값을 0 으로 쓰지 않아서
+        #    (output_devices.py 882행) 그대로 두면 **백엔드는 깜깜하다고 믿는데 LED 는 앞
+        #    색으로 켜져 있다.** mock 핀은 닫으면서 0 을 쓰지만 그건 핀 공장에 기댄 것이고
+        #    실물 lgpio 가 같은지는 확인하지 않았다.
+        # ⚠️ **try 를 따로 둔다.** 한 try 에 묶으면 끄다 터졌을 때 close() 를 건너뛴다 —
+        #    못 끈 것보다 **핀을 안 놓는 쪽이 나쁘다.** 다음 기동이 점유 오류로 죽는다.
+        try:
+            led.off()
+        except Exception:
+            if not self._open_failed:
+                _log.exception("LED 를 끄다 터졌다. 그래도 핀은 놓는다")
+        try:
+            led.close()
+        except Exception:
+            # ⚠️ **칸을 하나씩 다시 닫는다.** RGBLED.close() 는 칸(PWMLED) 셋을 차례로 닫다가
+            #    하나가 터지면 **나머지 칸을 안 닫고** `_leds = ()` 줄까지 못 간다 —
+            #    그 줄이 루프 뒤에 있다 (output_devices.py 882행). 그런데 blink() 가 걸릴 때
+            #    칸마다 `_controller = RGBLED` 를 심어 두어서(1137행) RGBLED ↔ 칸 **순환 참조**가
+            #    남고, 위에서 _led 를 비워도 refcount 로는 안 풀린다. full GC 가 돌 때까지
+            #    핀 예약이 살아 있어서 **다음 open() 이 계속 GPIOPinInUse 로 막힌다** —
+            #    1초 watchdog 이면 한 시간을 돌아도 못 연다 (김상해님 측정, MR !54).
+            #    RGBLED._stop_blink() 는 스레드만 멈추고 `_controller` 는 안 끊는다(1102행).
+            #    칸의 close() 는 `_stop_blink()` 가 **맨 앞**이라 핀에 쓰다 터지기 **전에**
+            #    `_controller` 를 끊는다(402·539행). 그래서 칸마다 따로 부르면 순환이 풀린다.
+            # ⚠️ `_leds` 는 gpiozero 의 속살이다. 그래도 쓰는 이유는 위 그대로 —
+            #    바깥에서 칸에 닿는 길이 이것뿐이다. requirements.lock.txt 가 2.0.1.post3 으로
+            #    묶여 있어서 올릴 때 이 줄을 같이 본다.
+            for part in getattr(led, "_leds", ()):
+                try:
+                    part.close()
+                except Exception:
+                    pass  # 칸 하나가 더 터져도 나머지 칸의 순환은 끊어야 한다
+            # 못 닫아도 계속 간다. 남으면 다음 기동이 점유 오류로 죽는다 — 그래서 적어는 둔다.
+            # ⚠️ 추적은 **처음 한 번만.** 핀 공장이 죽었는데 RGBLED() 생성은 되는 상태면
+            # 1초 watchdog 이 open() → _apply 터짐 → _release() → close() 도 터짐 으로 돈다.
+            # _apply 쪽은 _open_failed 로 눌리는데 여기만 안 눌려서 초당 하나씩 쌓인다
+            # (_apply 쪽에서 눌러 둔 것과 같은 모양이다).
+            if not self._open_failed:
+                _log.exception("LED 를 닫다 터졌다")
+
+    def close(self) -> None:
+        """끄고 핀을 놓는다 (F-08-R11). 다시 open() 하면 점유 오류 없이 다시 잡힌다.
+
+        ⚠️ **끄는 것은 _release() 가 명시해서 한다.** gpiozero 의 RGBLED.close() 는 점멸만 멈추고
+        값을 0 으로 쓰지 않는다 (output_devices.py 882행). 핀이 닫히면서 꺼지기는 하는데
+        (MockPWMPin.close 가 frequency=None 으로 0 을 쓴다, pins/mock.py 269행) 그건 핀 공장이
+        어떻게 닫느냐에 기댄 것이다. 실물 lgpio 가 같은지는 **확인하지 않았다** — 프로세스가
+        죽을 때 핀 출력이 남는지는 부품이 오는 날 실측으로 본다.
+
+        여러 번 불러도 된다. 두 번째부터는 아무것도 안 한다.
+
+        ⚠️ **watchdog 을 붙였다면 close() 보다 먼저 멈춘다.** 닫은 뒤에도 check() 는 거짓을
+        돌려준다(핀이 없으니 멀쩡할 리 없다). watchdog 이 살아 있으면 다음 tick 에 open() 을
+        불러 **닫은 LED 가 다시 켜진다.** check() 가 「일부러 닫았다」와 「죽었다」를 가르지
+        않는 것은 일부러다 — 가르려면 상태를 하나 더 들어야 하는데, 그러면 열지도 않은
+        LED 가 「멀쩡하다」로 나온다. 멈추는 쪽이 부르는 자리의 일이다.
+        """
+        self._release()  # 끄는 것도 여기서 한다
+        self._pattern = OFF
+        self._open_failed = False
+
+    def __enter__(self) -> StatusLed:
+        self.open()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+# =====================================================================
+# 눈으로 확인하기
+# =====================================================================
+
+
+def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="상태 LED 를 눈으로 확인한다")
+    parser.add_argument("--mock", action="store_true", help="mock 핀으로 돈다 (기기 없이)")
+    parser.add_argument("--moderator", action="store_true", help="진행자 단말 표를 돈다")
+    parser.add_argument("--seconds", type=float, default=2.0, help="한 줄을 보여 주는 시간")
+    parser.add_argument(
+        "--off",
+        action="store_true",
+        help="LED 를 끄고 바로 끝낸다 (systemd 의 ExecStopPost 에서 부르는 자리)",
+    )
+    args = parser.parse_args()
+
+    factory = None
+    if args.mock:
+        from gpiozero.pins.mock import MockFactory, MockPWMPin
+
+        # ⚠️ pin_class 를 꼭 준다. 기본 MockPin 은 PWM 을 못 해서 RGBLED 가 안 열린다.
+        factory = MockFactory(pin_class=MockPWMPin)
+
+    if args.off:
+        # ⚠️ 프로세스가 kill -9 로 죽으면 핀 출력이 켜진 채 남는다. 정상 종료는 close() 가
+        #    끄지만 그 길이 없는 경우가 있어서, 밖에서 한 번 더 끌 수 있게 둔다.
+        #    단말 systemd unit 이 생기면 ExecStopPost 가 여기를 부른다 (인프라 -64).
+        led = StatusLed(pin_factory=factory)
+        opened = led.open()
+        led.close()
+        print(f"껐다 · 핀을 잡았나: {opened}")
+        if not opened:
+            print("핀을 못 잡았다. 다른 프로세스가 쥐고 있거나 gpiozero 가 없다")
+        return
+
+    role = Role.MODERATOR if args.moderator else Role.PARTICIPANT
+    led = StatusLed(role=role, pin_factory=factory)
+    opened = led.open()
+    print(f"핀 {led.pins} · 열림: {opened}")
+    if not opened:
+        print("핀을 못 열었다. 패턴만 적고 간다 — 백엔드는 이대로도 돈다 (F-08-R12)")
+
+    for name, state, local in table(role):
+        led.show_local(local)
+        led.show(state)
+        pin_value = led._led.value if led.is_open else None
+        print(f"  {name:<32} {str(led.pattern):<14} 핀 {pin_value}")
+        time.sleep(args.seconds if opened else 0)
+
+    print(
+        f"건 횟수 {led.applied} · 같은 패턴이라 안 건 것 {led.repeats}"
+        f" · 표에 없던 줄 {led.off_table} · 쓰다 터진 것 {led.write_failed}"
+        f" · 못 그린 것 {led.no_pattern}"
+    )
+    led.close()
+    print(f"닫힘: {not led.is_open} · 패턴 {led.pattern}")
+
+
+if __name__ == "__main__":
+    main()
