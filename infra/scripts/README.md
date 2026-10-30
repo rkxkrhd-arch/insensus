@@ -53,3 +53,18 @@ eval/prompts/mt_v1.txt  프롬프트 템플릿
 eval/reports/           버전별 보고서 (git 에 커밋)
 .gitlab-ci.yml          lint / eval-dry / eval-mt-pi(Pi 러너, 수동·스케줄) / portability(debian·ubuntu 컨테이너)
 ```
+
+## 10/29 추가 — 핫스팟 동시 접속 실측 (-17, WP-08, T-NET-11)
+```
+infra/scripts/hotspot_test.sh   진행자 Pi:  sudo bash hotspot_test.sh run 30   (권장: PSK 프롬프트 → start → monitor 30분 → stop 을 SSH 와 떼어 실행)
+                                 참여 기기:  bash hotspot_test.sh client <이름>   (mosquitto-clients, 연결 1개 유지 + QoS 1). 휴대폰은 접속만
+                                 결과 ~/e111-hotspot/<일시>/stations.csv + summary.md + run.log → infra/hotspot-test-results.md, risk-register R-07 갱신
+```
+절차 (진행자 Pi 가 SSAFY_202 에 wlan0 하나로 붙어 있고, 핫스팟이 같은 wlan0 을 AP 로 바꾸므로 **start 순간 SSAFY_202 경유 SSH 가 끊긴다**):
+1. 준비: `command -v iw` 가 비어 있으면 `sudo apt install iw` (setup_base.sh 에 들어 있으나 1호기에는 10/29 현재 없음). mosquitto 서비스가 꺼져 있는데 1883 을 손으로 띄운 mosquitto 가 잡고 있으면 start 가 멈추고 알려 준다 → 그 프로세스를 먼저 내린다.
+2. `sudo bash infra/scripts/hotspot_test.sh run 30` → PSK 를 프롬프트에 입력(명령줄·history 에 안 남음). 스크립트가 setsid 로 떨어져 나가고 SSH 는 끊긴다. 30분 뒤 스스로 stop 해서 SSAFY_202 로 돌아온다.
+3. 진행을 보려면 노트북을 E111-TEST 에 붙여 `ssh ssafy-01@10.42.0.1` → `tail -f ~/e111-hotspot/<일시>/run.log`. 중간에 끝내려면 같은 길로 `sudo kill <pid>` (run 이 찍어 준 pid, trap 이 stop 을 실행).
+4. 참여 Pi·노트북에서 `bash hotspot_test.sh client <이름>`, 휴대폰은 SSID 접속만. 끊김 교차 확인은 `e111 mqtt-tail` 을 같이 띄운다.
+5. 끝나면 summary.md 의 숫자를 옮긴다. broker_clients 는 `$SYS` 값이라 10초마다 갱신되고 모니터의 mosquitto_sub 자신이 +1 로 잡힐 수 있다. 끊김 횟수는 "직전 샘플에 있던 MAC 이 사라진 횟수"다(STA 수가 같아도 잡힘).
+start / monitor / stop 을 따로 칠 수도 있다(tmux 가 Pi 에 없으므로 start 뒤에는 3번처럼 10.42.0.1 로 다시 들어와야 한다). 환경변수: HOTSPOT_SSID·HOTSPOT_BAND(bg|a)·HOTSPOT_CHANNEL·HOTSPOT_IFACE·HOTSPOT_INTERVAL(샘플 간격 초, 기본 10).
+```
