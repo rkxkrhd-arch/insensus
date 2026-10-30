@@ -12,6 +12,7 @@ apt:pipewire=1.4.2-1+rpt3
 apt:wireplumber=0.5.8-2
 apt:python3-gpiozero=2.0.1-0+rpt1+trixie
 apt:python3-lgpio=0.2.2-1~rpt1+trixie
+apt:rsync=3.5.0+ds1-0+deb13u1        # Pi OS 기본 포함. e111-logship(-115) 가 EC2 로 올릴 때 씀. 10/29 1호기 실측 (-142)
 # --- setup_base.sh 가 설치하는 것. 10/21 3호기 실측값 (1·2호기는 상해가 10/19 설치, 같은 버전인지 --dump 로 대조)
 apt:mosquitto=2.0.21-1
 apt:mosquitto-clients=2.0.21-1

@@ -27,7 +27,7 @@ if [ "${1:-}" = "--dump" ]; then
   echo "# $(hostname) $(date +%F)"
   echo "os=$(cur os)"; echo "kernel=$(cur kernel)"; echo "python=$(cur python)"
   echo "bootloader=$(cur bootloader | tr / -)"
-  for p in mosquitto mosquitto-clients network-manager dnsmasq-base chromium labwc pipewire wireplumber python3-gpiozero python3-lgpio libportaudio2 stress-ng; do
+  for p in mosquitto mosquitto-clients network-manager dnsmasq-base chromium labwc pipewire wireplumber python3-gpiozero python3-lgpio libportaudio2 stress-ng rsync; do
     echo "apt:$p=$(cur apt "$p")"
   done
   for p in litert-lm litert-lm-api moonshine-voice paho-mqtt numpy sounddevice; do echo "pip:$p=$(cur pip "$p")"; done

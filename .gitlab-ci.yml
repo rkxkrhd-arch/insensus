@@ -15,7 +15,7 @@ lint:
   image: python:3.13-slim
   script:
     - for f in infra/scripts/*.sh infra/scripts/e111; do [ -f "$f" ] || continue; bash -n "$f"; done
-    - for f in infra/scripts/check_devices.py eval/run_mt_eval.py; do [ -f "$f" ] || continue; python -m py_compile "$f"; done
+    - for f in infra/scripts/check_devices.py eval/run_mt_eval.py infra/monitoring/pi/e111-logship; do [ -f "$f" ] || continue; python -m py_compile "$f"; done
     - |
       python - <<'PY'
       import json; n=0
@@ -28,14 +28,17 @@ lint:
     - if: $CI_COMMIT_BRANCH == "develop"
 
 # ---------- 1.5 백엔드 단위 시험 (모든 MR) ----------
-# backend/*/tests 의 pytest 를 MR 마다 돌린다. 시험은 PortAudio 없이 돈다(10/29 python:3.13-slim 확인) → apt 설치 없음.
+# backend/*/tests 와 infra/monitoring(e111-logship, -142) 의 pytest 를 MR 마다 돌린다. 시험은 PortAudio·journald 없이 돈다(10/29 python:3.13-slim 확인).
+# rsync 만 apt 로 넣는다: test_logship 의 --append-verify 시험이 실제 rsync 를 로컬 폴더로 돌린다.
 test-backend:
   stage: test
   image: python:3.13-slim
   before_script:
+    - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends rsync >/dev/null
+    - rsync --version | sed -n 1p
     - pip install -q -r backend/requirements-dev.txt
   script:
-    - python -m pytest backend -q --junitxml=junit-backend.xml
+    - python -m pytest backend infra/monitoring -q --junitxml=junit-backend.xml
   artifacts:
     when: always
     reports:
