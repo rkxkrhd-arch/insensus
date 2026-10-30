@@ -4,6 +4,7 @@
 #   .venv/bin/python -m pytest backend/tests -q
 #
 # 핀은 gpiozero 의 가짜 핀(MockFactory)이다. 기기 없이 돈다. 시계는 시험이 쥔다(test_gpio_in.py 와 같다).
+# 누름은 MockDial.press 로 간다. 핀을 어느 쪽으로 미는지는 gpio_in.py 에만 적혀 있다 (S15P31E111-128)
 
 import asyncio
 import threading
@@ -12,13 +13,7 @@ import time
 import main
 from contract.events import DeviceState, DeviceStatus
 from control.fake_b import FakeB
-from device.gpio_in import GpioInput, GpioPins
-
-
-def press(pin):
-    """버튼 한 번. Button 은 풀업이라 눌림이 drive_low 다. MockDial 메서드 이름에 기대지 않으려고 핀을 직접 민다."""
-    pin.drive_low()
-    pin.drive_high()
+from device.gpio_in import GpioInput, GpioPins, MockDial
 
 
 async def until(check, timeout=2):
@@ -43,7 +38,7 @@ def test_핀_버튼_누름은_루프_스레드에서_btn_으로_오고_상태가
 
     factory = MockFactory()
     pins = GpioPins()
-    button = factory.pin(pins.button)
+    dial = MockDial(pins, factory=factory)
     clock = [1000.0]
     made, commands = [], []
 
@@ -55,12 +50,12 @@ def test_핀_버튼_누름은_루프_스레드에서_btn_으로_오고_상태가
         loop_thread = threading.get_ident()
         b = FakeB("ko", None, lambda line: commands.append((line, threading.get_ident() == loop_thread)), buttons)
         b.start(lambda event: None)
-        await asyncio.to_thread(press, button)  # 가짜 핀은 민 스레드에서 콜백을 부른다
+        await asyncio.to_thread(dial.press, pins.button)  # 가짜 핀은 민 스레드에서 콜백을 부른다
         await until(lambda: commands)
         clock[0] += 0.31  # 앞 누름이 연 창은 지났다
         b.handle(DeviceState(DeviceStatus.REQUESTING, False))
         clock[0] += 0.1
-        await asyncio.to_thread(press, button)  # 상태가 바뀐 지 0.1초 — 막힌다 (F-08-R8)
+        await asyncio.to_thread(dial.press, pins.button)  # 상태가 바뀐 지 0.1초 — 막힌다 (F-08-R8)
         await asyncio.sleep(0.05)
         b.close()
 
