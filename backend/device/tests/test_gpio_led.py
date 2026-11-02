@@ -319,7 +319,11 @@ def test_색값_검사는_되돌리기_뒤에_남는_그물이다():
 
 def test_쓰다_터진_것을_센다(factory, caplog):
     """⚠️ 추적은 구간에 한 번만 남는다(suppress 된다). 그 뒤로는 **applied 가 안 느는 것**만
-    남는데, 안 느는 것은 눈에 안 띈다 — 느는 칸을 따로 둔다 (CLAUDE.md 9절)."""
+    남는데, 안 느는 것은 눈에 안 띈다 — 느는 칸을 따로 둔다 (CLAUDE.md 9절).
+
+    ⚠️ **열두 번 돌린다.** 여섯 번이면 기본 그릇(1·10·100)에서도 한 줄이라
+    「구간에 한 번」인지 아닌지가 **안 갈린다.** 열까지 가야 갈린다.
+    """
 
     class BoomColors(LedColors):
         def rgb(self, color, brightness=1.0):
@@ -329,13 +333,46 @@ def test_쓰다_터진_것을_센다(factory, caplog):
     with caplog.at_level(logging.ERROR):
         # watchdog 이 1초마다 하는 일이다 — 다시 열고 지금 상태를 다시 건다.
         # ⚠️ 같은 패턴이 또 오면 _apply 가 핀을 안 건드리니 둘을 번갈아 준다.
-        for i in range(6):
+        for i in range(12):
             led.open()
             led.show(state_of(DeviceStatus.DISCONNECTED if i % 2 else DeviceStatus.SPEAKING))
-    assert led.write_failed == 6, f"여섯 번 터졌는데 {led.write_failed} 로 센다"
+    assert led.write_failed == 12, f"열두 번 터졌는데 {led.write_failed} 로 센다"
     assert led.applied == 0, "쓰다 터졌는데 걸었다고 센다"
     closed = [r for r in caplog.records if "쓰다 터졌다" in r.getMessage()]
     assert len(closed) == 1, f"suppress 하는 자리가 깨졌다 — 추적이 {len(closed)}개다"
+    led.close()
+
+
+def test_쓰다_터지는_것이_이어져도_꼬리가_남는다(factory, caplog):
+    """⚠️ `_write_gate` 도 every=0 으로 **끝까지** 좁히면 안 된다 (코드 리뷰 2026-11-02).
+
+    쓰다 터지면 `_apply` 가 `_pin_gate.mark()` 하고 `_release()` 로 `_led` 를 비운다.
+    다음 tick 의 `open()` 이 성공해 `_report_alive()` 가 돌아도, `ok()` 는 **10초를
+    이어서** 멀쩡해야 참이라 매 tick 의 `mark()` 에 계속 밀린다 — 구간이 영영 안 닫힌다.
+    every=0 이면 **첫 줄 하나 적고 하루 종일 조용하다.**
+
+    ⚠️ 「세는 칸이 보이니 괜찮다」가 안 선다. `write_failed` 는 있지만 **읽는 곳이 없다** —
+    StatusLed 가 아직 main 에 안 붙었다 (2026-11-02 기준).
+
+    ⚠️ **1001번 돌린다.** 바로 위 열두 번짜리 시험은 every=0 과 every=1000 을
+    **못 가른다** — 둘 다 한 줄이다.
+    """
+
+    class BoomColors(LedColors):
+        def rgb(self, color, brightness=1.0):
+            raise AttributeError("LedColors 에 그 칸이 없다")
+
+    led = StatusLed(pin_factory=factory, colors=BoomColors())
+    with caplog.at_level(logging.ERROR):
+        # ⚠️ 같은 패턴이 또 오면 _apply 가 핀을 안 건드리니 둘을 번갈아 준다.
+        for i in range(1001):
+            led.open()
+            led.show(state_of(DeviceStatus.DISCONNECTED if i % 2 else DeviceStatus.SPEAKING))
+    assert led.write_failed == 1001, f"1001번 터졌는데 {led.write_failed} 로 센다"
+    closed = [r for r in caplog.records if "쓰다 터졌다" in r.getMessage()]
+    assert len(closed) == 2, (
+        f"1001번 터졌는데 추적이 {len(closed)}개다 — 1번째와 1000번째가 나와야 한다"
+    )
     led.close()
 
 
@@ -454,12 +491,38 @@ def test_나중에_열리면_기억한_패턴을_건다(factory):
 
 
 def test_못_연_로그는_한_구간에_한_번만_적는다(factory, caplog):
-    """1초 watchdog 이 전제다. 부를 때마다 적으면 하루 8만 줄이고 그 I/O 가 다른 것을 늦춘다."""
+    """1초 watchdog 이 전제다. 부를 때마다 적으면 하루 8만 줄이고 그 I/O 가 다른 것을 늦춘다.
+
+    ⚠️ **열두 번 돌린다.** 다섯 번만 돌리면 이름이 말하는 「한 번만」을 안 지킨다 —
+    기본 그릇은 1·10·100 에서 적으므로 다섯 번으로는 **어느 쪽 동작도 안 갈린다.**
+    추적(traceback)이 붙는 자리라 구간에 한 번이어야 한다 (log_gate.py 독스트링).
+    """
     led = StatusLed(pin_factory=BrokenFactory())
     with caplog.at_level(logging.DEBUG):
-        for _ in range(5):
+        for _ in range(12):
             led.open()
-    assert len(caplog.records) == 1, f"다섯 번 불렀는데 {len(caplog.records)}줄 적었다"
+    assert len(caplog.records) == 1, f"열두 번 불렀는데 {len(caplog.records)}줄 적었다"
+    led.close()
+
+
+def test_핀을_아예_못_잡는_동안_꼬리가_남는다(factory, caplog):
+    """⚠️ `_open_gate` 를 every=0 으로 **끝까지** 좁히면 안 된다 (코드 리뷰 2026-11-02).
+
+    여는 것이 계속 터지면 `_led` 가 None 이라 `_report_alive()` 가 아예 안 돌고,
+    구간을 닫아 줄 것이 없다. every=0 이면 **부팅 때 한 줄 적고 하루 종일 조용하다** —
+    1초 watchdog 이 86,400번 부르는데 핀을 못 잡고 있다는 것이 로그에서 사라진다.
+    `_write_gate` 와 달리 세는 칸(open_failed)도 없어서 **안 느는 것조차 안 보인다.**
+
+    ⚠️ **1001번 돌린다.** 1000번째가 와야 every 가 보인다. 그 전까지는 every=0 과
+    **어느 쪽 동작도 안 갈린다** — 열두 번짜리 위 시험은 이 자리를 못 잡는다.
+    """
+    led = StatusLed(pin_factory=BrokenFactory())
+    with caplog.at_level(logging.DEBUG):
+        for _ in range(1001):
+            led.open()
+    assert len(caplog.records) == 2, (
+        f"1001번 불렀는데 {len(caplog.records)}줄 적었다 — 1번째와 1000번째가 나와야 한다"
+    )
     led.close()
 
 
