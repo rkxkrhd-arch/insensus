@@ -155,8 +155,32 @@ def test_주황은_세_칸이_섞인_값이다(factory):
         led.show(state_of(DeviceStatus.REQUESTING))
         assert led.is_open, "핀이 안 열렸는데 아래 값을 믿으면 안 된다"
         written = wait_pins(factory, led.pins, LedColors().orange)
-        assert written == LedColors().orange == (1.0, 0.35, 0.0)
+        assert written == LedColors().orange == (1.0, 0.02, 0.0)
         assert 0.0 < written[1] < 1.0, f"가운데 칸이 {written[1]} — PWM 없이도 낼 수 있는 값이다"
+
+
+def test_기본값이_실물에_꽂힌_번호다():
+    """핀 번호를 설정으로 넘기지 않고 **기본값 그대로** 돌리는 것이 S15P31E111-154 다.
+
+    ⚠️ 이 시험이 없으면 둘 다 조용히 틀린다. 핀 번호는 틀려도 open() 이 True 를 답하고
+    (gpio_in.py 머리), 주황은 틀려도 색이 나오기는 한다.
+
+    ⚠️ **LedPins.blue 13 과 GpioPins.dial_switch 20 은 서로 맞바뀐 자리다.** 한쪽만 되돌리면
+    두 부품이 같은 핀을 집는다 — 아래 겹침 검사가 그것을 잡는다.
+    """
+    from device.gpio_in import GpioPins
+
+    led, gpio = LedPins(), GpioPins()
+    assert (led.red, led.green, led.blue) == (12, 19, 13)
+    assert (gpio.button, gpio.dial_a, gpio.dial_b, gpio.dial_switch) == (21, 26, 5, 20)
+    assert LedColors().orange == (1.0, 0.02, 0.0)
+
+    # 일곱 핀이 서로 안 겹친다
+    used = [led.red, led.green, led.blue, gpio.button, gpio.dial_a, gpio.dial_b, gpio.dial_switch]
+    assert len(set(used)) == len(used), f"두 부품이 같은 핀을 집는다: {sorted(used)}"
+
+    # 화면의 26핀 커넥터가 헤더 1~26번 핀을 덮는다. 남는 칸이 이 아홉이다
+    assert set(used) <= {5, 6, 12, 13, 16, 19, 20, 21, 26}, "화면이 덮는 구간의 핀이 섞였다"
 
 
 def test_점멸이면_점멸_스레드가_돈다(factory):
@@ -1350,11 +1374,18 @@ def test_밝기가_글자여도_led_가_계속_돈다(factory, caplog):
 def test_밝기가_1_을_넘으면_천장으로_내린다(caplog):
     """⚠️ 1 을 넘기면 색이 밝아지는 게 아니라 **비율이 틀어진다.**
 
-    rgb() 가 칸마다 따로 1.0 에서 깎기 때문이다 — 주황에 3 을 곱하면 노랑이 된다.
-    핀 값은 안 넘쳐서 아무도 안 터진다. 조용히 다른 색이 된다.
+    rgb() 가 칸마다 따로 1.0 에서 깎기 때문이다 — 이미 1.0 인 칸은 더 못 오르고 작은 칸만
+    오른다. 핀 값은 안 넘쳐서 아무도 안 터진다. 조용히 다른 색이 된다.
+
+    ⚠️ **색값을 여기서 집어 준다.** 기본 주황은 (1.0, 0.02, 0.0) 이라 3 을 곱해도 노랑까지
+    안 가서(가운데가 0.06), 기본값으로는 「틀어진다」가 눈에 안 띈다. 기본값 자체는
+    test_기본값이_실물에_꽂힌_번호다 가 따로 못 박는다.
     """
-    assert LedColors().orange == (1.0, 0.35, 0.0)
-    assert LedColors().rgb(Color.ORANGE, 3.0) == (1.0, 1.0, 0.0), "주황이 노랑이 안 됐다"
+    assert LedColors(orange=(1.0, 0.35, 0.0)).rgb(Color.ORANGE, 3.0) == (1.0, 1.0, 0.0), (
+        "주황이 노랑이 안 됐다"
+    )
+    # 기본값으로도 비율은 틀어진다 — 가운데만 세 배가 된다
+    assert LedColors().rgb(Color.ORANGE, 3.0) == (1.0, pytest.approx(0.06), 0.0)
     with caplog.at_level(logging.ERROR):
         t = LedTiming(brightness=3.0)
     assert t.brightness == 1.0

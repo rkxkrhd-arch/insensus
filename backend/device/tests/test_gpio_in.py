@@ -270,15 +270,19 @@ def test_회전은_기본이_디바운스_없음이다(factory):
 
 
 def test_핀_번호를_설정값으로_받는다(factory):
-    """배정(D-56)이 정해지면 코드가 아니라 이 값만 바꾼다."""
-    pins = GpioPins(button=21, dial_a=19, dial_b=20, dial_switch=26)
+    """실물 배선이 바뀌면 코드가 아니라 이 값만 바꾼다.
+
+    ⚠️ 네 번호를 **기본값과 겹치지 않게** 고른다. 하나라도 겹치면 그 핀은 안 넘겨도 통과해서
+    「설정값을 받는다」를 안 보게 된다 (기본값은 21·26·5·20 이다).
+    """
+    pins = GpioPins(button=6, dial_a=16, dial_b=13, dial_switch=19)
     dial = MockDial(pins, factory=factory)
     events = Events()
     gpio = GpioInput(pins=pins, pin_factory=factory, **events.callbacks())
     assert gpio.open() is True
 
     dial.turn(+1)
-    dial.press(21)
+    dial.press(pins.button)
 
     assert events.rotations == [+1]
     assert len(events.presses) == 1
