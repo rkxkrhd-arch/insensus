@@ -847,7 +847,7 @@ def main() -> None:
     opened = led.open()
     print(f"핀 {led.pins} · 열림: {opened}")
     if not opened:
-        print("핀을 못 열었다. 패턴만 적고 간다 — 백엔드는 이대로도 돈다 (F-08-R12)")
+        print("핀을 못 열었다. 패턴만 적고 간다. 백엔드는 이대로도 돈다 (F-08-R12)")
 
     for name, state, local in table(role):
         led.show_local(local)

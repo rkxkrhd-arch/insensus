@@ -103,10 +103,35 @@ class FakeStream:
         self.written.append(bytes(outdata))
 
 
-def fake_sounddevice(monkeypatch, *, fail_first: int = 0) -> list[FakeStream]:
-    """장치도 PortAudio 도 없이 DeviceSink 를 돌린다. 연 스트림 목록을 돌려준다."""
+# 파이에서 본 출력 장치 목록을 그대로 흉내 낸다 (2026-10-31 ssafy-03).
+# ⚠️ **기본 출력이 HDMI 고 USB 카드는 뒤에 있다.** 이 차례라야 「이름으로 안 고르면
+# 엉뚱한 데로 간다」를 시험이 잡는다. 번호를 바꾼 목록은 PI_DEVICES_REBOOTED 다.
+PI_DEVICES = [
+    {"name": "vc4-hdmi-0: MAI PCM i2s-hifi-0 (hw:0,0)", "max_output_channels": 2, "hostapi": 0},
+    {"name": "USB Audio Device: - (hw:2,0)", "max_output_channels": 2, "hostapi": 0},
+    {"name": "sysdefault", "max_output_channels": 2, "hostapi": 0},
+    {"name": "default", "max_output_channels": 2, "hostapi": 0},
+]
+
+# 다시 켠 뒤. 같은 USB 카드가 다른 번호에 있다 — 10/30 에 1번이던 것이 10/31 에는 아니었다.
+PI_DEVICES_REBOOTED = [
+    {"name": "vc4-hdmi-1: MAI PCM i2s-hifi-0 (hw:1,0)", "max_output_channels": 2, "hostapi": 0},
+    {"name": "sysdefault", "max_output_channels": 2, "hostapi": 0},
+    {"name": "hdmi", "max_output_channels": 2, "hostapi": 0},
+    {"name": "USB Audio Device: - (hw:2,0)", "max_output_channels": 2, "hostapi": 0},
+]
+
+
+def fake_sounddevice(
+    monkeypatch, *, fail_first: int = 0, devices: list[dict] | None = None
+) -> list[FakeStream]:
+    """장치도 PortAudio 도 없이 DeviceSink 를 돌린다. 연 스트림 목록을 돌려준다.
+
+    devices 로 장치 목록을 갈아 끼운다. 목록 자체를 바꿔 끼우면 다시 켠 뒤를 흉내 낸다.
+    """
     streams: list[FakeStream] = []
     left = [fail_first]
+    table = PI_DEVICES if devices is None else devices
 
     def RawOutputStream(**kwargs):
         stream = FakeStream(fail_start=left[0] > 0, **kwargs)
@@ -114,8 +139,23 @@ def fake_sounddevice(monkeypatch, *, fail_first: int = 0) -> list[FakeStream]:
         streams.append(stream)
         return stream
 
+    def query_devices(device=None, kind=None):
+        if device is None:
+            return [dict(d, index=i) for i, d in enumerate(table)]
+        if isinstance(device, int):
+            return dict(table[device], index=device)
+        for i, d in enumerate(table):
+            if str(device).lower() in d["name"].lower():
+                return dict(d, index=i)
+        raise ValueError(f"No output device matching {device!r}")
+
     module = types.ModuleType("sounddevice")
     module.RawOutputStream = RawOutputStream
+    module.query_devices = query_devices
+    # 파이는 호스트 API 가 ALSA·OSS 둘뿐이다. 윈도는 넷이 뜨는데 그건 여기서 안 흉내 낸다.
+    module.query_hostapis = lambda i=None: {"name": "ALSA"}
+    # PortAudio 기본 출력. 파이에서는 이것이 HDMI 였다.
+    module.default = types.SimpleNamespace(device=[0, 0])
     monkeypatch.setitem(sys.modules, "sounddevice", module)
     return streams
 
@@ -565,6 +605,238 @@ def test_장치를_이름으로_지정한_것이_그대로_넘어간다(monkeypa
     assert streams[0].kwargs["dtype"] == "int16"
     assert streams[0].kwargs["samplerate"] == RATE
     assert streams[0].kwargs["blocksize"] == int(RATE * BLOCK_MS / 1000)
+
+
+def test_장치를_안_주면_USB_카드를_이름으로_골라_연다(monkeypatch):
+    # 2026-10-31 ssafy-03: 안 지목하고 열면 card0(HDMI)으로 나갔다. 소리는 안 들리는데
+    # 「끊김 0회」로 멀쩡하게 끝나서 눈에 안 띄었다. 그래서 기본 장치에 맡기지 않는다.
+    streams = fake_sounddevice(monkeypatch)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] == 1, "PI_DEVICES 에서 USB 카드는 1번이다"
+    assert "USB Audio" in sink.device_name
+
+
+def test_다시_켜서_번호가_바뀌어도_USB_카드로_연다(monkeypatch):
+    # 번호로 쥐고 있으면 여기서 깨진다. 10/30 에 1번이던 카드가 10/31 에는 3번이었다.
+    streams = fake_sounddevice(monkeypatch, devices=PI_DEVICES_REBOOTED)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] == 3
+    assert "USB Audio" in sink.device_name
+
+
+def test_열_때마다_다시_고른다(monkeypatch):
+    # 한 번 고른 번호를 쥐고 있으면 다시 켠 뒤에 딴 카드를 가리킨다.
+    table = [dict(d) for d in PI_DEVICES]
+    streams = fake_sounddevice(monkeypatch, devices=table)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+    sink.close()
+    assert streams[0].kwargs["device"] == 1
+
+    table.insert(0, {"name": "새로 꽂힌 무엇", "max_output_channels": 2, "hostapi": 0})
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[1].kwargs["device"] == 2, "쥐고 있던 1번이 아니라 다시 고른 2번이어야 한다"
+
+
+def test_USB_카드가_없으면_기본_장치로_열되_경고를_남긴다(monkeypatch, caplog):
+    # ⚠️ 조용히 넘어가면 단말에서 HDMI 로 나간다. 못 찾았다는 것이 보여야 한다.
+    hdmi_only = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    streams = fake_sounddevice(monkeypatch, devices=hdmi_only)
+    sink = DeviceSink(RATE)
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] is None, "기본 장치에 맡긴다"
+    assert len(caplog.records) == 1
+    assert "HDMI" in caplog.records[0].getMessage()
+
+
+def test_장치를_직접_주면_고르지_않고_경고도_없다(monkeypatch, caplog):
+    # 고르는 자리를 건너뛴다. 사람이 지목한 것을 코드가 뒤집으면 안 된다.
+    hdmi_only = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    streams = fake_sounddevice(monkeypatch, devices=hdmi_only)
+    sink = DeviceSink(RATE, device=0)
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] == 0
+    assert caplog.records == []
+
+
+def test_장치_이름을_못_읽어도_열리는_것을_막지_않는다(monkeypatch):
+    # 이름은 보여 주기용이다. 이름 때문에 소리가 안 나면 안 된다.
+    streams = fake_sounddevice(monkeypatch)
+    sys.modules["sounddevice"].query_devices = lambda *a, **k: 1 / 0
+    sink = DeviceSink(RATE, device="USB Audio Device")
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] == "USB Audio Device"
+    assert sink.device_name is None
+
+
+def test_이름_조각을_바꾸면_그대로_먹는다(monkeypatch):
+    # ⚠️ hints 를 기본 인자에 묶으면 여기서 깨진다. 파이썬은 기본 인자를 정의 때 한 번
+    # 묶으므로 상수를 고쳐도 안 먹는다 — 고쳤는데 조용히 무시되는 자리가 된다.
+    streams = fake_sounddevice(monkeypatch)
+    monkeypatch.setattr(A, "OUTPUT_NAME_HINTS", ("sysdefault",))
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] == 2, "PI_DEVICES 에서 sysdefault 는 2번이다"
+
+
+def test_이름_조각에_대문자가_있어도_걸린다(monkeypatch):
+    # ⚠️ 안 내리면 **아무것도 안 걸려서** 조용히 기본 장치(HDMI)로 떨어진다.
+    # 실측 노트에는 'USB Audio' 로 적혀 있어서, 그걸 그대로 옮겨 적으면 이 길로 샌다.
+    streams = fake_sounddevice(monkeypatch)
+    monkeypatch.setattr(A, "OUTPUT_NAME_HINTS", ("USB Audio",))
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] == 1
+
+
+def test_헤드셋이_먼저_꽂혀_있어도_단말_카드를_고른다(monkeypatch):
+    # ALSA 에서 USB 오디오 장치는 PCM 이름이 대개 'USB Audio' 라, 헤드셋도
+    # 'Jabra …: USB Audio (hw:1,0)' 꼴로 뜬다. 넓은 조각 하나만 보면 그쪽이 먼저 걸리는데
+    # **경고도 없고 깃발도 안 서서** 조용히 틀린다 (MR !66 리뷰 2026-10-31).
+    섞인_목록 = [
+        {"name": "vc4-hdmi-0: MAI PCM i2s-hifi-0 (hw:0,0)", "max_output_channels": 2, "hostapi": 0},
+        {"name": "Jabra EVOLVE 20 MS: USB Audio (hw:1,0)", "max_output_channels": 2, "hostapi": 0},
+        {"name": "USB Audio Device: - (hw:2,0)", "max_output_channels": 2, "hostapi": 0},
+    ]
+    streams = fake_sounddevice(monkeypatch, devices=섞인_목록)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] == 2, "Jabra(1번)가 아니라 단말 카드(2번)여야 한다"
+    assert sink.fell_back_to_default is False
+
+
+def test_좁은_이름이_안_걸리면_넓은_조각으로_내려간다(monkeypatch):
+    # 넓은 조각을 버리면 안 되는 이유. 같은 카드가 윈도에서 어떤 이름으로 뜨는지 아직
+    # 못 봤다 — 좁은 것만 남기면 윈도 실기가 조용히 기본 장치로 떨어진다.
+    좁은_이름이_없는_목록 = [
+        {"name": "vc4-hdmi-0: MAI PCM i2s-hifi-0 (hw:0,0)", "max_output_channels": 2, "hostapi": 0},
+        {"name": "스피커 (USB Audio) (MME)", "max_output_channels": 2, "hostapi": 0},
+    ]
+    streams = fake_sounddevice(monkeypatch, devices=좁은_이름이_없는_목록)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] == 1
+    assert sink.fell_back_to_default is False
+
+
+def test_열린_장치_이름에_호스트_API_가_같이_붙는다(monkeypatch):
+    # 윈도에서는 같은 카드가 MME·WASAPI 로 여러 번 뜨고 **이름이 똑같다.** 이름만
+    # 적어 두면 어느 길로 열렸는지 모르는데, 그 길에 따라 지연이 40ms 와 200ms 로 갈린다.
+    fake_sounddevice(monkeypatch)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    assert "USB Audio" in sink.device_name
+    assert "(ALSA)" in sink.device_name
+
+
+def test_여는_데_실패해도_어느_장치였는지_남는다(monkeypatch):
+    # PortAudio 의 오류 글(-9994 · -9997)에는 장치 이름이 안 들어 있다.
+    # 여기서 지워 버리면 「무엇을 열려다 터졌나」를 아무 데서도 못 본다.
+    fake_sounddevice(monkeypatch, fail_first=1)
+    sink = DeviceSink(RATE)
+    with pytest.raises(OSError):
+        sink.open(lambda n: b"\x00" * n)
+
+    assert sink.device_name is not None
+    assert "USB Audio" in sink.device_name
+
+
+def test_USB_가_없는_채로_발화가_이어져도_경고가_쌓이지_않는다(monkeypatch, caplog):
+    # ⚠️ open() 은 **발화마다** 불린다. F-03-R4 는 「발화가 끝날 때까지 안 닫는다」지
+    # 「한 번만 연다」가 아니다 (EarOutput 독스트링).
+    없는_목록 = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    fake_sounddevice(monkeypatch, devices=없는_목록)
+    sink = DeviceSink(RATE)
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        for _ in range(3):
+            sink.open(lambda n: b"\x00" * n)
+            sink.close()
+
+    경고 = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(경고) == 1, "세 번 열었어도 첫 번째만 적힌다"
+
+
+def test_빠졌다_돌아왔다_다시_빠지면_두_번째도_적힌다(monkeypatch, caplog):
+    # ⚠️ 여기가 ok() 와 clear() 를 가르는 자리다. ok() 는 settle_s(10초) 동안 **이어서**
+    # 멀쩡해야 구간을 닫는데, 그 10초는 **1초 watchdog** 을 전제로 고른 값이다.
+    # open() 은 watchdog 이 아니라 발화마다 불려서 10초가 안 차고, 구간이 안 닫힌 채
+    # 두 번째 빠짐이 같은 구간의 2번째가 된다 — 1·10·100 에 안 걸려 **통째로 눌린다.**
+    # (MR !66 리뷰 2026-10-31. 고치기 전 판에서는 경고가 하나만 남는다.)
+    없는_목록 = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    sink = DeviceSink(RATE)
+
+    with caplog.at_level(logging.INFO, logger="device.audio_out"):
+        for 목록 in (없는_목록, None, 없는_목록):  # 빠짐 → 돌아옴 → 다시 빠짐
+            fake_sounddevice(monkeypatch, devices=목록)
+            sink.open(lambda n: b"\x00" * n)
+            sink.close()
+
+    경고 = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(경고) == 2, "복구가 구간을 닫아야 두 번째 빠짐이 「1번째」로 다시 적힌다"
+    복구 = [r for r in caplog.records if r.levelno == logging.INFO]
+    assert len(복구) == 1, "돌아온 것도 한 줄 남아야 한다"
+    assert "다시 찾았다" in 복구[0].getMessage()
+
+
+def test_고르다_터진_것은_장치가_없다와_다른_줄로_남는다(monkeypatch, caplog):
+    # 터진 것을 「이름에 걸리는 장치가 없다」로만 적으면, 카드도 케이블도 멀쩡한데
+    # 거기부터 뽑아 보게 된다 (MR !66 리뷰 2026-10-31).
+    fake_sounddevice(monkeypatch)
+    sys.modules["sounddevice"].query_devices = lambda *a, **k: 1 / 0
+    sink = DeviceSink(RATE)
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        sink.open(lambda n: b"\x00" * n)
+
+    assert len(caplog.records) == 1, "장애는 하나다 — 줄만 갈린다"
+    기록 = caplog.records[0]
+    assert "읽다 터졌다" in 기록.getMessage()
+    assert "없다" not in 기록.getMessage()
+    assert 기록.exc_info is not None, "무엇이 터졌는지가 같이 남아야 한다"
+
+
+def test_기본_장치로_떨어진_것을_깃발로_알린다(monkeypatch):
+    # 로그 한 줄은 데모 중에 아무도 안 본다. 부르는 쪽(LED·상태)이 볼 수 있어야 한다.
+    없는_목록 = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    fake_sounddevice(monkeypatch, devices=없는_목록)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+    assert sink.fell_back_to_default is True
+
+    sink.close()
+    fake_sounddevice(monkeypatch)  # USB 가 돌아왔다
+    sink.open(lambda n: b"\x00" * n)
+    assert sink.fell_back_to_default is False, "돌아오면 깃발도 내려야 한다"
+
+
+def test_고르다_터져도_여는_것을_막지_않는다(monkeypatch):
+    # 핫플러그 직후처럼 목록을 읽다 터지는 때가 있다. 그때 open() 이 통째로 올라가면
+    # 부르는 쪽은 「못 찾으면 기본으로 떨어진다」는 약속과 다른 것을 받는다.
+    streams = fake_sounddevice(monkeypatch)
+    sys.modules["sounddevice"].query_devices = lambda *a, **k: 1 / 0
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    assert streams[0].kwargs["device"] is None
+    assert sink.fell_back_to_default is True
 
 
 def test_장치가_달라는_만큼_정확히_준다(monkeypatch):
