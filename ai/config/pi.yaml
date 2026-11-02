@@ -6,12 +6,18 @@ asr:
   engine: sensevoice
   threads: 2
 mt:
-  engine: gemma
+  # quickmt B3 로 바꿨다 (S15P31E111-96, 2026-11-02). Gemma 는 TTS 와 CPU 를 다퉈 재생이 문장당 5초 넘게 끊겼다.
+  # 2호기 실측: 끊긴 시간 합 중앙 5.4초 → 0초, 첫 소리 6.1 → 2.7초 (eval/reports/tts-gap-*).  품질은 Gemma 와 같은 수준 (S15P31E111-131)
+  engine: quickmt
+  quickmt:
+    model_dir: models/quickmt-e111-v3
   gemma:
     # gemma-translator 가 받아 둔 파일을 그대로 쓴다 (2.6GB 재다운로드 방지). PC 와 같은 파일임을 sha256 으로 확인함
     model_path: ~/.litert-lm/models/gemma4-e2b/model.litertlm
 tts:
   engine: supertonic
-  threads: 4           # 2 로 줄여 코어 하나를 백엔드·오디오에 남기는 안은 비교 측정 뒤 결정
+  threads: 2           # 2·3·4 의 합성 속도가 같다 (0.84·0.82·0.83배). 2 로 두 코어를 번역·백엔드에 남긴다 (S15P31E111-96, 2026-11-02)
+  supertonic:
+    steps: 5           # 8 → 5: 1.5배 빠르다 (만드는 시간 ÷ 소리 길이 0.83 → 0.54). 4 보다 음질 손해가 적은 쪽으로 5 를 골랐다. 음질은 수치로 재지 않았다
 logging:
   file: logs/interp.jsonl
