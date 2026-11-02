@@ -19,7 +19,8 @@ asr:
     vad_threshold: 0.35       # 0.5 에서는 작은 소리(문장 끝)를 놓쳤다 (2026-10-22)
     vad_min_silence_s: 0.5    # 이만큼 조용하면 문장 끝. 0.25 에서는 단어 사이 쉼에서 쪼개졌다
     vad_min_speech_s: 0.25
-    vad_max_speech_s: 8.0     # 긴 말도 이 길이마다 끊어 바로 인식
+    vad_max_speech_s: 15.0    # 쉬지 않는 긴 말도 이 길이에서 끊는다. 8 이었을 때 끊긴 꼬리 1초를 STT 가 "Hello." 로 지어냈다
+                              # (S15P31E111-75, 2026-11-02 2호기 eval/asr: 실제 속도 ko CER 5.2→4.8%, en WER 13.5→12.0%, 나빠진 곳 없음)
     segment_pad_s: 0.2        # 구간 앞뒤로 붙이는 여유 (첫소리·끝소리 잘림 방지)
     ko_spacing: true          # 한국어 결과를 Kiwi 로 다시 띄어쓰기
     ko_spacing_light: true    # 오타·복합어 사전을 올리지 않는다 (메모리 +505MB → +308MB)
