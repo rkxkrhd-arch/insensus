@@ -19,7 +19,7 @@
   --color-danger: #ff5c5c;
   --color-danger-bg: #2a0e0e;
 
-  --font-ui: system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --font-ui: system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Droid Sans Fallback", sans-serif;
   --font-mono: "Consolas", "SFMono-Regular", Menlo, monospace;
 }
 

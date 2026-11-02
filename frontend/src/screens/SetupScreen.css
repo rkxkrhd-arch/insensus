@@ -8,17 +8,17 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 14px 16px;
+  padding: 22px 26px;
   border-bottom: 1px solid var(--color-border);
 }
 
 .setup-screen__title {
   font-weight: 800;
-  font-size: 16px;
+  font-size: 35px;
 }
 
 .setup-screen__device {
-  font-size: 11px;
+  font-size: 24px;
   color: var(--color-text-dim);
   font-family: var(--font-mono);
 }
@@ -26,10 +26,10 @@
 .setup-screen__list {
   list-style: none;
   margin: 0;
-  padding: 10px 12px;
+  padding: 16px 19px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 13px;
   flex: 1;
 }
 
@@ -37,8 +37,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
-  border-radius: 10px;
+  padding: 19px 22px;
+  border-radius: 13px;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   cursor: pointer;
@@ -51,7 +51,7 @@
 }
 
 .setup-screen__row-label {
-  font-size: 13px;
+  font-size: 29px;
   font-weight: 700;
   color: var(--color-text-dim);
 }
@@ -63,8 +63,8 @@
 .setup-screen__row-value {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 15px;
+  gap: 16px;
+  font-size: 33px;
   font-weight: 800;
 }
 
@@ -72,8 +72,8 @@
   border: none;
   background: transparent;
   color: var(--color-text-faint);
-  font-size: 11px;
-  padding: 2px 4px;
+  font-size: 24px;
+  padding: 3px 6px;
   cursor: pointer;
 }
 
@@ -87,7 +87,7 @@
 }
 
 .setup-screen__row-arrow {
-  font-size: 15px;
+  font-size: 33px;
   color: var(--color-text-faint);
 }
 
@@ -99,24 +99,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
+  padding: 16px 26px;
   border-top: 1px solid var(--color-border);
-  gap: 10px;
+  gap: 16px;
 }
 
 .setup-screen__footer-text {
-  font-size: 11px;
+  font-size: 24px;
   color: var(--color-text);
 }
 
 .setup-screen__footer-sub {
   color: var(--color-text-faint);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 22px;
 }
 
 .setup-screen__dial-hint {
-  font-size: 9.5px;
+  font-size: 21px;
   color: var(--color-text-faint);
   font-family: var(--font-mono);
   white-space: nowrap;

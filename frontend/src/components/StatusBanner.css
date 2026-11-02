@@ -1,27 +1,27 @@
 .status-banner {
-  padding: 10px 14px;
-  border-bottom: 2px solid transparent;
+  padding: 16px 22px;
+  border-bottom: 3px solid transparent;
 }
 
 .status-banner__row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 13px;
 }
 
 .status-banner__dot {
-  width: 9px;
-  height: 9px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
 }
 
 .status-banner__title {
   font-weight: 700;
-  font-size: 13px;
+  font-size: 29px;
 }
 
 .status-banner__subtitle {
-  font-size: 12px;
+  font-size: 26px;
   opacity: 0.85;
 }
 
@@ -30,10 +30,10 @@
 }
 
 .status-banner__progress-track {
-  margin-top: 8px;
-  height: 4px;
+  margin-top: 13px;
+  height: 6px;
   background: rgba(255, 255, 255, 0.15);
-  border-radius: 2px;
+  border-radius: 3px;
   overflow: hidden;
 }
 

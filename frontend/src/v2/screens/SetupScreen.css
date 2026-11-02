@@ -2,8 +2,8 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 10px;
-  gap: 8px;
+  padding: 16px;
+  gap: 13px;
 }
 
 .v2-setup__list {
@@ -12,7 +12,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 13px;
   flex: 1;
 }
 
@@ -21,10 +21,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
+  padding: 0 29px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: 16px;
   color: var(--color-text);
   cursor: pointer;
 }
@@ -37,7 +37,7 @@
 
 .v2-setup__row-label {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 24px;
   opacity: 0.6;
   letter-spacing: 0.05em;
 }
@@ -45,8 +45,8 @@
 .v2-setup__row-value {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 20px;
+  gap: 16px;
+  font-size: 44px;
   font-weight: 800;
 }
 
@@ -55,13 +55,13 @@
   background: transparent;
   color: inherit;
   opacity: 0.45;
-  font-size: 12px;
-  padding: 2px 4px;
+  font-size: 26px;
+  padding: 3px 6px;
   cursor: pointer;
 }
 
 .v2-setup__row--action {
-  font-size: 18px;
+  font-size: 40px;
   font-weight: 800;
   background: var(--color-idle);
   border-color: var(--color-idle);
@@ -75,7 +75,7 @@
 }
 
 .v2-setup__join-meta {
-  font-size: 11px;
+  font-size: 24px;
   font-weight: 700;
   opacity: 0.8;
   font-family: var(--font-mono);
@@ -83,7 +83,7 @@
 
 .v2-setup__dial-hint {
   text-align: center;
-  font-size: 9.5px;
+  font-size: 21px;
   color: var(--color-text-faint);
   font-family: var(--font-mono);
 }

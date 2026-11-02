@@ -21,16 +21,16 @@
 .flood-top-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
-  font-size: 13px;
+  gap: 16px;
+  padding: 22px 29px;
+  font-size: 29px;
   font-weight: 800;
 }
 
 .flood-top-row__right {
   margin-left: auto;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 26px;
   opacity: 0.75;
   font-family: var(--font-mono);
 }
@@ -39,10 +39,10 @@
   margin-top: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 18px;
+  gap: 16px;
+  padding: 19px 29px;
   background: rgba(0, 0, 0, 0.35);
-  font-size: 12px;
+  font-size: 26px;
   font-weight: 700;
 }
 
