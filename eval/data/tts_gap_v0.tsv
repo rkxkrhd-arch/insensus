@@ -1,0 +1,28 @@
+# tts_gap_v0 — 구 사이 끊김 측정 문장 (S15P31E111-96, 2026-11-02). v342~v345e: mt_eval 평가 문장 v2 의 xlong, s01~s10e: 새로 쓴 문장
+id	lang	text
+v342	ko	사고가 나면 먼저 다친 사람을 안전한 곳으로 옮기고, 119에 전화한 다음, 저에게 알려 주세요. 사진은 찍지 말고 현장은 그대로 두세요.
+v344	ko	오전에는 사찰을 둘러보고 점심을 먹은 뒤, 오후에는 전망대까지 올라갔다가 4시에 버스로 돌아옵니다. 많이 걷는 날이니 편한 신발을 신으세요.
+v345	ko	크레인이 짐을 들어 올릴 때는 짐 아래로 절대 들어가지 말고, 신호수 한 사람만 신호를 보내며, 다른 사람은 신호수가 작업 끝을 알릴 때까지 반경 밖에서 기다립니다.
+v342e	en	If there is an accident, first move the injured person to a safe place, call 119, and then let me know. Do not take photos, and leave the site as it is.
+v344e	en	In the morning we look around the temple, have lunch, then in the afternoon we go up to the observatory and come back by bus at 4. It's a day of a lot of walking, so wear comfortable shoes.
+v345e	en	When the crane lifts a load, never go under the load, only one signaler gives signals, and everyone else waits outside the radius until the signaler announces the work is done.
+s01	ko	잠깐만요, 크레인 작업 반경 안으로 들어가지 마시고 신호수가 손을 들 때까지 바깥에서 기다려 주세요.
+s02	ko	네, 알겠습니다. 지금 바로 자재를 옮기고 정리한 다음 사무실로 가겠습니다.
+s03	ko	오늘은 바람이 강하게 불어서 오전 고소 작업은 모두 중지하고 오후에 다시 일정을 알려 드리겠습니다.
+s04	ko	여러분, 이 절은 천 년 전에 지어졌고 지금도 스님들이 살고 계시니 안에서는 조용히 해 주시고 사진은 마당에서만 찍어 주세요.
+s05	ko	비계 위에서는 반드시 안전고리를 걸고, 공구는 줄에 묶고, 아래에 사람이 있는지 먼저 확인하세요.
+s06	ko	다치신 분 있으세요? 움직이지 마시고 그 자리에 계세요, 제가 구급함을 가지고 바로 가겠습니다.
+s07	ko	점심은 열두 시부터 한 시까지이고, 식당은 정문 왼쪽 건물 이층에 있습니다.
+s08	ko	이제 정상까지 삼십 분 남았는데 길이 미끄러우니 천천히 올라가시고 힘드시면 바로 말씀해 주세요.
+s09	ko	좋습니다. 그럼 내일 아침 여덟 시에 정문 앞에서 다시 모이겠습니다.
+s10	ko	전기 작업 전에는 차단기를 내리고 표지를 붙인 다음, 검전기로 전기가 없는지 한 번 더 확인하세요.
+s01e	en	Wait, do not enter the crane's working radius, and stay outside until the signaler raises his hand.
+s02e	en	Yes, understood. I'll move the materials right now, tidy up, and then go to the office.
+s03e	en	The wind is strong today so all work at height this morning is stopped and I will tell you the new schedule in the afternoon.
+s04e	en	Everyone, this temple was built a thousand years ago and monks still live here, so please keep quiet inside and take photos only in the yard.
+s05e	en	On the scaffold, always hook your safety harness, tie your tools to a line, and first check whether anyone is below.
+s06e	en	Is anyone hurt? Don't move and stay where you are, I'll come right away with the first aid kit.
+s07e	en	Lunch is from twelve to one, and the cafeteria is on the second floor of the building to the left of the main gate.
+s08e	en	We have thirty minutes left to the summit, but the path is slippery, so go up slowly and tell me right away if you get tired.
+s09e	en	Good. Then we'll meet again in front of the main gate at eight tomorrow morning.
+s10e	en	Before electrical work, switch off the breaker, put up a tag, and then check once more with a voltage tester that there is no power.

@@ -14,6 +14,8 @@ eval/
   data/mt_v0.jsonl      임시 20문장 (v0). WP-40 나오면 mt_v1.jsonl
   data/suggest_*.jsonl  밑줄·후보 시험 문장(관측·합성 오인식 + 정상 문장)과 임시 용어 보충 (v0)
   prompts/mt_v1.txt     프롬프트 템플릿 (ID = 파일 이름 → 보고서에 기록)
+  tts_gap.py            듣는 단말의 구 사이 끊김 (번역 + TTS, 구별 시각). ai/src/interp 를 쓴다 → reports/tts-gap-<일시>-<커밋>.md/.json (S15P31E111-96)
+  data/tts_gap_v0.tsv   끊김 측정 문장 26개 (v2 xlong 6 + 새 문장 20)
   confirm_window.py     발화 확인 창(D-98) 시간 모델. mt-*.json 실측으로 확인 창이 번역 시간 뒤에 숨는지 계산. 표준 라이브러리만
   reports/              mt-<일시>-<커밋>.md/.json + README.md(추이 표). git 에 커밋한다
                         confirm-<일시>-<커밋>.md/.json (추이 표에는 안 넣는다)

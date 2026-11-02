@@ -178,6 +178,36 @@
   context: [이후, 전, 끝나]
   source: [ko07]
 
+# ---------------------------------------------------------------- 안전·날씨 (2026-10-30 quickmt B2 오역 평가에서 추가. 번역용, source 없음.
+#   정전·하중(load)은 뺐다 — 오인식 후보(asr/suggest.py)가 천천히→정전, loud→load 로 거짓 밑줄을 친다, 2026-11-02)
+- ko: 열사병
+  en: heat stroke
+  note: 'B2 영→한이 열을 흘려보내는 신호로 오역 (v205)'
+- ko: 폭염 경보
+  en: heat wave warning
+  forms: [폭염경보]
+- ko: 식은땀
+  en: cold sweat
+- ko: 어지럼증
+  en: dizziness
+- ko: 소나기
+  en: rain shower
+  note: 'shower 를 샤워실 로 오역 (v313). 영어는 rain shower 로 써야 치환이 맞는다'
+- ko: 우비
+  en: raincoat
+- ko: 후진
+  en: reversing
+  note: '뒤집을 때 로 오역 (v213)'
+- ko: 경보음
+  en: warning beep
+  forms: [경보 음]
+- ko: 구급함
+  en: first aid kit
+  forms: [구급 상자, 구급상자]
+- ko: 산소 농도
+  en: oxygen level
+  forms: [산소농도]
+
 # ---------------------------------------------------------------- 지시 구절 (번역어가 없는 항목은 STT 교정에만 쓴다)
 - ko: 대피하세요
   en: evacuate

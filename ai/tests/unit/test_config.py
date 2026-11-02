@@ -35,4 +35,7 @@ def test_unknown_profile_raises():
 def test_pi_profile_uses_real_engines(mock_config):
     config = load_config("pi")
 
-    assert (config.get("asr.engine"), config.get("mt.engine"), config.get("tts.engine")) == ("sensevoice", "gemma", "supertonic")
+    # 번역은 quickmt B3 (S15P31E111-96, 2026-11-02: Gemma 는 TTS 와 CPU 를 다퉈 재생이 끊겼다)
+    assert (config.get("asr.engine"), config.get("mt.engine"), config.get("tts.engine")) == ("sensevoice", "quickmt", "supertonic")
+    assert config.get("mt.quickmt.model_dir") == "models/quickmt-e111-v3"
+    assert (config.get("tts.threads"), config.get("tts.supertonic.steps")) == (2, 5)

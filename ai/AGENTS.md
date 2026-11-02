@@ -9,7 +9,7 @@
 
 ## 2. 개발 방향 (벗어나지 않을 규칙)
 1. **완전 오프라인·온디바이스**: 모든 AI 처리는 Pi 5(8GB) CPU에서 돈다. 외부 API·인터넷을 호출하는 코드를 넣지 않는다 (모델 다운로드 스크립트만 예외).
-2. **채택 스택 (2026-10-27)**: ASR = Silero VAD + SenseVoice(sherpa-onnx) + Kiwi, MT = LiteRT-LM 0.13.1 + Gemma 4 E2B(`.litertlm`), TTS = Supertonic 3(sherpa-onnx).
+2. **채택 스택 (2026-10-27)**: ASR = Silero VAD + SenseVoice(sherpa-onnx) + Kiwi, MT = LiteRT-LM 0.13.1 + Gemma 4 E2B(`.litertlm`) 기본, 대안으로 미세조정 quickmt(CTranslate2, 2026-10-29, S15P31E111-131), TTS = Supertonic 3(sherpa-onnx).
    명세서 초안의 Moonshine·Kokoro 는 비교 평가(../stt_eval, ../speech_pipeline/reports) 끝에 뺐다 (한국어 비상업·미지원). 바꾸려면 **비교 근거(eval) + 멘토 승인**이 먼저다.
 3. **인터페이스 = 계약 v2** (`docs/model-wrapper-v2.md`, 10절이 우리 답). 엔진은 `*/base.py`를 구현하고 `factory.py` + `config/`로 고른다.
    진짜 엔진과 목(mock)은 부르는 법이 같아야 한다. 호출하는 쪽 코드에 엔진 이름을 쓰지 않는다. 시그니처를 바꾸면 10절도 고치고 백엔드에 알린다.

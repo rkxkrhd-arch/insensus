@@ -18,8 +18,9 @@ dependencies = [
 sherpa = ["sherpa-onnx>=2.0"]            # SenseVoice ASR · Silero VAD · Supertonic TTS
 litert = ["litert-lm==0.13.1"]           # Gemma 4 E2B. 올릴 때는 128토큰 경계 등 실측을 다시 한다
 kiwi = ["kiwipiepy==0.24.*"]             # 한국어 띄어쓰기
+ctranslate = ["ctranslate2>=4.5", "sentencepiece"]   # 미세조정 quickmt 번역기 (mt.engine: quickmt)
 models = ["huggingface_hub"]             # models/download.py
-engines = ["interp[sherpa,litert,kiwi]"]
+engines = ["interp[sherpa,litert,kiwi,ctranslate]"]
 dev = ["pytest", "ruff"]
 
 [tool.setuptools.packages.find]
