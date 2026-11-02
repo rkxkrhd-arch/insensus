@@ -1,0 +1,89 @@
+.status-banner {
+  padding: 16px 22px;
+  border-bottom: 3px solid transparent;
+}
+
+.status-banner__row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.status-banner__dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.status-banner__title {
+  font-weight: 700;
+  font-size: 29px;
+}
+
+.status-banner__subtitle {
+  font-size: 26px;
+  opacity: 0.85;
+}
+
+.status-banner__right {
+  margin-left: auto;
+}
+
+.status-banner__progress-track {
+  margin-top: 13px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.status-banner__progress-fill {
+  height: 100%;
+  background: currentColor;
+}
+
+.status-banner--idle {
+  background: var(--color-idle-bg);
+  color: var(--color-idle);
+  border-bottom-color: var(--color-idle);
+}
+.status-banner--idle .status-banner__dot {
+  background: var(--color-idle);
+}
+.status-banner--idle .status-banner__subtitle {
+  color: var(--color-text-dim);
+}
+
+.status-banner--requesting {
+  background: var(--color-requesting-bg);
+  color: var(--color-requesting);
+  border-bottom-style: dashed;
+  border-bottom-color: var(--color-requesting);
+}
+.status-banner--requesting .status-banner__dot {
+  background: var(--color-requesting);
+}
+.status-banner--requesting .status-banner__subtitle {
+  color: var(--color-text-dim);
+}
+
+.status-banner--speaking {
+  background: var(--color-speaking-bg);
+  color: var(--color-speaking);
+  border-bottom-color: var(--color-speaking);
+}
+.status-banner--speaking .status-banner__dot {
+  background: var(--color-speaking);
+}
+.status-banner--speaking .status-banner__subtitle {
+  color: var(--color-text-dim);
+}
+
+.status-banner--danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-bottom-color: var(--color-danger);
+}
+.status-banner--danger .status-banner__dot {
+  background: var(--color-danger);
+}

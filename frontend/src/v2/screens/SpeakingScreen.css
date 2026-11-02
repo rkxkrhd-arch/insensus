@@ -1,0 +1,55 @@
+.v2-speaking__body {
+  flex: 1;
+  padding: 16px 29px;
+  overflow: hidden;
+}
+
+.v2-speaking__recognized {
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1.3;
+  margin: 6px 0 16px;
+}
+
+.v2-speaking__cursor {
+  display: inline-block;
+  width: 5px;
+  height: 36px;
+  background: #000;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  animation: v2-blink 1s step-start infinite;
+}
+
+@keyframes v2-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.v2-speaking__preview {
+  font-size: 29px;
+  font-weight: 600;
+  opacity: 0.75;
+  margin: 0;
+}
+
+.v2-speaking__silence {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.v2-speaking__silence-track {
+  width: 115px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.v2-speaking__silence-fill {
+  display: block;
+  height: 100%;
+  background: #fff;
+}
