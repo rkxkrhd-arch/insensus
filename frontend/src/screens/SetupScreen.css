@@ -1,0 +1,123 @@
+.setup-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.setup-screen__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 22px 26px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.setup-screen__title {
+  font-weight: 800;
+  font-size: 35px;
+}
+
+.setup-screen__device {
+  font-size: 24px;
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+}
+
+.setup-screen__list {
+  list-style: none;
+  margin: 0;
+  padding: 16px 19px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  flex: 1;
+}
+
+.setup-screen__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 19px 22px;
+  border-radius: 13px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.setup-screen__row--focused {
+  border-color: var(--color-idle);
+  background: var(--color-idle-bg);
+  box-shadow: 0 0 0 1px var(--color-idle);
+}
+
+.setup-screen__row-label {
+  font-size: 29px;
+  font-weight: 700;
+  color: var(--color-text-dim);
+}
+
+.setup-screen__row--focused .setup-screen__row-label {
+  color: var(--color-text);
+}
+
+.setup-screen__row-value {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 33px;
+  font-weight: 800;
+}
+
+.setup-screen__chevron {
+  border: none;
+  background: transparent;
+  color: var(--color-text-faint);
+  font-size: 24px;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.setup-screen__row--focused .setup-screen__chevron {
+  color: var(--color-idle);
+}
+
+.setup-screen__row--action {
+  justify-content: space-between;
+  color: var(--color-text);
+}
+
+.setup-screen__row-arrow {
+  font-size: 33px;
+  color: var(--color-text-faint);
+}
+
+.setup-screen__row--focused .setup-screen__row-arrow {
+  color: var(--color-idle);
+}
+
+.setup-screen__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 26px;
+  border-top: 1px solid var(--color-border);
+  gap: 16px;
+}
+
+.setup-screen__footer-text {
+  font-size: 24px;
+  color: var(--color-text);
+}
+
+.setup-screen__footer-sub {
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 22px;
+}
+
+.setup-screen__dial-hint {
+  font-size: 21px;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}

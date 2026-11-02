@@ -1,0 +1,27 @@
+.v2-oor__icon {
+  font-size: 33px;
+}
+
+.v2-oor__body {
+  flex: 1;
+  padding: 16px 29px;
+}
+
+.v2-oor__title {
+  font-size: 62px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.v2-oor__title-en {
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1.15;
+  margin-bottom: 16px;
+}
+
+.v2-oor__desc {
+  font-size: 26px;
+  font-weight: 700;
+  opacity: 0.85;
+}

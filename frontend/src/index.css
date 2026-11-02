@@ -1,0 +1,53 @@
+:root {
+  --color-bg: #0b0e14;
+  --color-surface: #11151d;
+  --color-surface-alt: #161b24;
+  --color-border: #262c38;
+  --color-text: #f4f6fa;
+  --color-text-dim: #8d94a3;
+  --color-text-faint: #5b6273;
+
+  --color-idle: #3d8bfd;
+  --color-idle-bg: #122036;
+
+  --color-requesting: #f5a524;
+  --color-requesting-bg: #2a1d08;
+
+  --color-speaking: #2fbf71;
+  --color-speaking-bg: #0c2a19;
+
+  --color-danger: #ff5c5c;
+  --color-danger-bg: #2a0e0e;
+
+  --font-ui: system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Droid Sans Fallback", sans-serif;
+  --font-mono: "Consolas", "SFMono-Regular", Menlo, monospace;
+}
+
+/* 폰트는 전부 시스템 내장 폰트만 사용한다 — 단말이 완전 오프라인이라 외부 폰트 로드가 불가능하다. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #000;
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
