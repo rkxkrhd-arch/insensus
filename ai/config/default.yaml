@@ -53,8 +53,8 @@ mt:
     seed: 0
     warmup: true             # load() 때 한 문장 번역해 첫 번역이 느린 것을 미리 치른다
 
-  quickmt:             # 우리 분야로 미세조정한 quickmt 185M (CTranslate2 int8). Pi 0.36~0.55초, chrF 한→영 64.8 / 영→한 51.2 (S15P31E111-131)
-    model_dir: models/quickmt-e111-v1   # 아래에 ko-en/, en-ko/ (각 model.bin + src.spm.model + tgt.spm.model, ~180MB)
+  quickmt:             # 우리 분야로 미세조정한 quickmt 185M (CTranslate2 int8). Pi 0.36~0.55초, chrF 한→영 70.2 / 영→한 53.1 (B3, S15P31E111-131)
+    model_dir: models/quickmt-e111-v3   # 아래에 ko-en/, en-ko/ (각 model.bin + src.spm.model + tgt.spm.model, ~180MB)
     threads: 4
     beam_size: 1             # 1 = 탐욕, 조각 스트리밍. 2 이상은 통째로 한 번에 (품질 +0~1, 속도 2배 느림)
     max_input_tokens: 128    # SentencePiece 토큰. 넘어도 번역은 되지만 품질이 떨어진다

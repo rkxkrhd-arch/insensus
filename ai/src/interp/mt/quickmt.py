@@ -100,7 +100,7 @@ class QuickMTTranslator(Translator):
         path = self._dir_path(direction)
         for name in ("model.bin", "src.spm.model", "tgt.spm.model"):
             if not (path / name).is_file():
-                raise ModelLoadError(f"quickmt 모델 파일이 없습니다: {path / name} (models/models.yaml 의 quickmt-e111-v1 참고)")
+                raise ModelLoadError(f"quickmt 모델 파일이 없습니다: {path / name} (models/models.yaml 의 quickmt-e111-v3 참고)")
         t0 = time.perf_counter()
         try:
             import ctranslate2

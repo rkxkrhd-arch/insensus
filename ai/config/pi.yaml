@@ -8,9 +8,7 @@ asr:
 mt:
   # quickmt B3 로 바꿨다 (S15P31E111-96, 2026-11-02). Gemma 는 TTS 와 CPU 를 다퉈 재생이 문장당 5초 넘게 끊겼다.
   # 2호기 실측: 끊긴 시간 합 중앙 5.4초 → 0초, 첫 소리 6.1 → 2.7초 (eval/reports/tts-gap-*).  품질은 Gemma 와 같은 수준 (S15P31E111-131)
-  engine: quickmt
-  quickmt:
-    model_dir: models/quickmt-e111-v3
+  engine: quickmt      # 모델은 default.yaml 의 mt.quickmt.model_dir (quickmt-e111-v3)
   gemma:
     # gemma-translator 가 받아 둔 파일을 그대로 쓴다 (2.6GB 재다운로드 방지). PC 와 같은 파일임을 sha256 으로 확인함
     model_path: ~/.litert-lm/models/gemma4-e2b/model.litertlm

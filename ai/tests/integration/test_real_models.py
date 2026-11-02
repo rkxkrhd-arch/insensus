@@ -81,8 +81,8 @@ def test_quickmt_engine_streams_and_respects_glossary():
     from interp import Glossary, load_config
     from interp.common.config import AI_ROOT
 
-    if not (AI_ROOT / "models/quickmt-e111-v1/ko-en/model.bin").is_file():
-        pytest.skip("models/quickmt-e111-v1 없음")
+    if not (AI_ROOT / "models/quickmt-e111-v3/ko-en/model.bin").is_file():
+        pytest.skip("models/quickmt-e111-v3 없음")
     config = load_config("mock").with_overrides({"mt": {"engine": "quickmt"}})
     mt = create_translator(config)
     mt.load()
