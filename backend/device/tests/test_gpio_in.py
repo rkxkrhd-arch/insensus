@@ -393,6 +393,123 @@ def test_붙이다_터지면_핀을_놓는다():
     factory.close()
 
 
+def test_붙이다_터진_뒤_닫다_터지면_그_첫_줄은_적힌다(factory, caplog):
+    """⚠️ 두 줄이 서로 다른 말을 한다. 둘 중 하나가 눌리면 거짓말만 남는다.
+
+    「붙이다 터졌다. **핀을 놓고** 이 부품 없이 계속 간다」  → 놓았다고 말한다
+    「닫다 터졌다」                                      → 못 놓았다고 말한다
+
+    닫기가 터지면 앞 줄이 거짓이 되는데, 그걸 바로잡을 유일한 줄이 **그 부품의 그릇**을
+    보고 눌린다 — 붙이기 실패가 이미 그 그릇을 열어 두었기 때문이다. 다음 기동이
+    GPIOPinInUse 로 죽는데 로그가 조용하다.
+    """
+
+    class BoomClose:
+        def close(self):
+            raise OSError("닫지도 못한다")
+
+    def attach_boom(device):
+        raise RuntimeError("붙이다 터졌다")
+
+    gpio = GpioInput(pins=GpioPins(), pin_factory=factory)
+    missing: list[str] = []
+    with caplog.at_level(logging.ERROR, logger="device.gpio_in"):
+        got = gpio._open_device(missing, "버튼", BoomClose, attach_boom)
+
+    assert got is None and missing == ["버튼"]
+    msgs = [r.getMessage() for r in caplog.records]
+    assert any("붙이다 터졌다" in m for m in msgs), msgs
+    assert any("닫다 터졌다" in m for m in msgs), (
+        f"핀을 놓았다고 적어 놓고, **못 놓은 것**을 안 적었다: {msgs}"
+    )
+
+
+def test_한_번_열리면_닫기_그릇이_0_으로_돌아간다(factory):
+    """`close()` 의 주석이 기대는 **불변**이다 — 「열린 부품의 그릇은 늘 닫혀 있다」.
+
+    붙이다 터지는 동안 `_open_device` 가 매번 `_close_device` 를 부르니 닫기 그릇의
+    구간이 는다. 그 부품이 **한 번 열리면** 0 으로 돌아가야 한다. 안 그러면 나중에
+    `close()` 에서 **일부러** 닫다 터진 것이 눌린 채로 시작하고, 핀을 쥔 채 끝난다.
+
+    ⚠️ **시나리오가 아니라 불변을 붙든다.** 그 한 줄(`_open_device` 의
+    `_close_gates[name].clear()`)을 지워도 327개가 다 통과했다 — `close()` 가 같은 일을
+    또 해서 서로 덮기 때문이다 (코드 리뷰 2026-11-02, 3회차). `_devices` 에서 부품이
+    빠지는 길이 `close()` 하나뿐이라, 그 줄만 일하는 **시나리오는 없다.**
+    """
+
+    class BoomClose:
+        def close(self):
+            raise OSError("닫지도 못한다")
+
+    boom = True
+
+    def attach(device):
+        if boom:
+            raise RuntimeError("붙이다 터졌다")
+
+    gpio = GpioInput(pins=GpioPins(), pin_factory=factory)
+    for _ in range(12):
+        gpio._open_device([], "버튼", BoomClose, attach)
+    assert gpio._close_gates["버튼"].run == 12, (
+        f"전제가 깨졌다 — 닫기 그릇이 {gpio._close_gates['버튼'].run} 이다"
+    )
+
+    boom = False
+    assert gpio._open_device([], "버튼", BoomClose, attach) is not None, "열렸어야 한다"
+    assert gpio._close_gates["버튼"].run == 0, (
+        f"열렸는데 닫기 그릇이 {gpio._close_gates['버튼'].run} 이다 — "
+        "다음에 일부러 닫다 터지면 **눌린 채로** 시작한다"
+    )
+
+
+def test_닫다_터지는_것이_이어져도_그_뒤로는_눌린다(factory, caplog):
+    """위 시험의 짝이다. 첫 줄은 적되 **쌓이지는 않아야** 한다.
+
+    ⚠️ 이 줄이 없으면 「늘 적는다」로 고쳐도 위 시험이 통과한다. 감시자가 1초마다 부르면
+    붙이기가 계속 터지는 동안 추적이 초당 하나씩 쌓인다.
+    """
+
+    class BoomClose:
+        def close(self):
+            raise OSError("닫지도 못한다")
+
+    def attach_boom(device):
+        raise RuntimeError("붙이다 터졌다")
+
+    gpio = GpioInput(pins=GpioPins(), pin_factory=factory)
+    with caplog.at_level(logging.ERROR, logger="device.gpio_in"):
+        for _ in range(12):
+            gpio._open_device([], "버튼", BoomClose, attach_boom)
+
+    closed = [r for r in caplog.records if "닫다 터졌다" in r.getMessage()]
+    assert len(closed) == 1, f"12번 터졌는데 {len(closed)}줄 적혔다"
+    # ⚠️ 붙이기 쪽도 같이 본다. 그 자리의 `if gate.fail():` 를 없애 매번 적게 해도
+    #    지금까지는 시험이 다 통과했다 (S15P31E111-149 ③).
+    attached = [r for r in caplog.records if "붙이다 터졌다" in r.getMessage()]
+    assert len(attached) == 1, f"12번 터졌는데 붙이기 쪽이 {len(attached)}줄 적혔다"
+
+
+def test_못_연_목록이_줄어들면_다시_적는다(factory, caplog):
+    """빠진 목록이 **바뀌면** 구간을 새로 연다 — `fail()` 에 목록을 넘겨서 한다.
+
+    ⚠️ 그 인자를 빼도 지금까지는 시험이 다 통과했다 (S15P31E111-149 ③).
+    빼면 「셋 다 못 열었다」 뒤에 하나가 돌아와도 **줄어든 것을 아무도 안 알린다** —
+    운용하는 사람이 보기에 아직 셋 다 빠진 것으로 남는다.
+    """
+    gpio = GpioInput(pins=GpioPins(), pin_factory=factory)
+    with caplog.at_level(logging.WARNING, logger="device.gpio_in"):
+        gpio._report_missing(("버튼", "다이얼", "다이얼 누름"))
+        gpio._report_missing(("버튼", "다이얼", "다이얼 누름"))  # 그대로다 — 눌린다
+        첫줄수 = len(caplog.records)
+        gpio._report_missing(("다이얼",))  # 둘이 돌아왔다 — **다시 적어야 한다**
+
+    assert 첫줄수 == 1, f"같은 목록을 두 번 적었다: {첫줄수}줄"
+    assert len(caplog.records) == 2, (
+        f"목록이 줄었는데 안 적었다: {[r.getMessage() for r in caplog.records]}"
+    )
+    assert "다이얼" in caplog.records[-1].getMessage()
+
+
 def test_gpiozero_가_없어도_백엔드가_안_멈춘다(monkeypatch, caplog):
     """단말이 아닌 데서 띄우는 경우다. 입력 없이 계속 간다."""
     monkeypatch.setitem(sys.modules, "gpiozero", None)  # import 가 ImportError 가 된다
@@ -443,6 +560,11 @@ def test_close_는_핀을_놓기_전에_구간을_닫는다(factory, caplog):
 
     차례가 뒤집히면 일부러 닫다 터진 것이 눌린다 — 다음 기동이 핀 점유 오류로 죽는데
     로그가 조용하다 (gpio_led.close() 가 같은 이유로 같은 차례다, 코드 리뷰 2026-10-30).
+
+    ⚠️ **여는 것은 _close_gates 다.** 앞 판은 _part_gates 만 열었는데, S15P31E111-149 가
+    닫기 판정을 제 그릇으로 옮기면서 이 시험이 **차례를 아무것도 안 지키게 됐다** —
+    뒤집어도 통과했다 (코드 리뷰 2026-11-02, 3회차). 시험이 보는 그릇과 코드가 보는
+    그릇이 갈리면, 시험은 파란 채로 아무것도 안 붙든다.
     """
 
     class BoomClose:
@@ -453,7 +575,9 @@ def test_close_는_핀을_놓기_전에_구간을_닫는다(factory, caplog):
     assert gpio.open() is True
     gpio._close_device("버튼", gpio._devices["버튼"])  # 진짜 핀은 제대로 놓고
     gpio._devices["버튼"] = BoomClose()
-    gpio._part_gates["버튼"].fail()  # 있을 수 없는 짝이지만, 차례를 보려고 연다
+    # 있을 수 없는 짝이지만, 차례를 보려고 연다. 붙이다 터진 부품은 둘 다 열려 있다.
+    gpio._part_gates["버튼"].fail()
+    gpio._close_gates["버튼"].fail()  # ← _close_device 가 보는 것은 **이쪽**이다
 
     with caplog.at_level(logging.ERROR, logger="device.gpio_in"):
         gpio.close()

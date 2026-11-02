@@ -170,6 +170,10 @@ class GpioInput:
         # ⚠️ 부품마다 따로 든다. 버튼만 빠졌는데 다이얼까지 눌리면 안 된다.
         #    추적(traceback)이 붙는 자리라 구간에 한 번으로 좁힌다.
         self._part_gates = {name: LogGate(steps=(1,), every=0) for name in PARTS}
+        # ⚠️ 닫다 터진 줄은 **제 그릇**을 쓴다. 위 그릇을 같이 쓰면 붙이기 실패가 이미
+        #    열어 둬서 첫 줄까지 눌린다 — 「핀을 놓았다」가 거짓인 채로 끝나고, 다음 기동이
+        #    GPIOPinInUse 로 죽는데 로그가 조용하다. 줄마다 제 그릇이 이 그릇의 규칙이다.
+        self._close_gates = {name: LogGate(steps=(1,), every=0) for name in PARTS}
         self._missing_gate = LogGate()  # 요약 줄. **무엇이 빠졌나가 바뀌면** 다시 적는다
         # 받는 쪽이 터지는 것은 구간을 닫아 줄 성공이 없다. 1·10·100·1000 으로 벌어진 채
         # 누계만 는다 — 처음 한 번만 적으면 받는 쪽이 아예 고장 나도 로그가 통째로 조용하다.
@@ -358,6 +362,7 @@ class GpioInput:
             return None
         self._devices[name] = device
         gate.clear()  # 열렸다. 다음에 빠지면 **처음부터** 적는다
+        self._close_gates[name].clear()  # 닫기 쪽도 같다 — 열린 부품이 닫다 터지면 소식이다
         return device
 
     def _close_device(self, name: str, device) -> None:
@@ -365,10 +370,11 @@ class GpioInput:
             device.close()
         except Exception:
             # 하나가 안 닫혀도 나머지는 닫는다. 남으면 다음 기동이 점유 오류로 죽는다.
-            # ⚠️ 이미 이 부품을 장애로 적은 뒤면 눌린다 — 붙이다 터진 핀은 닫는 것도 같이
-            #    터지는데 그건 「붙이다 터졌다」가 이미 말한 사실이다. 멀쩡한 줄 알고 닫았는데
-            #    터지면 그건 소식이라 그대로 적는다 (gpio_led 의 _release 와 같은 길).
-            if not self._part_gates[name].failing:
+            # ⚠️ **제 그릇으로 센다** (_close_gates). 붙이기 실패가 쓰는 _part_gates 를
+            #    같이 보면, 붙이다 터진 뒤의 닫기 실패는 **첫 줄까지 눌린다** — 바로 위
+            #    「핀을 놓고 계속 간다」가 거짓이 되는데 바로잡을 줄이 사라진다.
+            #    닫기가 이어서 터지는 것은 그 그릇이 누른다 (구간에 한 번).
+            if self._close_gates[name].fail():
                 _log.exception("%s 를 닫다 터졌다", name)
 
     def close(self) -> None:
@@ -388,6 +394,9 @@ class GpioInput:
         #    지금은 열린 부품의 그릇이 늘 닫혀 있어 티가 안 나지만, 차례로 막아 둔다.
         self._missing_gate.clear()
         for gate in self._part_gates.values():
+            gate.clear()
+        # 닫기 그릇도 같이 연다. 일부러 닫는 자리라 여기서 터지는 것은 **처음부터** 적는다.
+        for gate in self._close_gates.values():
             gate.clear()
         for name, device in devices.items():
             self._close_device(name, device)

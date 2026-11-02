@@ -341,10 +341,29 @@ class StatusLed:
         # ⚠️ 한 그릇이 둘을 다 하면 **먼저 난 실패가 다른 줄의 첫 번째를 삼킨다.** 열기가
         #    먼저 터지면 그 뒤의 첫 점멸 죽음도, 첫 쓰기 실패도 통째로 조용했다
         #    (코드 리뷰 2026-10-30). 둘 다 「처음 한 번」이 제일 중요한 줄이다.
+        # ⚠️ 추적(traceback)이 붙는 둘은 좁힌다 (log_gate.py 독스트링). 기본 그릇이면
+        #    10·100 번째에 추적이 다시 붙는데, 1초 watchdog 이라 금방 온다.
+        #    **둘 다 꼬리(every=1000)를 남긴다.** steps=(1,) 로 10·100 번째 추적만 떼고
+        #    1000 마다 한 줄은 남긴다.
+        # ⚠️ **앞 판은 every=0 으로 끝까지 좁혔다가 되돌렸다** (코드 리뷰 2026-11-02).
+        #    「세는 칸이 밖에서 보이니 괜찮다」고 적었는데 **둘 다 안 선다** —
+        #      _open_gate   open_failed 라는 칸이 **아예 없다**. 줄에 횟수도 안 붙는다
+        #      _write_gate  write_failed 는 있지만 **읽는 곳이 없다.** StatusLed 가 아직
+        #                   main 에 안 붙어서 주기적으로 내보이는 것이 없다 (2026-11-02 기준)
+        # ⚠️ **구간이 안 닫히는 것도 둘 다 같다.** 쓰다 터지면 _apply 가 _pin_gate.mark() 하고
+        #    _release() 로 _led 를 비운다. 다음 tick 의 open() 이 성공해 _report_alive() 가
+        #    돌아도, ok() 는 **10초를 이어서** 멀쩡해야 참이라 매 tick 의 mark() 에 밀린다.
+        #    여는 것이 계속 터지는 쪽은 _led 가 None 이라 _report_alive() 가 아예 안 돈다.
+        #    그래서 every=0 이면 **첫 줄 하나 적고 하루 종일 조용하다** — 1초 watchdog 이
+        #    86,400번 부르는데 핀이 죽어 있다는 것이 로그에서 통째로 사라진다.
+        #    gpio_in 의 _part_gates 가 every=0 이어도 되는 것은 _missing_gate 가 요약 줄을
+        #    1·10·100·1000 으로 계속 적어 주기 때문이다. 여기엔 그 요약 줄이 없다.
+        #    _blink_gate 는 안 좁힌다. 그쪽은 _log.error 라 한 줄이고, 처음 한 번만 적으면
+        #    점멸이 하루 종일 죽어 있어도 로그에서 사라진다.
         self._pin_gate = LogGate(now=now)
-        self._open_gate = LogGate()  # "LED 핀을 못 열었다"
-        self._write_gate = LogGate()  # "LED 에 … 를 쓰다 터졌다"
-        self._blink_gate = LogGate()  # "점멸이 멈춰 있다"
+        self._open_gate = LogGate(steps=(1,), every=1000)  # "LED 핀을 못 열었다" (추적)
+        self._write_gate = LogGate(steps=(1,), every=1000)  # "LED 에 … 를 쓰다 터졌다" (추적)
+        self._blink_gate = LogGate()  # "점멸이 멈춰 있다" (한 줄)
         self._line_gates = (self._open_gate, self._write_gate, self._blink_gate)
         # 아래 넷은 핀 장애가 아니라 **계약이 어긋난 것**이라 구간을 닫아 줄 성공이 없다.
         # 그래서 구간이 열린 채로 1·10·100·1000 으로 벌어지고 누계만 는다.

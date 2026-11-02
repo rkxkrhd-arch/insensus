@@ -470,6 +470,66 @@ def test_소비자가_매번_터져도_자국은_한_번만_남긴다(tmp_path, 
     assert len(marks) == 1, f"10번 터졌는데 자국이 {len(marks)}개다"
 
 
+def test_다시_열면_소비자_자국을_처음부터_남긴다(caplog):
+    """`open()` 이 구간을 닫지 않으면, 지난 개방에서 터진 것이 **이번 개방의 첫 자국을 누른다.**
+
+    ⚠️ 이 줄을 지워도 지금까지는 시험이 다 통과했다 (S15P31E111-149 ③).
+    발언마다 마이크를 여닫으므로, 눌리면 **두 번째 발언부터 추적이 통째로 사라진다.**
+    """
+
+    def boom(pcm):
+        raise RuntimeError("소비자가 터진다")
+
+    source = ManualSource()
+    mic = MicInput(source, on_block=boom)
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_in"):
+        for _ in range(2):  # 발언 둘. 각각 한 블록씩 터진다
+            caplog.clear()
+            mic.open()
+            source.push()
+            mic.close()
+            marks = [r for r in caplog.records if "버리고 계속한다" in r.getMessage()]
+            assert len(marks) == 1, f"이번 개방의 첫 자국이 눌렸다: {len(marks)}개"
+
+
+def test_아무것도_안_버린_개방은_조용히_닫힌다(caplog):
+    """닫을 때 적는 수는 **이번 개방**의 것이다. 누계를 쓰면 안 버린 개방도 시끄럽다.
+
+    ⚠️ `dropped` 를 `.run` 에서 `.total` 로 바꿔도 지금까지는 시험이 다 통과했다.
+    """
+
+    def boom(pcm):
+        raise RuntimeError("소비자가 터진다")
+
+    state = {"터뜨린다": True}
+
+    def maybe_boom(pcm):
+        if state["터뜨린다"]:
+            boom(pcm)
+
+    source = ManualSource()
+    mic = MicInput(source, on_block=maybe_boom)
+
+    mic.open()  # 첫 개방: 둘을 버린다
+    source.push()
+    source.push()
+    with caplog.at_level(logging.WARNING, logger="device.audio_in"):
+        mic.close()
+    버린줄 = [r.getMessage() for r in caplog.records if "소비자 예외로 버렸다" in r.getMessage()]
+    assert 버린줄 == ["이번 개방에서 블록 2개를 소비자 예외로 버렸다"], 버린줄
+
+    state["터뜨린다"] = False
+    caplog.clear()
+    mic.open()  # 둘째 개방: 하나도 안 버린다
+    source.push()
+    with caplog.at_level(logging.WARNING, logger="device.audio_in"):
+        mic.close()
+    조용한가 = [r.getMessage() for r in caplog.records if "소비자 예외로 버렸다" in r.getMessage()]
+    assert 조용한가 == [], f"안 버렸는데 누계를 적었다: {조용한가}"
+    assert mic.consumer_errors == 2, "누계는 그대로 둬야 한다"
+
+
 def test_블록을_주는_스레드에서_닫으려_하면_알려_준다():
     # PortAudio 콜백 안에서 스트림을 멈추면 그 콜백이 끝나기를 기다려 영영 안 돌아온다.
     # 한 스레드 계약이라 막는 장치를 두지 않고, 멈추는 대신 그 자리에서 알려 준다.
