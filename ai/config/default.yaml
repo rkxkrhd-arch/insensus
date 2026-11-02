@@ -46,7 +46,9 @@ mt:
     model_path: models/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm
     max_input_tokens: 128    # 넘으면 첫 조각 1.3초 → 10.5초 (Pi 실측)
     max_output_tokens: null  # null 이면 모델 기본값
-    max_num_tokens: 512      # KV 캐시 크기. 기본값보다 7% 빠름, 첫 조각 1.37→1.24초 (Pi 실측 2026-10-29). 입력 한도 128 이라 충분
+    max_num_tokens: null     # KV 캐시 크기. null = 모델 기본값.
+                             # ⚠️ 512 는 쓰지 않는다: 10/29 3호기에서 7% 빨랐지만, 2026-11-02 2호기·3호기 모두 첫 번역에서
+                             #    DYNAMIC_UPDATE_SLICE 크기 오류로 실패했다 (litert-lm 0.13.1, 같은 모델 파일). 원인 미확인
     top_k: 1                 # 같은 입력 → 같은 번역
     seed: 0
     warmup: true             # load() 때 한 문장 번역해 첫 번역이 느린 것을 미리 치른다
