@@ -12,16 +12,57 @@ light=True 로 빼면 +308MB 다 (2026-10-22 PC 측정). Pi 에서는 Gemma 와 
 
 user_words 에 용어집·은어집 단어를 주면 Kiwi 사용자 사전에 넣는다 (user_words.py). 현장 용어가 한 어절로 붙는다
 (타워 크레인 신호 수는 → 타워크레인 신호수는). STT 시험 50문장 어절 오류율 31.6% → 29.7% (2026-10-28 PC, light).
+
+⚠️ STT 가 틀린 글에서는 Kiwi 가 여러 낱말을 한 어절로 붙여 버린다 (S15P31E111-75, 2026-11-02).
+  STT "일는 오전 에 자 제가 들어 오니" → Kiwi "일는오전에자제가 들어오니"
+그래서 Kiwi 가 **여러 덩어리(그중 두 글자 이상이 둘 넘게)를 한 어절로 붙인 곳만** 다시 본다.
+그 어절 안에서 조사·어미 바로 뒤에 내용어(명사·동사 등)가 오면 거기를 띄운다 → "일는 오전에 자제가".
+모든 어절에 이 규칙을 걸면 Kiwi 가 멀쩡한 낱말을 틀리게 분석한 곳까지 쪼갠다 (난간을 → 난 간을) — 그래서 의심스러운 곳만.
+eval/asr 한국어 50문장 × 읽는 방법 2가지(100개), 2호기 SenseVoice 원문으로: 어절 오류율 28.8% → 28.4%, 나빠진 문장 0.
 """
 from __future__ import annotations
 
 import logging
 import threading
+from itertools import pairwise
 
 from ..common.logging import log_event
 from .user_words import add_user_words
 
 logger = logging.getLogger("interp.asr")
+
+# 다시 볼 어절: 원문의 덩어리를 이만큼 이상 붙였고, 그중 두 글자 이상인 덩어리가 이만큼 이상일 때.
+# "바꾸 겠 습니다", "오후 에는" 처럼 정상적으로 붙는 것은 조사·어미 뒤에 내용어가 없어서 그대로 남는다.
+GLUED_MIN_PIECES = 3
+GLUED_MIN_LONG = 2
+# 이 품사 뒤에 아래 품사가 붙어 있으면 띄운다 (한국어 띄어쓰기: 조사·어미 다음은 새 어절)
+_BREAK_AFTER = frozenset({"JKS", "JKC", "JKG", "JKO", "JKB", "JKV", "JKQ", "JX", "JC", "EF", "EC", "ETM"})
+_CONTENT = frozenset({"NNG", "NNP", "NNB", "NR", "NP", "VV", "VA", "MAG", "MM", "SN", "XR"})
+
+
+def _piece_spans(text: str) -> list[tuple[int, int]]:
+    """공백을 뺀 글자 위치로 본 덩어리(공백으로 나뉜 조각)의 [(시작, 끝)]."""
+    out, pos = [], 0
+    for w in text.split():
+        out.append((pos, pos + len(w)))
+        pos += len(w)
+    return out
+
+
+def is_glued(pieces: list[tuple[int, int]], start: int, end: int) -> bool:
+    """[start, end) 어절이 원문 덩어리 여럿을 붙인 의심스러운 어절인가."""
+    covered = [(a, b) for a, b in pieces if a < end and start < b]
+    return len(covered) >= GLUED_MIN_PIECES and sum(1 for a, b in covered if b - a >= 2) >= GLUED_MIN_LONG
+
+
+def split_after_particles(word: str, tokens) -> str:
+    """word 안에서 조사·어미 바로 뒤에 내용어가 오는 자리를 띄운다. tokens 는 Kiwi tokenize(word) 결과."""
+    cuts = sorted({b.start for a, b in pairwise(tokens)
+                   if a.tag.split("-")[0] in _BREAK_AFTER and b.tag.split("-")[0] in _CONTENT and 0 < b.start < len(word)})
+    if not cuts:
+        return word
+    bounds = [0, *cuts, len(word)]
+    return " ".join(word[a:b] for a, b in pairwise(bounds) if word[a:b])
 
 
 class KoSpacer:
@@ -58,4 +99,19 @@ class KoSpacer:
     def __call__(self, text: str) -> str:
         if not text.strip() or not self.load():
             return text
-        return self._kiwi.space(text, reset_whitespace=True)  # 기존 공백을 무시하고 처음부터 다시 띄운다
+        spaced = self._kiwi.space(text, reset_whitespace=True)  # 기존 공백을 무시하고 처음부터 다시 띄운다
+        return self._unglue(text, spaced)
+
+    def _unglue(self, text: str, spaced: str) -> str:
+        """Kiwi 가 원문 덩어리 여럿을 한 어절로 붙인 곳만 조사·어미 뒤에서 다시 띄운다 (머리 주석)."""
+        if "".join(text.split()) != "".join(spaced.split()):
+            return spaced  # 글자가 바뀌었으면 위치를 맞출 수 없다. Kiwi 결과 그대로
+        pieces, out, pos = _piece_spans(text), [], 0
+        for word in spaced.split(" "):
+            start, pos = pos, pos + len(word)
+            if is_glued(pieces, start, pos):
+                # 붙은 어절만 따로 한 번 더 띄운 뒤, 남은 조각마다 조사·어미 뒤를 본다 (2호기 비교에서 고른 방식)
+                out += [split_after_particles(w, self._kiwi.tokenize(w)) for w in self._kiwi.space(word, reset_whitespace=True).split()]
+            else:
+                out.append(word)
+        return " ".join(out)
