@@ -1,9 +1,14 @@
 # audio_out.py: 받은 PCM 조각을 이어폰으로 내보내고, 중단 지시에 즉시 조용해진다 (S15P31E111-54)
 #
 # 돌려 보기 (실제 이어폰. 440Hz 1초를 낸다)
-#   .venv\Scripts\python backend\device\audio_out.py
-#   .venv\Scripts\python backend\device\audio_out.py --wav out.wav   # 장치 대신 파일로
-#   .venv\Scripts\python backend\device\audio_out.py --stop-after 0.3  # 중단을 눈으로
+#   cd backend && ..\.venv\Scripts\python -m device.audio_out
+#   cd backend && ..\.venv\Scripts\python -m device.audio_out --wav out.wav   # 장치 대신 파일로
+#   cd backend && ..\.venv\Scripts\python -m device.audio_out --stop-after 0.3  # 중단을 눈으로
+#
+# ⚠️ `python backend\device\audio_out.py` 로는 **안 돈다** (S15P31E111-147 부터 바뀌었다).
+#    이 파일이 device.log_gate 를 import 하는데, 파일을 바로 주면 sys.path 머리가
+#    backend\device\ 라 device 가 안 보인다. audio_in.py · gpio_in.py · gpio_led.py 도 같다.
+#    ⚠️ 마이크·이어폰 실기는 **윈도 파이썬**으로 한다 — WSL 에서는 USB 오디오가 안 잡힌다.
 #
 # 두 가지만 한다. audio_in.py 와 같은 가름이다.
 #   AudioSink   소리가 어디로 나가는가.  장치(DeviceSink) 와 파일(WavSink) 을 바꿔 끼운다
@@ -32,7 +37,29 @@
 #   입력은 16kHz 로 고정할 수 있었다(ASR 이 그것만 받는다).  출력은 **엔진이 정한다** —
 #   Piper 는 22.05kHz, Kokoro 는 24kHz 다(SRS F-03 구현 참고).  모델 래퍼 계약도
 #   `Synthesizer.samplerate` 로 알려 주게 되어 있다.  그래서 여는 쪽이 받아서 쓴다.
-#   장치가 그 값을 못 열면 PipeWire/ALSA 가 변환한다(SRS F-03 예외 표).
+#   ⚠️ **장치가 그 값을 못 열면 알아서 바뀌지 않는다.**  ssafy-03 에서 쟀다(2026-10-30~31).
+#   카드를 직접 지목하면 변환이 없다.  USB 카드(hw:2,0)는 44100·48000 만 열리고
+#   22050·24000·16000 은 Invalid sample rate(-9997) 다.
+#   ALSA 의 default·sysdefault 를 거치면 변환은 되는데, 그러면 **어느 카드로 나갈지를
+#   우리가 못 정한다** — 실제로 HDMI 로 나갔다(아래 '왜 이름으로 고르나').
+#   그래서 변환을 얻자고 default 로 열지 않는다.  엔진 값과 카드가 어긋나면
+#   **맞추는 것은 우리 몫**이다.  지금은 안 어긋난다 — 아래 --rate 기본값 주석을 본다.
+#
+# 왜 이름으로 고르나 — 번호가 아니라
+#   Pi 5 에는 3.5mm 잭이 없다(F-03-R5).  소리는 USB 사운드카드로만 나간다.
+#   그런데 **그 카드를 안 지목하면 소리가 엉뚱한 데로 간다.**  ssafy-03 에서 이틀 걸쳐 쟀다.
+#
+#   2026-10-30 (HDMI 모니터 연결)   안 지목 → 여는 데서 터진다
+#                                 PortAudioError: Sample format not supported (-9994)
+#   2026-10-31 (다른 HDMI 포트)     안 지목 → **열리고, 끊김 0회로 끝나고, HDMI 로 나간다**
+#                                 재생 중 RUNNING 인 것이 card0(HDMI) 이었다
+#
+#   ⚠️ 뒤쪽이 더 나쁘다.  프로그램은 「나간 소리 3.00초 · 끊김 0회」라고 말하는데 귀에는
+#   아무것도 안 들린다.  어느 쪽으로 틀릴지는 모니터가 꽂혔는지 따위로 갈려서 못 믿는다.
+#
+#   번호로도 못 잡는다.  **부팅마다 바뀐다** — 같은 카드가 하루는 [1] 이었고 다음 날은
+#   그 자리에 'sysdefault' 가 있었다.  그래서 이름으로 고른다.
+#   이름으로 고르면 card2 로 나가는 것을 재생 중 /proc/asound 로 확인했고, 귀로도 들었다.
 #
 # 왜 락이 있는가 — audio_in.py 에는 없는데
 #   audio_in.py 는 여닫기를 한 스레드에서만 하기로 하고 락을 없앴다(python-backend.md 3절).
@@ -51,6 +78,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
+
+from device.log_gate import LogGate
 
 _log = logging.getLogger(__name__)
 
@@ -190,16 +219,79 @@ class WavSink:
             writing.done.set()
 
 
+# 출력 장치를 알아보는 이름 조각. 소문자로 비교하고, **앞엣것부터** 본다.
+# 파이의 USB 사운드카드는 PortAudio 에 'USB Audio Device: - (hw:2,0)' 으로 뜬다.
+#
+# ⚠️ 왜 하나가 아니라 둘인가 — 좁은 이름이 먼저다
+#   ALSA 에서 USB 오디오 장치는 PCM 이름이 대개 'USB Audio' 라, 헤드셋이나 웹캠도
+#   'Jabra EVOLVE 20 MS: USB Audio (hw:1,0)' 꼴로 뜬다. 넓은 조각 하나만 보면 그쪽이
+#   먼저 걸리는데 **경고도 없고 깃발도 안 선다** — 조용히 틀리는 쪽이다
+#   (MR !66 리뷰 2026-10-31, 김상해님).
+#   그래서 단말 카드 이름을 먼저 보고, 거기 아무것도 안 걸릴 때만 넓은 조각으로 내려간다.
+#   ⚠️ 넓은 쪽을 **버리지는 않는다.** 같은 카드가 윈도에서 어떤 이름으로 뜨는지 아직
+#      못 봤다 — 2026-10-31 에 노트북 목록을 찍어 보니 USB 카드가 안 꽂혀 있었다.
+#      좁은 이름만 남기면 윈도 실기가 조용히 기본 장치로 떨어질 수 있다.
+#   ⚠️ 넓은 조각에 **둘 이상** 걸리는 경우는 그대로 남는다. 그때는 앞엣것을 연다.
+OUTPUT_NAME_HINTS = ("usb audio device", "usb audio")
+
+
+def _pick_output_device(sounddevice, hints: tuple[str, ...] | None = None) -> int | None:
+    """이름에 조각이 든 첫 출력 장치의 번호. 없으면 None.
+
+    조각이 여럿이면 **앞엣것부터** 본다. 앞엣것에 하나라도 걸리면 뒤는 안 본다 —
+    좁은 이름이 걸리는데 넓은 이름으로 내려가면 좁게 적은 뜻이 없다.
+
+    번호를 쥐고 있지 않고 열 때마다 다시 고른다 — 카드 번호는 부팅마다 바뀐다.
+
+    ⚠️ **다시 고르는 값은 공짜다** — 파이에서 중앙값 0.03ms (2026-10-31 ssafy-03, 30회.
+    목록 훑기 0.02 + 이름·호스트 API 읽기 0.01). PortAudio 는 열 때 한 번 훑고
+    (`import sounddevice` 가 39ms) 그 뒤로는 캐시를 준다.
+
+    ⚠️ **캐시라서, 프로세스가 도는 중에 꽂은 카드는 안 보일 수 있다. 안 쟀다.**
+    여기서 막는 것은 「다시 켜면 번호가 바뀐다」 쪽이고 그건 쟀다 (10/30 에 1번이던
+    USB 카드가 10/31 에는 다른 자리였다). 도는 중의 핫플러그까지 따라가려면
+    sounddevice 의 _terminate/_initialize 로 다시 훑게 해야 한다 — 여기서 안 한다.
+
+    ⚠️ hints 기본값을 `= OUTPUT_NAME_HINTS` 로 적으면 안 된다. 파이썬은 기본 인자를
+    **함수를 정의할 때 한 번** 묶으므로, 나중에 OUTPUT_NAME_HINTS 를 바꿔도 안 먹는다.
+    상수를 고쳤는데 조용히 무시되는 자리가 된다 (2026-10-31 에 단말에서 걸렸다).
+    """
+    # 목록은 한 번만 읽는다. 조각마다 다시 읽으면 조각 수만큼 값이 붙고, 읽는 사이에
+    # 목록이 바뀌면 **조각마다 다른 목록**을 보게 된다.
+    devices = list(sounddevice.query_devices())
+    for hint in OUTPUT_NAME_HINTS if hints is None else hints:
+        # ⚠️ 조각도 소문자로 내린다. 안 내리면 "USB Audio" 처럼 대문자가 든 조각이 **아무것도
+        # 안 걸려서** 조용히 기본 장치(단말에서는 HDMI)로 떨어진다 — 이 파일이 막으려는 바로 그 일이다.
+        needle = hint.lower()
+        for i, d in enumerate(devices):
+            if d["max_output_channels"] > 0 and needle in d["name"].lower():
+                return i
+    return None
+
+
 class DeviceSink:
     """실제 이어폰. sounddevice(PortAudio).
 
-    device 를 안 주면 기본 출력 장치. Pi 에서는 USB 오디오를 **이름으로** 고정한다
-    (F-03-R5 — Pi 5 에는 3.5mm 잭이 없고, 카드 번호는 부팅 순서에 따라 바뀐다).
+    device 를 안 주면 **USB 사운드카드를 이름으로 찾아서** 연다 (F-03-R5 — Pi 5 에는
+    3.5mm 잭이 없고, 카드 번호는 부팅 순서에 따라 바뀐다). 못 찾으면 PortAudio 기본
+    장치로 열되 경고를 남긴다 — 단말에서 그 길은 HDMI 로 간다.
+
+    **고른 장치는 device_name 으로 본다. 여는 데 실패해도 남는다** — 그때는
+    「무엇을 열려다 터졌나」가 제일 궁금하기 때문이다. PortAudio 의 오류 글에는
+    장치 이름이 안 들어 있다.
     """
 
     def __init__(self, samplerate: int, device: int | str | None = None) -> None:
         self.samplerate = samplerate
         self._device = device
+        self.device_name: str | None = None  # 열려고 고른 장치. open() 이 채운다
+        # ⚠️ 이름으로 못 찾아 **기본 장치로 떨어졌나.** 단말에서 그 길은 HDMI 로 가고,
+        # 그러면 소리가 안 들리는데 끊김은 0회로 멀쩡하게 끝난다. 부르는 쪽(LED·상태)이
+        # 이 값을 보고 사람에게 알릴 수 있게 내놓는다 — 로그 한 줄은 데모 중에 아무도 안 본다.
+        self.fell_back_to_default = False
+        # 「USB 출력이 없다」를 누르는 그릇. open() 은 **발화마다** 불린다
+        # (F-03-R4 는 「발화가 끝날 때까지 안 닫는다」지 「한 번만 연다」가 아니다).
+        self._device_gate = LogGate()
         self._stream = None
         self._underflow_mark = 0
         self._warning_mark = 0
@@ -238,6 +330,61 @@ class DeviceSink:
                 data = data[:want].ljust(want, SILENCE)
             outdata[:] = data
 
+        # 열 때마다 다시 고른다. 번호를 쥐고 있으면 다음 부팅에 딴 카드를 가리킨다.
+        device = self._device
+        self.fell_back_to_default = False
+        if device is None:
+            pick_error: Exception | None = None
+            try:
+                device = _pick_output_device(sounddevice)
+            except Exception as exc:  # noqa: BLE001 - 고르다 터져도 "못 찾았다"로 친다
+                # 핫플러그 직후처럼 목록을 읽는 중에 PortAudio 가 터지는 때가 있다.
+                # 부르는 쪽은 「못 찾으면 기본으로 떨어진다」만 알면 된다.
+                device = None
+                # ⚠️ 그래도 **로그에서는 가른다.** 터진 것을 「장치가 없다」로만 적으면
+                # 카드도 케이블도 멀쩡한데 거기부터 뽑아 보게 된다
+                # (MR !66 리뷰 2026-10-31, 김상해님).
+                pick_error = exc
+            if device is None:
+                # ⚠️ 여기서 조용히 넘어가면 단말에서 HDMI 로 나간다. 그런데 소리만 안 들릴
+                # 뿐 「끊김 0회」로 멀쩡하게 끝나서 눈에 안 띈다.
+                self.fell_back_to_default = True
+                # 장애는 하나다 — 터져서든 없어서든 **기본 장치로 떨어진 것** 하나.
+                # 그래서 fail() 은 한 번만 부르고, 적는 줄만 가른다.
+                if self._device_gate.fail():
+                    if pick_error is not None:
+                        _log.warning(
+                            "출력 장치 목록을 읽다 터졌다. 기본 출력 장치로 연다 "
+                            "— 단말이면 USB 사운드카드가 아니라 HDMI 로 갈 수 있다",
+                            exc_info=pick_error,
+                        )
+                    else:
+                        _log.warning(
+                            "이름 조각 %r 에 걸리는 출력 장치가 없다. 기본 출력 장치로 연다 "
+                            "— 단말이면 USB 사운드카드가 아니라 HDMI 로 갈 수 있다",
+                            OUTPUT_NAME_HINTS,
+                        )
+            # ⚠️ ok() 가 아니라 clear() 다. ok() 는 settle_s(10초) 동안 **이어서** 멀쩡해야
+            # 구간을 닫는데, 그 값은 **1초 watchdog** 을 전제로 고른 것이다. open() 은
+            # watchdog 이 아니라 **발화마다** 불려서, 10초가 차는 때가 다음 발화로 밀린다.
+            # 그 사이에 다시 빠지면 같은 구간의 2번째로 세어져 1·10·100 에 안 걸리고
+            # **통째로 눌린다** (MR !66 리뷰 2026-10-31, 김상해님).
+            # 여기는 「이름으로 찾았다」 한 번이 결론인 자리라 clear() 쪽이다 (log_gate.clear 독스트링).
+            elif self._device_gate.clear():
+                _log.info("이름 조각 %r 에 걸리는 출력 장치를 다시 찾았다", OUTPUT_NAME_HINTS)
+        # ⚠️ 호스트 API 도 같이 담는다. 윈도에서는 **같은 카드가 MME·DirectSound·WASAPI·
+        # WDM-KS 로 여러 번 뜨고 이름이 똑같다.** 이름만 적어 두면 어느 길로 열렸는지 모르는데,
+        # 그 길에 따라 지연이 크게 다르다 — 같은 이어폰에서 WASAPI 40ms, MME 200ms 였다
+        # (2026-10-26, PC). F-03-R7 의 「0.5초 안」 판정이 그 값을 쓴다.
+        # 여기서는 적어 두기만 한다. 어느 길을 **고를지**는 이 티켓에서 안 정한다.
+        try:
+            probe = sounddevice.default.device[1] if device is None else device
+            info = sounddevice.query_devices(probe, "output")
+            api = sounddevice.query_hostapis(info["hostapi"])["name"]
+            self.device_name = f"{info['name']} ({api})"
+        except Exception:  # 이름은 보여 주기용이다. 못 읽었다고 여는 것을 막지 않는다
+            self.device_name = None
+
         self._underflow_mark = self.output_underflows
         self._warning_mark = self.callback_warnings
         stream = sounddevice.RawOutputStream(
@@ -245,7 +392,7 @@ class DeviceSink:
             channels=CHANNELS,
             dtype="int16",
             blocksize=int(self.samplerate * BLOCK_MS / 1000),
-            device=self._device,
+            device=device,
             callback=callback,
         )
         try:
@@ -544,7 +691,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--device",
-        help="출력 장치 번호나 이름. Pi 에서는 USB 카드를 이름으로 고정한다 (F-03-R5)",
+        help="출력 장치 번호나 이름. 안 주면 이름에 "
+        f"{' 나 '.join(repr(h) for h in OUTPUT_NAME_HINTS)} 가 든 장치를 앞에서부터 찾아 연다",
     )
     parser.add_argument("--list", action="store_true", help="출력 장치를 훑어보고 끝낸다")
     parser.add_argument(
@@ -581,8 +729,27 @@ def main() -> None:
     )
     ear = EarOutput(sink)
 
-    print(f"출력: {('WAV ' + args.wav) if args.wav else f'이어폰 {device or 0}'} · {args.rate}Hz")
-    ear.open()
+    # ⚠️ 연 **뒤에** 찍는다. 어느 장치로 열렸는지는 DeviceSink 가 고르고 나야 안다 —
+    # 안 지목했을 때 무엇이 잡혔는지가 이 줄에서 제일 궁금한 것이다.
+    # ⚠️ finally 인 이유: 여는 데 실패해도 찍어야 한다. 실패하는 쪽이 더 궁금하고,
+    # PortAudio 의 오류 글(-9994 · -9997)에는 장치 이름이 안 들어 있다.
+    try:
+        ear.open()
+    finally:
+        if args.wav:
+            where = f"WAV {args.wav}"
+        else:
+            # ⚠️ 이름을 못 읽었어도 **사람이 준 --device 는 손에 있다.** 「못 읽음」만
+            # 찍으면 무엇을 열려다 터졌는지를 되레 숨긴다.
+            name = getattr(sink, "device_name", None) or (
+                f"{args.device} (이름 못 읽음)" if args.device else "(이름 못 읽음)"
+            )
+            where = f"이어폰 {name}"
+        print(f"출력: {where} · {args.rate}Hz")
+        if getattr(sink, "fell_back_to_default", False):
+            # ⚠️ 여기에 「⚠️」 나 em dash 를 쓰면 안 된다. 윈도 콘솔(cp949)이 못 찍고 터진다
+            #    — USB 카드가 없는 노트북에서는 **늘 지나는 줄**이다 (MR !66 리뷰 2026-10-31).
+            print("주의: USB 사운드카드를 이름으로 못 찾아 기본 장치로 열었다. 단말이면 HDMI 다")
     utterance = ear.begin()  # 이 발화의 번호. 조각을 넣을 때 같이 준다
     # 조각으로 쪼개서 넣는다 — TTS 가 주는 모양이 이렇다. 장치는 한 번만 열린다(F-03-R4).
     tone = _tone(args.rate, args.seconds)

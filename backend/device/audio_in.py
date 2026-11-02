@@ -42,6 +42,18 @@
 #   ⚠️ RNNoise(48kHz 전용)를 쓰기로 하면 내려 잡기 바로 앞이 그 자리다.  파이에서는
 #   어차피 48kHz 로 열고 있다.
 #
+# 왜 입력 장치도 이름으로 고르나
+#   출력에서 먼저 걸렸다. 장치를 안 지목하면 PortAudio 기본 장치로 가는데, 단말의 기본
+#   출력이 HDMI 여서 소리가 이어폰으로 안 갔다 (S15P31E111-147, 2026-10-31 실측).
+#
+#   ⚠️ **입력은 지금 안 틀린다.** 단말에서 녹음할 수 있는 장치가 USB 카드 하나뿐이라
+#   안 지목해도 거기로 간다 — HDMI 에는 녹음 끝이 아예 없다 (2026-10-31 ssafy-03).
+#   그래서 이것은 **드러난 결함이 아니라 잠복한 결함**이다. 입력이 둘이 되는 날
+#   (USB 웹캠 마이크 같은 것) 조용히 엉뚱한 데서 녹음한다.
+#
+#   번호로는 못 잡는다. **부팅마다 바뀐다** — 출력 쪽에서 같은 카드가 하루는 1번,
+#   다음 날은 다른 자리였다. 그래서 번호를 쥐지 않고 열 때마다 이름으로 다시 고른다.
+#
 # 블록이 왜 320프레임(20ms)인가
 #   audio-frontend.md §7 이 20~30ms 를 권하고, §2 표의 WebRTC VAD 는 10·20·30ms 프레임만 받는다.
 #   나중에 VAD 가 붙을 때 블록을 다시 쪼개지 않도록 처음부터 합법 프레임으로 낸다.
@@ -223,6 +235,53 @@ class _Decimator:
         return out.tobytes()
 
 
+# 입력 장치를 알아보는 이름 조각. 소문자로 비교하고, **앞엣것부터** 본다.
+# 파이의 USB 사운드카드는 PortAudio 에 'USB Audio Device: - (hw:2,0)' 으로 뜬다.
+# ⚠️ audio_out.py 의 OUTPUT_NAME_HINTS 와 일부러 따로 둔다. 입력과 출력은 목록이 다르고,
+# 한쪽만 다른 카드를 써야 할 수 있다. 두 파일이 서로를 import 하게 만들지 않는다.
+#
+# ⚠️ 왜 하나가 아니라 둘인가 — 좁은 이름이 먼저다
+#   ALSA 에서 USB 오디오 장치는 PCM 이름이 대개 'USB Audio' 라, 헤드셋이나 웹캠도
+#   'Jabra EVOLVE 20 MS: USB Audio (hw:1,0)' 꼴로 뜬다. 넓은 조각 하나만 보면 그쪽이
+#   먼저 걸리는데 **경고도 없고 깃발도 안 선다** — 조용히 틀리는 쪽이다
+#   (MR !66 리뷰 2026-10-31, 김상해님). 마이크는 더 그렇다. 헤드셋에는 마이크가 달려 있어
+#   **소리가 들어오기까지 한다** — 빈 입력이면 금방 알아챌 것을, 엉뚱한 마이크는 안 띈다.
+#   ⚠️ 넓은 쪽을 **버리지는 않는다.** 같은 카드가 윈도에서 어떤 이름으로 뜨는지 아직 못 봤다.
+#   ⚠️ 넓은 조각에 **둘 이상** 걸리는 경우는 그대로 남는다. 그때는 앞엣것을 연다.
+INPUT_NAME_HINTS = ("usb audio device", "usb audio")
+
+
+def _pick_input_device(sounddevice, hints: tuple[str, ...] | None = None) -> int | None:
+    """이름에 조각이 든 첫 입력 장치의 번호. 없으면 None.
+
+    조각이 여럿이면 **앞엣것부터** 본다. 앞엣것에 하나라도 걸리면 뒤는 안 본다 —
+    좁은 이름이 걸리는데 넓은 이름으로 내려가면 좁게 적은 뜻이 없다.
+
+    ⚠️ **다시 고르는 값은 공짜다** — 파이에서 중앙값 0.03ms (2026-10-31 ssafy-03, 30회.
+    목록 훑기 0.02 + 이름·호스트 API 읽기 0.01). PortAudio 는 열 때 한 번 훑고
+    (`import sounddevice` 가 39ms) 그 뒤로는 캐시를 준다.
+
+    ⚠️ **캐시라서, 프로세스가 도는 중에 꽂은 카드는 안 보일 수 있다. 안 쟀다.**
+    여기서 막는 것은 「다시 켜면 번호가 바뀐다」 쪽이고 그건 쟀다 (10/30 에 1번이던
+    USB 카드가 10/31 에는 다른 자리였다). 도는 중의 핫플러그까지 따라가려면
+    sounddevice 의 _terminate/_initialize 로 다시 훑게 해야 한다 — 여기서 안 한다.
+
+    ⚠️ hints 기본값을 `= INPUT_NAME_HINTS` 로 적으면 안 된다. 파이썬은 기본 인자를
+    **함수를 정의할 때 한 번** 묶으므로, 나중에 INPUT_NAME_HINTS 를 바꿔도 안 먹는다.
+    """
+    # 목록은 한 번만 읽는다. 조각마다 다시 읽으면 조각 수만큼 값이 붙고, 읽는 사이에
+    # 목록이 바뀌면 **조각마다 다른 목록**을 보게 된다.
+    devices = list(sounddevice.query_devices())
+    for hint in INPUT_NAME_HINTS if hints is None else hints:
+        # ⚠️ 조각도 소문자로 내린다. 안 내리면 "USB Audio" 처럼 대문자가 든 조각이 **아무것도
+        # 안 걸려서** 조용히 기본 장치로 떨어진다 — 이 함수가 막으려는 바로 그 일이다.
+        needle = hint.lower()
+        for i, d in enumerate(devices):
+            if d["max_input_channels"] > 0 and needle in d["name"].lower():
+                return i
+    return None
+
+
 def _acceptable_rates(sounddevice, device):
     """장치가 받아 준다는 값을 16kHz 의 정수배만, 낮은 값부터 하나씩 내놓는다.
 
@@ -390,8 +449,10 @@ class WavSource:
 class DeviceSource:
     """실제 마이크. sounddevice(PortAudio).
 
-    device 를 안 주면 기본 입력 장치. Pi 에서는 USB 사운드카드를 이름으로 고정한다
-    (audio-frontend.md §7 — 카드 번호는 부팅 순서에 따라 바뀐다).
+    device 를 안 주면 **USB 사운드카드를 이름으로 찾아서** 연다 (카드 번호는 부팅 순서에
+    따라 바뀐다). 못 찾으면 PortAudio 기본 입력 장치로 열되 경고를 남긴다.
+    **고른 장치는 device_name 으로 본다. 여는 데 실패해도 남는다** — 그때는
+    「무엇을 열려다 터졌나」가 제일 궁금하기 때문이다.
 
     16kHz 를 안 받는 장치면 정수배로 열어서 내려 잡는다. 어느 값으로 열었는지는 start()
     뒤에 capture_rate 로 본다. capture_rate= 를 직접 주면 고르는 자리를 건너뛴다 (실측용).
@@ -407,6 +468,14 @@ class DeviceSource:
                 f"여는 값은 {SAMPLE_RATE}Hz 의 정수배여야 한다. 받은 것: {capture_rate}Hz"
             )
         self._device = device
+        self.device_name: str | None = None  # 열려고 고른 장치. start() 가 채운다
+        # ⚠️ 이름으로 못 찾아 **기본 장치로 떨어졌나.** 부르는 쪽(LED·상태)이 이 값을 보고
+        # 사람에게 알릴 수 있게 내놓는다 — 로그 한 줄은 회의 중에 아무도 안 본다.
+        self.fell_back_to_default = False
+        # ⚠️ 「USB 입력이 없다」를 누르는 그릇. start() 는 **발화마다** 불린다
+        # (MicInput.open — 아래 「한 번 고른 값은 기억한다」 주석과 같은 자리다).
+        # 안 누르면 USB 카드가 빠진 채로 회의가 도는 동안 발화 한 번에 한 줄씩 쌓인다.
+        self._device_gate = LogGate()
         self._wanted_rate = capture_rate
         self._stream = None
         self._overflow_mark = 0
@@ -422,9 +491,67 @@ class DeviceSource:
         # 이 파일 자체가 안 열린다. 그러면 WavSource 만 쓰는 테스트까지 같이 죽는다.
         import sounddevice
 
+        # 열 때마다 다시 고른다. 번호를 쥐고 있으면 다음 부팅에 딴 카드를 가리킨다.
+        # ⚠️ **한 번 골라서 두 군데에 같이 넘긴다** — 값을 재는 _acceptable_rates 와
+        # 실제로 여는 RawInputStream 이 서로 다른 카드를 보면, 이 카드가 받는다고 한 값으로
+        # 저 카드를 여는 꼴이 된다.
+        device = self._device
+        self.fell_back_to_default = False
+        if device is None:
+            pick_error: Exception | None = None
+            try:
+                device = _pick_input_device(sounddevice)
+            except Exception as exc:  # noqa: BLE001 - 고르다 터져도 "못 찾았다"로 친다
+                # 핫플러그 직후처럼 목록을 읽는 중에 PortAudio 가 터지는 때가 있다.
+                # 부르는 쪽은 「못 찾으면 기본으로 떨어진다」만 알면 된다.
+                device = None
+                # ⚠️ 그래도 **로그에서는 가른다.** 터진 것을 「장치가 없다」로만 적으면
+                # 카드도 케이블도 멀쩡한데 거기부터 뽑아 보게 된다
+                # (MR !66 리뷰 2026-10-31, 김상해님).
+                pick_error = exc
+            if device is None:
+                self.fell_back_to_default = True
+                # 장애는 하나다 — 터져서든 없어서든 **기본 장치로 떨어진 것** 하나.
+                # 그래서 fail() 은 한 번만 부르고, 적는 줄만 가른다.
+                if self._device_gate.fail():
+                    if pick_error is not None:
+                        _log.warning(
+                            "입력 장치 목록을 읽다 터졌다. 기본 입력 장치로 연다 "
+                            "— 단말이면 USB 사운드카드가 아닐 수 있다",
+                            exc_info=pick_error,
+                        )
+                    else:
+                        _log.warning(
+                            "이름 조각 %r 에 걸리는 입력 장치가 없다. 기본 입력 장치로 연다 "
+                            "— 단말이면 USB 사운드카드가 아닐 수 있다",
+                            INPUT_NAME_HINTS,
+                        )
+            # ⚠️ ok() 가 아니라 clear() 다. ok() 는 settle_s(10초) 동안 **이어서** 멀쩡해야
+            # 구간을 닫는데, 그 값은 **1초 watchdog** 을 전제로 고른 것이다. start() 는
+            # watchdog 이 아니라 **발화마다** 불려서, 10초가 차는 때가 다음 발화로 밀린다.
+            # 그 사이에 다시 빠지면 같은 구간의 2번째로 세어져 1·10·100 에 안 걸리고
+            # **통째로 눌린다** (MR !66 리뷰 2026-10-31, 김상해님).
+            # 여기는 「이름으로 찾았다」 한 번이 결론인 자리라 clear() 쪽이다 (log_gate.clear 독스트링).
+            elif self._device_gate.clear():
+                _log.info("이름 조각 %r 에 걸리는 입력 장치를 다시 찾았다", INPUT_NAME_HINTS)
+        # ⚠️ 호스트 API 도 같이 담는다. 윈도에서는 **같은 카드가 MME·DirectSound·WASAPI·
+        # WDM-KS 로 여러 번 뜨고 이름이 똑같다.** 이름만 적어 두면 어느 길로 열렸는지 모른다 —
+        # 이 파일 --device 도움말에 적힌 「MME 사운드 매퍼가 무음을 줬다」가 그 자리다.
+        # 여기서는 적어 두기만 한다. 어느 길을 **고를지**는 이 티켓에서 안 정한다.
+        try:
+            probe = sounddevice.default.device[0] if device is None else device
+            info = sounddevice.query_devices(probe, "input")
+            api = sounddevice.query_hostapis(info["hostapi"])["name"]
+            self.device_name = f"{info['name']} ({api})"
+        except Exception:  # 이름은 보여 주기용이다. 못 읽었다고 여는 것을 막지 않는다
+            self.device_name = None
+
         # 한 번 고른 값은 기억한다. 고르는 자리가 파이에서 62ms 를 먹는데(16000·32000 을
         # 거절당하고 48000 에서 멎는다) 마이크는 발언마다 여닫으므로 그게 매번 붙는다.
         # 실측 2026-10-27 ssafy-03: 고르면서 열면 102ms, 기억한 값으로 열면 38ms.
+        # ⚠️ 그 뒤로 **장치를 이름으로 고르는 일이 이 길에 붙었다**(S15P31E111-147).
+        # 그 값은 중앙값 0.03ms 다 (2026-10-31 ssafy-03). 38ms 에 견주면 묻힌다 —
+        # 자세한 것은 _pick_input_device 독스트링.
         def try_open(rate: int):
             """그 값으로 열어서 돌리기까지 한다. 못 하면 연 것을 닫고 올린다."""
             factor = rate // SAMPLE_RATE
@@ -451,7 +578,7 @@ class DeviceSource:
                 channels=CHANNELS,
                 dtype="int16",
                 blocksize=BLOCK_FRAMES * factor,
-                device=self._device,
+                device=device,
                 callback=callback,
             )
             try:
@@ -477,7 +604,7 @@ class DeviceSource:
                 # 기억한 값부터. 고르는 자리(파이에서 62ms)를 건너뛴다.
                 seen.add(remembered)
                 yield remembered
-            for rate in _acceptable_rates(sounddevice, self._device):
+            for rate in _acceptable_rates(sounddevice, device):
                 if rate not in seen:
                     yield rate
 
@@ -645,7 +772,9 @@ def main() -> None:
     parser.add_argument("--seconds", type=float, default=3.0)
     parser.add_argument(
         "--device",
-        help="입력 장치 번호나 이름. 안 주면 기본 장치인데, 기본이 무음을 주는 경우가 있다 "
+        help="입력 장치 번호나 이름. 안 주면 이름에 "
+        f"{' 나 '.join(repr(h) for h in INPUT_NAME_HINTS)} 가 든 장치를 앞에서부터 찾아 연다. "
+        "못 찾으면 기본 장치로 떨어지는데, 기본이 무음을 주는 경우가 있다 "
         "(2026-10-21 이 노트북에서 MME 사운드 매퍼가 그랬다). --list 로 골라서 넣는다",
     )
     parser.add_argument("--list", action="store_true", help="입력 장치를 훑어보고 끝낸다")
@@ -680,11 +809,23 @@ def main() -> None:
     )
     mic = MicInput(source, on_block=blocks.append)
 
-    if args.wav:
-        print(f"입력: WAV {args.wav}")
-    else:
-        print(f"입력: 마이크 {device if device is not None else '(기본 장치)'}")
-    mic.open()
+    # ⚠️ 연 **뒤에** 찍는다. 어느 장치가 잡혔는지는 DeviceSource 가 고르고 나야 안다.
+    # finally 인 이유: 여는 데 실패해도 찍어야 한다. 실패하는 쪽이 더 궁금하다.
+    try:
+        mic.open()
+    finally:
+        if args.wav:
+            print(f"입력: WAV {args.wav}")
+        else:
+            # ⚠️ 이름을 못 읽었어도 **사람이 준 --device 는 손에 있다.**
+            name = getattr(source, "device_name", None) or (
+                f"{args.device} (이름 못 읽음)" if args.device else "(이름 못 읽음)"
+            )
+            print(f"입력: 마이크 {name}")
+            if getattr(source, "fell_back_to_default", False):
+                # ⚠️ 여기에 「⚠️」 나 em dash 를 쓰면 안 된다. 윈도 콘솔(cp949)이 못 찍고 터진다
+                #    — USB 카드가 없는 노트북에서는 **늘 지나는 줄**이다 (MR !66 리뷰 2026-10-31).
+                print("주의: USB 사운드카드를 이름으로 못 찾아 기본 장치로 열었다")
     print(f"열림: {mic.is_open}")
     if not args.wav:
         opened_rate = source.capture_rate  # type: ignore[union-attr]
@@ -713,11 +854,11 @@ def main() -> None:
             # 여기서 "장치가 무음을 준다" 고 말하면 읽는 사람이 둘 사이에서 헤맨다
             # (/code-review 2026-10-27).
             if dc == 0:
-                print("  ⚠️ 샘플이 전부 0 이다. 작은 것이 아니라 장치가 무음을 주고 있다")
+                print("  주의: 샘플이 전부 0 이다. 작은 것이 아니라 장치가 무음을 주고 있다")
             else:
                 print(
-                    f"  ⚠️ 샘플이 전부 {dc:+.0f} 으로 붙박여 있다. 흔들림이 아예 없다 "
-                    "— 소리가 아니라 장치가 같은 값만 주고 있다"
+                    f"  주의: 샘플이 전부 {dc:+.0f} 으로 붙박여 있다. 흔들림이 아예 없다 "
+                    "- 소리가 아니라 장치가 같은 값만 주고 있다"
                 )
         elif peak - rms < 2.5:
             # ⚠️ 문턱이 2.5 인 이유. 피크와 평균이 벌어지는 정도는 파형에 따라 정해져 있다 —
@@ -726,8 +867,8 @@ def main() -> None:
             # 내려서, 사각파·먹힌 소리·붙박이 값처럼 진짜 이상한 것만 걸리게 한다
             # (/code-review 2026-10-27).
             print(
-                f"  ⚠️ 피크와 평균이 {peak - rms:.1f} dB 밖에 안 벌어진다. 순음이라도 3.0 은 "
-                "되고 잡음이면 12~13 이다 — 소리가 아니라 붙박이 값일 수 있다"
+                f"  주의: 피크와 평균이 {peak - rms:.1f} dB 밖에 안 벌어진다. 순음이라도 3.0 은 "
+                "되고 잡음이면 12~13 이다. 소리가 아니라 붙박이 값일 수 있다"
             )
     if args.save:
         with wave.open(args.save, "wb") as w:

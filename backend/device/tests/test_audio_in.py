@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+import device.audio_in as A
 from device.audio_in import (
     BLOCK_BYTES,
     BLOCK_FRAMES,
@@ -148,8 +149,28 @@ class FakeStream:
         )
 
 
+# 파이에서 본 장치 목록을 흉내 낸다 (2026-10-31 ssafy-03).
+# ⚠️ **USB 카드가 기본 입력 자리에 없다.** 이 모양이라야 「이름으로 고른다」가 잡힌다.
+# 진짜 단말에서는 녹음할 수 있는 것이 USB 하나뿐이라 안 지목해도 맞아떨어진다 —
+# 그래서 진짜 장치로는 이 결함이 안 드러난다.
+PI_DEVICES = [
+    {"name": "vc4-hdmi-0: MAI PCM i2s-hifi-0 (hw:0,0)", "max_input_channels": 0, "hostapi": 0},
+    {"name": "USB Audio Device: - (hw:2,0)", "max_input_channels": 1, "hostapi": 0},
+    {"name": "sysdefault", "max_input_channels": 1, "hostapi": 0},
+    {"name": "default", "max_input_channels": 1, "hostapi": 0},
+]
+
+# 다시 켠 뒤. 같은 USB 카드가 다른 번호에 있다.
+PI_DEVICES_REBOOTED = [
+    {"name": "vc4-hdmi-1: MAI PCM i2s-hifi-0 (hw:1,0)", "max_input_channels": 0, "hostapi": 0},
+    {"name": "sysdefault", "max_input_channels": 1, "hostapi": 0},
+    {"name": "hdmi", "max_input_channels": 0, "hostapi": 0},
+    {"name": "USB Audio Device: - (hw:2,0)", "max_input_channels": 1, "hostapi": 0},
+]
+
+
 def fake_sounddevice(
-    monkeypatch, *, fail_first: int = 0, rates=CAPTURE_RATES
+    monkeypatch, *, fail_first: int = 0, rates=CAPTURE_RATES, devices=None
 ) -> list[FakeStream]:
     """장치도 PortAudio 도 없이 DeviceSource 를 돌린다. 연 스트림 목록을 돌려준다.
 
@@ -165,13 +186,35 @@ def fake_sounddevice(
         streams.append(stream)
         return stream
 
+    checked: list[tuple] = []
+
     def check_input_settings(*, device=None, samplerate, channels, dtype):
+        # 어느 장치에 무엇을 물어봤는지 적어 둔다. 여는 자리와 같은 장치여야 한다.
+        checked.append((device, samplerate))
         if samplerate not in rates:
             raise ValueError(f"Invalid sample rate: {samplerate}")
+
+    table = PI_DEVICES if devices is None else devices
+
+    def query_devices(device=None, kind=None):
+        if device is None:
+            return [dict(d, index=i) for i, d in enumerate(table)]
+        if isinstance(device, int):
+            return dict(table[device], index=device)
+        for i, d in enumerate(table):
+            if str(device).lower() in d["name"].lower():
+                return dict(d, index=i)
+        raise ValueError(f"No input device matching {device!r}")
 
     module = types.ModuleType("sounddevice")
     module.RawInputStream = RawInputStream
     module.check_input_settings = check_input_settings
+    module.query_devices = query_devices
+    # 파이는 호스트 API 가 ALSA·OSS 둘뿐이다. 윈도는 넷이 뜨는데 그건 여기서 안 흉내 낸다.
+    module.query_hostapis = lambda i=None: {"name": "ALSA"}
+    module.checked = checked  # (장치, 샘플레이트) 물어본 차례
+    # PortAudio 기본 입력. 이름으로 고른 것(1번)과 **다른 자리**로 둔다.
+    module.default = types.SimpleNamespace(device=[3, 0])
     monkeypatch.setitem(sys.modules, "sounddevice", module)
     return streams
 
@@ -582,6 +625,215 @@ def test_유실이_없는_구간에는_로그가_없다(monkeypatch, caplog):
 
     assert caplog.records == [], "깨끗한 구간인데 로그가 남았다"
     assert source.input_overflows == 1, "누적값 자체는 남아 있어야 한다"
+
+
+# --- 장치를 어떻게 고르나 (S15P31E111-147) --------------------------------
+
+
+def test_장치를_안_주면_USB_카드를_이름으로_골라_연다(monkeypatch):
+    # 출력 쪽에서 먼저 걸린 것과 같은 모양이다. 기본 장치에 맡기면 어디로 갈지 모른다.
+    streams = fake_sounddevice(monkeypatch)
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+
+    assert streams[0].kwargs["device"] == 1, "PI_DEVICES 에서 USB 카드는 1번이다"
+    assert "USB Audio" in src.device_name
+
+
+def test_다시_켜서_번호가_바뀌어도_USB_카드로_연다(monkeypatch):
+    # 번호로 쥐고 있으면 여기서 깨진다.
+    streams = fake_sounddevice(monkeypatch, devices=PI_DEVICES_REBOOTED)
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+
+    assert streams[0].kwargs["device"] == 3
+    assert "USB Audio" in src.device_name
+
+
+def test_값을_재는_자리와_여는_자리가_같은_장치를_본다(monkeypatch):
+    # ⚠️ 여기가 audio_in 에만 있는 위험이다. 고르는 것을 두 번 하면 그 사이에 목록이
+    # 달라졌을 때, 이 카드가 받는다고 한 값으로 저 카드를 여는 꼴이 된다.
+    streams = fake_sounddevice(monkeypatch, rates=(48000,))
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+
+    물어본_장치 = {dev for dev, _ in sys.modules["sounddevice"].checked}
+    assert 물어본_장치 == {1}, "값을 재는 자리가 고른 장치를 봐야 한다"
+    assert streams[0].kwargs["device"] == 1
+
+
+def test_USB_카드가_없으면_기본_장치로_열되_경고를_남긴다(monkeypatch, caplog):
+    없는_목록 = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    streams = fake_sounddevice(monkeypatch, devices=없는_목록)
+    src = DeviceSource()
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_in"):
+        src.start(lambda pcm: None)
+
+    assert streams[0].kwargs["device"] is None, "기본 장치에 맡긴다"
+    경고 = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(경고) == 1
+    assert "USB 사운드카드가 아닐 수 있다" in 경고[0].getMessage()
+
+
+def test_장치를_직접_주면_고르지_않고_경고도_없다(monkeypatch, caplog):
+    없는_목록 = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    streams = fake_sounddevice(monkeypatch, devices=없는_목록)
+    src = DeviceSource(device=0)
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_in"):
+        src.start(lambda pcm: None)
+
+    assert streams[0].kwargs["device"] == 0
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+
+def test_이름_조각을_바꾸면_그대로_먹는다(monkeypatch):
+    # hints 를 기본 인자에 묶으면 여기서 깨진다. 상수를 고쳐도 안 먹는 자리가 된다.
+    streams = fake_sounddevice(monkeypatch)
+    monkeypatch.setattr(A, "INPUT_NAME_HINTS", ("sysdefault",))
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+
+    assert streams[0].kwargs["device"] == 2, "PI_DEVICES 에서 sysdefault 는 2번이다"
+
+
+def test_이름_조각에_대문자가_있어도_걸린다(monkeypatch):
+    streams = fake_sounddevice(monkeypatch)
+    monkeypatch.setattr(A, "INPUT_NAME_HINTS", ("USB Audio",))
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+
+    assert streams[0].kwargs["device"] == 1
+
+
+def test_헤드셋이_먼저_꽂혀_있어도_단말_카드를_고른다(monkeypatch):
+    # 마이크 쪽은 더 나쁘다 — 헤드셋에도 마이크가 달려 있어서 **소리가 들어오기까지 한다.**
+    # 빈 입력이면 금방 알아챌 것을, 엉뚱한 마이크는 안 띈다 (MR !66 리뷰 2026-10-31).
+    섞인_목록 = [
+        {"name": "vc4-hdmi-0: MAI PCM i2s-hifi-0 (hw:0,0)", "max_input_channels": 0, "hostapi": 0},
+        {"name": "Jabra EVOLVE 20 MS: USB Audio (hw:1,0)", "max_input_channels": 1, "hostapi": 0},
+        {"name": "USB Audio Device: - (hw:2,0)", "max_input_channels": 1, "hostapi": 0},
+    ]
+    streams = fake_sounddevice(monkeypatch, devices=섞인_목록)
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+
+    assert streams[0].kwargs["device"] == 2, "Jabra(1번)가 아니라 단말 카드(2번)여야 한다"
+    assert {dev for dev, _ in sys.modules["sounddevice"].checked} == {2}, "값도 그 카드에 물어야 한다"
+    assert src.fell_back_to_default is False
+
+
+def test_좁은_이름이_안_걸리면_넓은_조각으로_내려간다(monkeypatch):
+    # 넓은 조각을 버리면 안 되는 이유. 같은 카드가 윈도에서 어떤 이름으로 뜨는지 아직 못 봤다.
+    좁은_이름이_없는_목록 = [
+        {"name": "vc4-hdmi-0: MAI PCM i2s-hifi-0 (hw:0,0)", "max_input_channels": 0, "hostapi": 0},
+        {"name": "마이크 (USB Audio) (MME)", "max_input_channels": 1, "hostapi": 0},
+    ]
+    streams = fake_sounddevice(monkeypatch, devices=좁은_이름이_없는_목록)
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+
+    assert streams[0].kwargs["device"] == 1
+    assert src.fell_back_to_default is False
+
+
+def test_고른_장치_이름에_호스트_API_가_같이_붙는다(monkeypatch):
+    fake_sounddevice(monkeypatch)
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+
+    assert "USB Audio" in src.device_name
+    assert "(ALSA)" in src.device_name
+
+
+def test_여는_데_실패해도_어느_장치였는지_남는다(monkeypatch):
+    # 어떤 값으로도 못 여는 장치. 「무엇을 열려다 터졌나」가 남아야 한다.
+    fake_sounddevice(monkeypatch, rates=())
+    src = DeviceSource()
+    with pytest.raises(AudioFormatError):
+        src.start(lambda pcm: None)
+
+    assert src.device_name is not None
+    assert "USB Audio" in src.device_name
+
+
+def test_USB_가_없는_채로_발화가_이어져도_경고가_쌓이지_않는다(monkeypatch, caplog):
+    # ⚠️ start() 는 **발화마다** 불린다(MicInput.open). 누르지 않으면 USB 카드가 빠진 채로
+    # 회의가 도는 동안 발화 한 번에 한 줄씩 쌓인다 — S15P31E111-143 이 막으려던 모양이다.
+    없는_목록 = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    fake_sounddevice(monkeypatch, devices=없는_목록)
+    src = DeviceSource()
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_in"):
+        for _ in range(3):
+            src.start(lambda pcm: None)
+            src.stop()
+
+    경고 = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(경고) == 1, "세 번 열었어도 첫 번째만 적힌다"
+
+
+def test_빠졌다_돌아왔다_다시_빠지면_두_번째도_적힌다(monkeypatch, caplog):
+    # ⚠️ 여기가 ok() 와 clear() 를 가르는 자리다. ok() 는 settle_s(10초) 동안 **이어서**
+    # 멀쩡해야 구간을 닫는데, 그 10초는 **1초 watchdog** 을 전제로 고른 값이다.
+    # start() 는 watchdog 이 아니라 발화마다 불려서 10초가 안 차고, 구간이 안 닫힌 채
+    # 두 번째 빠짐이 같은 구간의 2번째가 된다 — 1·10·100 에 안 걸려 **통째로 눌린다.**
+    # (MR !66 리뷰 2026-10-31. 고치기 전 판에서는 경고가 하나만 남는다.)
+    없는_목록 = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    src = DeviceSource()
+
+    with caplog.at_level(logging.INFO, logger="device.audio_in"):
+        for 목록 in (없는_목록, None, 없는_목록):  # 빠짐 → 돌아옴 → 다시 빠짐
+            fake_sounddevice(monkeypatch, devices=목록)
+            src.start(lambda pcm: None)
+            src.stop()
+
+    경고 = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(경고) == 2, "복구가 구간을 닫아야 두 번째 빠짐이 「1번째」로 다시 적힌다"
+    복구 = [r for r in caplog.records if r.levelno == logging.INFO]
+    assert len(복구) == 1, "돌아온 것도 한 줄 남아야 한다"
+    assert "다시 찾았다" in 복구[0].getMessage()
+
+
+def test_고르다_터진_것은_장치가_없다와_다른_줄로_남는다(monkeypatch, caplog):
+    # 터진 것을 「이름에 걸리는 장치가 없다」로만 적으면, 카드도 케이블도 멀쩡한데
+    # 거기부터 뽑아 보게 된다 (MR !66 리뷰 2026-10-31).
+    fake_sounddevice(monkeypatch)
+    sys.modules["sounddevice"].query_devices = lambda *a, **k: 1 / 0
+    src = DeviceSource()
+
+    with caplog.at_level(logging.WARNING, logger="device.audio_in"):
+        src.start(lambda pcm: None)
+
+    assert len(caplog.records) == 1, "장애는 하나다 — 줄만 갈린다"
+    기록 = caplog.records[0]
+    assert "읽다 터졌다" in 기록.getMessage()
+    assert "없다" not in 기록.getMessage()
+    assert 기록.exc_info is not None, "무엇이 터졌는지가 같이 남아야 한다"
+
+
+def test_기본_장치로_떨어진_것을_깃발로_알린다(monkeypatch):
+    없는_목록 = [d for d in PI_DEVICES if "usb" not in d["name"].lower()]
+    fake_sounddevice(monkeypatch, devices=없는_목록)
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+    assert src.fell_back_to_default is True
+    src.stop()
+
+    fake_sounddevice(monkeypatch)  # USB 가 돌아왔다
+    src.start(lambda pcm: None)
+    assert src.fell_back_to_default is False, "돌아오면 깃발도 내려야 한다"
+
+
+def test_고르다_터져도_여는_것을_막지_않는다(monkeypatch):
+    streams = fake_sounddevice(monkeypatch)
+    sys.modules["sounddevice"].query_devices = lambda *a, **k: 1 / 0
+    src = DeviceSource()
+    src.start(lambda pcm: None)
+
+    assert streams[0].kwargs["device"] is None
+    assert src.fell_back_to_default is True
 
 
 # --- 샘플레이트: 어떤 값으로 여는가 (S15P31E111-102) ----------------------
