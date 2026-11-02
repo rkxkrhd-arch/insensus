@@ -9,6 +9,8 @@
 #   misheard      실제로 관찰된 오인식 중 사전에 없는 말. 나오면 바로 의심 단어로 본다
 #   misheard_ctx  실제로 관찰된 오인식 중 사전에 있는 말. context 의 말이 같은 문장에 있을 때만 의심한다
 #   context       misheard_ctx 판정에 쓰는 말 (어간·명사 일부)
+#   en_misheard   en 쪽에서 실제로 관찰된 오인식 (영어 STT 결과). 나오면 바로 의심 단어로 본다
+#   en_misheard_ctx, en_context  en 쪽 misheard_ctx·context
 #   source        근거가 된 STT 시험 문장 ID (STT 시험 결과 2026-10-22, 한국어 koNN · 영어 enNN)
 #   note          설명
 # 번역 쪽(interp.mt.glossary)은 ko·en·zh·ja·note 만 읽고 나머지 키는 무시한다.
@@ -17,6 +19,7 @@
 # ---------------------------------------------------------------- 장비
 - ko: 크레인
   en: crane
+  en_misheard: [crs, cr, trainane]
   misheard: [트레인, 트레이이]
   source: [ko05, ko14, ko48, en05, en14]
 - ko: 타워크레인
@@ -49,6 +52,7 @@
   source: [ko37, en37]
 - ko: 소화기
   en: fire extinguisher
+  en_misheard: [fire extinction]
   source: [ko47, en47]
 - ko: 엘리베이터
   en: elevator
@@ -96,11 +100,13 @@
   source: [ko42]
 - ko: 거푸집
   en: formwork
+  en_misheard: [floor mark]
   misheard_ctx: [거품]
   context: [층, 작업, 설치, 해체]
   source: [ko49, en49]
 - ko: 비계
   en: scaffolding
+  en_misheard: [skatefoldy]
   source: [ko06, en06]
 - ko: 용접
   en: welding
@@ -147,6 +153,7 @@
   source: [ko15, ko47, en15, en47]
 - ko: 난간
   en: railing
+  en_misheard: [laying]
   source: [ko35, en35]
 - ko: 통로
   en: aisle
@@ -174,6 +181,7 @@
 # ---------------------------------------------------------------- 지시 구절 (번역어가 없는 항목은 STT 교정에만 쓴다)
 - ko: 대피하세요
   en: evacuate
+  en_misheard: [e bucket]
   forms: [대피 하세요]
   source: [ko03, en03]
 - ko: 중지합니다
