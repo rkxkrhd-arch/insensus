@@ -19,11 +19,24 @@
   --color-danger: #ff5c5c;
   --color-danger-bg: #2a0e0e;
 
-  --font-ui: system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Droid Sans Fallback", sans-serif;
+  --font-ui: "Noto Sans KR", system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", "Droid Sans Fallback", sans-serif;
   --font-mono: "Consolas", "SFMono-Regular", Menlo, monospace;
 }
 
-/* 폰트는 전부 시스템 내장 폰트만 사용한다 — 단말이 완전 오프라인이라 외부 폰트 로드가 불가능하다. */
+/*
+ * 단말이 완전 오프라인이라 CDN(Google Fonts 등) 폰트 로드는 불가능하지만,
+ * 폰트 파일을 빌드 산출물(public/fonts)에 직접 번들링하면 같은 origin에서
+ * 서빙되므로 인터넷 연결 없이도 로드된다. 실기기(ssafy-01~03)에 한글 글리프를
+ * 지원하는 시스템 폰트가 전혀 없어 OS 폰트 설치가 매번 필요했던 문제를
+ * 이 방식으로 제거한다 — 빌드 배포만 하면 모든 단말에 동일하게 적용된다.
+ */
+@font-face {
+  font-family: "Noto Sans KR";
+  src: url("/fonts/NotoSansKR-subset.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
 
 * {
   box-sizing: border-box;
