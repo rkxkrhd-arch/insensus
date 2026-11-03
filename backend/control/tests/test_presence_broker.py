@@ -7,8 +7,10 @@
 # 단말 역할은 `python -m control.presence` 자식 프로세스다. 관찰자는 이 프로세스 안의 paho 클라이언트다.
 # 시험마다 단말 번호를 새로 만들고, 끝나면 브로커에 남은 retained 를 지운다.
 
+import json
 import os
 import queue
+import shutil
 import signal
 import socket
 import subprocess
@@ -21,12 +23,25 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 import pytest
 
-from control.presence import OFFLINE, ONLINE, PRESENCE_ALL, PRESENCE_FMT, WILL_DELAY, parse_presence
+from control.presence import (
+    OFFLINE,
+    ONLINE,
+    PRESENCE_ALL,
+    PRESENCE_FMT,
+    WILL_DELAY,
+    hang_up,
+    parse_presence,
+    prepare,
+    presence_message,
+    say_offline,
+)
 
 HOST = os.environ.get("E111_TEST_MQTT_HOST", "localhost")
 PORT = int(os.environ.get("E111_TEST_MQTT_PORT", "1883"))
 KEEPALIVE = 7  # -100 실측 값
 BACKEND = Path(__file__).resolve().parents[2]
+# 일반 사용자 PATH 에는 /usr/sbin 이 없을 수 있다
+MOSQUITTO = shutil.which("mosquitto", path=f"{os.environ.get('PATH', '')}:/usr/sbin")
 
 
 def broker_up():
@@ -43,7 +58,7 @@ pytestmark = pytest.mark.skipif(not broker_up(), reason=f"브로커 없음 {HOST
 class Observer:
     """presence 를 구독해 받은 것을 (도착 시각, 단말, status, retained) 로 모은다"""
 
-    def __init__(self):
+    def __init__(self, host=HOST, port=PORT):
         self.events = queue.Queue()
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"obs-{uuid.uuid4().hex[:8]}",
                                   protocol=mqtt.MQTTv5)
@@ -63,7 +78,7 @@ class Observer:
         self.client.on_connect = on_connect
         self.client.on_subscribe = on_subscribe
         self.client.on_message = on_message
-        self.client.connect(HOST, PORT, keepalive=KEEPALIVE)
+        self.client.connect(host, port, keepalive=KEEPALIVE)
         self.client.loop_start()
         assert subscribed.wait(5), "관찰자 구독 실패"
 
@@ -195,4 +210,86 @@ def test_정상_종료하면_offline_이_바로_오고_Will_은_안_간다(name,
         assert obs.collect(name, WILL_DELAY + 1.5) == []
     finally:
         dev.stop()
+        obs.close()
+
+
+@pytest.fixture
+def own_broker(tmp_path):
+    """이 시험만 쓰는 mosquitto. (프로세스, 포트) 를 돌려준다. 공유 브로커와 달리 멈출(SIGSTOP) 수 있다"""
+    if MOSQUITTO is None:
+        pytest.skip("mosquitto 없음")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    conf = tmp_path / "mosquitto.conf"
+    conf.write_text(f"listener {port} 127.0.0.1\nallow_anonymous true\npersistence false\n")
+    proc = subprocess.Popen([MOSQUITTO, "-c", str(conf)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        end = time.monotonic() + 5
+        while True:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                break
+            except OSError:
+                assert time.monotonic() < end, "mosquitto 가 안 뜸"
+                time.sleep(0.02)
+        yield proc, port
+    finally:
+        proc.send_signal(signal.SIGCONT)
+        proc.terminate()
+        proc.wait(5)
+
+
+def test_브로커가_보낼_것을_쌓아_둔_채_정상_종료해도_Will_은_안_간다(own_broker):
+    """test_정상_종료하면_offline_이_바로_오고_Will_은_안_간다 가 가끔 깨진 경합을 확정적으로 만든다 (S15P31E111-145)
+
+    단말이 구독하자마자 retained 를 몰아 받는 중에 끝나는 경우다. 브로커는 in-flight 한도(mosquitto 20)를 넘은
+    QoS 1 을 쌓아 두고, 단말이 PUBACK 을 보낼 때마다 다음 것을 쓴다. 단말이 DISCONNECT 를 쓰자마자 소켓을 닫으면,
+    브로커는 DISCONNECT 앞의 PUBACK 에 답해 쓰다가 Broken pipe 를 만나 끊김으로 처리하고 Will 을 보낸다.
+    브로커가 바빠 늦게 읽는 순간을 SIGSTOP 으로 만든다.
+    """
+    proc, port = own_broker
+    name = f"ssafy-t{uuid.uuid4().hex[:6]}"
+
+    seed = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5)
+    seed.connect("127.0.0.1", port)
+    seed.loop_start()
+    for i in range(50):  # 다른 단말이 남긴 retained presence. 공유 1883 에는 100개 넘게 쌓여 있었다
+        other = f"ssafy-r{i:02d}"
+        payload = json.dumps(presence_message(other, OFFLINE))
+        info = seed.publish(PRESENCE_FMT.format(other), payload, qos=1, retain=True)
+    info.wait_for_publish(5)
+    seed.disconnect()
+    seed.loop_stop()
+
+    obs = Observer("127.0.0.1", port)
+    dev = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=name, protocol=mqtt.MQTTv5)
+    receiving, gate = threading.Event(), threading.Event()
+
+    def on_message(client, userdata, msg):
+        receiving.set()
+        gate.wait(5)  # 첫 retained 에서 멈춘다. 나머지는 단말 버퍼와 브로커에 쌓인다
+
+    dev.on_message = on_message
+    try:
+        dev.connect("127.0.0.1", port, keepalive=KEEPALIVE, properties=prepare(dev, name))
+        dev.loop_start()
+        dev.subscribe(PRESENCE_ALL, qos=1)
+        assert receiving.wait(5)
+
+        proc.send_signal(signal.SIGSTOP)  # 브로커가 바쁘다: 단말이 보낸 것을 아직 안 읽는다
+        gate.set()
+        say_offline(dev, name, timeout=0.1)  # 브로커가 멈춰 PUBACK 은 안 온다
+        closing = threading.Thread(target=hang_up, args=(dev,))
+        closing.start()
+        closing.join(0.3)  # 고치기 전에는 여기서 끝난다: DISCONNECT 를 쓰자마자 닫는다
+        proc.send_signal(signal.SIGCONT)
+        closing.join(3)
+        assert not closing.is_alive()
+
+        obs.wait_for(name, OFFLINE, timeout=3)  # say_offline 이 보낸 것
+        assert obs.collect(name, WILL_DELAY + 1.5) == []  # Will 이 나갔다면 Will Delay 뒤에 하나 더 온다
+    finally:
+        gate.set()
+        proc.send_signal(signal.SIGCONT)
         obs.close()

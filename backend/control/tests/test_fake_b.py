@@ -10,6 +10,8 @@ import queue
 import threading
 import time
 
+import pytest
+
 from contract.events import (
     CommandResult,
     DeviceState,
@@ -31,7 +33,7 @@ from contract.events import (
     Spoken,
     StopPlay,
 )
-from control.fake_b import FakeB
+from control.fake_b import FakeB, to_loop
 
 
 async def until(check, timeout=2):
@@ -114,6 +116,42 @@ def test_마이크를_닫으면_무음을_재지_않는다():
     assert got == []
 
 
+@pytest.mark.parametrize("late", [["늦은 줄\n", None], [None]], ids=["친_줄", "입력_끝"])
+def test_루프가_닫힌_뒤에_온_줄은_버리고_입력_스레드는_죽지_않는다(late, monkeypatch):
+    """입력 스레드는 데몬이라 루프보다 오래 산다 (S15P31E111-145)
+
+    루프가 닫힌 "뒤에" 줄을 넣어 경합을 확정적으로 만든다. 고치기 전에는 닫힌 루프에 넘기다 RuntimeError 로 죽었고,
+    그 경고가 다음 시험 이름에 붙었다.
+    """
+    lines = queue.Queue()
+    crashed = []
+    monkeypatch.setattr(threading, "excepthook", crashed.append)
+    before = set(threading.enumerate())
+
+    async def scenario():
+        FakeB("ko", iter(lines.get, None), lambda line: None).start(lambda event: None)
+        return set(threading.enumerate()) - before
+
+    (reader,) = asyncio.run(scenario())  # 여기서 루프가 닫힌다. 입력 스레드는 lines.get 에서 기다린다
+    for line in late:
+        lines.put(line)
+    reader.join(2)
+    assert not reader.is_alive()
+    assert crashed == []
+
+
+def test_닫히지_않은_루프가_낸_RuntimeError_는_그대로_올린다():
+    class Loop:
+        def call_soon_threadsafe(self, fn, *args):
+            raise RuntimeError("다른 이유")
+
+        def is_closed(self):
+            return False
+
+    with pytest.raises(RuntimeError, match="다른 이유"):
+        to_loop(Loop(), print, "버리면 안 됨")
+
+
 def test_재생_지시는_표준_출력에_찍고_번역이면_표시를_단다(capsys):
     b = FakeB("en")
     b.handle(Play("ssafy-01", 1, 1, "ko", "출구는 어디에 있나요?", True))
@@ -168,6 +206,7 @@ def test_버튼_누름은_루프_스레드에서_친_btn_과_같은_길로_넘�
         b.close()
 
     asyncio.run(scenario())
+    made[0].on_press()  # 루프가 닫힌 뒤에 눌러도 버린다 (-145)
     assert commands == [("/btn", True)]
     assert made[0].calls == ["open", "state_changed", "state_changed", "close"]
 

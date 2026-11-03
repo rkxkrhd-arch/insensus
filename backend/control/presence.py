@@ -10,9 +10,10 @@
 #   client.connect(host, port, keepalive=7, properties=props)
 #   on_connect 안에서: client.subscribe(PRESENCE_ALL, qos=1) · announce_online(client, name)
 #   on_message 안에서: parse_presence(msg.topic, msg.payload) → 루프 사건으로 넘긴다
-#   끝낼 때: say_offline(client, name) → client.disconnect()
+#   끝낼 때: say_offline(client, name) → hang_up(client)
 #
 #   정상 종료      offline 을 직접 보낸다 → DISCONNECT(0x00). 브로커는 Will 을 버린다
+#                 브로커가 DISCONNECT 를 읽고 닫을 때까지 연결을 열어 둔다(hang_up)
 #   강제 종료      프로세스가 죽어 TCP 가 닫힌다 → 브로커가 바로 알고 Will Delay(5초) 뒤 offline
 #   멈춤·전원 차단  TCP 는 열린 채 응답만 없다 → Keep Alive×1.5 뒤 끊고, 다시 Will Delay 뒤 offline
 #
@@ -27,7 +28,9 @@
 
 import argparse
 import json
+import select
 import signal
+import socket
 import sys
 import threading
 import time
@@ -43,6 +46,7 @@ PRESENCE_ALL = PRESENCE_FMT.format("+")  # 구독 필터. + = 단말 번호 자�
 WILL_DELAY = 5  # 초. 5초 안에 다시 붙으면 offline 이 안 나간다(헛경보 방지). -100 실측(T-NET-03)
 SESSION_EXPIRY = 60  # 초. Will Delay 이상이어야 Will Delay 가 의미 있다 ⚠️ §5
 OFFLINE_WAIT = 1.0  # 초. 정상 종료 때 offline 의 PUBACK 을 기다리는 최대 시간 ⚠️ 우리가 정한 값
+CLOSE_WAIT = 1.0  # 초. 정상 종료 때 DISCONNECT 뒤 브로커가 연결을 닫기를 기다리는 최대 시간 ⚠️ 우리가 정한 값
 
 ONLINE = "online"
 OFFLINE = "offline"
@@ -104,7 +108,7 @@ def announce_online(client, name):
 
 
 def say_offline(client, name, timeout=OFFLINE_WAIT):
-    """정상 종료 때 offline 을 직접 보내고 PUBACK 을 기다린다. 받았으면 True. 부른 뒤 disconnect() 한다.
+    """정상 종료 때 offline 을 직접 보내고 PUBACK 을 기다린다. 받았으면 True. 부른 뒤 hang_up() 한다.
 
     기다리는 이유: DISCONNECT(0x00)를 받은 브로커는 Will 을 버린다. offline 이 브로커에 닿기 전에
     끊으면 아무도 offline 을 받지 못한다. 기다림은 timeout 까지만 한다(D-17 "종료는 바로").
@@ -116,6 +120,30 @@ def say_offline(client, name, timeout=OFFLINE_WAIT):
         return False
     info.wait_for_publish(timeout)
     return info.is_published()
+
+
+def hang_up(client, timeout=CLOSE_WAIT):
+    """정상 종료 때 say_offline 다음에 부른다. DISCONNECT 를 보내고, 브로커가 그것을 읽고 닫은 뒤에 닫는다.
+
+    DISCONNECT 를 쓰자마자 닫으면, 브로커가 그 앞의 PUBACK 에 답해 다음 QoS 1 을 쓰다 Broken pipe 를 만난다.
+    그러면 DISCONNECT 를 읽기 전에 끊김으로 처리하고 Will 을 보낸다(S15P31E111-145). 그래서 쓰기 쪽만 닫고,
+    브로커가 닫을 때까지 받은 것을 버린다. 기다림은 timeout 까지만 한다(D-17 "종료는 바로").
+    """
+    client.on_socket_close = lambda client, userdata, sock: _drain(sock, timeout)
+    client.disconnect()
+    client.loop_stop()  # loop_start 스레드가 DISCONNECT 를 쓰고 _drain 을 마칠 때까지 기다린다
+
+
+def _drain(sock, timeout):
+    # paho 는 DISCONNECT 를 다 쓴 뒤, 소켓을 닫기 직전에 on_socket_close 를 부른다
+    try:
+        sock.shutdown(socket.SHUT_WR)
+        end = time.monotonic() + timeout
+        while (left := end - time.monotonic()) > 0 and select.select([sock], [], [], left)[0]:
+            if not sock.recv(65536):  # 브로커가 닫았다
+                return
+    except OSError:
+        pass  # 브로커가 먼저 끊었다. 기다릴 것이 없다
 
 
 def parse_presence(topic, payload):
@@ -210,8 +238,7 @@ def main():
     client.loop_start()
     stop.wait()
     acked = say_offline(client, args.name)
-    client.disconnect()
-    client.loop_stop()
+    hang_up(client)
     err("끝: offline 보냄" if acked else "끝: offline PUBACK 못 받음")
 
 

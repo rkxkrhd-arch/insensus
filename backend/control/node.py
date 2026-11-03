@@ -84,7 +84,7 @@ from control.floor_link import (
     parse_cmd,
     parse_state,
 )
-from control.presence import OFFLINE, PRESENCE_ALL, announce_online, parse_presence, prepare, say_offline
+from control.presence import OFFLINE, PRESENCE_ALL, announce_online, hang_up, parse_presence, prepare, say_offline
 from control.pub import TOPIC_FMT, make_utterance
 from control.receive_filter import LANGS, MAX_TEXT, Deduper, Turns, Verdict, judge
 from control.settings import COMMON_PATH, RECONNECT_MAX, RECONNECT_MIN, apply_config, config_path
@@ -555,8 +555,7 @@ async def run(args, stdin=sys.stdin, device=None, buttons=None):
         link.close()
         # 정상 종료는 offline 을 보내고 끊는다(D-17). PUBACK 을 최대 1초 기다리지만 루프는 이미 끝났다
         say_offline(client, args.name)
-        client.disconnect()
-        client.loop_stop()
+        hang_up(client)  # 브로커가 DISCONNECT 를 읽은 뒤 닫는다. 바로 닫으면 Will 이 나갈 수 있다 (S15P31E111-145)
 
 
 def main(args=None, buttons=None):
