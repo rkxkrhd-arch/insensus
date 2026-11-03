@@ -5,6 +5,11 @@
 #   cd backend && ..\.venv\Scripts\python -m device.audio_out --wav out.wav   # 장치 대신 파일로
 #   cd backend && ..\.venv\Scripts\python -m device.audio_out --stop-after 0.3  # 중단을 눈으로
 #
+#   ⚠️ 윈도에서 출력을 파일이나 파이프로 돌릴 때는 **-X utf8** 을 붙인다.
+#      안 붙이면 장치 이름에 든 글자(ü · é · en dash 류)에서 UnicodeEncodeError 로 **멈춘다**.
+#      붙이면 안 멈추고 글자도 그대로 나온다 (2026-11-03 윈도 파이썬 3.12.12 에서 쟀다).
+#      예:  ..\.venv\Scripts\python -X utf8 -m device.audio_out --list > out.txt
+#
 # ⚠️ `python backend\device\audio_out.py` 로는 **안 돈다** (S15P31E111-147 부터 바뀌었다).
 #    이 파일이 device.log_gate 를 import 하는데, 파일을 바로 주면 sys.path 머리가
 #    backend\device\ 라 device 가 안 보인다. audio_in.py · gpio_in.py · gpio_led.py 도 같다.
@@ -355,13 +360,13 @@ class DeviceSink:
                     if pick_error is not None:
                         _log.warning(
                             "출력 장치 목록을 읽다 터졌다. 기본 출력 장치로 연다 "
-                            "— 단말이면 USB 사운드카드가 아니라 HDMI 로 갈 수 있다",
+                            "- 단말이면 USB 사운드카드가 아니라 HDMI 로 갈 수 있다",
                             exc_info=pick_error,
                         )
                     else:
                         _log.warning(
                             "이름 조각 %r 에 걸리는 출력 장치가 없다. 기본 출력 장치로 연다 "
-                            "— 단말이면 USB 사운드카드가 아니라 HDMI 로 갈 수 있다",
+                            "- 단말이면 USB 사운드카드가 아니라 HDMI 로 갈 수 있다",
                             OUTPUT_NAME_HINTS,
                         )
             # ⚠️ ok() 가 아니라 clear() 다. ok() 는 settle_s(10초) 동안 **이어서** 멀쩡해야

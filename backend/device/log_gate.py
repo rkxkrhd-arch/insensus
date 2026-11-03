@@ -105,7 +105,7 @@ class LogGate:
         if not settle_s > 0:
             raise ValueError(f"settle_s 는 0 보다 커야 한다 (받은 값 {settle_s!r})")
         if not steps and not every:
-            raise ValueError("steps 와 every 가 둘 다 비었다 — 아무것도 안 적는 그릇이다")
+            raise ValueError("steps 와 every 가 둘 다 비었다 - 아무것도 안 적는 그릇이다")
         # _run 은 1 부터 센다. 0 이하는 **영영 안 맞아서** 조용한 그릇이 되고,
         # every 가 음수면 _run % every 가 매번 0 이라 **아무것도 안 눌린다.** 둘 다 터뜨린다.
         if any(n < 1 for n in steps):
