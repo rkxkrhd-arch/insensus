@@ -863,7 +863,7 @@ def test_점멸_중에_핀이_죽으면_check_가_잡는다(caplog):
         f.close()
 
 
-def test_점멸_중_죽은_핀이_살아나면_다음_open_이_잡는다(monkeypatch):
+def test_점멸_중_죽은_핀이_살아나면_다음_open_이_잡는다(monkeypatch, caplog):
     """⚠️ **핀을 놓는 것만으로는 안 열린다.** 점멸 중에 죽으면 닫는 것도 같이 터지는데,
     RGBLED.close() 는 칸 하나가 터지면 나머지 칸을 안 닫고 `_leds` 도 안 비운다. blink 가
     칸마다 심어 둔 `_controller` 로 순환 참조가 남아서, _led 를 버려도 **full GC 전까지
@@ -877,6 +877,13 @@ def test_점멸_중_죽은_핀이_살아나면_다음_open_이_잡는다(monkeyp
     ⚠️ 두 hook 을 끄는 이유: pytest 가 스레드 예외와 `__del__` 예외를 **붙잡아 둔다.**
     그 traceback 이 RGBLED 를 참조해서 고친 코드에서도 안 열린다. 실제 백엔드의 기본
     hook 은 찍고 버리니 상관없다 — **시험 장치가 만드는 가짜 실패**다.
+
+    ⚠️ **세 번째 자리가 로그 붙잡기다** (S15P31E111-152). 끄다·닫다 터진 것을 이제 적게
+    되면서 pytest 가 그 기록을 끝까지 들고 있고, 기록 안의 traceback 이 **같은 길로
+    RGBLED 를 쥔다** — _release() 의 frame 을 거쳐서다. caplog.clear() 로는 안 풀린다
+    (pytest 가 보고용으로 한 벌 더 든다). 그래서 **이 시험에서는 그 줄을 아예 안 만든다.**
+    pytest 밖에서 같은 차례를 돌리면 young GC 에 멀쩡히 열린다 (2026-11-02 확인) —
+    실제 백엔드의 handler 는 찍고 버린다.
     """
 
     class DyingPin(MockPWMPin):
@@ -896,6 +903,7 @@ def test_점멸_중_죽은_핀이_살아나면_다음_open_이_잡는다(monkeyp
 
     monkeypatch.setattr(threading, "excepthook", lambda args: None)
     monkeypatch.setattr(sys, "unraisablehook", lambda args: None)
+    caplog.set_level(logging.CRITICAL, logger="device.gpio_led")  # 기록을 아예 안 만든다 (위 ⚠️)
     f = MockFactory(pin_class=DyingPin)
     led = StatusLed(pin_factory=f)
     gc.disable()  # full GC 가 언제 도는지에 기대지 않는다
@@ -917,15 +925,21 @@ def test_점멸_중_죽은_핀이_살아나면_다음_open_이_잡는다(monkeyp
         f.close()
 
 
-def test_점멸이_죽어_핀을_놓을_때_추적을_안_쌓는다(factory, caplog):
-    """check() 가 놓는 핀은 **이미 죽은 핀**이라 닫는 것도 같이 터진다.
+def test_점멸이_죽어_핀을_놓을_때도_닫다_터진_것을_적는다(factory, caplog):
+    """check() 가 놓는 핀은 **이미 죽은 핀**이라 끄는 것도 닫는 것도 같이 터진다.
 
-    _release() 는 그릇에게 「지금 장애 구간인가」를 물어 보고 누르는데, 구간을 _release()
-    **뒤에** 열면 억제가 안 걸려 점멸이 죽을 때마다 추적이 하나씩 쌓인다 (MR !54 리뷰, 김상해님).
+    ⚠️ **앞 판은 여기서 한 줄도 안 나오는 것을 지켰다** (assert not traces). 핀 장애는 하나고
+    「점멸이 멈춰 있다」가 이미 말했으니 뒤따르는 둘은 누른다는 판단이었다. **뒤집었다.**
+    못 놓은 핀은 **다음 기동을 점유 오류로 죽이는 사실**이라, 「놓는다」고 적어 놓고 실제로는
+    못 놓은 것이 로그에서 통째로 사라지면 안 된다. 그 뒤의 open() 실패는 _open_gate 가
+    적어 주니 **못 연다는 사실은 남고 이유만 없어진다.**
+
+    누르는 몫은 이제 _pin_gate 가 아니라 **그 줄 제 그릇**(_off_gate · _close_gate)이 든다 —
+    처음 한 번은 남고 이어지는 것은 눌린다.
 
     ⚠️ **mock 핀으로는 이 모양이 안 나온다.** MockPWMPin 은 쓰다 터지게 만들어도 닫을 때는
     안 터져서, 처음 짠 시험은 순서를 되돌려도 안 빨개졌다. 닫는 것까지 터지는 핀이라야 한다 —
-    test_닫다_터지는_것이_이어져도_추적은_처음_한_번만 의 BoomBoth 와 같은 자리다.
+    test_장애가_이어져도_추적은_처음_한_번만 의 BoomBoth 와 같은 자리다.
     """
 
     class DeadBlink:
@@ -942,10 +956,14 @@ def test_점멸이_죽어_핀을_놓을_때_추적을_안_쌓는다(factory, cap
     led._led.close()  # 진짜 핀은 제대로 놓고
     led._led = DeadBlink()
 
+    traces = lambda: [r for r in caplog.records if "닫다 터졌다" in r.getMessage()]
     with caplog.at_level(logging.ERROR):
         assert led.check() is False, "점멸이 안 도는데 멀쩡하다고 한다"
-    traces = [r for r in caplog.records if "닫다 터졌다" in r.getMessage()]
-    assert not traces, f"죽은 핀을 놓으면서 추적을 {len(traces)}개 쌓았다"
+        assert len(traces()) == 1, f"핀을 못 놓은 것이 {len(traces())}줄이다 — 처음 한 번은 적는다"
+        # ⚠️ 1초 watchdog 이 계속 부르는 자리다. 이어지면 눌려야 한다.
+        led._led = DeadBlink()
+        assert led.check() is False
+        assert len(traces()) == 1, f"이어지는데도 적어서 {len(traces())}줄이 됐다"
     assert any("점멸이 멈춰 있다" in r.getMessage() for r in caplog.records), (
         "억제가 너무 세서 알려야 할 것까지 삼켰다"
     )
@@ -1015,12 +1033,17 @@ class BoomBoth:
         raise OSError("닫지도 못한다")
 
 
-def test_한_장애에_추적은_하나다(factory, caplog):
-    """⚠️ 핀이 죽으면 **쓰기·끄기·닫기가 다 터진다.** 셋 다 적으면 장애 하나에 추적이 셋이다.
+def test_한_장애여도_줄마다_처음_한_번은_적힌다(factory, caplog):
+    """⚠️ 핀이 죽으면 **쓰기·끄기·닫기가 다 터진다.** 세 줄이 다 나온다.
 
-    끄다 터진 것과 닫다 터진 것은 「쓰다 터졌다」가 이미 말한 사실이다. 그래서 적은 **뒤에**
-    플래그를 세우고 그다음에 놓는다 — 첫 장애는 남고 뒤따르는 둘은 눌린다.
-    check() 가 점멸 죽음에 쓰는 차례와 같다.
+    ⚠️ **앞 판은 「장애 하나에 추적 하나」를 지켰다** — 쓰다 터진 것을 적은 뒤 _pin_gate 를
+    세우고 놓으러 가서, 끄다·닫다 터진 둘이 _release() 에서 눌렸다. **뒤집었다.**
+    「핀을 놓고 상태 표시 없이 계속 간다」고 적어 놓고 **실제로는 못 놓은 것**이 사라졌다.
+    닫다 터지면 RGBLED 와 칸 사이 순환 참조가 남아 핀 예약이 안 풀린다 —
+    1초 watchdog 이 한 시간을 돌아도 못 연다 (김상해님 측정, MR !54).
+
+    세 줄이 **쌓이지는 않는 것**은 줄마다 제 그릇이 든다.
+    test_장애가_이어져도_추적은_처음_한_번만 이 그쪽을 지킨다.
     """
     led = StatusLed(pin_factory=factory)
     led.open()
@@ -1028,7 +1051,11 @@ def test_한_장애에_추적은_하나다(factory, caplog):
         led._led = BoomBoth()
         led.show(state_of(DeviceStatus.SPEAKING))
     traces = [r.getMessage() for r in caplog.records if r.exc_info]
-    assert traces == ["LED 에 green 점등 를 쓰다 터졌다. 핀을 놓고 상태 표시 없이 계속 간다"], traces
+    assert traces == [
+        "LED 에 green 점등 를 쓰다 터졌다. 핀을 놓고 상태 표시 없이 계속 간다",
+        "LED 를 끄다 터졌다. 그래도 핀은 놓는다",
+        "LED 를 닫다 터졌다",
+    ], traces
 
 
 def test_장애가_이어져도_추적은_처음_한_번만(factory, caplog):
@@ -1043,12 +1070,36 @@ def test_장애가_이어져도_추적은_처음_한_번만(factory, caplog):
         for st in (DeviceStatus.REQUESTING, DeviceStatus.DISCONNECTED):
             led._led = BoomBoth()  # 매번 장치가 다시 붙은 셈
             led.show(state_of(st))
-    assert first == 1, f"첫 장애 하나에 추적이 {first}개다"
+    assert first == 3, f"첫 장애에 쓰다·끄다·닫다 세 줄이 나와야 하는데 {first}개다"
     assert traces() == first, f"두 번째부터도 적었다 — 1초 watchdog 이면 초당 {first}개다"
 
 
+def test_뒷정리가_이어져도_꼬리가_남는다(factory, caplog):
+    """⚠️ 끄다·닫다 그릇도 every=0 으로 **끝까지** 좁히면 안 된다 — _write_gate 와 같은 자리다.
+
+    핀 공장이 죽었는데 RGBLED() 생성은 되는 상태면 1초 watchdog 이
+    open() → 쓰다 터짐 → 놓기 → 끄다·닫다 터짐 으로 돈다. every=0 이면 **첫 줄 하나 적고
+    하루 종일 조용하다** — 핀을 못 놓고 있다는 것이 로그에서 통째로 사라진다.
+
+    ⚠️ **1001번 돌린다.** 열두 번짜리로는 every=0 과 every=1000 이 **안 갈린다** — 둘 다 한 줄이다.
+    """
+    led = StatusLed(pin_factory=factory)
+    led.open()
+    with caplog.at_level(logging.ERROR):
+        # ⚠️ 같은 패턴이 또 오면 _apply 가 핀을 안 건드리니 둘을 번갈아 준다.
+        for i in range(1001):
+            led._led = BoomBoth()  # 매번 장치가 다시 붙은 셈
+            led.show(state_of(DeviceStatus.DISCONNECTED if i % 2 else DeviceStatus.SPEAKING))
+    assert led.off_failed == 1001, f"1001번 터졌는데 끄다 터진 것을 {led.off_failed} 로 센다"
+    assert led.close_failed == 1001, f"1001번 터졌는데 닫다 터진 것을 {led.close_failed} 로 센다"
+    for word in ("끄다 터졌다", "닫다 터졌다"):
+        got = [r for r in caplog.records if word in r.getMessage()]
+        assert len(got) == 2, f"「{word}」가 {len(got)}줄이다 — 1번째와 1000번째가 나와야 한다"
+
+
 def test_일부러_닫다_터지는_것은_적는다(factory, caplog):
-    """⚠️ 눌리는 것은 **이미 장애로 적은 뒤**뿐이다. 멀쩡한 줄 알고 닫았는데 터지면 그건 소식이다."""
+    """⚠️ 멀쩡한 줄 알고 닫았는데 터지면 그건 **소식**이다. close() 가 핀을 놓기 전에 그릇을
+    비우니 여기서 터지는 것은 **처음 한 번**으로 적힌다."""
     led = StatusLed(pin_factory=factory)
     led.open()
     led._led.close()
@@ -1104,7 +1155,7 @@ def test_여러_군데서_알려도_구간이_빨리_안_닫힌다(factory, cloc
 
 
 def test_일부러_닫을_때는_장애_구간_안이어도_적는다(factory, caplog):
-    """⚠️ 눌리는 것은 **이미 적은 장애의 뒷정리**뿐이다.
+    """⚠️ 일부러 닫는 자리에서 터지는 것은 **눌리지 않는다.**
 
     open() 만 부르는 쪽(지금 check() 를 부르는 곳이 없어 그게 유일한 길이다)에서는 구간이
     안 닫힌다 — 그건 설계대로다. 하지만 그 상태로 close() 의 끄기·닫기 실패까지 눌리면
@@ -1124,6 +1175,87 @@ def test_일부러_닫을_때는_장애_구간_안이어도_적는다(factory, c
         led.close()
     msgs = [r.getMessage() for r in caplog.records if r.exc_info]
     assert msgs == ["LED 를 끄다 터졌다. 그래도 핀은 놓는다", "LED 를 닫다 터졌다"], msgs
+
+
+def test_일부러_닫기를_두_번_해도_두_번_다_적힌다(factory, caplog):
+    """⚠️ **조합이라야 갈린다.** 「일부러 닫는다」를 한 판에 한 번씩만 부르면, 새 그릇 둘을
+    _line_gates 에 안 넣어도 초록이다. **두 번째 close() 에서** 갈린다.
+
+    close() 는 핀을 놓기 전에 _pin_gate 와 _line_gates 를 다 닫는다. _off_gate · _close_gate 가
+    그 묶음에 없으면 첫 close() 가 올린 run 이 그대로 남아 **두 번째부터 눌린다** —
+    다음 기동이 점유 오류로 죽는데 로그는 조용한, 이 스토리가 없애려는 바로 그 모양이다.
+    """
+    led = StatusLed(pin_factory=factory)
+    msgs = lambda: [r.getMessage() for r in caplog.records if r.exc_info]
+    with caplog.at_level(logging.ERROR):
+        for _ in range(2):
+            led.open()
+            led._led.close()  # 진짜 핀은 제대로 놓고
+            led._led = BoomBoth()
+            led.close()
+    assert msgs() == ["LED 를 끄다 터졌다. 그래도 핀은 놓는다", "LED 를 닫다 터졌다"] * 2, msgs()
+
+
+def test_복구한_뒤의_장애는_놓다_터진_것도_다시_적는다(factory, clock, caplog):
+    """⚠️ **「구간 동안 조용하다」와 「영영 조용하다」는 다르다** (CLAUDE.md 9절).
+
+    장애 구간이 열려 있는 동안 끄다·닫다 터진 것이 눌리는 것은 설계대로다. 그런데 그
+    눌림이 **구간이 닫힌 뒤에도** 이어지면 두 번째 장애부터는 핀을 못 놓은 것이 영영
+    안 보인다. 구간을 닫는 것은 _report_alive() 의 ok() 이고, 그때 줄 그릇들도 같이
+    비워야 이 시험이 선다 (gpio_led.py 의 _line_gates 비우는 자리).
+    """
+    led = StatusLed(pin_factory=factory, now=clock)
+    led.open()
+    led.show(state_of(DeviceStatus.SPEAKING))
+    with caplog.at_level(logging.ERROR):
+        led._led = BoomBoth()  # ① 장애 — 쓰다 터지고 놓다가 또 터진다
+        led.show(state_of(DeviceStatus.DISCONNECTED))
+        # ② 한동안 **이어서** 멀쩡하다 (watchdog 이 도는 모양)
+        for _ in range(int(DEFAULT_SETTLE_S) + 2):
+            clock.tick(1)
+            led.check()
+            led.open()
+        assert led.revived == 1, "구간이 안 닫혔다 — 이 시험이 보려는 자리가 아니다"
+        caplog.clear()
+        led.show(state_of(DeviceStatus.SPEAKING))  # 멀쩡한 장치로 점등
+        led._led = BoomBoth()  # ③ 또 같은 장애
+        led.show(state_of(DeviceStatus.DISCONNECTED))
+    msgs = [r.getMessage() for r in caplog.records if r.exc_info]
+    assert msgs == [
+        "LED 에 red 점멸 를 쓰다 터졌다. 핀을 놓고 상태 표시 없이 계속 간다",
+        "LED 를 끄다 터졌다. 그래도 핀은 놓는다",
+        "LED 를 닫다 터졌다",
+    ], msgs
+
+
+def test_일부러_닫다_터진_뒤에도_다음_장애의_첫_줄이_적힌다(factory, caplog):
+    """⚠️ **그릇을 비우는 차례에서 갈린다** (코드 리뷰 2026-11-02).
+
+    close() 는 핀을 놓기 **전에** 그릇을 비운다. 그래서 일부러 닫다 터진 것은 비운 **뒤에**
+    run=1 로 들어앉고, 그대로 두면 **다음 진짜 장애의 첫 추적이 2번째가 되어 눌린다** —
+    「핀을 놓고 계속 간다」가 거짓인데 로그는 조용한, 이 스토리가 없애려던 바로 그 모양이
+    한 칸 뒤로 옮겨 갈 뿐이다.
+
+    ⚠️ 저절로 풀리지 않는다. _report_alive() 가 줄 그릇들을 비우는 것은 _pin_gate.ok() 가
+    참일 때뿐인데, close() 가 _pin_gate 를 0 으로 돌려놔서 ok() 는 **열린 구간이 없다**며
+    늘 거짓이다.
+    """
+    led = StatusLed(pin_factory=factory)
+    led.open()
+    led._led.close()  # 진짜 핀은 제대로 놓고
+    led._led = BoomBoth()
+    with caplog.at_level(logging.ERROR):
+        led.close()  # ① 일부러 닫는다 — 끄다·닫다 터진다
+        caplog.clear()
+        led.open()  # ② 핀이 돌아왔다
+        led._led = BoomBoth()  # ③ **진짜 장애** — 쓰다 터지고 놓다가 또 터진다
+        led.show(state_of(DeviceStatus.SPEAKING))
+    msgs = [r.getMessage() for r in caplog.records if r.exc_info]
+    assert msgs == [
+        "LED 에 green 점등 를 쓰다 터졌다. 핀을 놓고 상태 표시 없이 계속 간다",
+        "LED 를 끄다 터졌다. 그래도 핀은 놓는다",
+        "LED 를 닫다 터졌다",
+    ], msgs
 
 
 def test_다른_실패가_먼저여도_첫_열기_실패는_적힌다(factory, caplog):

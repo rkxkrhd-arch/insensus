@@ -190,7 +190,13 @@ class GpioInput:
         # ⚠️ 닫다 터진 줄은 **제 그릇**을 쓴다. 위 그릇을 같이 쓰면 붙이기 실패가 이미
         #    열어 둬서 첫 줄까지 눌린다 — 「핀을 놓았다」가 거짓인 채로 끝나고, 다음 기동이
         #    GPIOPinInUse 로 죽는데 로그가 조용하다. 줄마다 제 그릇이 이 그릇의 규칙이다.
-        self._close_gates = {name: LogGate(steps=(1,), every=0) for name in PARTS}
+        # ⚠️ **여기만 꼬리를 남긴다** (every=1000, 코드 리뷰 2026-11-03). 위 _part_gates 가
+        #    every=0 이어도 되는 것은 _missing_gate 가 「못 연 것: …」을 1·10·100·1000 으로
+        #    계속 적어 주기 때문인데, 그 줄이 말하는 것은 **부품이 빠졌다**이고 이 줄이
+        #    말하는 것은 **핀을 못 놓았다**다. 요약 줄이 이 자리를 안 덮는다 — 붙이기도
+        #    닫기도 계속 터지면 1001 tick 에 「닫다 터졌다」가 **한 줄**이고 그 뒤로 영영
+        #    조용했다. gpio_led 의 _off_gate · _close_gate 와 같은 값으로 맞춘다.
+        self._close_gates = {name: LogGate(steps=(1,), every=1000) for name in PARTS}
         self._missing_gate = LogGate()  # 요약 줄. **무엇이 빠졌나가 바뀌면** 다시 적는다
         # 받는 쪽이 터지는 것은 구간을 닫아 줄 성공이 없다. 1·10·100·1000 으로 벌어진 채
         # 누계만 는다 — 처음 한 번만 적으면 받는 쪽이 아예 고장 나도 로그가 통째로 조용하다.
@@ -417,6 +423,14 @@ class GpioInput:
             gate.clear()
         for name, device in devices.items():
             self._close_device(name, device)
+        # ⚠️ **놓은 뒤에 한 번 더 비운다** (gpio_led.close() 와 같은 자리, S15P31E111-152).
+        #    위에서 비운 그릇에 방금 _close_device 의 실패가 run=1 로 들어앉는다. 그대로 두면
+        #    **다음 진짜 장애의 첫 줄이 2번째가 되어 눌린다** — 붙이다 터진 뒤의 닫기 실패가
+        #    그렇다. 「핀을 놓고 이 부품 없이 계속 간다」가 거짓인데 바로잡을 줄이 사라진다.
+        #    ⚠️ 이 그릇은 every=0 이라 **꼬리도 없다.** 그 부품이 다시 열려 _open_device 가
+        #    비워 줄 때까지 영영 조용하다 — gpio_led 쪽(1000마다 한 줄)보다 나쁘다.
+        for gate in self._close_gates.values():
+            gate.clear()
         self._missing = ()
 
     def state_changed(self) -> None:
