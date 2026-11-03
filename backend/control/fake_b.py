@@ -17,6 +17,7 @@
 #   루프 안에서 input() 을 부르면 루프가 멈춰 그동안 받은 발화를 못 찍는다.
 #   asyncio.to_thread(input) 은 Ctrl+C 때 끝나지 않는 readline 을 기다리느라 종료가 걸린다
 #   (asyncio.run 은 끝날 때 기본 실행기 스레드를 기다린다). 데몬 스레드는 프로세스와 같이 끝난다.
+#   그래서 스레드가 루프보다 오래 살 수 있다. 루프가 닫힌 뒤에 온 줄·누름은 버린다(to_loop).
 
 import asyncio
 import sys
@@ -54,6 +55,18 @@ def play_line(play, my_lang):
     return f"{line} (번역 {play.lang}→{my_lang})" if play.translate else line
 
 
+def to_loop(loop, fn, arg):
+    """다른 스레드에서 루프 스레드로 넘긴다. 루프가 이미 닫혔으면 버린다. 받을 쪽이 없다 (S15P31E111-145)
+
+    닫혀서 난 RuntimeError 만 버린다. 한 번 닫힌 루프는 다시 열리지 않아서, 예외가 난 뒤에 봐도 경합이 없다.
+    """
+    try:
+        loop.call_soon_threadsafe(fn, arg)
+    except RuntimeError:
+        if not loop.is_closed():
+            raise
+
+
 class FakeB:
     """command(줄): / 로 시작하는 줄을 A 에 넘긴다. 입력이 끝나면 None 으로 한 번 부른다. 루프 스레드에서 부른다.
 
@@ -81,7 +94,7 @@ class FakeB:
         if self._make_buttons is not None:
             loop = asyncio.get_running_loop()
             # on_press 는 gpiozero 스레드에서 불린다. 표준 입력 줄처럼 루프에 넘기기만 한다
-            self._buttons = self._make_buttons(on_press=lambda: loop.call_soon_threadsafe(self._command, "/btn"))
+            self._buttons = self._make_buttons(on_press=lambda: to_loop(loop, self._command, "/btn"))
             self._buttons.open()  # 핀을 못 열어도 터지지 않고 버튼 없이 돈다 (F-08-R12)
 
     def handle(self, event):
@@ -118,8 +131,8 @@ class FakeB:
         for line in self._stdin:
             text = line.strip()
             if text:  # 빈 줄은 보내지 않는다 (F-01: 빈 결과는 넘기지 않는다)
-                loop.call_soon_threadsafe(self._typed, text)
-        loop.call_soon_threadsafe(self._command, None)
+                to_loop(loop, self._typed, text)
+        to_loop(loop, self._command, None)
 
     def _typed(self, text):
         if text.split()[0] == "/screen":
