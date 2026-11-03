@@ -404,7 +404,7 @@ class GpioInput:
         """핀을 놓는다. 다시 open() 하면 점유 오류 없이 다시 잡힌다 (F-08-R11)."""
         if threading.get_ident() in self._in_callback:
             raise GpioContractError(
-                "콜백 안에서 close() 를 부르면 안 된다 — 닫는 일이 바로 그 콜백 스레드를 "
+                "콜백 안에서 close() 를 부르면 안 된다 - 닫는 일이 바로 그 콜백 스레드를 "
                 "멈추는 일과 겹친다(gpiozero 의 GPIOThread.stop 이 join 한다). 닫으라는 지시를 "
                 "이벤트 루프로 넘기고 루프에서 close() 를 불러라 "
                 "(backend/control/node.py 의 call_soon_threadsafe)."

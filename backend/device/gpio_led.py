@@ -127,7 +127,7 @@ class LedPins:
             return
         # 뜻을 알 수 없다. 지금 부품이 공통 캐소드라 True 로 두고 **적는다**
         _log.error(
-            "active_high 가 %r 이다 — 참/거짓이 아니다. True(공통 캐소드)로 둔다. "
+            "active_high 가 %r 이다 - 참/거짓이 아니다. True(공통 캐소드)로 둔다. "
             "글자는 \"false\" 도 참으로 읽혀서 모든 색이 뒤집힌다",
             value,
         )
@@ -170,7 +170,7 @@ class LedColors:
                 continue
             if not ok:
                 _log.error(
-                    "%s 색값이 %r 이다 — 세 칸짜리 수가 아니다. 기본값 %r 로 돌린다",
+                    "%s 색값이 %r 이다 - 세 칸짜리 수가 아니다. 기본값 %r 로 돌린다",
                     f.name,
                     value,
                     f.default,
@@ -240,7 +240,7 @@ class LedTiming:
             value = getattr(self, name)
             if not isinstance(value, (int, float)) or not math.isfinite(value):
                 _log.error(
-                    "점멸 주기 %s 가 %r 이다 — 숫자가 아니거나 NaN·무한대다. %s초로 돌린다. "
+                    "점멸 주기 %s 가 %r 이다 - 숫자가 아니거나 NaN·무한대다. %s초로 돌린다. "
                     "NaN 은 크기 비교가 전부 거짓이라 바닥·천장 검사를 그냥 지나간다",
                     name,
                     value,
@@ -249,7 +249,7 @@ class LedTiming:
                 object.__setattr__(self, name, _FALLBACK_BLINK_S)
             elif value < MIN_BLINK_S:
                 _log.error(
-                    "점멸 주기 %s 가 %r 이다. %s초로 올린다 — 이대로 두면 점멸 스레드가 "
+                    "점멸 주기 %s 가 %r 이다. %s초로 올린다 - 이대로 두면 점멸 스레드가 "
                     "쉬지 않고 돌아 코어 하나를 문다",
                     name,
                     value,
@@ -258,7 +258,7 @@ class LedTiming:
                 object.__setattr__(self, name, MIN_BLINK_S)
             elif value > MAX_BLINK_S:
                 _log.error(
-                    "점멸 주기 %s 가 %r 이다. %s초로 내린다 — 이대로 두면 점멸이 아니라 "
+                    "점멸 주기 %s 가 %r 이다. %s초로 내린다 - 이대로 두면 점멸이 아니라 "
                     "점등으로 보인다",
                     name,
                     value,
@@ -275,7 +275,7 @@ class LedTiming:
             #    **LED 가 영영 깜깜하다.** 추적은 처음 한 번만 남아서 조용하기까지 하다.
             #    NaN 은 터지지 않는 대신 모든 칸이 0 으로 나간다. 조용한 쪽이 더 나쁘다.
             _log.error(
-                "밝기가 %r 이다 — 숫자가 아니거나 NaN·무한대다. %s 로 돌린다",
+                "밝기가 %r 이다 - 숫자가 아니거나 NaN·무한대다. %s 로 돌린다",
                 b,
                 _FALLBACK_BRIGHTNESS,
             )
@@ -286,11 +286,11 @@ class LedTiming:
             #    지금 주황 (1.0, 0.02, 0.0) 에 3 을 곱하면 (1.0, 0.06, 0.0) 으로 가운데 비율만
             #    세 배가 되고, 0.35 쯤 되는 색이면 (1.0, 1.0, 0.0) 노랑까지 간다.
             #    핀 값은 안 넘치니 아무도 안 터진다.
-            _log.error("밝기가 %r 이다. 1.0 으로 내린다 — 넘기면 색 비율이 틀어진다 (작은 칸만 오른다)", b)
+            _log.error("밝기가 %r 이다. 1.0 으로 내린다 - 넘기면 색 비율이 틀어진다 (작은 칸만 오른다)", b)
             object.__setattr__(self, "brightness", 1.0)
         elif b <= 0:
             _log.warning(
-                "밝기가 %r 이다. 모든 패턴이 소등으로 나가는데 pattern 은 색을 답한다 — "
+                "밝기가 %r 이다. 모든 패턴이 소등으로 나가는데 pattern 은 색을 답한다 - "
                 "LED 로는 아무것도 구별할 수 없다",
                 b,
             )
@@ -337,7 +337,7 @@ class StatusLed:
             self.bad_role = str(role)
             self.role = Role.PARTICIPANT
             _log.error(
-                "설정의 role 이 %r 이다. 아는 값이 아니라 참여자로 둔다 — "
+                "설정의 role 이 %r 이다. 아는 값이 아니라 참여자로 둔다 - "
                 "부르는 쪽이 show_local(Local.CONFIG_ERROR) 로 알려야 한다",
                 role,
             )
@@ -681,7 +681,7 @@ class StatusLed:
             if self._off_table_gate.fail():
                 _log.warning(
                     "진행자 단말에 '요청 중' 이 왔다 (%d번째). 진행자 표에 없는 줄이라 "
-                    "참여자 표를 따라 고른다. ⚠️ 설정 화면·설정 오류면 그쪽이 이겨서 실제로 "
+                    "참여자 표를 따라 고른다. 설정 화면·설정 오류면 그쪽이 이겨서 실제로 "
                     "보이는 것은 다르다. A 쪽이 진행자에게 이 상태를 보내는 것이 맞는지 본다",
                     self.off_table,
                 )
@@ -734,7 +734,7 @@ class StatusLed:
             #    로그에서 사라진다 — 다른 세 자리와 같이 1·10·100·1000 으로 벌린다.
             if self._no_pattern_gate.fail():
                 _log.error(
-                    "표가 못 그리는 조합이다 (%d번째, 상태 %r · local %r). 소등으로 둔다 — "
+                    "표가 못 그리는 조합이다 (%d번째, 상태 %r · local %r). 소등으로 둔다 - "
                     "contract 나 Local 이 늘었으면 led_pattern.py 의 표도 늘려야 한다",
                     self.no_pattern,
                     self._state.status,
