@@ -1,4 +1,5 @@
-# settings.py: 단말 설정 파일에서 단말 번호·역할·언어를, 공통 설정에서 브로커 주소·끊김 값을 읽는다 (S15P31E111-99, -139)
+# settings.py: 단말 설정 파일에서 단말 번호·역할·언어를, 공통 설정에서 브로커 주소·끊김 값·HTTP 포트를 읽는다
+# (S15P31E111-99, -139, -158)
 # 형식·경로: infra/device-config.md §3·§4 (D-33·D-83). 읽기만 한다. 쓰기와 설정 화면은 B(B-9) 몫이다.
 # 명령 인자가 파일보다 먼저다. 노트북에서는 설정 파일 하나로 단말 여러 개를 띄운다.
 # 파일이 없으면 아래 기본값으로 돈다(노트북). 깨졌으면 한 줄 알리고 그 파일을 통째로 무시한다.
@@ -33,6 +34,9 @@ COMMON = {
     ("link", "session_expiry_s"): ("session_expiry", SESSION_EXPIRY, 0),
     ("link", "reconnect_min_s"): ("reconnect_min", RECONNECT_MIN, 1),
     ("link", "reconnect_max_s"): ("reconnect_max", RECONNECT_MAX, 1),
+    # 화면 앱·healthz 를 내주는 HTTP 서버 (backend/httpd.py, S15P31E111-158). 기본값은 §4 예시와 같다
+    ("backend", "port"): ("http_port", 8000, 1),
+    ("backend", "healthz"): ("healthz", "/healthz", None),
 }
 
 
