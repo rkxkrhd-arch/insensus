@@ -94,8 +94,15 @@ COMMON = {
 }
 
 
+BACKEND_DEFAULTS = {"http_port": 8000, "healthz": "/healthz"}  # 화면 앱 서버 (S15P31E111-158)
+
+
 def link_of(args):
     return {key: getattr(args, key) for key in LINK_DEFAULTS}
+
+
+def backend_of(args):
+    return {key: getattr(args, key) for key in BACKEND_DEFAULTS}
 
 
 def write_common(tmp_path, data):
@@ -147,6 +154,8 @@ def test_단말_설정과_공통_설정을_같이_읽는다(tmp_path):
         pytest.param({**COMMON, "mqtt": {"keepalive_s": True}}, "mqtt.keepalive_s 값이 틀림", id="keepalive-bool"),
         pytest.param({**COMMON, "link": {"will_delay_s": -1}}, "link.will_delay_s 값이 틀림", id="will-negative"),
         pytest.param({**COMMON, "link": {"reconnect_max_s": 1.5}}, "link.reconnect_max_s 값이 틀림", id="float"),
+        pytest.param({**COMMON, "backend": {"port": "8000"}}, "backend.port 값이 틀림", id="http-port-str"),
+        pytest.param({**COMMON, "backend": {"healthz": ""}}, "backend.healthz 값이 틀림", id="healthz-empty"),
     ],
 )
 def test_공통_설정이_틀리면_알리고_통째로_무시한다(tmp_path, capsys, data, why):
@@ -154,6 +163,18 @@ def test_공통_설정이_틀리면_알리고_통째로_무시한다(tmp_path, c
     args = parse_args(["--name", "ssafy-09", "--common", str(path)])
     assert link_of(args) == LINK_DEFAULTS
     assert capsys.readouterr().err.splitlines() == [f"공통 설정 무시: {path} {why}"]
+
+
+def test_공통_설정이_없으면_HTTP_포트는_8000_이다(tmp_path, capsys):
+    args = parse_args(["--name", "ssafy-09", "--common", str(tmp_path / "없음.json")])
+    assert backend_of(args) == BACKEND_DEFAULTS
+    assert capsys.readouterr().err == ""
+
+
+def test_공통_설정의_HTTP_포트와_healthz_경로를_읽는다(tmp_path):
+    data = {**COMMON, "backend": {"port": 8080, "healthz": "/hz"}}
+    args = parse_args(["--name", "ssafy-09", "--common", str(write_common(tmp_path, data))])
+    assert backend_of(args) == {"http_port": 8080, "healthz": "/hz"}
 
 
 def test_공통_설정_경로는_etc_e111_이다():
