@@ -543,7 +543,7 @@ def test_블록을_주는_스레드에서_닫으려_하면_알려_준다():
     escaped = source.push()
 
     assert isinstance(escaped, MicContractError), "계약 위반이 삼켜졌다"
-    assert "이벤트 루프" in str(escaped)
+    assert "open() 을 부른 스레드" in str(escaped)
     assert mic.is_open, "닫히지 않았다"
     assert source.stopped == 0
     assert mic.consumer_errors == 0, "계약 위반이 소비자 예외로 집계됐다"

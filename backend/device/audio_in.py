@@ -25,7 +25,8 @@
 # 여기서 안 하는 것
 #   분절·무음 판정(VAD)   AI 트랙 몫.  on_block 이 그 자리다 — 감싸서 붙이면 된다
 #   무음 10초 신호         10초 타이머를 A 와 B 중 누가 쥐는지가 backend-split.md §9 ①번으로 열려 있다
-#   contract/ 의 이름들    Event·마이크 지시는 아직 저장소에 없다.  이 어댑터는 "열라면 연다"까지다
+#   contract/ 의 이름들    여기서는 안 받는다.  마이크 지시(MicOpen·MicClose)를 받아 이 어댑터를
+#                        부르는 것은 device/device_b.py 다.  이 어댑터는 "열라면 연다"까지다
 #
 # 샘플레이트 — 나가는 것은 언제나 16kHz 다.  여는 값만 장치에 맞춘다 (S15P31E111-102)
 #   모델 래퍼가 받는 값은 16kHz 하나뿐이고(model-wrapper.md 2절) on_block 으로 나가는 것도
@@ -664,12 +665,13 @@ class MicInput:
     "현재 발언자 = 나" 를 받은 뒤에만 열고, 그 밖의 상태를 받으면 즉시 닫는다.
     같은 지시가 두 번 와도 결과가 같다(발언권은 멱등이다 — backend-split.md A-2).
 
-    ⚠️ **open() 과 close() 는 한 스레드에서만 부른다.**
-    python-backend.md 3절이 "모든 이벤트를 asyncio 루프 하나로 모으고 상태 변경은 그 루프
-    안에서만" 으로 정해 두었고, 마이크 지시도 그 이벤트 중 하나다. 그래서 여기에 락이 없다.
+    ⚠️ **open() 과 close() 는 한 스레드에서만 부른다.** 그래서 여기에 락이 없다.
+    그 한 스레드가 어느 스레드인지는 부르는 쪽이 정한다 — device/device_b.py 에서는
+    **작업 스레드**다. 여는 데 파이에서 처음 147 ms 가 걸려 루프에서 못 열기 때문이다
+    (device_b.py 머리 주석, 2026-11-04 교육장 실측).
     블록을 주는 스레드(on_block 안)에서는 close() 를 부르지 않는다 — 부르면 그 스레드가
     자기를 기다리게 되므로, 멈추는 대신 MicContractError 로 알려 준다. 거기서 닫고 싶으면
-    루프에 넘겨서 루프가 부른다(loop.call_soon_threadsafe).
+    닫으라는 지시를 open() 을 부른 그 스레드로 넘긴다.
     """
 
     def __init__(self, source: AudioSource, on_block: OnBlock) -> None:
@@ -709,8 +711,8 @@ class MicInput:
         if threading.get_ident() == self._deliver_thread:
             raise MicContractError(
                 "on_block 안에서 close() 를 부르면 안 된다 - 소스를 멈추는 일이 "
-                "바로 그 스레드가 끝나기를 기다린다. 닫으라는 지시를 이벤트 루프로 넘기고 "
-                "루프에서 close() 를 불러라 (python-backend.md 3절)."
+                "바로 그 스레드가 끝나기를 기다린다. 닫으라는 지시를 open() 을 부른 스레드로 "
+                "넘겨 거기서 close() 를 불러라 (device/device_b.py 는 작업 스레드다)."
             )
         if not self._open:
             return
