@@ -54,7 +54,7 @@
 #   Pi 5 에는 3.5mm 잭이 없다(F-03-R5).  소리는 USB 사운드카드로만 나간다.
 #   그런데 **그 카드를 안 지목하면 소리가 엉뚱한 데로 간다.**  ssafy-03 에서 이틀 걸쳐 쟀다.
 #
-#   2026-10-30 (HDMI 모니터 연결)   안 지목 → 여는 데서 터진다
+#   2026-10-30 (HDMI 모니터 연결)   안 지목 → 여는 데서 예외가 난다
 #                                 PortAudioError: Sample format not supported (-9994)
 #   2026-10-31 (다른 HDMI 포트)     안 지목 → **열리고, 끊김 0회로 끝나고, HDMI 로 나간다**
 #                                 재생 중 RUNNING 인 것이 card0(HDMI) 이었다
@@ -282,7 +282,7 @@ class DeviceSink:
     장치로 열되 경고를 남긴다 — 단말에서 그 길은 HDMI 로 간다.
 
     **고른 장치는 device_name 으로 본다. 여는 데 실패해도 남는다** — 그때는
-    「무엇을 열려다 터졌나」가 제일 궁금하기 때문이다. PortAudio 의 오류 글에는
+    「무엇을 열다 예외가 났나」가 제일 궁금하기 때문이다. PortAudio 의 오류 글에는
     장치 이름이 안 들어 있다.
     """
 
@@ -294,7 +294,7 @@ class DeviceSink:
         # 그러면 소리가 안 들리는데 끊김은 0회로 멀쩡하게 끝난다. 부르는 쪽(LED·상태)이
         # 이 값을 보고 사람에게 알릴 수 있게 내놓는다 — 로그 한 줄은 데모 중에 아무도 안 본다.
         self.fell_back_to_default = False
-        # 「USB 출력이 없다」를 누르는 그릇. open() 은 **발화마다** 불린다
+        # 「USB 출력이 없다」를 누르는 LogGate. open() 은 **발화마다** 불린다
         # (F-03-R4 는 「발화가 끝날 때까지 안 닫는다」지 「한 번만 연다」가 아니다).
         self._device_gate = LogGate()
         self._stream = None
@@ -330,7 +330,7 @@ class DeviceSink:
             want = frames * CHANNELS * SAMPLE_WIDTH
             data = pull(want)
             # pull 은 모자라면 무음으로 채워서 돌려준다. 그래도 길이는 확인한다 —
-            # 여기서 길이가 안 맞으면 PortAudio 가 통째로 터진다.
+            # 여기서 길이가 안 맞으면 PortAudio 가 통째로 예외를 일으킨다.
             if len(data) != want:
                 data = data[:want].ljust(want, SILENCE)
             outdata[:] = data
@@ -343,10 +343,10 @@ class DeviceSink:
             try:
                 device = _pick_output_device(sounddevice)
             except Exception as exc:  # noqa: BLE001 - 고르다 터져도 "못 찾았다"로 친다
-                # 핫플러그 직후처럼 목록을 읽는 중에 PortAudio 가 터지는 때가 있다.
+                # 핫플러그 직후처럼 목록을 읽는 중에 PortAudio 가 예외를 일으키는 때가 있다.
                 # 부르는 쪽은 「못 찾으면 기본으로 떨어진다」만 알면 된다.
                 device = None
-                # ⚠️ 그래도 **로그에서는 가른다.** 터진 것을 「장치가 없다」로만 적으면
+                # ⚠️ 그래도 **로그에서는 가른다.** 난 예외를 「장치가 없다」로만 적으면
                 # 카드도 케이블도 멀쩡한데 거기부터 뽑아 보게 된다
                 # (MR !66 리뷰 2026-10-31, 김상해님).
                 pick_error = exc
@@ -359,7 +359,7 @@ class DeviceSink:
                 if self._device_gate.fail():
                     if pick_error is not None:
                         _log.warning(
-                            "출력 장치 목록을 읽다 터졌다. 기본 출력 장치로 연다 "
+                            "출력 장치 목록을 읽다 예외가 났다. 기본 출력 장치로 연다 "
                             "- 단말이면 USB 사운드카드가 아니라 HDMI 로 갈 수 있다",
                             exc_info=pick_error,
                         )
@@ -555,7 +555,7 @@ class EarOutput:
 
         utterance 는 **begin() 이 돌려준 발화 번호**다. 지금 받는 중인 발화의 것이
         아니면 조용히 버린다 — 중단된 발화의 조각이 뒤늦게 올 수 있고, 그것 때문에
-        부르는 쪽이 터지면 안 된다.
+        부르는 쪽에서 예외가 나면 안 된다.
 
         조용히 버리는 자리 셋. 셋 다 **주는 쪽이 틀린 것이 아니라 늦게 온 것**이다.
 
@@ -660,8 +660,8 @@ class EarOutput:
             #
             # 「첫 소리가 났나」를 같이 보지 않는다. 그 조건이 한때 있었는데 닿을 수가
             # 없었다 — feeding 이 참이면 그 순간 통에 소리가 있고(write 가 둘을 같은 락
-            # 안에서 바꾼다), 그러면 바로 위에서 first_audio_at 이 찍힌다. 지워도 시험
-            # 77개가 전부 통과해서 알았다(2026-10-26).
+            # 안에서 바꾼다), 그러면 바로 위에서 first_audio_at 이 찍힌다. 지워도 빨개지는
+            # 시험이 하나도 없어서 알았다(2026-10-26).
             if feeding:
                 play.starved += 1
                 self.starved_total += 1
@@ -745,21 +745,21 @@ def main() -> None:
             where = f"WAV {args.wav}"
         else:
             # ⚠️ 이름을 못 읽었어도 **사람이 준 --device 는 손에 있다.** 「못 읽음」만
-            # 찍으면 무엇을 열려다 터졌는지를 되레 숨긴다.
+            # 찍으면 무엇을 열다 예외가 났는지를 되레 숨긴다.
             name = getattr(sink, "device_name", None) or (
                 f"{args.device} (이름 못 읽음)" if args.device else "(이름 못 읽음)"
             )
             where = f"이어폰 {name}"
         print(f"출력: {where} · {args.rate}Hz")
         if getattr(sink, "fell_back_to_default", False):
-            # ⚠️ 여기에 「⚠️」 나 em dash 를 쓰면 안 된다. 윈도 콘솔(cp949)이 못 찍고 터진다
+            # ⚠️ 여기에 「⚠️」 나 em dash 를 쓰면 안 된다. 윈도 콘솔(cp949)이 못 찍고 예외가 난다
             #    — USB 카드가 없는 노트북에서는 **늘 지나는 줄**이다 (MR !66 리뷰 2026-10-31).
             print("주의: USB 사운드카드를 이름으로 못 찾아 기본 장치로 열었다. 단말이면 HDMI 다")
     utterance = ear.begin()  # 이 발화의 번호. 조각을 넣을 때 같이 준다
     # 조각으로 쪼개서 넣는다 — TTS 가 주는 모양이 이렇다. 장치는 한 번만 열린다(F-03-R4).
     tone = _tone(args.rate, args.seconds)
     # 다섯 조각으로 나누되 샘플 경계에 맞춘다. 아주 짧으면 통째로 한 조각이다 —
-    # max 가 없으면 step 이 0 이 되어 range() 가 터진다.
+    # max 가 없으면 step 이 0 이 되어 range() 가 예외를 일으킨다.
     step = max(len(tone) // 5 // 2 * 2, CHANNELS * SAMPLE_WIDTH)
     chunk_seconds = step / (CHANNELS * SAMPLE_WIDTH) / args.rate
     print(f"조각 {-(-len(tone) // step)}개 · 조각 하나 {chunk_seconds:.2f}초 · 사이 쉼 {args.gap:.2f}초")
@@ -771,7 +771,7 @@ def main() -> None:
 
     if args.stop_after:
         time.sleep(args.stop_after)
-        # ⚠️ 여기에 em dash 를 쓰면 안 된다. 윈도 콘솔(cp949)이 못 찍고 터진다.
+        # ⚠️ 여기에 em dash 를 쓰면 안 된다. 윈도 콘솔(cp949)이 못 찍고 예외가 난다.
         print(f"중단: 안 나간 소리 {ear.stop()}바이트를 버렸다")
     else:
         ear.drain(timeout=args.seconds + 5)

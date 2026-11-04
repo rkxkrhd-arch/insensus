@@ -97,7 +97,7 @@ def test_healthz_가_번들이_있다고_답한다(bundle):
 
 
 def test_번들이_없어도_서버는_뜨고_healthz_가_없다고_답한다(tmp_path):
-    # 번들 폴더를 가리킨 채 라우트를 달면 폴더가 없을 때 터진다. 그러면 단말 백엔드가 통째로
+    # 번들 폴더를 가리킨 채 라우트를 달면 폴더가 없을 때 예외가 난다. 그러면 단말 백엔드가 통째로
     # 안 뜨고 systemd 가 계속 다시 띄운다 (-158 4-1절)
     async def scenario(get):
         return await get("/healthz"), await get("/")
@@ -192,7 +192,7 @@ def test_healthz_경로를_설정에서_받는다(bundle):
 @pytest.mark.parametrize("bad", ["healthz", "", "/", None, 8000, "/he{", "/{id}", "/h z", "/a*b",
                                  "/../etc/passwd", "/a/./b", "/.."])
 def test_healthz_경로가_이상하면_알리고_기본값으로_돈다(bundle, bad):
-    # "/" 면 맨 위와 같은 자리라 라우트가 겹친다. 겹치면 서버가 뜨다 말고 터진다
+    # "/" 면 맨 위와 같은 자리라 라우트가 겹친다. 겹치면 서버가 뜨다 말고 예외가 난다
     # "/he{" 는 aiohttp 가 ValueError 를 내고, 그러면 단말이 6초마다 다시 뜬다
     # "/{id}" 는 등록은 되는데 /favicon.svg 같은 맨 위 주소를 전부 healthz 로 먹는다
     # "/../etc/passwd" 는 라우트가 달리는데 주소가 줄어들어 영영 안 닿는다 — 조용한 404 가 된다
@@ -205,7 +205,7 @@ def test_healthz_경로가_이상하면_알리고_기본값으로_돈다(bundle,
     assert [line for line in lines if "기본값으로 돈다" in line]
 
 
-def test_닫으면_포트를_놓는다(bundle):
+def test_닫으면_포트를_해제한다(bundle):
     async def run():
         runner = await httpd.start(bundle, port=0, log=lambda line: None)
         port = runner.addresses[0][1]
@@ -274,16 +274,16 @@ def test_index_를_못_읽으면_404_가_아니라_안내_화면이다(bundle, m
     404 로 나가면 키오스크가 크로미움 404 화면에 갇혀 혼자 못 돌아온다.
 
     ⚠️ 권한(chmod 000)으로는 이 상황을 못 만든다 — CI 는 root 로 돌고 **root 는 그 파일도 읽는다.**
-    그래서 읽기 자체를 터뜨린다. 파일이 사라지는 것과 같은 자리다
+    그래서 읽기 자체에서 예외를 일으킨다. 파일이 사라지는 것과 같은 자리다
     """
     읽기 = Path.read_bytes
 
-    def 읽다_터진다(self, *args, **kwargs):
+    def 읽다_예외가_난다(self, *args, **kwargs):
         if self.name == INDEX_NAME:
             raise OSError("읽는 중에 사라졌다")
         return 읽기(self, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "read_bytes", 읽다_터진다)
+    monkeypatch.setattr(Path, "read_bytes", 읽다_예외가_난다)
 
     async def scenario(get):
         return await get("/")

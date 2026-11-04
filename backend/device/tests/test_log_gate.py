@@ -1,9 +1,9 @@
-# 로그를 누르는 그릇 테스트 (S15P31E111-143)
+# 로그를 누르는 LogGate 테스트 (S15P31E111-143)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/device/tests/test_log_gate.py -q
 #
-# 기기도 핀도 시계도 안 본다. 이 그릇은 횟수만 센다 — 그래서 가짜 시계 없이 닫힌다.
+# 기기도 핀도 시계도 안 본다. 이 LogGate 는 횟수만 센다 — 그래서 가짜 시계 없이 닫힌다.
 #
 # 대조군이 맨 앞에 있는 이유: 0 이 "장애가 없었다" 인지 "안 센다" 인지 가르려고
 # (CLAUDE.md 9절). suppressed 칸이 있는 이유도 같다.
@@ -30,7 +30,7 @@ class FakeClock:
 
 
 def gate_with_clock(**kw):
-    """시계를 쥐고 그릇을 만든다. (그릇, 시계) 를 돌려준다."""
+    """시계를 쥐고 LogGate 를 만든다. (LogGate, 시계) 를 돌려준다."""
     clock = FakeClock()
     return LogGate(now=clock, **kw), clock
 
@@ -64,7 +64,7 @@ def test_구간_안에서는_1_10_100_만_적는다():
 
 
 def test_1000_번째부터는_1000_마다_적는다():
-    """영영 조용해지면 "계속 터지고 있다"가 안 보인다. 1초 watchdog 이면 1000 은 17분쯤이다."""
+    """영영 조용해지면 "계속 예외가 나고 있다"가 안 보인다. 1초 watchdog 이면 1000 은 17분쯤이다."""
     gate = LogGate()
     logged = [n for n in range(1, 3001) if gate.fail()]
     assert logged == [1, 10, 100, 1000, 2000, 3000]
@@ -152,7 +152,7 @@ def test_한_번에_닫는_settle_은_못_만든다():
 
 
 def test_0_이_든_steps_는_못_만든다():
-    """_run 은 1 부터 센다 — 0 은 **영영 안 맞아** 조용한 그릇이 된다."""
+    """_run 은 1 부터 센다 — 0 은 **영영 안 맞아** 조용한 LogGate 가 된다."""
     with pytest.raises(ValueError, match="steps"):
         LogGate(steps=(0,), every=0)
 
@@ -163,7 +163,7 @@ def test_음수_every_는_못_만든다():
         LogGate(every=-1)
 
 
-def test_아무것도_안_적는_그릇은_못_만든다():
+def test_아무것도_안_적는_LogGate_는_못_만든다():
     """영영 조용한데 suppressed 만 는다 — 로그가 없는 것이 평온으로 읽힌다."""
     with pytest.raises(ValueError, match="steps"):
         LogGate(steps=(), every=0)
@@ -176,7 +176,7 @@ def test_한_시각에_여러_번_알려도_빨리_안_닫힌다():
     """⚠️ **이것 때문에 횟수를 버리고 시계로 왔다.**
 
     횟수로 세면 답이 「ok() 를 몇 군데서 부르느냐」에 딸려 간다 — 한 tick 에 두 군데서
-    부르면 기다리는 시간이 반이 됐다 (코드 리뷰 2026-10-30).
+    부르면 기다리는 시간이 반이 됐다.
     """
     gate, clock = gate_with_clock(settle_s=10)
     gate.fail()
@@ -223,17 +223,17 @@ def test_닫힌_뒤에_같은_값이_오면_다시_적는다():
     assert gate.fail(("버튼",)) is True, "지난 구간의 값을 기억해서 눌렀다"
 
 
-# --- 뒤따라 터지는 것 -----------------------------------------------------------
+# --- 뒤따라 나는 예외 -----------------------------------------------------------
 
 
-def test_한_번_터지면_구간이_열린다():
+def test_한_번_예외가_나면_구간이_열린다():
     """failing 은 **구간이 열려 있나**만 말한다.
 
-    ⚠️ 앞에는 이 칸으로 뒤따라 터지는 것(끄기·닫기)을 눌렀다. 그 길은 거뒀다 —
-    줄마다 제 그릇을 든다 (S15P31E111-152).
+    ⚠️ 앞에는 이 칸으로 뒤따라 나는 예외(끄기·닫기)를 눌렀다. 그 길은 거뒀다 —
+    줄마다 제 LogGate 를 든다 (S15P31E111-152).
     """
     gate = LogGate()
-    assert gate.fail() is True  # 쓰다 터졌다
+    assert gate.fail() is True  # 쓰다 예외가 났다
     assert gate.failing is True
     assert gate.total == 1
 
@@ -242,7 +242,7 @@ def test_한_번_터지면_구간이_열린다():
 
 
 def test_mark_는_적지_않고_구간만_연다():
-    """같은 장애를 **다른 그릇**이 적을 때 쓴다. 뒷정리를 누르려면 구간은 열려 있어야 한다."""
+    """같은 장애를 **다른 LogGate** 가 적을 때 쓴다. 뒷정리를 누르려면 구간은 열려 있어야 한다."""
     gate = LogGate()
     gate.mark()
     assert gate.failing is True
@@ -250,11 +250,11 @@ def test_mark_는_적지_않고_구간만_연다():
 
 
 def test_mark_가_첫_줄을_안_먹는다():
-    """⚠️ mark() 가 fail() 이면 **다음 fail() 이 2번째가 되어 눌린다** — 다른 그릇이 적는
-    줄의 첫 번째를 이 그릇이 먹는 모양이다. 그래서 mark() 는 제 그릇만 올린다."""
+    """⚠️ mark() 가 fail() 이면 **다음 fail() 이 2번째가 되어 눌린다** — 다른 LogGate 가 적는
+    줄의 첫 번째를 이 LogGate 가 먹는 모양이다. 그래서 mark() 는 제 LogGate 만 올린다."""
     pin, line = LogGate(), LogGate()
     pin.mark()  # 핀 구간은 이미 열려 있다
-    assert line.fail() is True, "다른 그릇의 첫 줄이 눌렸다"
+    assert line.fail() is True, "다른 LogGate 의 첫 줄이 눌렸다"
 
 
 def test_mark_도_이어서_멀쩡했다를_끊는다():
@@ -262,7 +262,7 @@ def test_mark_도_이어서_멀쩡했다를_끊는다():
     gate.fail()
     gate.ok()
     clock.tick(2)
-    gate.mark()  # 또 터졌다 — 「이어서 멀쩡했다」를 처음부터 다시 잰다
+    gate.mark()  # 또 예외가 났다 — 「이어서 멀쩡했다」를 처음부터 다시 잰다
     clock.tick(2)
     assert gate.ok() is False, "끊긴 줄 모르고 앞 시각부터 쟀다"
     clock.tick(3)

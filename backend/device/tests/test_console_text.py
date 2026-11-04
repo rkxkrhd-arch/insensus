@@ -1,4 +1,4 @@
-# 콘솔에 찍는 글이 윈도에서 터지지 않는지 본다 (S15P31E111-147)
+# 콘솔에 찍는 글이 윈도에서 예외를 일으키지 않는지 본다 (S15P31E111-147)
 #
 # 돌려 보기
 #   .venv\Scripts\python -m pytest backend\device\tests\test_console_text.py -q
@@ -37,7 +37,7 @@ def _print_literals(tree: ast.AST):
 
 @pytest.mark.parametrize("module", MODULES, ids=lambda p: p.name)
 def test_print_하는_글을_윈도_콘솔이_찍을_수_있다(module: Path):
-    # ⚠️ 진짜 윈도 콘솔에서는 안 터진다. **출력을 파이프나 파일로 돌릴 때** 터진다 —
+    # ⚠️ 진짜 윈도 콘솔에서는 예외가 안 난다. **출력을 파이프나 파일로 돌릴 때** 난다 —
     # 그래서 손으로 돌려 보는 동안에는 멀쩡해 보인다 (MR !66 리뷰 2026-10-31).
     # 걸린 것: ⚠️(U+26A0) · em dash(U+2014). 둘 다 글을 꾸미려고 넣은 글자다.
     못_찍는_것 = []

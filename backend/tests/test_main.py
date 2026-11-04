@@ -3,7 +3,7 @@
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/tests -q
 #
-# 핀은 gpiozero 의 가짜 핀(MockFactory)이다. 기기 없이 돈다. 시계는 시험이 쥔다(test_gpio_in.py 와 같다).
+# 핀은 gpiozero 의 mock 핀(MockFactory)이다. 기기 없이 돈다. 시계는 시험이 쥔다(test_gpio_in.py 와 같다).
 # 누름은 MockDial.press 로 간다. 핀을 어느 쪽으로 미는지는 gpio_in.py 에만 적혀 있다 (S15P31E111-128)
 
 import asyncio
@@ -55,7 +55,7 @@ def test_핀_버튼_누름은_루프_스레드에서_btn_으로_오고_상태가
         loop_thread = threading.get_ident()
         b = FakeB("ko", None, lambda line: commands.append((line, threading.get_ident() == loop_thread)), buttons)
         b.start(lambda event: None)
-        await asyncio.to_thread(dial.press, pins.button)  # 가짜 핀은 민 스레드에서 콜백을 부른다
+        await asyncio.to_thread(dial.press, pins.button)  # mock 핀은 민 스레드에서 콜백을 부른다
         await until(lambda: commands)
         clock[0] += 0.31  # 앞 누름이 연 창은 지났다
         b.handle(DeviceState(DeviceStatus.REQUESTING, False))

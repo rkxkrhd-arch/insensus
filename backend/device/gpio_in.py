@@ -1,6 +1,6 @@
 # gpio_in.py: 다이얼과 버튼에서 올라오는 것을 사건으로 바꾼다 (S15P31E111-116)
 #
-# 돌려 보기 (핀이 없어도 된다 — 가짜 핀으로 돈다)
+# 돌려 보기 (핀이 없어도 된다 — mock 핀으로 돈다)
 #   cd backend && ../.venv/bin/python -m device.gpio_in --mock
 #   cd backend && ../.venv/bin/python -m device.gpio_in --seconds 10   # 실제 핀. 파이에서만
 #
@@ -50,16 +50,16 @@
 # 디바운스(접점이 튀는 것을 무시하는 시간) — 버튼과 다이얼에 **다른 값**을 준다
 #   버튼은 길게 잡을수록 안전하고(한 번 누른 것이 두 번이 되지 않는다), 다이얼 회전은 길게
 #   잡으면 **칸을 놓친다**. 그래서 회전은 기본이 None(안 건다)이다.
-#   값 자체(50ms)는 D-58 의 시작값이고 실물에서 잰 값이 아니다 ⚠️ — 가짜 핀에는 접점 튐이
-#   없어서 2026-10-28 의 가짜 핀 시험으로는 못 잡는다. 부품이 오면 거기서 정한다.
+#   값 자체(50ms)는 D-58 의 시작값이고 실물에서 잰 값이 아니다 ⚠️ — mock 핀에는 접점 튐이
+#   없어서 2026-10-28 의 mock 핀 시험으로는 못 잡는다. 부품이 오면 거기서 정한다.
 #
 # 스레드 계약 — 이 파일에 락이 없는 이유
 #   콜백(on_press·on_rotate·on_select)은 **gpiozero 의 제 스레드**에서 불린다. 이벤트 루프가
 #   아니다. 받는 쪽에서 loop.call_soon_threadsafe 로 루프에 넘긴다
 #   (backend/control/node.py 21행이 "나중에 버튼(GPIO) 스레드도 같은 자리에 붙는다" 로 적어 둔 자리다).
 #   open() 과 close() 는 **한 스레드에서만** 부른다 (그 루프). audio_in.MicInput 과 같은 규칙이다.
-#   빠진 핀을 다시 열어 보는 감시자도 제 스레드에서 open() 을 부르지 않고 루프에 넘긴다 —
-#   루프가 닫는 사이 다른 스레드가 열면 닫힌 객체에 핀을 쥔 장치가 남는다 (4회차).
+#   빠진 핀을 다시 열어 보는 watchdog 도 제 스레드에서 open() 을 부르지 않고 루프에 넘긴다 —
+#   루프가 닫는 사이 다른 스레드가 열면 닫힌 객체에 핀을 쥔 장치가 남는다.
 #
 #   그 콜백 안에서 close() 를 부르면 안 된다 — GpioContractError 로 알려 준다. 닫고 싶으면
 #   루프에 넘겨서 루프가 close() 를 부른다. audio_in.MicInput 과 같은 규칙이다.
@@ -111,7 +111,7 @@ PARTS = ("버튼", "다이얼", "다이얼 누름")
 class GpioContractError(RuntimeError):
     """GpioInput 을 쓰는 쪽이 스레드 계약을 어겼다.
 
-    소비자 콜백이 터진 것과 구분하려고 따로 둔다. 소비자 예외는 사건 하나를 버리고 넘어가지만,
+    소비자 콜백에서 난 예외와 구분하려고 따로 둔다. 소비자 예외는 사건 하나를 버리고 넘어가지만,
     이것은 부르는 쪽을 고쳐야 하는 일이라 삼키지 않고 그대로 올린다.
     """
 
@@ -128,7 +128,7 @@ class _PressGate:
     ⚠️ 이 파일에서 **두 스레드가 같이 만지는 유일한 자리**다. 그래서 여기에만 락이 있다.
     allow() 는 핀 콜백 스레드가, shut() 은 이벤트 루프 스레드가 부른다. 락이 없으면 겹칠 때
     콜백 쪽이 shut() 직전 값을 읽어 통과시키고 창을 제 값으로 덮어쓴다 — 상태가 바뀌는 바로
-    그 순간이 F-08-R8 이 막으라는 순간인데 거기서 새는 것이다 (/code-review 2026-10-28, 3회차).
+    그 순간이 F-08-R8 이 막으라는 순간인데 거기서 새는 것이다.
     """
 
     def __init__(self, settle_s: float, now: Callable[[], float] = time.monotonic) -> None:
@@ -158,7 +158,7 @@ class _PressGate:
 class GpioInput:
     """핀에서 올라오는 것을 콜백으로 바꾼다.
 
-    핀을 못 열어도 터지지 않는다 (F-08-R12). 배선이 없거나 핀이 이미 잡혀 있으면 그 부품만
+    핀을 못 열어도 예외가 나지 않는다 (F-08-R12). 배선이 없거나 핀이 이미 잡혀 있으면 그 부품만
     빠지고 나머지는 돈다. 무엇이 빠졌는지는 missing 에 남는다 — 조용히 0 건을 내보내는 쪽으로
     두지 않는다.
     """
@@ -181,24 +181,24 @@ class GpioInput:
         self._on_select = on_select
         self._pin_factory = pin_factory
         self._gate = _PressGate(timing.settle_s, now)
-        # 로그를 누르는 그릇 (device/log_gate.py). _PressGate 와 모양은 같고 거르는 것이
+        # 로그를 누르는 LogGate (device/log_gate.py). _PressGate 와 모양은 같고 거르는 것이
         # 다르다 — 저쪽은 사건을, 이쪽은 로그를 거른다.
         #
         # ⚠️ 부품마다 따로 든다. 버튼만 빠졌는데 다이얼까지 눌리면 안 된다.
         #    추적(traceback)이 붙는 자리라 구간에 한 번으로 좁힌다.
         self._part_gates = {name: LogGate(steps=(1,), every=0) for name in PARTS}
-        # ⚠️ 닫다 터진 줄은 **제 그릇**을 쓴다. 위 그릇을 같이 쓰면 붙이기 실패가 이미
-        #    열어 둬서 첫 줄까지 눌린다 — 「핀을 놓았다」가 거짓인 채로 끝나고, 다음 기동이
-        #    GPIOPinInUse 로 죽는데 로그가 조용하다. 줄마다 제 그릇이 이 그릇의 규칙이다.
-        # ⚠️ **여기만 꼬리를 남긴다** (every=1000, 코드 리뷰 2026-11-03). 위 _part_gates 가
+        # ⚠️ 닫다 예외가 난 줄은 **제 LogGate** 를 쓴다. 위 LogGate 를 같이 쓰면 붙이기 실패가 이미
+        #    열어 둬서 첫 줄까지 눌린다 — 「핀을 해제했다」가 거짓인 채로 끝나고, 다음 기동이
+        #    GPIOPinInUse 로 죽는데 로그가 조용하다. 줄마다 제 LogGate 를 두는 것이 규칙이다.
+        # ⚠️ **여기만 꼬리를 남긴다** (every=1000). 위 _part_gates 가
         #    every=0 이어도 되는 것은 _missing_gate 가 「못 연 것: …」을 1·10·100·1000 으로
         #    계속 적어 주기 때문인데, 그 줄이 말하는 것은 **부품이 빠졌다**이고 이 줄이
-        #    말하는 것은 **핀을 못 놓았다**다. 요약 줄이 이 자리를 안 덮는다 — 붙이기도
-        #    닫기도 계속 터지면 1001 tick 에 「닫다 터졌다」가 **한 줄**이고 그 뒤로 영영
+        #    말하는 것은 **핀을 못 해제했다**다. 요약 줄이 이 자리를 안 덮는다 — 붙이기도
+        #    닫기도 계속 예외가 나면 1001 tick 에 「닫다 예외가 났다」가 **한 줄**이고 그 뒤로 영영
         #    조용했다. gpio_led 의 _off_gate · _close_gate 와 같은 값으로 맞춘다.
         self._close_gates = {name: LogGate(steps=(1,), every=1000) for name in PARTS}
         self._missing_gate = LogGate()  # 요약 줄. **무엇이 빠졌나가 바뀌면** 다시 적는다
-        # 받는 쪽이 터지는 것은 구간을 닫아 줄 성공이 없다. 1·10·100·1000 으로 벌어진 채
+        # 받는 쪽에서 예외가 나는 것은 구간을 닫아 줄 성공이 없다. 1·10·100·1000 으로 벌어진 채
         # 누계만 는다 — 처음 한 번만 적으면 받는 쪽이 아예 고장 나도 로그가 통째로 조용하다.
         self._consumer_gate = LogGate()
         self._devices: dict[str, object] = {}
@@ -223,7 +223,7 @@ class GpioInput:
 
     @property
     def consumer_errors(self) -> int:
-        """받는 쪽(콜백)이 터진 횟수. 누계다 — 그릇이 든다."""
+        """받는 쪽(콜백)에서 예외가 난 횟수. 누계다 — LogGate 가 든다."""
         return self._consumer_gate.total
 
     def open(self) -> bool:
@@ -232,13 +232,12 @@ class GpioInput:
         못 연 부품이 남아 있으면 **다시 불러서 그것만 또 열어 볼 수 있다.** 이미 잡은 것은
         그대로 두고 빠진 것만 다시 본다 — 핀을 잠깐 다른 것이 쥐고 있던 경우에 되살아난다.
 
-        ⚠️ open() 도 close() 와 같은 스레드에서만 부른다 (이벤트 루프). 감시자가 제 스레드에서
-        부르면, 루프가 close() 로 _devices 를 비우는 사이 감시자가 새 장치를 그 자리에 넣어
-        **닫힌 GpioInput 에 핀을 쥔 장치가 남는다.** 다시 열어 보는 것도 루프에 넘긴다
-        (/code-review 2026-10-28, 4회차).
+        ⚠️ open() 도 close() 와 같은 스레드에서만 부른다 (이벤트 루프). watchdog 이 제 스레드에서
+        부르면, 루프가 close() 로 _devices 를 비우는 사이 watchdog 이 새 장치를 그 자리에 넣어
+        **닫힌 GpioInput 에 핀을 쥔 장치가 남는다.** 다시 열어 보는 것도 루프에 넘긴다.
 
         로그는 **빠진 목록이 바뀔 때** 적고, 안 바뀌어도 1·10·100·1000 번째에 한 번씩 적는다
-        (device/log_gate.py). 1초마다 부르는 감시자를 전제로 한 길이라 부를 때마다 적으면
+        (device/log_gate.py). 1초 watchdog 을 전제로 한 길이라 부를 때마다 적으면
         그 I/O 가 입력을 흘리고, 그렇다고 아주 조용하면 **계속 빠져 있는 것**이 안 보인다.
         """
         if self._devices and not self._missing:
@@ -248,7 +247,7 @@ class GpioInput:
         except ImportError:
             # 단말이 아닌 데서 백엔드를 띄우는 경우다. 입력 없이 계속 간다.
             # ⚠️ warning 이 아니라 error 다. 세 부품이 **전부** 없는 길이라 아래 "하나도 못
-            #    열었다" 와 무게가 같다 (/code-review 2026-10-28, 3회차).
+            #    열었다" 와 무게가 같다.
             self._report_missing(PARTS, "gpiozero 가 없다. 다이얼·버튼 입력이 없는 채로 돈다")
             self._missing = PARTS
             return False
@@ -288,17 +287,17 @@ class GpioInput:
             #    input_devices.py 1149행이 pin.bounce_time 에 적는데, Pin 이 가진 property 는
             #    bounce 다(pins/__init__.py 398행). 그래서 값이 엉뚱한 이름에 얹히고 끝난다
             #    — 설정값을 넣어도 아무 일이 안 일어난다. Button 쪽은 165행에서 pin.bounce 로
-            #    제대로 적어서 멀쩡하다. 그래서 회전만 여기서 직접 적는다
-            #    (/code-review 2026-10-28). 라이브러리가 고쳐지면 이 두 줄이 빠진다.
+            #    제대로 적어서 멀쩡하다. 그래서 회전만 여기서 직접 적는다.
+            #    라이브러리가 고쳐지면 이 두 줄이 빠진다.
             #
             # ⚠️ 차례가 Button 과 **반대**다. 앞 회차에 여기 "Button 과 같게 둔다" 고 적었던 것은
-            #    틀렸다 (/code-review 2026-10-28, 3회차).
+            #    틀렸다.
             #      Button           pin.bounce(165행) → when_changed(167행)   디바운스가 먼저다
             #      RotaryEncoder    when_changed 를 **생성자 안에서** 단다(1153행).
             #                       그래서 아래 두 줄은 사건 감지가 켜진 **뒤**에 적힌다
             #    lgpio 가 사건 감지를 켤 때(gpio_claim_alert) 앞서 넣은 디바운스를 지우는지는
             #    확인하지 않았다. 지운다면 지워지는 쪽은 **버튼**이고 다이얼은 살아남는다 —
-            #    앞 회차 주석은 이걸 거꾸로 적었다. 가짜 핀으로는 못 가른다(MockPin 은 값을
+            #    앞 회차 주석은 이걸 거꾸로 적었다. mock 핀으로는 못 가른다(MockPin 은 값을
             #    저장만 한다, pins/mock.py 117행 "XXX Need to implement this").
             #    부품이 오는 날 **버튼 쪽** 디바운스가 실제로 먹는지부터 잰다.
             dial.a.pin.bounce = t.rotate_bounce_s
@@ -327,17 +326,17 @@ class GpioInput:
     def _report_missing(self, missing_parts: tuple[str, ...], note: str = "") -> None:
         """빠진 목록이 **바뀔 때** 적는다. 안 바뀌어도 1·10·100·1000 번째는 적는다.
 
-        ⚠️ 3회차에 추적만 지웠더니 줄은 그대로 남았다. 1초 감시자면 호출마다 네 줄이라
-        하루 34만 줄이다 (/code-review 2026-10-28, 4회차). 그래서 「무엇이 빠졌나」가 바뀌는
-        순간에 적는다 — 처음 빠질 때, 더 빠질 때, 되살아날 때.
+        ⚠️ 추적만 지워서는 줄이 그대로 남는다. 1초 watchdog 이면 호출마다 네 줄이라 하루
+        34만 줄이다. 그래서 「무엇이 빠졌나」가 바뀌는 순간에 적는다 — 처음 빠질 때,
+        더 빠질 때, 되살아날 때.
 
-        그릇의 key 가 그 「무엇이 빠졌나」다. 값이 바뀌면 구간을 새로 열어 다시 적는다.
+        LogGate 의 key 가 그 「무엇이 빠졌나」다. 값이 바뀌면 구간을 새로 열어 다시 적는다.
         값이 안 바뀌어도 **아주 조용해지지는 않는다** — 1·10·100 그 뒤 1000 마다 한 줄이다.
-        처음 한 번만 적으면 부품이 하루 종일 빠져 있어도 로그에서 사라진다. 1초 감시자면
+        처음 한 번만 적으면 부품이 하루 종일 빠져 있어도 로그에서 사라진다. 1초 watchdog 이면
         하루에 90줄쯤이고, 추적이 안 붙는 요약 줄이라 싸다.
 
         ⚠️ **여기는 settle 이 아니라 clear() 다.** 한 번 다 열리면 그것으로 결론이라서다 —
-        열린 부품은 _devices 에 들어가고 open() 이 그 뒤로 **다시 열어 보지 않는다**(291행).
+        열린 부품은 _devices 에 들어가고 open() 이 그 뒤로 **다시 열어 보지 않는다**(318행).
         그래서 gpio_led 의 핀과 달리 열렸다 빠졌다를 번갈아 하는 모양이 **이 층에서는 못
         생긴다.** (gpio_led 는 죽은 핀도 RGBLED() 생성이 되어서 매 tick 이 복구로 보인다.)
         """
@@ -362,10 +361,10 @@ class GpioInput:
             # gpiozero 의 GPIOPinInUse, 핀 공장이 없으면 BadPinFactory 가 온다. 셋을 따로
             # 적어도 하는 일이 같고, 빠뜨린 넷째 때문에 백엔드가 멈추는 쪽이 더 나쁘다.
             #
-            # 추적(traceback)은 이 부품의 그릇이 누른다. 다시 열어 보는 길이 열려 있어서,
-            # 감시자가 1초마다 부르면 그냥 두면 추적이 초당 셋씩 쌓인다
-            # (/code-review 2026-10-28, 3회차). 또 못 연 것은 아무 줄도 안 남긴다 —
-            # 목록이 그대로면 _report_missing 도 조용하다 (4회차).
+            # 추적(traceback)은 이 부품의 LogGate 가 누른다. 다시 열어 보는 길이 열려 있어서,
+            # watchdog 이 1초마다 부르면 그냥 두면 추적이 초당 셋씩 쌓인다.
+            # 또 못 연 것은 아무 줄도 안 남긴다 —
+            # 목록이 그대로면 _report_missing 도 조용하다.
             if gate.fail():
                 _log.exception("%s 핀을 못 열었다. 이 부품 없이 계속 간다", name)
             missing.append(name)
@@ -373,19 +372,18 @@ class GpioInput:
         try:
             attach(device)
         except Exception:
-            # ⚠️ 만들어는 졌는데 붙이다 터진 경우다. 그냥 두면 그 장치가 **핀을 쥔 채** 남아서,
-            # 다시 열어 보는 길(위 for 문)이 영영 GPIOPinInUse 로 막힌다. 놓고 나간다
-            # (/code-review 2026-10-28).
-            # ⚠️ 여기도 같은 그릇이다. 만들기와 붙이기는 **이 부품이 안 열린다**는 한 가지
+            # ⚠️ 만들어는 졌는데 붙이다 예외가 난 경우다. 그냥 두면 그 장치가 **핀을 쥔 채** 남아서,
+            # 다시 열어 보는 길(위 for 문)이 영영 GPIOPinInUse 로 막힌다. 해제하고 나간다.
+            # ⚠️ 여기도 같은 LogGate 다. 만들기와 붙이기는 **이 부품이 안 열린다**는 한 가지
             #    장애의 두 얼굴이라, 따로 들면 번갈아 터질 때 둘 다 초당 하나씩 쌓인다.
             if gate.fail():
-                _log.exception("%s 를 붙이다 터졌다. 핀을 놓고 이 부품 없이 계속 간다", name)
+                _log.exception("%s 를 붙이다 예외가 났다. 핀을 해제하고 이 부품 없이 계속 간다", name)
             self._close_device(name, device)
             missing.append(name)
             return None
         self._devices[name] = device
         gate.clear()  # 열렸다. 다음에 빠지면 **처음부터** 적는다
-        self._close_gates[name].clear()  # 닫기 쪽도 같다 — 열린 부품이 닫다 터지면 소식이다
+        self._close_gates[name].clear()  # 닫기 쪽도 같다 — 열린 부품이 닫다 예외가 나면 소식이다
         return device
 
     def _close_device(self, name: str, device) -> None:
@@ -393,15 +391,15 @@ class GpioInput:
             device.close()
         except Exception:
             # 하나가 안 닫혀도 나머지는 닫는다. 남으면 다음 기동이 점유 오류로 죽는다.
-            # ⚠️ **제 그릇으로 센다** (_close_gates). 붙이기 실패가 쓰는 _part_gates 를
-            #    같이 보면, 붙이다 터진 뒤의 닫기 실패는 **첫 줄까지 눌린다** — 바로 위
-            #    「핀을 놓고 계속 간다」가 거짓이 되는데 바로잡을 줄이 사라진다.
-            #    닫기가 이어서 터지는 것은 그 그릇이 누른다 (구간에 한 번).
+            # ⚠️ **제 LogGate 로 센다** (_close_gates). 붙이기 실패가 쓰는 _part_gates 를
+            #    같이 보면, 붙이다 예외가 난 뒤의 닫기 실패는 **첫 줄까지 눌린다** — 바로 위
+            #    「핀을 해제하고 계속 간다」가 거짓이 되는데 바로잡을 줄이 사라진다.
+            #    닫기가 이어서 예외를 내는 것은 그 LogGate 가 누른다 (구간에 한 번).
             if self._close_gates[name].fail():
-                _log.exception("%s 를 닫다 터졌다", name)
+                _log.exception("%s 를 닫다 예외가 났다", name)
 
     def close(self) -> None:
-        """핀을 놓는다. 다시 open() 하면 점유 오류 없이 다시 잡힌다 (F-08-R11)."""
+        """핀을 해제한다. 다시 open() 하면 점유 오류 없이 다시 잡힌다 (F-08-R11)."""
         if threading.get_ident() in self._in_callback:
             raise GpioContractError(
                 "콜백 안에서 close() 를 부르면 안 된다 - 닫는 일이 바로 그 콜백 스레드를 "
@@ -410,24 +408,24 @@ class GpioInput:
                 "(backend/control/node.py 의 call_soon_threadsafe)."
             )
         devices, self._devices = self._devices, {}
-        # ⚠️ **놓기 전에 닫는다** (gpio_led.close() 와 같은 차례). 일부러 닫는 자리라, 여기서
-        #    닫다 터지는 것은 「이미 적은 장애의 뒷정리」가 아니라 **소식**이다. 뒤에서 닫으면
+        # ⚠️ **해제하기 전에 닫는다** (gpio_led.close() 와 같은 차례). 일부러 닫는 자리라, 여기서
+        #    닫다가 나는 예외는 「이미 적은 장애의 뒷정리」가 아니라 **소식**이다. 뒤에서 닫으면
         #    _close_device 가 아직 열린 구간을 보고 그 줄을 눌러 버린다 — 다음 기동이
-        #    GPIOPinInUse 로 죽는데 로그가 조용하다 (코드 리뷰 2026-10-30).
-        #    지금은 열린 부품의 그릇이 늘 닫혀 있어 티가 안 나지만, 차례로 막아 둔다.
+        #    GPIOPinInUse 로 죽는데 로그가 조용하다.
+        #    지금은 열린 부품의 LogGate 가 늘 닫혀 있어 티가 안 나지만, 차례로 막아 둔다.
         self._missing_gate.clear()
         for gate in self._part_gates.values():
             gate.clear()
-        # 닫기 그릇도 같이 연다. 일부러 닫는 자리라 여기서 터지는 것은 **처음부터** 적는다.
+        # 닫기 LogGate 도 같이 연다. 일부러 닫는 자리라 여기서 나는 예외는 **처음부터** 적는다.
         for gate in self._close_gates.values():
             gate.clear()
         for name, device in devices.items():
             self._close_device(name, device)
-        # ⚠️ **놓은 뒤에 한 번 더 비운다** (gpio_led.close() 와 같은 자리, S15P31E111-152).
-        #    위에서 비운 그릇에 방금 _close_device 의 실패가 run=1 로 들어앉는다. 그대로 두면
-        #    **다음 진짜 장애의 첫 줄이 2번째가 되어 눌린다** — 붙이다 터진 뒤의 닫기 실패가
-        #    그렇다. 「핀을 놓고 이 부품 없이 계속 간다」가 거짓인데 바로잡을 줄이 사라진다.
-        #    ⚠️ 이 그릇은 every=0 이라 **꼬리도 없다.** 그 부품이 다시 열려 _open_device 가
+        # ⚠️ **해제한 뒤에 한 번 더 비운다** (gpio_led.close() 와 같은 자리, S15P31E111-152).
+        #    위에서 비운 LogGate 에 방금 _close_device 의 실패가 run=1 로 들어앉는다. 그대로 두면
+        #    **다음 진짜 장애의 첫 줄이 2번째가 되어 눌린다** — 붙이다 예외가 난 뒤의 닫기 실패가
+        #    그렇다. 「핀을 해제하고 이 부품 없이 계속 간다」가 거짓인데 바로잡을 줄이 사라진다.
+        #    ⚠️ 이 LogGate 는 every=0 이라 **꼬리도 없다.** 그 부품이 다시 열려 _open_device 가
         #    비워 줄 때까지 영영 조용하다 — gpio_led 쪽(1000마다 한 줄)보다 나쁘다.
         for gate in self._close_gates.values():
             gate.clear()
@@ -453,10 +451,10 @@ class GpioInput:
         """지금 이 스레드가 사건을 내보내는 중이라고 적어 둔다. close() 가 이것을 본다.
 
         ⚠️ 겹친 횟수를 센다. 「들어와 있다/아니다」 한 칸으로 두면, 콜백 안에서 또 사건이
-        나는 경우(가짜 핀에서는 그럴 수 있다) 안쪽이 끝나면서 바깥쪽 자국까지 지운다 —
-        그러면 바깥 콜백 안에서 close() 가 그냥 통과한다 (/code-review 2026-10-28).
+        나는 경우(mock 핀에서는 그럴 수 있다) 안쪽이 끝나면서 바깥쪽 자국까지 지운다 —
+        그러면 바깥 콜백 안에서 close() 가 그냥 통과한다.
 
-        ⚠️ 「마지막으로 콜백을 돈 스레드」로 적으면 안 된다. 가짜 핀에서는 콜백이 **민 쪽의
+        ⚠️ 「마지막으로 콜백을 돈 스레드」로 적으면 안 된다. mock 핀에서는 콜백이 **민 쪽의
         스레드**에서 불려서, 그렇게 적으면 그 뒤로 그 스레드의 close() 가 전부 막힌다
         (2026-10-28 --mock 을 돌려 보고 잡았다).
         """
@@ -505,8 +503,7 @@ class GpioInput:
             #
             # ⚠️ 다만 **올려 보내기 전에 적는다.** 이 예외는 gpiozero 의 핀 스레드로 올라가는데
             #    그 스레드는 받아 주는 데가 없어서 그대로 죽는다 — 그러면 그 부품이 로그 한 줄
-            #    없이 조용히 먹통이 된다. 가짜 핀에서는 민 쪽 스레드로 올라와서 이게 안 보인다
-            #    (/code-review 2026-10-28).
+            #    없이 조용히 먹통이 된다. mock 핀에서는 민 쪽 스레드로 올라와서 이게 안 보인다.
             _log.exception("계약 위반이다. 이 핀의 사건 스레드가 여기서 죽는다")
             raise
         except Exception:
@@ -514,16 +511,16 @@ class GpioInput:
             # 장치의 이벤트 스레드가 죽고, 그 뒤로는 **눌러도 아무 일이 안 일어난다** —
             # 못 세는 쪽으로 조용히 틀리는 모양이다.
             # 매번 쓰면 그 I/O 가 다시 입력을 흘린다. 그렇다고 **처음 한 번만** 쓰면, 시작할 때
-            # 한 번 터진 뒤로 받는 쪽이 아예 고장 나도 로그가 통째로 조용하다 — 그 자리를
-            # 1·10·100… 으로 벌려 둔다 (/code-review 2026-10-28). 그릇의 기본값이 그것이다.
+            # 한 번 예외가 난 뒤로 받는 쪽이 아예 고장 나도 로그가 통째로 조용하다 — 그 자리를
+            # 1·10·100… 으로 벌려 둔다. LogGate 의 기본값이 그것이다.
             if self._consumer_gate.fail():
                 _log.exception(
-                    "사건을 넘기다 터졌다 (%d번째). 이 사건은 버리고 계속한다", self.consumer_errors
+                    "사건을 넘기다 예외가 났다 (%d번째). 이 사건은 버리고 계속한다", self.consumer_errors
                 )
 
 
 class MockDial:
-    """가짜 핀으로 다이얼을 돌린다. 시험과 `--mock` 용이고 단말에서는 안 쓰인다.
+    """mock 핀으로 다이얼을 돌린다. 시험과 `--mock` 용이고 단말에서는 안 쓰인다.
 
     규칙 둘이 들어 있다 (2026-10-28 실측 「엔코더 흉내가 첫 칸을 먹던 것」).
       ① 판마다 핀 공장을 새로 만든다. close() 가 핀 상태를 지우지 않아서, 같은 공장을 계속
@@ -568,7 +565,7 @@ def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser(description="다이얼·버튼 어댑터를 눈으로 확인한다")
-    parser.add_argument("--mock", action="store_true", help="가짜 핀으로 돈다 (기기 없이)")
+    parser.add_argument("--mock", action="store_true", help="mock 핀으로 돈다 (기기 없이)")
     parser.add_argument("--seconds", type=float, default=10.0, help="실제 핀일 때 받는 시간")
     args = parser.parse_args()
 
@@ -593,8 +590,7 @@ def main() -> None:
         dial.turn(-1)
         dial.press(pins.button)
         # ⚠️ 창을 먼저 닫고 간다. 앞 누름이 이미 창을 열어 둬서, 그냥 이어서 누르면
-        #    state_changed() 를 빼도 똑같이 막힌다 — 막은 주체가 틀린 채로 통과한다
-        #    (/code-review 2026-10-28, 4회차)
+        #    state_changed() 를 빼도 똑같이 막힌다 — 막은 주체가 틀린 채로 통과한다.
         time.sleep(gpio.timing.settle_s + 0.02)
         gpio.state_changed()
         dial.press(pins.button)  # 상태가 막 바뀌었다 — 이것은 막힌다
