@@ -7,11 +7,14 @@
 #      loop.add_signal_handler 를 윈도 asyncio 가 안 갖는다 (device_b.py 머리에 자세히)
 #
 # --gpio: 아케이드 버튼(device/gpio_in.py)을 가짜 B 에 붙인다. 누름은 친 /btn 과 같은 길로 간다(fake_b.py). 기본은 꺼짐
-# --mic: 진짜 단말 입출력 객체(device/device_b.py)를 붙인다. 발언권을 받으면 마이크가 실제로 열린다. 기본은 꺼짐
+# --mic: 진짜 단말 입출력 객체(device/device_b.py)를 붙인다. 발언권을 받으면 마이크가 실제로 열리고,
+#        받아 적은 문장이 발화로 나간다. 무음이 한도에 닿으면 발언권을 반납한다. 기본은 꺼짐
 #   ⚠️ 깃발을 안 주면 지금까지와 **완전히 같게** 가짜 B 로 돈다. 팀 시험 시나리오는 그 길을 쓴다
-#   ⚠️ 이 판에서는 **표준 입력으로 치는 발화 · /screen · /btn 이 없다.** 가짜 B 가 들던 길이라서다
-#   ⚠️ 이 판에서는 **무음 반납이 안 된다.** 무음은 받아 적은 글자 시각으로 재는데 받아 적기가
-#      다음 스토리다 (device_b.py 머리 주석). 마이크를 보려고 켜는 판이다
+#   ⚠️ 이 회차에서는 **표준 입력으로 치는 발화 · /screen · /btn 이 없다.** 가짜 B 가 들던 길이라서다
+#   ⚠️ 받아 적는 모델(interp)이 있어야 뜬다. backend/requirements.txt 에는 없다 - 저장소의 ai/src 를
+#      경로에 끼워 쓴다 (device/asr_in.py 머리). 못 들이면 **단말이 뜨기 전에** 멈춘다
+#   모델 프로필은 --play 와 **같은** INTERP_PROFILE 을 본다. 깃발로 따로 가르지 않는다 -
+#      가르면 받아 적기만 진짜 모델이고 번역·합성은 목인 회차가 조용히 생긴다
 # --play: 받은 발화를 번역·합성해 이어폰으로 낸다 (device_b.py 재생, S15P31E111-162). --mic 과 같이 준다. 기본은 꺼짐
 #   모델 프로필은 INTERP_PROFILE 로 고른다 (단말: pi). 없으면 ai/config/default.yaml 대로 전부 목 엔진이다
 #   ⚠️ 모델 라이브러리(interp)는 단말 설치 목록(requirements.txt)에 없다. ai 의존성이 든 가상환경에서
@@ -29,7 +32,6 @@ import argparse
 import asyncio
 import logging
 import os
-import sys
 from pathlib import Path
 
 import httpd
@@ -75,13 +77,13 @@ def _device(args):
     _run 이 이것을 서버보다 먼저 부른다 — 서버가 뜬 뒤에 멈추면 키오스크가 대기 화면을
     지나간 뒤에 죽는다.
 
-    import 를 여기서 한다. 깃발을 안 준 판이 device.audio_in 을 아예 안 들이게 — 「깃발이
+    import 를 여기서 한다. 깃발을 안 준 회차가 device.audio_in 을 아예 안 들이게 — 「깃발이
     없으면 지금과 같다」를 사람 눈이 아니라 import 로도 보이게 둔다.
     """
     if args.mic_wav is not None and not args.mic:
-        node.err("주의: --mic-wav 는 --mic 과 같이 줘야 쓰인다. 이번 판은 가짜 B 로 돈다")
+        node.err("주의: --mic-wav 는 --mic 과 같이 줘야 쓰인다. 이번 회차는 가짜 B 로 돈다")
     if args.play and not args.mic:
-        node.err("주의: --play 는 --mic 과 같이 줘야 쓰인다. 이번 판은 가짜 B 로 돈다")
+        node.err("주의: --play 는 --mic 과 같이 줘야 쓰인다. 이번 회차는 가짜 B 로 돈다")
     if args.play_wav is not None and not args.play:
         node.err("주의: --play-wav 는 --play 와 같이 줘야 쓰인다. 이어폰 쪽은 꺼진다")
     if not args.mic:
@@ -92,30 +94,31 @@ def _device(args):
         raise SystemExit(f"--play-wav 로 준 파일의 폴더가 없다: {args.play_wav.parent}")
     if args.mic_wav is not None and not args.mic_wav.is_file():
         # ⚠️ WavSource 는 만들 때 파일을 안 열고 start() 에서 연다. 여기서 안 보면 단말이
-        #    멀쩡히 뜬 뒤 **첫 발언권 승인 때** 작업 스레드에서 예외가 발생하고, 그 판은
+        #    멀쩡히 뜬 뒤 **첫 발언권 승인 때** 작업 스레드에서 예외가 발생하고, 그 회차는
         #    발언 내내 마이크가 안 열린 채 돈다 - A 는 열린 줄로 안다. 띄우는 자리에서 막는다
         raise SystemExit(f"--mic-wav 로 준 파일이 없다: {args.mic_wav}")
     if args.gpio:
         # 버튼은 가짜 B 에만 붙는다(node.run 의 buttons 는 가짜 B 가 받는다). 버튼을 이 객체에
         # 얹는 것은 다른 스토리다. 조용히 안 붙으면 "눌러도 안 먹는다"를 핀부터 의심하게 된다
-        node.err("주의: --mic 과 --gpio 를 같이 줬다. 버튼은 가짜 B 에만 붙는다 - 이번 판에서는 버튼이 안 붙는다")
+        node.err("주의: --mic 과 --gpio 를 같이 줬다. 버튼은 가짜 B 에만 붙는다 - 이번 회차에서는 버튼이 안 붙는다")
     if not args.play:
         # 조용히 버리면 「왜 소리가 안 나나」를 이어폰·카드부터 의심하게 된다
         node.err("주의: --play 가 없다. 받은 발화는 소리로 안 난다 - 재생 지시를 버린다")
 
     # ⚠️ node.run 이 곧 「한 줄 = 발화 하나, / 로 시작하면 명령」을 찍는데, 그것은 가짜 B 가
-    #    표준 입력을 읽을 때 이야기다. 이 판에서는 읽는 쪽이 없어 **쳐도 아무 일이 없다.**
+    #    표준 입력을 읽을 때 이야기다. 이 회차에서는 읽는 쪽이 없어 **쳐도 아무 일이 없다.**
     #    그 줄이 control/ 에 있어 여기서 못 고치므로 앞에서 바로잡는다 (2026-11-04 돌려 보고 찾았다)
     # ⚠️ 이 줄이 node.run 보다 **먼저** 나간다 (_device 를 서버보다 앞에서 부르므로).
     #    사이에 화면 앱 줄이 끼므로 「바로 아래」라고 쓰지 않는다
-    node.err("주의: --mic 판이다. 아래에 나오는 「한 줄 = 발화 하나」·「/ 로 시작하면 명령」은 "
-             "이 판에서 안 먹는다 - 발화는 마이크로만 들어온다")
+    node.err("주의: --mic 회차다. 아래에 나오는 「한 줄 = 발화 하나」·「/ 로 시작하면 명령」은 "
+             "여기서 안 먹는다 - 발화는 마이크로만 들어온다")
 
+    from device.asr_in import make_transcriber
     from device.audio_in import DeviceSource, WavSource
     from device.device_b import DeviceB
 
     # device/ 의 로그를 표준 오류로 낸다. 안 하면 info 가 안 보여서 「블록 몇 개가 왔나」를 못 본다.
-    # ⚠️ root 가 아니라 device 로거에만 단다. 깃발을 안 준 판의 출력을 건드리지 않으려고.
+    # ⚠️ root 가 아니라 device 로거에만 단다. 깃발을 안 준 회차의 출력을 건드리지 않으려고.
     # ⚠️ 이미 달려 있으면 또 달지 않는다. 두 번 달면 같은 줄이 두 번 찍혀 블록 수를 두 번 읽게 된다
     device_log = logging.getLogger("device")
     if not device_log.handlers:
@@ -123,6 +126,18 @@ def _device(args):
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
         device_log.addHandler(handler)
     device_log.setLevel(logging.INFO)
+
+    # ⚠️ 받아 적는 쪽을 **여기서** 만든다. 모델을 올리는 것은 아니고(그건 DeviceB 의 작업
+    #    스레드가 한다) import 와 설정 읽기까지다. 여기서 안 잡으면 단말이 멀쩡히 뜬 뒤
+    #    작업 스레드에서 터지고, 그 회차는 발언 내내 글이 한 줄도 안 올라간다
+    try:
+        transcriber = make_transcriber()
+    except Exception as exc:
+        raise SystemExit(
+            f"받아 적는 쪽을 못 만들었다: {exc!r}\n"
+            "  모델 래퍼(interp)를 못 들여왔다. ai 의존성이 든 가상환경에서 띄운다 (ai/requirements/pi.txt).\n"
+            "  저장소의 ai/src 가 다른 자리에 있으면 환경변수 E2E_AI_SRC 로 알려 준다 (device/asr_in.py 머리)"
+        ) from exc
 
     source = WavSource(args.mic_wav, realtime=True) if args.mic_wav is not None else DeviceSource()
     mt, tts, glossary, split = _models() if args.play else (None, None, None, None)
@@ -133,20 +148,22 @@ def _device(args):
 
         def sink(samplerate):
             return WavSink(args.play_wav, samplerate)  # realtime 기본값 - 틈을 재려면 실시간이어야 한다
-    return DeviceB(source, lang=args.lang, mt=mt, tts=tts, glossary=glossary, split=split, sink=sink)
+    return DeviceB(source, transcriber=transcriber, lang=args.lang,
+                   mt=mt, tts=tts, glossary=glossary, split=split, sink=sink)
 
 
 def _models():
     """번역기·합성기·용어집·구 나누기를 만든다. 아직 load() 전이다 - 올리는 것은 DeviceB 의 재생 스레드다.
 
-    ⚠️ interp(ai/src)는 단말 설치 목록에 없다 (S15P31E111-162 5절). e2e 데모(tools/e2e_demo/common.py
-       use_interp)와 같은 길로 경로를 넣어 들여온다: E2E_AI_SRC 가 있으면 그것, 없으면 이 저장소의 ai/src.
+    ⚠️ interp(ai/src)는 단말 설치 목록에 없다 (S15P31E111-162 5절). 경로를 넣는 일은 받아 적는 쪽과
+       **같은 함수**로 한다 (device/asr_in.py use_interp, 환경변수 E2E_AI_SRC). 합치기 전에는 두 자리가
+       각자 넣었는데, 환경변수 이름이 서로 달라 하나만 설정하면 다른 쪽이 조용히 저장소 기본값을 썼다.
        못 들여오면 **여기서 멈춘다.** 서버가 뜬 뒤 재생 스레드에서 죽으면 「왜 소리가 안 나나」를
        이어폰부터 의심하게 된다. _device 가 서버보다 먼저 불리므로 --mic-wav 와 같은 자리에서 걸린다
     """
-    src = os.environ.get("E2E_AI_SRC") or str(Path(__file__).resolve().parent.parent / "ai" / "src")
-    if src not in sys.path:
-        sys.path.insert(0, src)
+    from device.asr_in import use_interp
+
+    use_interp()
     try:
         from interp import Glossary, create_synthesizer, create_translator, load_config
         from interp.tts import split_clauses

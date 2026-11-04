@@ -171,7 +171,8 @@ def test_without_the_flag_no_device_is_made():
     assert main._device(args) is None
 
 
-def test_the_flag_makes_a_device_b_on_the_real_mic():
+def test_the_flag_makes_a_device_b_on_the_real_mic(monkeypatch):
+    fake_interp(monkeypatch)
     from device.audio_in import DeviceSource
     from device.device_b import DeviceB
 
@@ -192,8 +193,9 @@ def write_wav(path, frames=320):
     return path
 
 
-def test_mic_wav_stands_in_for_the_device(tmp_path):
+def test_mic_wav_stands_in_for_the_device(tmp_path, monkeypatch):
     """노트북에는 USB 사운드카드가 없어도 된다. 파일로 마이크를 대신한다."""
+    fake_interp(monkeypatch)
     from device.audio_in import WavSource
 
     path = write_wav(tmp_path / "ko.wav")
@@ -222,20 +224,22 @@ def test_mic_wav_without_the_flag_says_so(tmp_path, capsys):
     assert "--mic 과 같이 줘야" in capsys.readouterr().err
 
 
-def test_mic_with_gpio_says_the_buttons_are_not_attached(capsys):
+def test_mic_with_gpio_says_the_buttons_are_not_attached(capsys, monkeypatch):
     """버튼은 가짜 B 에만 붙는다(node.run 의 buttons). 이 객체에 얹는 것은 다른 스토리다."""
+    fake_interp(monkeypatch)
     device = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--gpio"]))
 
     assert device is not None
     assert "버튼이 안 붙는다" in capsys.readouterr().err
 
 
-def test_the_mic_flag_says_typing_does_nothing(tmp_path, capsys):
+def test_the_mic_flag_says_typing_does_nothing(tmp_path, capsys, monkeypatch):
     """⚠️ node.run 이 「한 줄 = 발화 하나」를 찍는데 이 판에서는 거짓이다.
 
     표준 입력을 읽는 것은 가짜 B 다. --mic 판에는 읽는 쪽이 없어 쳐도 아무 일이 없다.
     그 줄은 control/ 에 있어 여기서 못 고치므로 앞에서 바로잡는 줄이 나가야 한다.
     """
+    fake_interp(monkeypatch)
     main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--mic-wav",
                                   str(write_wav(tmp_path / "ko.wav"))]))
 
@@ -244,12 +248,13 @@ def test_the_mic_flag_says_typing_does_nothing(tmp_path, capsys):
     assert "안 먹는다" in 적은줄
 
 
-def test_printed_lines_carry_no_warning_emoji(tmp_path, capsys):
+def test_printed_lines_carry_no_warning_emoji(tmp_path, capsys, monkeypatch):
     """찍는 글에는 ⚠️ 를 안 쓴다 (S15P31E111-153 에서 걷어냈다). 주석에는 그대로 쓴다.
 
     ⚠️ 한 번 되돌아온 자리다. 그 글자는 윈도 기본 코드페이지에 없어서, -X utf8 없이
     출력을 파일로 돌리면 거기서 멈춘다. 저장소가 쓰는 말은 「주의:」다 (audio_in.py).
     """
+    fake_interp(monkeypatch)
     wav = str(write_wav(tmp_path / "ko.wav"))
     # ⚠️ 여섯 줄이 **서로 다른 깃발 조합**에서 찍힌다. 한 번만 부르면 몇 줄을 안 지나간다
     main._device(main.parse_args(["--name", "ssafy-02", "--mic-wav", wav]))          # --mic 없이 (1)
@@ -265,7 +270,11 @@ def test_printed_lines_carry_no_warning_emoji(tmp_path, capsys):
 # 재생: --play 가 번역기·합성기를 만들어 단말 객체에 넘긴다 (S15P31E111-162)
 
 def fake_interp(monkeypatch):
-    """interp 를 흉내 내는 모듈. 백엔드 가상환경에는 ai 의존성(numpy 등)이 없어 진짜를 못 들여온다."""
+    """interp 를 흉내 내는 모듈. 백엔드 가상환경에는 ai 의존성(numpy 등)이 없어 진짜를 못 들여온다.
+
+    받아 적기(-161)와 재생(-162)이 **같은 모듈**을 들여오므로 여기 하나로 둘 다 덮는다.
+    돌려주는 것: load_config 에 간 프로필 목록. **둘이 같은 설정을 보는가**를 보는 데 쓴다.
+    """
     import sys
     import types
     from types import SimpleNamespace
@@ -278,8 +287,24 @@ def fake_interp(monkeypatch):
         def load(self):
             self.is_ready = True
 
+        def start(self, lang, on_utterance):  # 받아 적는 쪽만 쓴다 (계약 v2 2절)
+            pass
+
+        def feed(self, pcm):
+            pass
+
+        def stop(self):
+            pass
+
+    seen = SimpleNamespace(profiles=[])
+
+    def load_config(*profiles):
+        seen.profiles.append(profiles)
+        return SimpleNamespace(path=lambda key: f"경로:{key}")
+
     mod = types.ModuleType("interp")
-    mod.load_config = lambda *profiles: SimpleNamespace(path=lambda key: f"경로:{key}")
+    mod.load_config = load_config
+    mod.create_transcriber = lambda config: Model()
     mod.create_translator = lambda config: Model()
     mod.create_synthesizer = lambda config: Model()
     mod.Glossary = SimpleNamespace(load=lambda path: f"용어집:{path}")
@@ -287,6 +312,7 @@ def fake_interp(monkeypatch):
     tts.split_clauses = lambda text: [text]
     monkeypatch.setitem(sys.modules, "interp", mod)
     monkeypatch.setitem(sys.modules, "interp.tts", tts)
+    return seen
 
 
 def test_the_play_flag_is_off_by_default():
@@ -307,7 +333,9 @@ def test_play_hands_the_models_to_device_b(monkeypatch, capsys):
     assert "모델: 번역 fake · 합성 fake" in capsys.readouterr().err
 
 
-def test_mic_without_play_says_received_speech_will_not_sound(capsys):
+def test_mic_without_play_says_received_speech_will_not_sound(capsys, monkeypatch):
+    fake_interp(monkeypatch)
+
     device = main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
 
     assert device._mt is None and device._play_thread is None
@@ -351,3 +379,45 @@ def test_a_play_wav_in_a_missing_folder_stops_at_startup(monkeypatch, tmp_path):
         main._device(args)
 
     assert "없다" in str(e.value)
+def test_the_mic_flag_hands_the_transcriber_and_the_language_to_device_b(monkeypatch):
+    """받아 적는 쪽과 언어는 main 이 쥐여 준다. DeviceB 는 MicOpen 에서 언어를 못 받는다.
+
+    ⚠️ lang 은 **받아 적는 쪽과 재생 쪽이 같이 쓴다** - 말하는 말의 언어이자 옮길 때 도착 언어다.
+    """
+    fake_interp(monkeypatch)
+
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--lang", "en"]))
+
+    assert device._asr is not None
+    assert device._asr.name == "fake"
+    assert device._lang == "en"
+
+
+def test_the_transcriber_and_the_models_read_the_same_profile(monkeypatch):
+    """⚠️ 프로필을 가르는 깃발을 두지 않는다. 둘 다 환경변수 INTERP_PROFILE 하나를 본다.
+
+    가르면 **받아 적기는 진짜 모델, 번역·합성은 목**인 회차가 조용히 생긴다. 소리는 나는데
+    그 소리가 모델이 낸 것이 아니고, 로그 한 줄 말고는 알 길이 없다.
+    """
+    seen = fake_interp(monkeypatch)
+
+    main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--play"]))
+
+    assert seen.profiles == [(), ()], f"어느 쪽이 프로필을 따로 넘겼다: {seen.profiles}"
+
+
+def test_a_missing_asr_wrapper_stops_at_startup(monkeypatch):
+    """⚠️ 모델 래퍼는 단말 설치 목록에 없다. 못 들이면 **단말이 뜨기 전에** 멈춰야 한다.
+
+    여기서 안 막으면 단말이 멀쩡히 뜬 뒤 작업 스레드에서 예외가 발생하고, 그 회차는
+    발언 내내 글이 한 줄도 안 올라간다 - A 는 받아 적는 중인 줄로 안다.
+    """
+    import sys
+
+    monkeypatch.setitem(sys.modules, "interp", None)  # None 이면 import 가 ImportError 를 낸다
+
+    with pytest.raises(SystemExit) as e:
+        main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
+
+    printed = str(e.value)
+    assert "가상환경" in printed and "E2E_AI_SRC" in printed, f"어디를 고쳐야 하는지 안 적었다: {printed}"
