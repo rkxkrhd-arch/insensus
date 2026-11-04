@@ -1,4 +1,4 @@
-# device_b.py: 단말 입출력 객체. A 가 부르는 B 쪽 입구다 (S15P31E111-160)
+# device_b.py: 단말 입출력 객체. A 가 부르는 B 쪽 입구다 (S15P31E111-160, -162)
 #
 # 계약이 정한 셋만 밖으로 낸다 (contract/events.py "B 객체" 절, MR !47 합의).
 #   start(to_control)  처음 한 번. to_control 이 B → A 입구다
@@ -10,6 +10,7 @@
 # 돌려 보기 (backend/ 에서)
 #   cd backend && python -m main --name ssafy-02 --mic                    # 진짜 마이크 → **단말에서**
 #   cd backend && python -m main --name ssafy-02 --mic --mic-wav ko.wav   # 파일로 대신 → 노트북 WSL
+#   cd backend && INTERP_PROFILE=pi python -m main --name ssafy-02 --mic --play   # + 받은 발화를 이어폰으로
 #
 # ⚠️ **윈도에서는 이 명령이 안 돈다.** 마이크 때문이 아니라 단말이 뜨는 자리에서 막힌다.
 #    node.run 이 loop.add_signal_handler 를 조건 없이 부르는데(control/node.py:531), 윈도
@@ -22,9 +23,32 @@
 #    윈도에서 마이크만 따로 보려면 단말 전체가 아니라 어댑터를 띄운다:
 #      ..\.venv\Scripts\python -X utf8 -m device.audio_in     (audio_in.py 머리 참고)
 #
-# ---- 이번 스토리가 하는 것 ----
+# ---- -160 이 한 것 ----
 #
 #   마이크 열기 지시를 받으면 열고, 마이크 닫기 지시를 받으면 닫는다. 블록을 꺼내는 데까지다.
+#
+# ---- -162 가 하는 것: 재생 ----
+#
+#   받은 발화(재생 지시)를 옮기고 합성해 이어폰으로 낸다. 번역기·합성기는 밖(main.py --play)에서
+#   만들어 받고, **재생 스레드**가 올린다 - 파이에서 합성 모델만 올리는 데 3.8초라(2026-11-04 실측)
+#   루프에서 올리면 그동안 MQTT 를 못 받는다. 마이크 작업 스레드와도 따로 둔다: 재생 한 건이
+#   6초쯤이라(같은 날 실측) 한 줄에 세우면 그동안 마이크 열기가 밀린다.
+#   ⚠️ 모델을 못 올려도 단말은 뜬다. 오류로 적고, 받은 발화는 버린다 - 조용히 버리지 않는다
+#
+#   이어폰은 **모델을 올린 뒤에** 연다 (티켓 3-2). 표본율을 합성 모델이 정하는데(Supertonic 44100)
+#   단말의 USB 카드는 44100·48000 만 받는다. 목 합성기(24000)는 노트북에서는 열리고 단말에서만
+#   안 열린다 - 그때도 단말은 뜨고, 오류로 적는다.
+#
+#   재생 지시 하나는 이렇게 간다 (device/play.py. tools/e2e_demo/listener.py 가 돌려 본 모양이다, 티켓 2-4):
+#     옮겨야 하면   번역 조각을 모은다 → 구가 둘 이상 되면 **앞 구를 바로 합성**한다 → 마지막 구는 남긴다
+#     아니면        원문을 구로 나눠 합성한다
+#     합성 조각마다 ear.write(조각, 발화 번호). **다 옮기기를 기다리지 않는다** - 그래서 첫 소리가 빨리 난다
+#   ⚠️ 옮길지 말지는 지시(Play.translate)에 적힌 대로다. 여기서 언어를 견주지 않는다 (계약).
+#   ⚠️ 틈(티켓 3-3): 첫 구가 짧으면(소리 1.3초 아래) 둘째 구를 만드는 동안 통이 비어 1.3초쯤 쉰다.
+#      ②「쌓인 소리가 모자라면 하나 더 만들고 시작」과 ③「그냥 둔다」 중 사람이 정할 일로 남아 있다.
+#      둘 다 play.py 의 Speaking 에 있고 fill_first 하나로 바꾼다. 지금 기본은 ② - 긴 첫 구에는 손해가
+#      0 이고 짧을 때만 첫 소리 2.4초를 더 써서 1.3초 틈을 없앤다 (play.py 머리의 파이 실측). 정해지면 고친다
+#   한 번에 하나씩이다. 재생 큐·적체 버리기·중단 지시(StopPlay)는 다음 스토리다.
 #
 # 여기서 안 하는 것 (각각 다른 스토리다)
 #   받아 적기        블록을 ASR 에 넘기는 일. _deliver 가 그 자리다
@@ -73,15 +97,22 @@ import queue
 import threading
 import time
 
-from contract.events import MicClose, MicOpen
+from contract.events import MicClose, MicOpen, Play
 from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
+from device.audio_out import DeviceSink, EarOutput
 from device.log_gate import LogGate
+from device.play import Speaking, stream_clauses
 
 _log = logging.getLogger(__name__)
 
 # 작업 스레드가 끝나기를 기다리는 시간. 단말에 주어진 5초 안에 넉넉히 든다.
 # 파이 실측 2026-11-04: 마이크를 연 채로 끝내도 0.06초다.
 _JOIN_S = 2.0
+# 재생 스레드는 더 기다린다. ⚠️ Supertonic 은 cancel() 을 받아도 **지금 만들던 구는 끝까지 만든다**
+# (2026-11-04 2호기: 구 하나 1.0~1.4초. 래퍼의 콜백 중단이 안 먹는다 - ai 쪽에서 볼 일). 그래서 구 사이에서
+# 멈추는데, 긴 구(60자, 소리 3초쯤)는 CPU 가 붐빌 때 2초를 넘길 수 있다. 마이크 스레드(0.06초)에 이어 재고,
+# 끊을 때 PUBACK 을 기다리는 1초(node.run)를 더해도 5초 안이다.
+_PLAY_JOIN_S = 3.5
 
 _STOP = object()  # 작업 스레드에게 끝내라고 넣는 표. 사건과 섞이지 않게 사건이 아닌 것으로 둔다
 
@@ -90,10 +121,24 @@ class DeviceB:
     """단말 입출력. A 가 start · handle · close 셋으로만 부른다.
 
     source 를 안 주면 실제 마이크(DeviceSource)다. 노트북 시험에서는 WavSource 를 준다.
+    sink 는 표본율을 받아 AudioSink 를 돌려주는 함수다. 안 주면 실제 이어폰(DeviceSink)이다.
+    노트북 시험에서는 WavSink 를 만드는 함수를 준다. 함수인 이유: 표본율을 합성 모델을 올린 뒤에야 안다.
     """
 
-    def __init__(self, source=None):
+    def __init__(self, source=None, *, lang=None, mt=None, tts=None, glossary=None, split=None, sink=None,
+                 fill_first=True):
         self._source = source if source is not None else DeviceSource()
+        self._fill_first = fill_first  # 첫 소리 시작 규칙. 참이면 티켓 3-3 의 ②, 거짓이면 ③ (play.py)
+        self._lang = lang  # 이 단말 사용자의 언어. 옮길 때 도착 언어다 (설정 파일 D-33, main.py 가 준다)
+        self._split = split  # 글을 구로 나누는 함수 (interp.tts.split_clauses). 번역 조각을 모아 끊을 때 쓴다
+        self._make_sink = sink if sink is not None else DeviceSink
+        self._ear = None  # 재생 스레드만 건드린다. 모델을 올린 뒤 _open_ear 가 채운다
+        # 재생 (S15P31E111-162). 번역기·합성기 둘 다 있어야 재생 스레드가 선다. 올리는 것은 그 스레드다.
+        # 안 주면(--play 없는 판) 재생은 꺼진다 - main.py 가 그것을 띄울 때 한 줄 알린다
+        self._mt, self._tts, self._glossary = mt, tts, glossary
+        self._plays = queue.Queue()
+        self._play_thread = None
+        self._drop_gate = LogGate()  # 「모델·이어폰이 없어 재생 지시를 버린다」를 누른다. 발화마다 쌓이지 않게
         self._mic = MicInput(self._source, self._deliver)
         self._commands = queue.Queue()
         self._thread = None
@@ -129,26 +174,42 @@ class DeviceB:
             return  # 두 번 불러도 스레드는 하나다
         self._thread = threading.Thread(target=self._work, name="device-b", daemon=True)
         self._thread.start()
+        if self._mt is not None and self._tts is not None:
+            self._play_thread = threading.Thread(target=self._play_work, name="device-b-play", daemon=True)
+            self._play_thread.start()
 
     def handle(self, event):
         """A → B 사건 하나. 큐에 넣고 바로 돌아온다. 여는 일은 작업 스레드가 한다."""
         match event:
             case MicOpen() | MicClose():
                 self._commands.put(event)
+            case Play():
+                self._plays.put(event)  # 재생 스레드가 꺼내 간다. 재생 스레드가 없으면(모델 없음) 거기 쌓일 뿐이다
             case _:
-                pass  # 나머지(재생 · 단말 상태 · 화면용 발언권 정보 · 명령 결과 · 세션)는 다른 스토리다
+                pass  # 나머지(중단 · 단말 상태 · 화면용 발언권 정보 · 명령 결과 · 세션)는 다른 스토리다
 
     def close(self):
-        """끝낼 때 한 번. 작업 스레드를 세우고 마이크를 닫는다."""
+        """끝낼 때 한 번. 작업 스레드를 세우고 마이크를 닫는다. 재생 스레드가 있으면 그것도 세우고 모델을 닫는다."""
         thread, self._thread = self._thread, None
+        play_thread, self._play_thread = self._play_thread, None
         if thread is None:
             return  # start() 전이거나 이미 닫았다
-        self._stopping.set()  # 큐에 남은 열기 지시를 작업 스레드가 건너뛰게
+        self._stopping.set()  # 큐에 남은 열기·재생 지시를 두 스레드가 건너뛰게
         self._commands.put(_STOP)
+        if play_thread is not None:
+            self._plays.put(_STOP)
+            self._interrupt()  # 합성 중이면 거기서 멈추게. 안 하면 발화 하나(6초)를 다 만들고야 끝난다
+        # 둘을 **한 시한**으로 기다린다. 따로 주면 합이 단말에 주어진 5초에 닿는다
+        deadline = time.monotonic() + _PLAY_JOIN_S
         thread.join(timeout=_JOIN_S)
         if thread.is_alive():
             # 조용히 지나가면 마이크가 열린 채 남은 것을 아무도 모른다.
             _log.error("작업 스레드가 %.1f초 안에 안 끝났다. 마이크가 열린 채 남았을 수 있다", _JOIN_S)
+        if play_thread is not None:
+            play_thread.join(timeout=max(0.0, deadline - time.monotonic()))
+            if play_thread.is_alive():
+                # ⚠️ 이 채로 프로세스가 끝나면 onnxruntime 스레드가 죽으면서 abort 가 난다 (2호기에서 봤다)
+                _log.error("재생 스레드가 %.1f초 안에 안 끝났다. 모델을 올리는 중이거나 합성 중일 수 있다", _PLAY_JOIN_S)
 
     # ---- 작업 스레드 ----
 
@@ -251,6 +312,133 @@ class DeviceB:
                     _log.warning("USB 사운드카드가 아닌 기본 입력 장치를 골랐다: %s", name)
         elif self._device_gate.clear():
             _log.info("USB 사운드카드를 다시 찾았다: %s", name)
+
+    def _interrupt(self):
+        """하던 번역·합성을 멈추고 통을 비운다. 루프 스레드에서 부른다 - 래퍼의 cancel() 은 그래도 된다 (계약).
+
+        끝내기와 (다음 스토리의) 중단 지시가 같은 자리다. 이미 장치 손에 넘어간 한 블록은 더 들린다.
+        """
+        for model in (self._mt, self._tts):
+            try:
+                model.cancel()
+            except Exception:
+                _log.exception("멈추라는 말을 못 전했다: %s", model.name)
+        ear = self._ear
+        if ear is not None:
+            ear.stop()
+
+    # ---- 재생 스레드 (S15P31E111-162) ----
+
+    def _play_work(self):
+        try:
+            if self._load_models():
+                self._open_ear()
+            while True:
+                item = self._plays.get()
+                if item is _STOP:
+                    return
+                if self._stopping.is_set():
+                    continue  # 끝내는 중에 들어온 재생 지시는 안 튼다
+                try:
+                    self._play(item)
+                except Exception:
+                    # 한 발화가 실패했다고 스레드를 죽이지 않는다. 다음 발화는 받는다
+                    _log.exception("재생하다 예외가 발생했다: [%s] %s", item.sender, item.text)
+        finally:
+            self._close_ear()
+            self._close_models()
+
+    def _load_models(self):
+        started = time.monotonic()
+        try:
+            self._mt.load()
+            self._tts.load()
+        except Exception:
+            # 단말은 뜬다. 마이크는 돌고 받은 발화만 소리로 안 난다 - 그것을 아무도 모르면 안 되니 오류로 적는다
+            _log.exception("번역·합성 모델을 못 올렸다. 받은 발화는 소리로 안 난다")
+            return False
+        _log.info("모델 올림 (%s·%s, %dHz, %.1f초)", self._mt.name, self._tts.name, self._tts.samplerate,
+                  time.monotonic() - started)
+        return True
+
+    def _open_ear(self):
+        """이어폰을 연다. 표본율은 합성 모델이 알려 준 값이다."""
+        rate = self._tts.samplerate
+        sink = self._make_sink(rate)
+        ear = EarOutput(sink)
+        try:
+            ear.open()
+        except Exception:
+            # 단말에서 목 합성기(24000)로 띄우면 여기서 난다 (USB 카드가 그 값을 안 받는다).
+            # 단말은 뜨고 받은 발화만 소리로 안 난다 - 오류로 적는다
+            _log.exception("이어폰을 못 열었다 (%dHz). 받은 발화는 소리로 안 난다", rate)
+            return
+        self._ear = ear
+        name = getattr(sink, "device_name", None)  # DeviceSink 만 있다. WavSink 에는 없다
+        if getattr(sink, "fell_back_to_default", False):
+            # DeviceSink 도 한 줄 적지만(「이름 조각에 걸리는 장치가 없다」) 그 줄만으로는 어디로
+            # 열렸는지 모른다. 단말에서 그 길은 HDMI 다 - 끊김 0회로 멀쩡하게 끝나면서 소리만 안 들린다
+            _log.warning("USB 사운드카드가 아닌 기본 출력 장치로 열렸다: %s - 단말이면 HDMI 라 이어폰에서 안 들린다", name)
+        _log.info("이어폰 열림 (%dHz, %s)", rate, name or type(sink).__name__)
+
+    def _play(self, play):
+        """재생 지시 하나. 옮기고(지시에 적힌 대로) 합성해 이어폰 통에 넣는다. 다 넣으면 돌아온다 - 다 들린 것은 아니다."""
+        ear = self._ear
+        if ear is None or not (self._mt.is_ready and self._tts.is_ready):
+            if self._drop_gate.fail():
+                _log.warning("재생 지시를 버린다 - 모델이나 이어폰이 안 열렸다 (위 오류): [%s] %s", play.sender, play.text)
+            return
+        self._drop_gate.clear()
+        # 도착 언어. 옮기면 내 언어, 안 옮기면 원문 언어 그대로 (같은 말이라 A 가 translate=False 로 줬다)
+        lang = self._lang if play.translate else play.lang
+        if lang is None:
+            _log.error("내 언어를 모른다 (lang 을 안 받았다). 옮겨야 하는 발화를 버린다: [%s] %s", play.sender, play.text)
+            return
+        # 발화 번호를 **여기서 받아 쥐고** write 마다 준다. 중단된 발화의 늦은 조각이 이 번호로 걸러진다 (audio_out.py)
+        utterance = ear.begin()
+        received = time.monotonic()
+        speaking = Speaking(lambda clause: self._tts.synthesize(clause, lang), lambda pcm: ear.write(pcm, utterance),
+                            self._tts.samplerate, fill_first=self._fill_first)
+        pieces = self._mt.translate(play.text, play.lang, lang, self._glossary) if play.translate else [play.text]
+        said = []
+        try:
+            for clause in stream_clauses(pieces, self._split):
+                if self._stopping.is_set():
+                    break  # 끝내는 중이다. 래퍼의 cancel() 만으로는 다음 구로 넘어가 버린다 (_PLAY_JOIN_S 주석)
+                said.append(clause)
+                speaking.say(clause)
+            speaking.end()
+        finally:
+            ear.finish()  # 터져도 「여기까지」를 알린다. 안 하면 뒤의 조용함이 끊김으로 세어진다
+        made = time.monotonic() - received
+        _log.info(
+            "재생 [%s] 발언 %d-%d (%s→%s, %s): 구 %d개 (시작 전 쌓은 구 %d개) · 첫 조각 %s · 소리 %.1f초 · "
+            "만드는 데 %.2f초 · 끊김 %d회 · %s",
+            play.sender, play.turn, play.index, play.lang, lang, "옮김" if play.translate else "그대로",
+            speaking.clauses, speaking.held_before_start,
+            f"{speaking.started_at - received:.2f}초" if speaking.started_at is not None else "없음",
+            speaking.audio_bytes / 2 / self._tts.samplerate, made, ear.playback.starved, " ".join(said),
+        )
+
+    def _close_ear(self):
+        ear, self._ear = self._ear, None
+        if ear is None:
+            return
+        try:
+            ear.close()  # 통을 비우고 장치를 닫는다. 끊긴 횟수는 EarOutput 이 적는다
+        except Exception:
+            _log.exception("이어폰을 닫다 예외가 발생했다")
+
+    def _close_models(self):
+        # close() 는 래퍼 계약(mt/base.py · tts/base.py)에 없다. 가진 엔진(quickmt · gemma)만 부른다
+        for model in (self._mt, self._tts):
+            close = getattr(model, "close", None)
+            if close is None:
+                continue
+            try:
+                close()
+            except Exception:
+                _log.exception("모델을 닫다 예외가 발생했다: %s", model.name)
 
     # ---- 소스 스레드 (블록이 오는 자리) ----
 

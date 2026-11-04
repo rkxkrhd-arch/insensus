@@ -1,4 +1,4 @@
-# test_device_b_end_to_end.py: 진짜 발언권 흐름이 진짜 마이크 객체를 여는가 (S15P31E111-160)
+# test_device_b_end_to_end.py: 진짜 발언권 흐름이 진짜 마이크 객체를 여는가 · 받은 발화가 이어폰까지 가는가 (S15P31E111-160, -162)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/tests/test_device_b_end_to_end.py -q
@@ -22,8 +22,10 @@ from contract.events import EndReason
 from control.device_link import DeviceLink
 from control.floor import Change, FloorState, Kind
 from control.floor_link import state_message
-from control.node import STATE, STOP, Node, consume
+from control.node import RECEIVED, STATE, STOP, Node, consume
+from control.pub import make_utterance
 from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, WavSource
+from device.audio_out import WavSink
 from device.device_b import DeviceB
 
 ME, MOD = "ssafy-02", "ssafy-01"
@@ -180,3 +182,101 @@ def test_the_mic_never_opens_without_the_floor(tmp_path):
 
     assert source.starts == 0, "승인도 안 받았는데 마이크를 열었다"
     assert source.blocks == 0
+
+
+# --- 받은 발화 → 재생 지시 → 옮기기 → 합성 → 이어폰 (S15P31E111-162) ------------------
+#
+# 모델 자리에는 흉내를 세운다 (백엔드 가상환경에 interp 의존성이 없다). 이어폰 자리에는 WAV 파일이 선다.
+# 보는 것은 **이음매**다: 수신 판정이 만든 Play 가 DeviceLink 를 지나 DeviceB 에 닿고, 소리가 파일에 적히는가.
+
+
+class FakeTranslator:
+    name = "fake"
+
+    def __init__(self, pieces):
+        self.pieces, self.calls, self.is_ready = pieces, [], False
+
+    def load(self):
+        self.is_ready = True
+
+    def translate(self, text, src, tgt, glossary=None):
+        self.calls.append((text, src, tgt))
+        yield from self.pieces
+
+    def cancel(self):
+        pass
+
+
+class FakeSynthesizer:
+    name = "fake"
+    samplerate = 16_000
+
+    def __init__(self):
+        self.calls, self.is_ready = [], False
+
+    def load(self):
+        self.is_ready = True
+
+    def synthesize(self, text, lang):
+        self.calls.append((text, lang))
+        yield b"\x10\x00" * (self.samplerate // 10)  # 0.1초. 0 이 아닌 샘플이라 파일에서 무음과 구별된다
+
+    def cancel(self):
+        pass
+
+
+def split(text):
+    """interp.tts.split_clauses 의 흉내. 문장부호 뒤 공백에서 자른다."""
+    import re
+
+    return [c for c in re.split(r"(?<=[,.!?])\s+", " ".join(text.split())) if c]
+
+
+def utterance(sender, turn, index, lang, text):
+    return RECEIVED, json.dumps(make_utterance(sender, SESSION, turn, index, lang, text)).encode()
+
+
+def test_a_received_utterance_is_spoken_through_the_ear(tmp_path):
+    """다른 단말의 발화가 수신 판정을 지나 Play 가 되고, 옮겨져, 합성되어, 이어폰(여기서는 WAV)에 적힌다."""
+    mt, tts = FakeTranslator(["안녕하세요, ", "여러분."]), FakeSynthesizer()
+    ear_wav = tmp_path / "ear.wav"
+    b = DeviceB(WavSource(write_wav(tmp_path / "mic.wav", BLOCK_FRAMES)), lang="ko", mt=mt, tts=tts, split=split,
+                sink=lambda rate: WavSink(ear_wav, rate))
+    node = Node(ME, lang="ko")
+    client = FakeClient()
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        inbox = asyncio.Queue()
+
+        def put(event):
+            loop.call_soon_threadsafe(inbox.put_nowait, event)
+
+        link = DeviceLink(node, b, LIMIT)
+        link.start(lambda event: put(event))
+
+        def outside():
+            put(state(1, kind=Kind.SESSION_START))
+            put(state(2, speaker="ssafy-03", turn=1, kind=Kind.GRANT, device="ssafy-03"))
+            put(utterance("ssafy-03", 1, 1, "en", "Hello everyone."))
+            put(utterance(ME, 1, 2, "ko", "내 말은 안 들린다."))  # 대조군: 자기 발화는 재생하지 않는다
+            assert wait_until(lambda: len(tts.calls) == 2 and b._ear.queued_bytes == 0, 5.0), "소리가 안 났다"
+            time.sleep(0.1)  # WavSink 가 마지막 블록을 꺼내 갈 시간 (20ms 마다)
+            put((STOP, None))
+
+        feeder = threading.Thread(target=outside, name="outside")
+        feeder.start()
+        try:
+            await asyncio.wait_for(consume(inbox, node, client, link), timeout=10)
+        finally:
+            feeder.join()
+            link.close()
+
+    asyncio.run(scenario())
+
+    assert mt.calls == [("Hello everyone.", "en", "ko")]  # 옮길지는 수신 판정이 정했다 (en ≠ 내 언어 ko)
+    assert tts.calls == [("안녕하세요,", "ko"), ("여러분.", "ko")]
+    with wave.open(str(ear_wav)) as w:
+        assert w.getframerate() == tts.samplerate  # 합성기가 알려 준 값으로 열렸다
+        frames = w.readframes(w.getnframes())
+    assert b"\x10\x00" * 100 in frames, "이어폰 파일에 합성한 소리가 없다"
