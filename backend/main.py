@@ -3,8 +3,15 @@
 # 돌려 보기 (backend/ 에서)
 #   cd backend && ~/e111/venv-backend/bin/python -m main --name ssafy-02 --gpio
 #   화면 앱 서버(httpd.py)가 여기서 같이 뜬다. 그래서 python -m control.node 와 같지 않다
+#   ⚠️ **윈도에서는 이 파일이 안 뜬다** — 깃발과 상관없이 그렇다. node.run 이 부르는
+#      loop.add_signal_handler 를 윈도 asyncio 가 안 갖는다 (device_b.py 머리에 자세히)
 #
 # --gpio: 아케이드 버튼(device/gpio_in.py)을 가짜 B 에 붙인다. 누름은 친 /btn 과 같은 길로 간다(fake_b.py). 기본은 꺼짐
+# --mic: 진짜 단말 입출력 객체(device/device_b.py)를 붙인다. 발언권을 받으면 마이크가 실제로 열린다. 기본은 꺼짐
+#   ⚠️ 깃발을 안 주면 지금까지와 **완전히 같게** 가짜 B 로 돈다. 팀 시험 시나리오는 그 길을 쓴다
+#   ⚠️ 이 판에서는 **표준 입력으로 치는 발화 · /screen · /btn 이 없다.** 가짜 B 가 들던 길이라서다
+#   ⚠️ 이 판에서는 **무음 반납이 안 된다.** 무음은 받아 적은 글자 시각으로 재는데 받아 적기가
+#      다음 스토리다 (device_b.py 머리 주석). 마이크를 보려고 켜는 판이다
 # --bundle: 화면 앱 번들 폴더. 기본은 저장소의 frontend/dist (httpd.py BUNDLE)
 # --http-port: 화면 앱 서버 포트. 없으면 공통 설정 backend.port, 거기도 없으면 8000.
 #   ⚠️ 노트북에서 단말 여러 개를 띄울 때는 이것을 달리 준다. 안 그러면 둘째가 8000 에서 터진다
@@ -14,6 +21,7 @@
 
 import argparse
 import asyncio
+import logging
 from pathlib import Path
 
 import httpd
@@ -24,13 +32,77 @@ from device.gpio_in import GpioInput
 def parse_args(argv=None):
     extra = argparse.ArgumentParser(add_help=False)
     extra.add_argument("--gpio", action="store_true", help="아케이드 버튼을 붙인다. 기본은 꺼짐")
+    extra.add_argument(
+        "--mic",
+        action="store_true",
+        help="진짜 단말 입출력 객체를 붙인다(발언권을 받으면 마이크를 연다). "
+        "기본은 꺼짐 - 가짜 B 로 돈다",
+    )
+    extra.add_argument(
+        "--mic-wav",
+        type=Path,
+        help="--mic 과 같이 준다. 장치 대신 이 WAV 파일을 마이크로 쓴다 "
+        "(16kHz·모노·int16. 노트북 시험용)",
+    )
     extra.add_argument("--bundle", type=Path, default=httpd.BUNDLE, help="화면 앱 번들(frontend 를 빌드한 dist) 폴더")
     # 기본값을 여기서 안 준다. 없으면 공통 설정이 채운다 (control/settings.py COMMON, --host·--port 와 같은 방식)
     extra.add_argument("--http-port", type=int, help="화면 앱 서버 포트. 기본은 공통 설정 backend.port")
     return node.parse_args(argv, parents=[extra])
 
 
+def _device(args):
+    """--mic 이면 진짜 단말 입출력 객체를, 아니면 None 을 준다. None 이면 node.run 이 가짜 B 를 붙인다.
+
+    ⚠️ 깃발이 서로 안 맞거나 --mic-wav 파일이 없으면 **SystemExit 으로 멈춘다.** 그래서
+    _run 이 이것을 서버보다 먼저 부른다 — 서버가 뜬 뒤에 멈추면 키오스크가 대기 화면을
+    지나간 뒤에 죽는다.
+
+    import 를 여기서 한다. 깃발을 안 준 판이 device.audio_in 을 아예 안 들이게 — 「깃발이
+    없으면 지금과 같다」를 사람 눈이 아니라 import 로도 보이게 둔다.
+    """
+    if args.mic_wav is not None and not args.mic:
+        node.err("주의: --mic-wav 는 --mic 과 같이 줘야 쓰인다. 이번 판은 가짜 B 로 돈다")
+    if not args.mic:
+        return None
+    if args.mic_wav is not None and not args.mic_wav.is_file():
+        # ⚠️ WavSource 는 만들 때 파일을 안 열고 start() 에서 연다. 여기서 안 보면 단말이
+        #    멀쩡히 뜬 뒤 **첫 발언권 승인 때** 작업 스레드에서 예외가 발생하고, 그 판은
+        #    발언 내내 마이크가 안 열린 채 돈다 - A 는 열린 줄로 안다. 띄우는 자리에서 막는다
+        raise SystemExit(f"--mic-wav 로 준 파일이 없다: {args.mic_wav}")
+    if args.gpio:
+        # 버튼은 가짜 B 에만 붙는다(node.run 의 buttons 는 가짜 B 가 받는다). 버튼을 이 객체에
+        # 얹는 것은 다른 스토리다. 조용히 안 붙으면 "눌러도 안 먹는다"를 핀부터 의심하게 된다
+        node.err("주의: --mic 과 --gpio 를 같이 줬다. 버튼은 가짜 B 에만 붙는다 - 이번 판에서는 버튼이 안 붙는다")
+
+    # ⚠️ node.run 이 곧 「한 줄 = 발화 하나, / 로 시작하면 명령」을 찍는데, 그것은 가짜 B 가
+    #    표준 입력을 읽을 때 이야기다. 이 판에서는 읽는 쪽이 없어 **쳐도 아무 일이 없다.**
+    #    그 줄이 control/ 에 있어 여기서 못 고치므로 앞에서 바로잡는다 (2026-11-04 돌려 보고 찾았다)
+    # ⚠️ 이 줄이 node.run 보다 **먼저** 나간다 (_device 를 서버보다 앞에서 부르므로).
+    #    사이에 화면 앱 줄이 끼므로 「바로 아래」라고 쓰지 않는다
+    node.err("주의: --mic 판이다. 아래에 나오는 「한 줄 = 발화 하나」·「/ 로 시작하면 명령」은 "
+             "이 판에서 안 먹는다 - 발화는 마이크로만 들어온다")
+
+    from device.audio_in import DeviceSource, WavSource
+    from device.device_b import DeviceB
+
+    # device/ 의 로그를 표준 오류로 낸다. 안 하면 info 가 안 보여서 「블록 몇 개가 왔나」를 못 본다.
+    # ⚠️ root 가 아니라 device 로거에만 단다. 깃발을 안 준 판의 출력을 건드리지 않으려고.
+    # ⚠️ 이미 달려 있으면 또 달지 않는다. 두 번 달면 같은 줄이 두 번 찍혀 블록 수를 두 번 읽게 된다
+    device_log = logging.getLogger("device")
+    if not device_log.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+        device_log.addHandler(handler)
+    device_log.setLevel(logging.INFO)
+
+    source = WavSource(args.mic_wav, realtime=True) if args.mic_wav is not None else DeviceSource()
+    return DeviceB(source)
+
+
 async def _run(args):
+    # ⚠️ 단말 입출력 객체를 **서버보다 먼저** 만든다. 깃발·파일이 틀렸으면 아무것도 열기
+    #    전에 걸리게 — 서버가 뜬 뒤에 걸리면 키오스크가 대기 화면을 지나간 뒤에 죽는다
+    device = _device(args)
     # 서버를 node.run 보다 먼저 띄운다. 브로커에 못 붙어도 /healthz 는 답한다
     # ⚠️ 단, 브로커 주소가 SYN 을 떨구면 node.run 안의 client.connect 가 같은 루프를 막는다
     #    (paho 기본 연결 제한 5초). 그동안은 /healthz 도 안 답한다 — 노트북 실측 5.14초,
@@ -38,7 +110,7 @@ async def _run(args):
     #    푸는 자리는 control/node.py 의 client.connect 다
     server = await httpd.start(args.bundle, args.http_port, args.healthz, device_id=args.name)
     try:
-        await node.run(args, buttons=GpioInput if args.gpio else None)
+        await node.run(args, device=device, buttons=GpioInput if args.gpio else None)
     finally:
         await server.cleanup()  # node 가 끝난 뒤에 닫는다
 
