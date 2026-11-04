@@ -139,7 +139,7 @@ def test_설정_오류와_설정_화면이_안_덮는_칸이_같다():
 def test_오타_난_역할이어도_설정_오류는_보여_준다():
     """⚠️ 「ValueError 가 나면 설정 오류로 바꿔 다시 불러라」가 성립해야 한다.
 
-    role 을 local 보다 먼저 바꿔 받으면 다시 불러도 같은 줄에서 또 터진다 — 설정 오류를
+    role 을 local 보다 먼저 바꿔 받으면 다시 불러도 같은 줄에서 또 예외가 난다 — 설정 오류를
     알리려고 만든 길이 정작 역할이 오타일 때만 막힌다.
     """
     with pytest.raises(ValueError):
@@ -254,7 +254,7 @@ def test_설정에서_온_글자_설정오류도_읽는다():
     ) == Pattern(Color.RED, blink=False)
 
 
-def test_모르는_역할은_그리기_전에_터진다():
+def test_모르는_역할은_그리기_전에_예외를_낸다():
     """설정이 틀린 것이라 조용히 참여자로 두지 않는다. 부르는 쪽이 설정 오류로 바꾼다."""
     with pytest.raises(ValueError):
         pattern_for(DeviceStatus.IDLE, role="superuser")

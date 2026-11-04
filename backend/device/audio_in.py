@@ -130,7 +130,7 @@ class AudioFormatError(ValueError):
 class MicContractError(RuntimeError):
     """MicInput 을 쓰는 쪽이 스레드 계약을 어겼다.
 
-    소비자(on_block)가 터진 것과 구분하려고 따로 둔다. 소비자 예외는 블록 하나를 버리고
+    소비자(on_block)에서 난 예외와 구분하려고 따로 둔다. 소비자 예외는 블록 하나를 버리고
     넘어가지만, 이것은 부르는 쪽을 고쳐야 하는 일이라 삼키지 않고 그대로 올린다.
     """
 
@@ -225,8 +225,7 @@ class _Decimator:
         # 나가는 샘플 하나마다 들어온 것 factor 개를 먹는다.
         # ⚠️ 다음에 쓸 자리를 들고 넘어간다. 매번 꼬리 끝에서 새로 시작하면, 블록이
         # factor 의 배수가 아닐 때 자리가 조금씩 앞으로 밀린다 — 960 대신 961 을 주면
-        # 320 이 아니라 321 개가 나와서(642바이트) 표본율이 slowly 올라간다
-        # (/code-review 2026-10-27).
+        # 320 이 아니라 321 개가 나와서(642바이트) 표본율이 slowly 올라간다.
         i = self._next
         while i < len(buf):
             v = sum(map(mul, taps, buf[i - n + 1 : i + 1])) >> _TAP_SHIFT
@@ -295,10 +294,10 @@ def _acceptable_rates(sounddevice, device):
 
     ⚠️ **하나만 고르지 않고 하나씩 내놓는 이유.** 「받는다」고 말해 놓고 정작 못 여는 장치가
     있다. check_input_settings 는 블록 크기를 안 보기 때문이다 — ALSA 최소 기간이 320프레임
-    보다 큰 카드는 16000 을 받는다고 해 놓고 blocksize=320 으로 열 때 터진다. 그때 48000 은
+    보다 큰 카드는 16000 을 받는다고 해 놓고 blocksize=320 으로 열 때 예외가 난다. 그때 48000 은
     960프레임이라 열렸을 수 있는데, 하나만 골라 두면 거기까지 못 간다.
-    그래서 부르는 쪽이 실제로 열어 보고 안 되면 다음 값으로 넘어간다
-    (/code-review 2026-10-27). 이 MR 이 푸는 문제와 같은 종류다 — 장치가 제 말을 어긴다.
+    그래서 부르는 쪽이 실제로 열어 보고 안 되면 다음 값으로 넘어간다.
+    S15P31E111-102 가 푸는 문제와 같은 종류다 — 장치가 제 말을 어긴다.
     """
 
     last_error: list[BaseException] = []
@@ -324,7 +323,7 @@ def _acceptable_rates(sounddevice, device):
     if not accepted:
         # ⚠️ 하나도 안 받으면 레이트 문제가 아닐 공산이 크다 — 이름을 잘못 줬거나, 안 꽂혀
         # 있거나, 남이 쥐고 있거나. 그때 「정수배를 안 받는다」고 말하면 ALSA 설정을 뒤지게
-        # 된다. 밑에서 올라온 말을 그대로 붙여 준다 (/code-review 2026-10-27).
+        # 된다. 밑에서 올라온 말을 그대로 붙여 준다.
         raise AudioFormatError(
             "이 장치는 어떤 표본율로도 안 열린다. 표본율이 아니라 장치를 봐야 한다 "
             "(이름이 맞는가 · 꽂혀 있는가 · 다른 프로그램이 쥐고 있는가). "
@@ -389,7 +388,7 @@ class WavSource:
             and play.thread.is_alive()
         ):
             return
-        # 형식 확인은 여기서 한다. 스레드 안에서 터지면 부르는 쪽이 못 본다.
+        # 형식 확인은 여기서 한다. 스레드 안에서 예외가 나면 부르는 쪽이 못 본다.
         w = wave.open(str(self._path), "rb")
         try:
             _check_format(w)
@@ -457,7 +456,7 @@ class DeviceSource:
     device 를 안 주면 **USB 사운드카드를 이름으로 찾아서** 연다 (카드 번호는 부팅 순서에
     따라 바뀐다). 못 찾으면 PortAudio 기본 입력 장치로 열되 경고를 남긴다.
     **고른 장치는 device_name 으로 본다. 여는 데 실패해도 남는다** — 그때는
-    「무엇을 열려다 터졌나」가 제일 궁금하기 때문이다.
+    「무엇을 열다 예외가 났나」가 제일 궁금하기 때문이다.
 
     16kHz 를 안 받는 장치면 정수배로 열어서 내려 잡는다. 어느 값으로 열었는지는 start()
     뒤에 capture_rate 로 본다. capture_rate= 를 직접 주면 고르는 자리를 건너뛴다 (실측용).
@@ -477,7 +476,7 @@ class DeviceSource:
         # ⚠️ 이름으로 못 찾아 **기본 장치로 떨어졌나.** 부르는 쪽(LED·상태)이 이 값을 보고
         # 사람에게 알릴 수 있게 내놓는다 — 로그 한 줄은 회의 중에 아무도 안 본다.
         self.fell_back_to_default = False
-        # ⚠️ 「USB 입력이 없다」를 누르는 그릇. start() 는 **발화마다** 불린다
+        # ⚠️ 「USB 입력이 없다」를 누르는 LogGate. start() 는 **발화마다** 불린다
         # (MicInput.open — 아래 「한 번 고른 값은 기억한다」 주석과 같은 자리다).
         # 안 누르면 USB 카드가 빠진 채로 회의가 도는 동안 발화 한 번에 한 줄씩 쌓인다.
         self._device_gate = LogGate()
@@ -507,10 +506,10 @@ class DeviceSource:
             try:
                 device = _pick_input_device(sounddevice)
             except Exception as exc:  # noqa: BLE001 - 고르다 터져도 "못 찾았다"로 친다
-                # 핫플러그 직후처럼 목록을 읽는 중에 PortAudio 가 터지는 때가 있다.
+                # 핫플러그 직후처럼 목록을 읽는 중에 PortAudio 가 예외를 일으키는 때가 있다.
                 # 부르는 쪽은 「못 찾으면 기본으로 떨어진다」만 알면 된다.
                 device = None
-                # ⚠️ 그래도 **로그에서는 가른다.** 터진 것을 「장치가 없다」로만 적으면
+                # ⚠️ 그래도 **로그에서는 가른다.** 난 예외를 「장치가 없다」로만 적으면
                 # 카드도 케이블도 멀쩡한데 거기부터 뽑아 보게 된다
                 # (MR !66 리뷰 2026-10-31, 김상해님).
                 pick_error = exc
@@ -521,7 +520,7 @@ class DeviceSource:
                 if self._device_gate.fail():
                     if pick_error is not None:
                         _log.warning(
-                            "입력 장치 목록을 읽다 터졌다. 기본 입력 장치로 연다 "
+                            "입력 장치 목록을 읽다 예외가 났다. 기본 입력 장치로 연다 "
                             "- 단말이면 USB 사운드카드가 아닐 수 있다",
                             exc_info=pick_error,
                         )
@@ -624,7 +623,7 @@ class DeviceSource:
                 stream, factor = try_open(rate)
             except Exception as e:  # noqa: BLE001 - 어느 이유든 "이 값으로는 못 연다"로 친다
                 # ⚠️ Exception 까지만 잡는다. BaseException 으로 잡으면 여는 중에 누른
-                # Ctrl-C 가 다음 값으로 열리면서 조용히 사라진다 (/code-review 2026-10-27).
+                # Ctrl-C 가 다음 값으로 열리면서 조용히 사라진다.
                 _log.info("%dHz 로는 못 열었다: %s", rate, e)
                 last_error = e
                 continue
@@ -678,7 +677,7 @@ class MicInput:
         self._on_block = on_block
         self._open = False
         self._deliver_thread: int | None = None
-        # 로그를 누르는 그릇 (device/log_gate.py). 구간은 **한 번의 개방**이다 — open() 이
+        # 로그를 누르는 LogGate (device/log_gate.py). 구간은 **한 번의 개방**이다 — open() 이
         # 열고 close() 가 합계를 찍는다.
         #
         # ⚠️ 여기는 steps=(1,) 로 좁힌다. 이 로그는 소리를 읽는 콜백 안에서 쓰인다. 1·10·100
@@ -691,14 +690,14 @@ class MicInput:
 
     @property
     def consumer_errors(self) -> int:
-        """on_block 이 터진 횟수. 누계다 — 그릇이 든다."""
+        """on_block 에서 예외가 난 횟수. 누계다 — LogGate 가 든다."""
         return self._consumer_gate.total
 
     def open(self) -> None:
         if self._open:
             return
         self._open = True
-        # 이번 개방의 구간을 연다. 지난 개방에서 터진 것이 이번 개방의 자국을 누르면 안 된다.
+        # 이번 개방의 구간을 연다. 지난 개방에서 난 예외가 이번 개방의 자국을 누르면 안 된다.
         self._consumer_gate.clear()
         try:
             self._source.start(self._deliver)
@@ -729,7 +728,7 @@ class MicInput:
         try:
             self._on_block(pcm)
         except MicContractError:
-            # 계약 위반은 삼키지 않는다. 소비자가 터진 것이 아니라 부르는 쪽을 고쳐야 하는
+            # 계약 위반은 삼키지 않는다. 소비자에서 난 예외가 아니라 부르는 쪽을 고쳐야 하는
             # 일이고, 아래에서 같이 받으면 "블록 하나 버렸다"로 묻혀 마이크가 안 닫힌 채
             # 남는다. 올려 보내면 그 자리에서 크게 터져 눈에 띈다.
             raise
@@ -741,7 +740,7 @@ class MicInput:
             # (model-wrapper.md 2절). 그 발화 하나를 버리고 다음 블록으로 간다.
             # 이번 개방에서 첫 번째만 자국을 남긴다. 매번 쓰면 그 I/O 가 다시 입력을 흘린다.
             if self._consumer_gate.fail():
-                _log.exception("블록을 넘기다 터졌다. 이 블록은 버리고 계속한다")
+                _log.exception("블록을 넘기다 예외가 났다. 이 블록은 버리고 계속한다")
 
 
 def _levels(pcm: bytes) -> tuple[float, float, float]:
@@ -828,7 +827,7 @@ def main() -> None:
             )
             print(f"입력: 마이크 {name}")
             if getattr(source, "fell_back_to_default", False):
-                # ⚠️ 여기에 「⚠️」 나 em dash 를 쓰면 안 된다. 윈도 콘솔(cp949)이 못 찍고 터진다
+                # ⚠️ 여기에 「⚠️」 나 em dash 를 쓰면 안 된다. 윈도 콘솔(cp949)이 못 찍고 예외가 난다
                 #    — USB 카드가 없는 노트북에서는 **늘 지나는 줄**이다 (MR !66 리뷰 2026-10-31).
                 print("주의: USB 사운드카드를 이름으로 못 찾아 기본 장치로 열었다")
     print(f"열림: {mic.is_open}")
@@ -851,13 +850,12 @@ def main() -> None:
         print(f"피크 {peak:.1f} dBFS · 평균 {rms:.1f} dBFS · 직류 {dc:+.1f}")
         if peak == -math.inf:
             # ⚠️ 먼저 본다. 둘 다 -inf 면 peak - rms 가 nan 이고, nan < 2.5 는 거짓이라
-            # 아래 경고가 조용히 안 뜬다 — 정작 가장 수상한 경우에 (/code-review 2026-10-27).
+            # 아래 경고가 조용히 안 뜬다 — 정작 가장 수상한 경우에 그렇다.
             #
             # ⚠️ 여기서 "전부 0" 이라고 쓰면 안 된다. 세기는 직류를 뺀 뒤 재므로, 모든
             # 샘플이 +163 으로 붙박여 있어도 흔들림이 0 이라 peak 가 -inf 가 된다. 파이의
-            # USB 카드가 바로 그 모양이라(554행), 바로 윗줄이 "직류 +163" 을 찍어 놓고
-            # 여기서 "장치가 무음을 준다" 고 말하면 읽는 사람이 둘 사이에서 헤맨다
-            # (/code-review 2026-10-27).
+            # USB 카드가 바로 그 모양이라(553행), 바로 윗줄이 "직류 +163" 을 찍어 놓고
+            # 여기서 "장치가 무음을 준다" 고 말하면 읽는 사람이 둘 사이에서 헤맨다.
             if dc == 0:
                 print("  주의: 샘플이 전부 0 이다. 작은 것이 아니라 장치가 무음을 주고 있다")
             else:
@@ -869,8 +867,7 @@ def main() -> None:
             # ⚠️ 문턱이 2.5 인 이유. 피크와 평균이 벌어지는 정도는 파형에 따라 정해져 있다 —
             # 순음 3.0 · 잡음 12~13 · 사람 말 15 넘게. 그래서 6 으로 두면 **시험용 톤을
             # 넣을 때마다** 이 경고가 뜬다(루프백 시험이 그 모양이다). 순음 밑인 2.5 로
-            # 내려서, 사각파·먹힌 소리·붙박이 값처럼 진짜 이상한 것만 걸리게 한다
-            # (/code-review 2026-10-27).
+            # 내려서, 사각파·먹힌 소리·붙박이 값처럼 진짜 이상한 것만 걸리게 한다.
             print(
                 f"  주의: 피크와 평균이 {peak - rms:.1f} dB 밖에 안 벌어진다. 순음이라도 3.0 은 "
                 "되고 잡음이면 12~13 이다. 소리가 아니라 붙박이 값일 수 있다"

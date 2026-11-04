@@ -191,7 +191,7 @@ def test_통이_비면_무음을_채워서_요청한_만큼_준다(ear):
 
     got = sink.pull(BLOCK)
 
-    assert len(got) == BLOCK, "길이가 모자라면 PortAudio 가 터진다"
+    assert len(got) == BLOCK, "길이가 모자라면 PortAudio 가 예외를 일으킨다"
     assert got == audio(10) + b"\x00" * (BLOCK - 10)
 
 
@@ -289,7 +289,7 @@ def test_중단한_뒤에도_다음_발화를_받는다(ear):
     assert sink.pull(BLOCK) == audio(BLOCK, 2)
 
 
-def test_빈_통을_중단해도_터지지_않는다(ear):
+def test_빈_통을_중단해도_예외가_안_난다(ear):
     out, _, utt = ear
 
     assert out.stop() == 0
@@ -748,7 +748,7 @@ def test_열린_장치_이름에_호스트_API_가_같이_붙는다(monkeypatch)
 
 def test_여는_데_실패해도_어느_장치였는지_남는다(monkeypatch):
     # PortAudio 의 오류 글(-9994 · -9997)에는 장치 이름이 안 들어 있다.
-    # 여기서 지워 버리면 「무엇을 열려다 터졌나」를 아무 데서도 못 본다.
+    # 여기서 지워 버리면 「무엇을 열다 예외가 났나」를 아무 데서도 못 본다.
     fake_sounddevice(monkeypatch, fail_first=1)
     sink = DeviceSink(RATE)
     with pytest.raises(OSError):
@@ -796,8 +796,8 @@ def test_빠졌다_돌아왔다_다시_빠지면_두_번째도_적힌다(monkeyp
     assert "다시 찾았다" in 복구[0].getMessage()
 
 
-def test_고르다_터진_것은_장치가_없다와_다른_줄로_남는다(monkeypatch, caplog):
-    # 터진 것을 「이름에 걸리는 장치가 없다」로만 적으면, 카드도 케이블도 멀쩡한데
+def test_고르다_난_예외는_장치가_없다와_다른_줄로_남는다(monkeypatch, caplog):
+    # 난 예외를 「이름에 걸리는 장치가 없다」로만 적으면, 카드도 케이블도 멀쩡한데
     # 거기부터 뽑아 보게 된다 (MR !66 리뷰 2026-10-31).
     fake_sounddevice(monkeypatch)
     sys.modules["sounddevice"].query_devices = lambda *a, **k: 1 / 0
@@ -808,9 +808,9 @@ def test_고르다_터진_것은_장치가_없다와_다른_줄로_남는다(mon
 
     assert len(caplog.records) == 1, "장애는 하나다 — 줄만 갈린다"
     기록 = caplog.records[0]
-    assert "읽다 터졌다" in 기록.getMessage()
+    assert "읽다 예외가 났다" in 기록.getMessage()
     assert "없다" not in 기록.getMessage()
-    assert 기록.exc_info is not None, "무엇이 터졌는지가 같이 남아야 한다"
+    assert 기록.exc_info is not None, "무엇에서 예외가 났는지가 같이 남아야 한다"
 
 
 def test_기본_장치로_떨어진_것을_깃발로_알린다(monkeypatch):
@@ -828,7 +828,7 @@ def test_기본_장치로_떨어진_것을_깃발로_알린다(monkeypatch):
 
 
 def test_고르다_터져도_여는_것을_막지_않는다(monkeypatch):
-    # 핫플러그 직후처럼 목록을 읽다 터지는 때가 있다. 그때 open() 이 통째로 올라가면
+    # 핫플러그 직후처럼 목록을 읽다 예외가 나는 때가 있다. 그때 open() 이 통째로 올라가면
     # 부르는 쪽은 「못 찾으면 기본으로 떨어진다」는 약속과 다른 것을 받는다.
     streams = fake_sounddevice(monkeypatch)
     sys.modules["sounddevice"].query_devices = lambda *a, **k: 1 / 0
@@ -854,7 +854,7 @@ def test_장치가_달라는_만큼_정확히_준다(monkeypatch):
 
 
 def test_요청_길이가_평소와_달라도_맞춰_준다(monkeypatch):
-    # PortAudio 는 블록 크기를 늘 지켜 주지 않는다. 길이가 어긋나면 통째로 터진다.
+    # PortAudio 는 블록 크기를 늘 지켜 주지 않는다. 길이가 어긋나면 통째로 예외를 일으킨다.
     streams = fake_sounddevice(monkeypatch)
     sink = DeviceSink(RATE)
     out = EarOutput(sink)
@@ -910,7 +910,7 @@ def test_깨끗한_구간에는_로그가_없다(monkeypatch, caplog):
     assert sink.output_underflows == 1, "누적값 자체는 남아 있어야 한다"
 
 
-def test_닫은_뒤_또_닫아도_터지지_않는다(monkeypatch):
+def test_닫은_뒤_또_닫아도_예외가_안_난다(monkeypatch):
     fake_sounddevice(monkeypatch)
     sink = DeviceSink(RATE)
     sink.open(lambda n: b"\x00" * n)

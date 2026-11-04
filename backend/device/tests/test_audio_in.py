@@ -328,7 +328,7 @@ def test_닫은_뒤에는_블록이_안_나간다():
     assert not mic.is_open
 
 
-def test_열지_않고_닫아도_안_터진다():
+def test_열지_않고_닫아도_예외가_안_난다():
     source = ManualSource()
     mic = MicInput(source, on_block=lambda pcm: None)
     mic.close()
@@ -430,7 +430,7 @@ def test_소비자가_터져도_마이크가_안_죽는다(tmp_path, caplog):
     def consumer(pcm):
         got.append(pcm)
         if len(got) == 3:
-            raise RuntimeError("ASR 래퍼가 터졌다")
+            raise RuntimeError("ASR 래퍼에서 예외가 났다")
 
     source = WavSource(path)
     mic = MicInput(source, on_block=consumer)
@@ -439,7 +439,7 @@ def test_소비자가_터져도_마이크가_안_죽는다(tmp_path, caplog):
         mic.open()
         assert source.wait(timeout=5)
 
-        assert len(got) == 20, "한 번 터진 뒤로 전달이 멎었다"
+        assert len(got) == 20, "한 번 예외가 난 뒤로 전달이 멎었다"
         assert mic.is_open
         assert mic.consumer_errors == 1
 
@@ -455,7 +455,7 @@ def test_소비자가_매번_터져도_자국은_한_번만_남긴다(tmp_path, 
     path = write_wav(tmp_path / "t.wav", BLOCK_FRAMES * 10)
 
     def always_raises(pcm):
-        raise RuntimeError("계속 터진다")
+        raise RuntimeError("계속 예외가 난다")
 
     source = WavSource(path)
     mic = MicInput(source, on_block=always_raises)
@@ -467,24 +467,24 @@ def test_소비자가_매번_터져도_자국은_한_번만_남긴다(tmp_path, 
 
     assert mic.consumer_errors == 10
     marks = [r for r in caplog.records if "버리고 계속한다" in r.getMessage()]
-    assert len(marks) == 1, f"10번 터졌는데 자국이 {len(marks)}개다"
+    assert len(marks) == 1, f"10번 예외가 났는데 자국이 {len(marks)}개다"
 
 
 def test_다시_열면_소비자_자국을_처음부터_남긴다(caplog):
-    """`open()` 이 구간을 닫지 않으면, 지난 개방에서 터진 것이 **이번 개방의 첫 자국을 누른다.**
+    """`open()` 이 구간을 닫지 않으면, 지난 개방에서 난 예외가 **이번 개방의 첫 자국을 누른다.**
 
     ⚠️ 이 줄을 지워도 지금까지는 시험이 다 통과했다 (S15P31E111-149 ③).
     발언마다 마이크를 여닫으므로, 눌리면 **두 번째 발언부터 추적이 통째로 사라진다.**
     """
 
     def boom(pcm):
-        raise RuntimeError("소비자가 터진다")
+        raise RuntimeError("소비자에서 예외가 난다")
 
     source = ManualSource()
     mic = MicInput(source, on_block=boom)
 
     with caplog.at_level(logging.WARNING, logger="device.audio_in"):
-        for _ in range(2):  # 발언 둘. 각각 한 블록씩 터진다
+        for _ in range(2):  # 발언 둘. 각각 한 블록씩 예외가 난다
             caplog.clear()
             mic.open()
             source.push()
@@ -500,12 +500,12 @@ def test_아무것도_안_버린_개방은_조용히_닫힌다(caplog):
     """
 
     def boom(pcm):
-        raise RuntimeError("소비자가 터진다")
+        raise RuntimeError("소비자에서 예외가 난다")
 
-    state = {"터뜨린다": True}
+    state = {"예외를_일으킨다": True}
 
     def maybe_boom(pcm):
-        if state["터뜨린다"]:
+        if state["예외를_일으킨다"]:
             boom(pcm)
 
     source = ManualSource()
@@ -519,7 +519,7 @@ def test_아무것도_안_버린_개방은_조용히_닫힌다(caplog):
     버린줄 = [r.getMessage() for r in caplog.records if "소비자 예외로 버렸다" in r.getMessage()]
     assert 버린줄 == ["이번 개방에서 블록 2개를 소비자 예외로 버렸다"], 버린줄
 
-    state["터뜨린다"] = False
+    state["예외를_일으킨다"] = False
     caplog.clear()
     mic.open()  # 둘째 개방: 하나도 안 버린다
     source.push()
@@ -555,8 +555,8 @@ def test_블록을_주는_스레드에서_닫으려_하면_알려_준다():
 def test_스트림_시작이_실패하면_다음에_다시_연다(monkeypatch):
     """USB 사운드카드가 잠시 점유된 상태에서 발언권을 받은 경우.
 
-    ⚠️ 점유된 장치는 **어느 표본율로도** 안 열린다. 그래서 후보 셋이 다 터지고,
-    그 뒤에야 올라온다 — 하나 터졌다고 바로 포기하지 않는다.
+    ⚠️ 점유된 장치는 **어느 표본율로도** 안 열린다. 그래서 후보 셋이 다 예외를 내고,
+    그 뒤에야 올라온다 — 하나 예외가 났다고 바로 포기하지 않는다.
     """
     streams = fake_sounddevice(monkeypatch, fail_first=len(CAPTURE_RATES))
     source = DeviceSource()
@@ -578,11 +578,10 @@ def test_스트림_시작이_실패하면_다음에_다시_연다(monkeypatch):
 
 
 def test_받는다고_해_놓고_못_여는_값이면_다음_값으로_간다(monkeypatch):
-    """check_input_settings 는 블록 크기를 안 본다 — 「받는다」고 해 놓고 터지는 카드가 있다.
+    """check_input_settings 는 블록 크기를 안 본다 — 「받는다」고 해 놓고 예외를 내는 카드가 있다.
 
     ALSA 최소 기간이 320프레임보다 큰 카드가 그렇다. 16000 은 320프레임으로 여는데
     48000 은 960프레임이라 열렸을 수 있다. 첫 값에서 멈춰 서면 거기까지 못 간다.
-    (/code-review 2026-10-27)
     """
     fake_sounddevice(monkeypatch)
     sd = sys.modules["sounddevice"]
@@ -608,7 +607,6 @@ def test_여는_중_Ctrl_C_는_다음_후보로_삼켜지지_않는다(monkeypat
 
     ⚠️ **한 번만** 중단이 오게 해야 이 시험이 센다. 매번 중단이 오게 하면 다시 열어 보다
     또 터져서, 삼키는 코드에서도 올라온다 — 통과하는 시험이 되어 버린다.
-    (/code-review 2026-10-27)
     """
     fake_sounddevice(monkeypatch, rates=(48_000,))
     source = DeviceSource()
@@ -808,7 +806,7 @@ def test_고른_장치_이름에_호스트_API_가_같이_붙는다(monkeypatch)
 
 
 def test_여는_데_실패해도_어느_장치였는지_남는다(monkeypatch):
-    # 어떤 값으로도 못 여는 장치. 「무엇을 열려다 터졌나」가 남아야 한다.
+    # 어떤 값으로도 못 여는 장치. 「무엇을 열다 예외가 났나」가 남아야 한다.
     fake_sounddevice(monkeypatch, rates=())
     src = DeviceSource()
     with pytest.raises(AudioFormatError):
@@ -856,8 +854,8 @@ def test_빠졌다_돌아왔다_다시_빠지면_두_번째도_적힌다(monkeyp
     assert "다시 찾았다" in 복구[0].getMessage()
 
 
-def test_고르다_터진_것은_장치가_없다와_다른_줄로_남는다(monkeypatch, caplog):
-    # 터진 것을 「이름에 걸리는 장치가 없다」로만 적으면, 카드도 케이블도 멀쩡한데
+def test_고르다_난_예외는_장치가_없다와_다른_줄로_남는다(monkeypatch, caplog):
+    # 난 예외를 「이름에 걸리는 장치가 없다」로만 적으면, 카드도 케이블도 멀쩡한데
     # 거기부터 뽑아 보게 된다 (MR !66 리뷰 2026-10-31).
     fake_sounddevice(monkeypatch)
     sys.modules["sounddevice"].query_devices = lambda *a, **k: 1 / 0
@@ -868,9 +866,9 @@ def test_고르다_터진_것은_장치가_없다와_다른_줄로_남는다(mon
 
     assert len(caplog.records) == 1, "장애는 하나다 — 줄만 갈린다"
     기록 = caplog.records[0]
-    assert "읽다 터졌다" in 기록.getMessage()
+    assert "읽다 예외가 났다" in 기록.getMessage()
     assert "없다" not in 기록.getMessage()
-    assert 기록.exc_info is not None, "무엇이 터졌는지가 같이 남아야 한다"
+    assert 기록.exc_info is not None, "무엇에서 예외가 났는지가 같이 남아야 한다"
 
 
 def test_기본_장치로_떨어진_것을_깃발로_알린다(monkeypatch):
@@ -945,7 +943,7 @@ def test_낮은_값부터_고른다(monkeypatch):
     assert streams[0].kwargs["samplerate"] == 32_000
 
 
-def test_정수배를_하나도_안_받으면_무엇을_받는지_적어_터진다(monkeypatch):
+def test_정수배를_하나도_안_받으면_무엇을_받는지_적어_예외를_낸다(monkeypatch):
     """44100 만 받는 카드. 16000 과 441:160 이라 정수배 솎음으로 안 된다.
 
     ⚠️ 그런 카드를 아직 본 적이 없다. 조용히 틀린 소리를 내보내는 것보다 멈추는 쪽으로 둔다.
@@ -961,10 +959,7 @@ def test_정수배를_하나도_안_받으면_무엇을_받는지_적어_터진�
 
 
 def test_장치가_아예_안_열리면_장치_이야기를_한다(monkeypatch):
-    """이름을 잘못 줬거나 안 꽂혀 있을 때 「정수배를 안 받는다」고 하면 ALSA 설정을 뒤지게 된다.
-
-    (/code-review 2026-10-27)
-    """
+    """이름을 잘못 줬거나 안 꽂혀 있을 때 「정수배를 안 받는다」고 하면 ALSA 설정을 뒤지게 된다."""
     fake_sounddevice(monkeypatch, rates=())  # 어떤 값도 안 받는다
     import sys as _sys
 
@@ -1043,7 +1038,7 @@ def test_열기가_실패하면_기억한_값을_버린다(monkeypatch):
     sd.RawInputStream = open_fails
     with pytest.raises(OSError):
         source.start(lambda pcm: None)
-    assert source.capture_rate is None, "기억한 값을 안 버리면 다음 개방도 같은 값으로 터진다"
+    assert source.capture_rate is None, "기억한 값을 안 버리면 다음 개방도 같은 값으로 예외가 난다"
 
     sd.RawInputStream = real
     source.start(lambda pcm: None)  # 다시 고른다
@@ -1073,7 +1068,7 @@ def test_기억한_값이_안_먹으면_그_자리에서_다시_고른다(monkey
         None if samplerate == SAMPLE_RATE else _reject_rate(samplerate)
     )
 
-    source.start(lambda pcm: None)  # 터지지 않아야 한다
+    source.start(lambda pcm: None)  # 예외가 나지 않아야 한다
     source.stop()
     assert source.capture_rate == SAMPLE_RATE, "기억한 값만 보고 포기했다"
 
@@ -1155,7 +1150,6 @@ def test_배수가_아닌_블록을_넣어도_표본율이_안_밀린다():
 
     960 대신 961 을 주면 320 이 아니라 321 개가 나와서(642바이트) 표본율이 조금씩
     올라간다. 장치 쪽은 PortAudio 가 늘 배수로 주지만, 그 약속에만 기대지 않는다.
-    (/code-review 2026-10-27)
     """
     d = _Decimator(3)
     rounds = 30
@@ -1193,7 +1187,7 @@ def test_무음이면_세기가_빼기로는_안_걸린다():
     """_levels 를 쓰는 쪽이 -inf 를 **먼저** 봐야 하는 이유를 못 박는다.
 
     둘 다 -inf 면 빼기가 nan 이고 nan < 2.5 는 거짓이라, 가장 수상한 경우에 경고가
-    조용히 안 뜬다. (/code-review 2026-10-27)
+    조용히 안 뜬다.
     """
     peak, rms, dc = _levels(b"\x00" * BLOCK_BYTES)
 
@@ -1206,7 +1200,6 @@ def test_붙박인_값도_흔들림이_0_이라_같은_자리에_걸린다():
     """직류를 빼고 재므로, 모든 샘플이 +163 으로 붙박여도 peak 가 -inf 다.
 
     「전부 0 이다」로 읽으면 안 되는 자리다 — 직류는 +163 이라고 같이 찍힌다.
-    (/code-review 2026-10-27)
     """
     flat_dc = (163).to_bytes(2, "little", signed=True) * (BLOCK_BYTES // 2)
 
@@ -1219,7 +1212,7 @@ def test_붙박인_값도_흔들림이_0_이라_같은_자리에_걸린다():
 def test_순음은_붙박이_값으로_안_읽힌다():
     """피크와 평균이 벌어지는 정도는 파형이 정한다 — 순음은 3.0 이 정상이다.
 
-    문턱이 6 이면 시험용 톤을 넣을 때마다 경고가 뜬다. (/code-review 2026-10-27)
+    문턱이 6 이면 시험용 톤을 넣을 때마다 경고가 뜬다.
     """
     peak, rms, _ = _levels(tone(440, SAMPLE_RATE, rate=SAMPLE_RATE, amp=20_000))
 
