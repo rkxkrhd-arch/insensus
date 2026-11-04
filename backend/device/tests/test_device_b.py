@@ -1,4 +1,4 @@
-# test_device_b.py: 단말 입출력 객체 (S15P31E111-160)
+# test_device_b.py: 단말 입출력 객체 (S15P31E111-160, -162)
 #
 # 시험 이름은 영어로 쓴다 (2026-11-03 결정). 주석은 한국어다.
 #
@@ -8,6 +8,7 @@
 #    **뒤에 지시 하나를 더 보내 그것이 처리된 것을 보고** 앞의 것도 처리됐다고 읽는다 (FIFO).
 
 import logging
+import re
 import threading
 import time
 import wave
@@ -96,9 +97,11 @@ def started():
     """start() 한 DeviceB 와 그 소스. 시험이 끝나면 반드시 close() 한다."""
     made = []
 
-    def make(source=None):
+    def make(source=None, **models):
         source = source if source is not None else MockSource()
-        b = DeviceB(source)
+        if "mt" in models:
+            models.setdefault("sink", lambda rate: MockSink(rate))  # 모델을 주면 이어폰도 흉내로. 진짜 장치를 안 건드린다
+        b = DeviceB(source, **models)
         b.start(lambda event: None)  # B → A 입구. 이번 스토리에서는 보낼 것이 없다
         made.append(b)
         return b, source
@@ -467,3 +470,408 @@ def test_a_worker_that_will_not_stop_is_logged_as_an_error(monkeypatch, caplog):
         assert "마이크가 열린 채 남았을 수 있다" in 오류줄[0]
     finally:
         풀어줄것.set()
+
+
+# --- 재생: 모델 올리기 (S15P31E111-162) ---------------------------------------
+
+
+class BareModel:
+    """번역기·합성기를 흉내 내는 mock. 계약(mt/base.py · tts/base.py)대로 load() 와 is_ready 만 있다.
+
+    close() 가 **없다** - Supertonic 래퍼처럼. 닫는 쪽이 있다고 믿으면 거기서 터진다.
+    """
+
+    name = "mock"
+    samplerate = 24_000
+
+    def __init__(self, *, fail=False):
+        self.is_ready = False
+        self.loaded_in = None  # load() 를 부른 스레드 이름
+        self._fail = fail
+
+    def load(self):
+        if self._fail:
+            raise RuntimeError("모델 파일이 없다")
+        self.loaded_in = threading.current_thread().name
+        self.is_ready = True
+
+
+class MockModel(BareModel):
+    """close() 까지 있는 쪽 (quickmt · gemma)."""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.closed = 0
+
+    def close(self):
+        self.closed += 1
+        self.is_ready = False
+
+
+class MockSink:
+    """이어폰을 흉내 내는 mock. test_audio_out.py 의 ManualSink 에 DeviceSink 가 내놓는 값 둘을 더했다."""
+
+    def __init__(self, samplerate, *, fail=False, fell_back=False, device_name="mock card"):
+        self.samplerate = samplerate
+        self.opened = self.closed = 0
+        self.fell_back_to_default = fell_back
+        self.device_name = device_name
+        self._fail = fail
+        self._pull = None
+
+    def open(self, pull):
+        if self._fail:
+            raise OSError("Invalid sample rate")
+        self.opened += 1
+        self._pull = pull
+
+    def close(self):
+        self.closed += 1
+
+
+def test_models_are_loaded_on_the_play_thread_at_start(started, caplog):
+    """올리는 데 파이에서 수 초가 걸린다. 루프도, 마이크 작업 스레드도 아닌 재생 스레드가 올린다."""
+    mt, tts = MockModel(), BareModel()
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        started(mt=mt, tts=tts)
+        assert wait_until(lambda: "모델 올림" in caplog.text)  # is_ready 는 로그보다 먼저 선다. 로그를 기다린다
+
+    assert (mt.loaded_in, tts.loaded_in) == ("device-b-play", "device-b-play")
+    assert "모델 올림 (mock·mock, 24000Hz" in caplog.text
+
+
+def test_close_closes_the_models_that_can_be_closed():
+    mt, tts = MockModel(), BareModel()  # tts 에는 close() 가 없다
+    b = DeviceB(MockSource(), mt=mt, tts=tts)
+    b.start(lambda event: None)
+    assert wait_until(lambda: mt.is_ready)
+
+    b.close()
+
+    assert mt.closed == 1
+    assert not b._play_thread  # 지웠다. 두 번 닫아도 또 안 닫는다
+    b.close()
+    assert mt.closed == 1
+
+
+def test_a_model_that_fails_to_load_is_an_error_and_the_mic_still_works(started, caplog):
+    """모델이 없어도 단말은 뜬다. 다만 **조용히** 뜨지 않는다 - 받은 발화가 소리로 안 나는 것을 알려야 한다."""
+    mt, tts = MockModel(fail=True), BareModel()
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b, source = started(mt=mt, tts=tts)
+        assert wait_until(lambda: "못 올렸다" in caplog.text)
+        b.handle(MicOpen(1, 10.0))
+        assert wait_until(lambda: source.running)
+
+    assert not tts.is_ready  # 번역기에서 멈췄다. 합성기까지 가지 않는다
+    assert "모델 파일이 없다" in caplog.text  # 왜 못 올렸는지가 남는다
+
+
+def test_without_models_there_is_no_play_thread(started):
+    b, _ = started()
+    assert b._play_thread is None
+
+
+def test_a_model_that_fails_to_close_is_logged_not_raised(caplog):
+    class StuckModel(MockModel):
+        def close(self):
+            raise OSError("닫다 터졌다")
+
+    b = DeviceB(MockSource(), mt=StuckModel(), tts=BareModel())
+    b.start(lambda event: None)
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b.close()
+
+    assert "모델을 닫다 예외가 발생했다" in caplog.text
+
+
+# --- 재생: 이어폰 열기 (티켓 3-2: 모델을 올린 뒤, 합성 모델이 알려 준 표본율로) ---------
+
+
+def test_the_ear_opens_after_the_models_with_the_synthesizer_samplerate(started, caplog):
+    sinks = []
+
+    def make_sink(rate):
+        sinks.append(MockSink(rate))
+        return sinks[-1]
+
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, _ = started(mt=MockModel(), tts=BareModel(), sink=make_sink)
+        assert wait_until(lambda: "이어폰 열림" in caplog.text)
+
+    assert b._ear.is_open
+    assert [s.samplerate for s in sinks] == [24_000]  # 내가 고른 값이 아니라 합성기의 값
+    assert sinks[0].opened == 1
+    assert "이어폰 열림 (24000Hz, mock card)" in caplog.text
+    assert caplog.text.index("모델 올림") < caplog.text.index("이어폰 열림")
+
+
+def test_an_ear_that_fails_to_open_is_an_error_and_the_mic_still_works(started, caplog):
+    """단말에서 목 합성기(24000)로 띄우면 USB 카드가 그 값을 안 받아 여기서 난다. 단말은 뜬다."""
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b, source = started(mt=MockModel(), tts=BareModel(), sink=lambda rate: MockSink(rate, fail=True))
+        assert wait_until(lambda: "이어폰을 못 열었다 (24000Hz)" in caplog.text)
+        b.handle(MicOpen(1, 10.0))
+        assert wait_until(lambda: source.running)
+
+    assert b._ear is None
+    assert "Invalid sample rate" in caplog.text
+
+
+def test_falling_back_to_the_default_output_device_is_a_warning(started, caplog):
+    """DeviceSink 는 「이름으로 못 찾았다」까지만 적는다. 어디로 열렸는지는 여기서 적는다 (티켓 4-1)."""
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        started(mt=MockModel(), tts=BareModel(),
+                sink=lambda rate: MockSink(rate, fell_back=True, device_name="HDMI (ALSA)"))
+        assert wait_until(lambda: "이어폰 열림" in caplog.text)
+
+    warned = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warned) == 1
+    assert "기본 출력 장치로 열렸다: HDMI (ALSA)" in warned[0].getMessage()
+
+
+def test_close_closes_the_ear_before_the_models():
+    order = []
+
+    class Model(MockModel):
+        def close(self):
+            order.append("model")
+
+    class Sink(MockSink):
+        def close(self):
+            order.append("ear")
+
+    b = DeviceB(MockSource(), mt=Model(), tts=BareModel(), sink=lambda rate: Sink(rate))
+    b.start(lambda event: None)
+    assert wait_until(lambda: b._ear is not None)
+
+    b.close()
+
+    assert order == ["ear", "model"]
+    assert b._ear is None
+
+
+def test_the_ear_is_not_opened_when_the_models_fail(started, caplog):
+    sinks = []
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        started(mt=MockModel(fail=True), tts=BareModel(), sink=lambda rate: sinks.append(rate))
+        assert wait_until(lambda: "못 올렸다" in caplog.text)
+
+    assert sinks == []
+
+
+# --- 재생: 지시 → 옮기기 → 합성 → 이어폰 (티켓 1절·2-4) --------------------------
+
+
+def split(text):
+    """interp.tts.split_clauses 의 흉내. 문장부호 뒤 공백에서 자르고 공백을 한 칸으로 줄인다. 짧은 구 붙이기는 뺐다."""
+    text = " ".join(text.split())
+    return [c for c in re.split(r"(?<=[,.!?])\s+", text) if c]
+
+
+class MockTranslator(MockModel):
+    """조각을 정해 둔 대로 흘린다. 흘릴 때마다 trace 에 적어 합성과의 순서를 본다."""
+
+    def __init__(self, pieces=(), *, trace=None, fail=False):
+        super().__init__()
+        self.pieces, self.trace, self.calls = list(pieces), trace if trace is not None else [], []
+        self.cancelled = False
+        self._broken = fail  # BareModel 의 _fail 은 「못 올린다」다. 이쪽은 「옮기다 터진다」
+
+    def translate(self, text, src, tgt, glossary=None):
+        self.calls.append((text, src, tgt, glossary))
+        if self._broken:
+            raise RuntimeError("번역기가 터졌다")
+        for piece in self.pieces:
+            if self.cancelled:
+                return
+            self.trace.append(f"mt:{piece}")
+            yield piece
+
+    def cancel(self):
+        self.cancelled = True
+
+
+class MockSynthesizer(BareModel):
+    """구 하나를 글자 수만큼의 샘플로 바꾼다. 조각마다 delay 만큼 쉰다 (중단 시험용)."""
+
+    def __init__(self, *, trace=None, chunks=1, delay=0.0):
+        super().__init__()
+        self.trace, self.calls = trace if trace is not None else [], []
+        self.chunks, self.delay = chunks, delay
+        self.cancelled = False
+
+    def synthesize(self, text, lang):
+        self.calls.append((text, lang))
+        self.trace.append(f"tts:{text}")
+        for _ in range(self.chunks):
+            if self.cancelled:
+                return
+            if self.delay:
+                time.sleep(self.delay)
+            yield b"\x01\x00" * len(text)
+
+    def cancel(self):
+        self.cancelled = True
+
+
+class PullingSink(MockSink):
+    """꺼내 간 소리를 모아 둔다. 시험이 pull() 로 장치 역할을 한다."""
+
+    def __init__(self, samplerate, **kw):
+        super().__init__(samplerate, **kw)
+        self.taken = b""
+
+    def pull(self, want=1 << 20):
+        out = self._pull(want)
+        self.taken += out
+        return out
+
+
+def playing(started, *, pieces=(), lang="ko", **models):
+    """재생까지 준비된 DeviceB 와 (번역기, 합성기, 이어폰). trace 하나를 둘이 같이 쓴다."""
+    trace = []
+    mt = models.pop("mt", None) or MockTranslator(pieces, trace=trace)
+    tts = models.pop("tts", None) or MockSynthesizer(trace=trace)
+    sinks = []
+
+    def make_sink(rate):
+        sinks.append(PullingSink(rate))
+        return sinks[-1]
+
+    b, _ = started(lang=lang, mt=mt, tts=tts, split=split, sink=make_sink, **models)
+    assert wait_until(lambda: b._ear is not None and b._ear.is_open)
+    return b, mt, tts, sinks[0], trace
+
+
+def play(sender="ssafy-03", turn=1, index=1, lang="en", text="Hello.", translate=True):
+    return Play(sender, turn, index, lang, text, translate)
+
+
+def test_an_untranslated_play_goes_straight_to_the_synthesizer(started, caplog):
+    """translate=False: 번역기를 안 거치고 원문 언어 그대로 구로 나눠 합성한다."""
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, mt, tts, sink, _ = playing(started)
+        b.handle(play(lang="ko", text="안녕하세요. 반갑습니다.", translate=False))
+        assert wait_until(lambda: "재생 [ssafy-03]" in caplog.text)
+
+    assert mt.calls == []
+    assert tts.calls == [("안녕하세요.", "ko"), ("반갑습니다.", "ko")]
+    assert sink.pull(1 << 20)[: 2 * 12] == b"\x01\x00" * 12  # 통에 든 것이 장치로 나간다 (6글자 + 6글자)
+    assert "(ko→ko, 그대로): 구 2개" in caplog.text
+
+
+def test_a_translated_play_speaks_clauses_before_the_translation_ends(started):
+    """⚠️ 다 옮기기를 기다리지 않는다. 구가 둘 이상 되면 앞 구를 바로 합성한다 - 그래서 첫 소리가 빨리 난다."""
+    b, mt, tts, _, trace = playing(started, pieces=["Hello, ", "every", "one. Good ", "morning."], lang="en")
+    b.handle(play(lang="ko", text="안녕하세요 여러분. 좋은 아침입니다."))
+    assert wait_until(lambda: len(trace) == 7)  # tts.calls 로 기다리면 마지막 trace 가 아직 안 붙었을 수 있다
+
+    assert trace == ["mt:Hello, ", "mt:every", "tts:Hello,",  # 둘째 조각이 오자 첫 구가 닫혔다
+                     "mt:one. Good ", "tts:everyone.",
+                     "mt:morning.", "tts:Good morning."]  # 마지막 구는 번역이 끝난 뒤에
+    assert mt.calls == [("안녕하세요 여러분. 좋은 아침입니다.", "ko", "en", None)]
+    assert [c[1] for c in tts.calls] == ["en"] * 3
+
+
+def test_the_target_language_is_mine_not_the_senders(started):
+    b, mt, tts, _, _ = playing(started, pieces=["안녕하세요."], lang="ko")
+    b.handle(play(lang="en", text="Hello.", translate=True))
+    assert wait_until(lambda: tts.calls)
+
+    assert mt.calls[0][1:3] == ("en", "ko")
+    assert tts.calls == [("안녕하세요.", "ko")]
+
+
+def test_the_glossary_is_handed_to_the_translator(started):
+    b, mt, tts, _, _ = playing(started, pieces=["x."], glossary="용어집")
+    b.handle(play())
+    assert wait_until(lambda: tts.calls)
+
+    assert mt.calls[0][3] == "용어집"
+
+
+def test_a_play_without_an_open_ear_is_dropped_with_a_warning(started, caplog):
+    with caplog.at_level(logging.WARNING, logger="device.device_b"):
+        b, _ = started(lang="ko", mt=MockTranslator(["x."]), tts=MockSynthesizer(), split=split,
+                       sink=lambda rate: MockSink(rate, fail=True))
+        assert wait_until(lambda: "이어폰을 못 열었다" in caplog.text)
+        b.handle(play(text="안 들린다"))
+        assert wait_until(lambda: "재생 지시를 버린다" in caplog.text)
+
+    assert "[ssafy-03] 안 들린다" in caplog.text
+
+
+def test_a_failing_translation_does_not_kill_the_play_thread(started, caplog):
+    b, mt, tts, sink, _ = playing(started, mt=MockTranslator(fail=True))
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b.handle(play(text="터진다"))
+        assert wait_until(lambda: "재생하다 예외가 발생했다" in caplog.text)
+    b.handle(play(lang="ko", text="다음.", translate=False))
+    assert wait_until(lambda: tts.calls)
+
+    assert tts.calls == [("다음.", "ko")]
+    assert "번역기가 터졌다" in caplog.text
+
+
+def test_plays_are_spoken_one_at_a_time_in_order(started):
+    b, _, tts, _, _ = playing(started)
+    b.handle(play(index=1, lang="ko", text="하나.", translate=False))
+    b.handle(play(index=2, lang="ko", text="둘.", translate=False))
+    assert wait_until(lambda: len(tts.calls) == 2)
+
+    assert [c[0] for c in tts.calls] == ["하나.", "둘."]
+
+
+def test_close_stops_a_running_synthesis(started, caplog):
+    """단말은 끝내라는 신호 뒤 5초 안에 끝나야 한다. 합성 중이면 그 구를 다 만들지 않고 멈춘다."""
+    tts = MockSynthesizer(chunks=200, delay=0.02)  # 안 멈추면 4초
+    b, mt, tts, sink, _ = playing(started, tts=tts)
+    b.handle(play(lang="ko", text="긴 말.", translate=False))
+    assert wait_until(lambda: tts.calls)
+
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        started_at = time.monotonic()
+        b.close()
+
+    assert time.monotonic() - started_at < 1.0
+    assert tts.cancelled and mt.cancelled
+    assert "안 끝났다" not in caplog.text
+    assert sink.closed == 1
+
+
+def test_the_start_rule_holds_short_clauses_and_the_switch_turns_it_off(started, caplog):
+    """티켓 3-3: ②는 다음 구를 만드는 동안 들을 소리가 없으면 하나 더 만들고 시작한다. ③은 바로 시작한다.
+
+    합성이 글자당 0.01초, 소리는 글자당 1샘플(거의 0초)이라 ②는 끝까지 쌓았다가 넣는다. 규칙 자체는 test_play.py 가 본다.
+    """
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, _, _, _, _ = playing(started, tts=MockSynthesizer(delay=0.01))
+        b.handle(play(lang="ko", text="하나. 둘.", translate=False))
+        assert wait_until(lambda: "시작 전 쌓은 구 2개" in caplog.text)
+
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, _, _, _, _ = playing(started, tts=MockSynthesizer(delay=0.01), fill_first=False)
+        b.handle(play(lang="ko", text="하나. 둘.", translate=False))
+        assert wait_until(lambda: "구 2개 (시작 전 쌓은 구 0개)" in caplog.text)
+
+
+def test_close_during_a_play_stops_at_the_next_clause_even_if_the_synthesizer_ignores_cancel(started):
+    """⚠️ 2호기에서 본 것: Supertonic 은 cancel() 을 받아도 만들던 구를 끝까지 만들고, 다음 synthesize() 가
+    그 표를 지운다. 래퍼만 믿으면 발화 끝까지 간다. 구 사이에서 끝내는 중인지 본다."""
+
+    class DeafSynthesizer(MockSynthesizer):
+        def cancel(self):
+            pass  # 못 듣는다
+
+    tts = DeafSynthesizer(chunks=5, delay=0.04)  # 구 하나 0.2초
+    b, _, _, _, _ = playing(started, tts=tts)
+    b.handle(play(lang="ko", text="하나. 둘. 셋. 넷. 다섯.", translate=False))
+    assert wait_until(lambda: tts.calls)
+
+    started_at = time.monotonic()
+    b.close()
+
+    assert time.monotonic() - started_at < 1.0
+    assert len(tts.calls) <= 2, f"끝내라는데 구를 {len(tts.calls)}개나 만들었다"

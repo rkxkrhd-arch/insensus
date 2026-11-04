@@ -251,10 +251,103 @@ def test_printed_lines_carry_no_warning_emoji(tmp_path, capsys):
     출력을 파일로 돌리면 거기서 멈춘다. 저장소가 쓰는 말은 「주의:」다 (audio_in.py).
     """
     wav = str(write_wav(tmp_path / "ko.wav"))
-    # ⚠️ 세 줄이 **서로 다른 깃발 조합**에서 찍힌다. 한 번만 부르면 한 줄을 안 지나간다
-    main._device(main.parse_args(["--name", "ssafy-02", "--mic-wav", wav]))          # --mic 없이
-    main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--gpio"]))         # 깃발 둘
+    # ⚠️ 여섯 줄이 **서로 다른 깃발 조합**에서 찍힌다. 한 번만 부르면 몇 줄을 안 지나간다
+    main._device(main.parse_args(["--name", "ssafy-02", "--mic-wav", wav]))          # --mic 없이 (1)
+    main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--gpio"]))         # 버튼 · --play 없음 · 치는 글 (3)
+    main._device(main.parse_args(["--name", "ssafy-02", "--play-wav", wav]))         # --play 없이 --play-wav (1)
+    main._device(main.parse_args(["--name", "ssafy-02", "--play"]))                  # --mic 없이 --play (1)
     적은줄 = capsys.readouterr().err
 
-    assert 적은줄.count("주의:") == 3, f"세 줄을 다 안 지나갔다: {적은줄}"
+    assert 적은줄.count("주의:") == 6, f"여섯 줄을 다 안 지나갔다: {적은줄}"
     assert "⚠️" not in 적은줄, f"찍는 글에 ⚠️ 가 들어갔다: {적은줄}"
+
+
+# 재생: --play 가 번역기·합성기를 만들어 단말 객체에 넘긴다 (S15P31E111-162)
+
+def fake_interp(monkeypatch):
+    """interp 를 흉내 내는 모듈. 백엔드 가상환경에는 ai 의존성(numpy 등)이 없어 진짜를 못 들여온다."""
+    import sys
+    import types
+    from types import SimpleNamespace
+
+    class Model:
+        name = "fake"
+        samplerate = 24_000
+        is_ready = False
+
+        def load(self):
+            self.is_ready = True
+
+    mod = types.ModuleType("interp")
+    mod.load_config = lambda *profiles: SimpleNamespace(path=lambda key: f"경로:{key}")
+    mod.create_translator = lambda config: Model()
+    mod.create_synthesizer = lambda config: Model()
+    mod.Glossary = SimpleNamespace(load=lambda path: f"용어집:{path}")
+    tts = types.ModuleType("interp.tts")
+    tts.split_clauses = lambda text: [text]
+    monkeypatch.setitem(sys.modules, "interp", mod)
+    monkeypatch.setitem(sys.modules, "interp.tts", tts)
+
+
+def test_the_play_flag_is_off_by_default():
+    assert main.parse_args(["--name", "ssafy-02", "--mic"]).play is False
+    assert main.parse_args(["--name", "ssafy-02", "--mic", "--play"]).play is True
+
+
+def test_play_hands_the_models_to_device_b(monkeypatch, capsys):
+    fake_interp(monkeypatch)
+
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--play"]))
+
+    assert (device._mt.name, device._tts.name) == ("fake", "fake")
+    assert device._glossary == "용어집:경로:mt.glossary"
+    assert device._split("한 구") == ["한 구"]
+    assert device._lang == "ko"  # 옮길 때 도착 언어. 설정 파일·--lang 에서 온다
+    assert not device._mt.is_ready  # 여기서 올리지 않는다. 올리는 것은 재생 스레드다
+    assert "모델: 번역 fake · 합성 fake" in capsys.readouterr().err
+
+
+def test_mic_without_play_says_received_speech_will_not_sound(capsys):
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
+
+    assert device._mt is None and device._play_thread is None
+    assert "받은 발화는 소리로 안 난다" in capsys.readouterr().err
+
+
+def test_play_without_the_flag_says_so(capsys):
+    assert main._device(main.parse_args(["--name", "ssafy-02", "--play"])) is None
+    assert "--play 는 --mic 과 같이 줘야" in capsys.readouterr().err
+
+
+def test_play_without_interp_stops_at_startup(monkeypatch):
+    """⚠️ 서버가 뜬 뒤 재생 스레드에서 죽으면 「왜 소리가 안 나나」를 이어폰부터 의심하게 된다. 띄우는 자리에서 막는다."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, "interp", None)  # None 이면 import 가 ImportError 를 낸다
+
+    with pytest.raises(SystemExit) as e:
+        main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--play"]))
+
+    assert "interp" in str(e.value) and "가상환경" in str(e.value)
+
+
+def test_play_wav_stands_in_for_the_ear(monkeypatch, tmp_path):
+    """WSL 에는 오디오 장치가 0개다. 이어폰을 파일로 대신한다."""
+    from device.audio_out import DeviceSink, WavSink
+
+    fake_interp(monkeypatch)
+    args = ["--name", "ssafy-02", "--mic", "--play"]
+
+    assert main._device(main.parse_args(args))._make_sink is DeviceSink
+    with_wav = main._device(main.parse_args([*args, "--play-wav", str(tmp_path / "out.wav")]))
+    assert isinstance(with_wav._make_sink(24_000), WavSink)
+
+
+def test_a_play_wav_in_a_missing_folder_stops_at_startup(monkeypatch, tmp_path):
+    fake_interp(monkeypatch)
+    args = main.parse_args(["--name", "ssafy-02", "--mic", "--play", "--play-wav", str(tmp_path / "없다" / "out.wav")])
+
+    with pytest.raises(SystemExit) as e:
+        main._device(args)
+
+    assert "없다" in str(e.value)

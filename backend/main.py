@@ -12,6 +12,12 @@
 #   ⚠️ 이 판에서는 **표준 입력으로 치는 발화 · /screen · /btn 이 없다.** 가짜 B 가 들던 길이라서다
 #   ⚠️ 이 판에서는 **무음 반납이 안 된다.** 무음은 받아 적은 글자 시각으로 재는데 받아 적기가
 #      다음 스토리다 (device_b.py 머리 주석). 마이크를 보려고 켜는 판이다
+# --play: 받은 발화를 번역·합성해 이어폰으로 낸다 (device_b.py 재생, S15P31E111-162). --mic 과 같이 준다. 기본은 꺼짐
+#   모델 프로필은 INTERP_PROFILE 로 고른다 (단말: pi). 없으면 ai/config/default.yaml 대로 전부 목 엔진이다
+#   ⚠️ 모델 라이브러리(interp)는 단말 설치 목록(requirements.txt)에 없다. ai 의존성이 든 가상환경에서
+#      띄운다. 못 들여오면 띄우는 자리에서 멈춘다 (S15P31E111-162 5절)
+#   첫 소리를 언제 내기 시작하나(티켓 3-3 의 ②/③)는 device/play.py 에 있다. 여기서는 안 고른다
+# --play-wav: --play 와 같이 준다. 이어폰 대신 이 WAV 파일에 쓴다 (노트북 시험용. WSL 에는 오디오 장치가 없다)
 # --bundle: 화면 앱 번들 폴더. 기본은 저장소의 frontend/dist (httpd.py BUNDLE)
 # --http-port: 화면 앱 서버 포트. 없으면 공통 설정 backend.port, 거기도 없으면 8000.
 #   ⚠️ 노트북에서 단말 여러 개를 띄울 때는 이것을 달리 준다. 안 그러면 둘째가 8000 에서 터진다
@@ -22,6 +28,8 @@
 import argparse
 import asyncio
 import logging
+import os
+import sys
 from pathlib import Path
 
 import httpd
@@ -44,6 +52,16 @@ def parse_args(argv=None):
         help="--mic 과 같이 준다. 장치 대신 이 WAV 파일을 마이크로 쓴다 "
         "(16kHz·모노·int16. 노트북 시험용)",
     )
+    extra.add_argument(
+        "--play",
+        action="store_true",
+        help="--mic 과 같이 준다. 받은 발화를 번역·합성해 이어폰으로 낸다. 기본은 꺼짐 - 재생 지시를 버린다",
+    )
+    extra.add_argument(
+        "--play-wav",
+        type=Path,
+        help="--play 와 같이 준다. 이어폰 대신 이 WAV 파일에 쓴다 (노트북 시험용)",
+    )
     extra.add_argument("--bundle", type=Path, default=httpd.BUNDLE, help="화면 앱 번들(frontend 를 빌드한 dist) 폴더")
     # 기본값을 여기서 안 준다. 없으면 공통 설정이 채운다 (control/settings.py COMMON, --host·--port 와 같은 방식)
     extra.add_argument("--http-port", type=int, help="화면 앱 서버 포트. 기본은 공통 설정 backend.port")
@@ -62,8 +80,16 @@ def _device(args):
     """
     if args.mic_wav is not None and not args.mic:
         node.err("주의: --mic-wav 는 --mic 과 같이 줘야 쓰인다. 이번 판은 가짜 B 로 돈다")
+    if args.play and not args.mic:
+        node.err("주의: --play 는 --mic 과 같이 줘야 쓰인다. 이번 판은 가짜 B 로 돈다")
+    if args.play_wav is not None and not args.play:
+        node.err("주의: --play-wav 는 --play 와 같이 줘야 쓰인다. 이어폰 쪽은 꺼진다")
     if not args.mic:
         return None
+    if args.play_wav is not None and not args.play_wav.parent.is_dir():
+        # WavSink 는 재생 스레드가 이어폰을 열 때(모델을 올린 뒤) 파일을 연다. 그때 터지면 모델 올린
+        # 수 초가 지난 뒤라 「왜 소리가 안 나나」를 모델부터 의심하게 된다. --mic-wav 와 같은 자리에서 막는다
+        raise SystemExit(f"--play-wav 로 준 파일의 폴더가 없다: {args.play_wav.parent}")
     if args.mic_wav is not None and not args.mic_wav.is_file():
         # ⚠️ WavSource 는 만들 때 파일을 안 열고 start() 에서 연다. 여기서 안 보면 단말이
         #    멀쩡히 뜬 뒤 **첫 발언권 승인 때** 작업 스레드에서 예외가 발생하고, 그 판은
@@ -73,6 +99,9 @@ def _device(args):
         # 버튼은 가짜 B 에만 붙는다(node.run 의 buttons 는 가짜 B 가 받는다). 버튼을 이 객체에
         # 얹는 것은 다른 스토리다. 조용히 안 붙으면 "눌러도 안 먹는다"를 핀부터 의심하게 된다
         node.err("주의: --mic 과 --gpio 를 같이 줬다. 버튼은 가짜 B 에만 붙는다 - 이번 판에서는 버튼이 안 붙는다")
+    if not args.play:
+        # 조용히 버리면 「왜 소리가 안 나나」를 이어폰·카드부터 의심하게 된다
+        node.err("주의: --play 가 없다. 받은 발화는 소리로 안 난다 - 재생 지시를 버린다")
 
     # ⚠️ node.run 이 곧 「한 줄 = 발화 하나, / 로 시작하면 명령」을 찍는데, 그것은 가짜 B 가
     #    표준 입력을 읽을 때 이야기다. 이 판에서는 읽는 쪽이 없어 **쳐도 아무 일이 없다.**
@@ -96,7 +125,38 @@ def _device(args):
     device_log.setLevel(logging.INFO)
 
     source = WavSource(args.mic_wav, realtime=True) if args.mic_wav is not None else DeviceSource()
-    return DeviceB(source)
+    mt, tts, glossary, split = _models() if args.play else (None, None, None, None)
+    # 표본율은 합성 모델을 올린 뒤에야 알아서, 이어폰은 만드는 함수로 넘긴다 (device_b.py)
+    sink = None
+    if args.play_wav is not None:
+        from device.audio_out import WavSink
+
+        def sink(samplerate):
+            return WavSink(args.play_wav, samplerate)  # realtime 기본값 - 틈을 재려면 실시간이어야 한다
+    return DeviceB(source, lang=args.lang, mt=mt, tts=tts, glossary=glossary, split=split, sink=sink)
+
+
+def _models():
+    """번역기·합성기·용어집·구 나누기를 만든다. 아직 load() 전이다 - 올리는 것은 DeviceB 의 재생 스레드다.
+
+    ⚠️ interp(ai/src)는 단말 설치 목록에 없다 (S15P31E111-162 5절). e2e 데모(tools/e2e_demo/common.py
+       use_interp)와 같은 길로 경로를 넣어 들여온다: E2E_AI_SRC 가 있으면 그것, 없으면 이 저장소의 ai/src.
+       못 들여오면 **여기서 멈춘다.** 서버가 뜬 뒤 재생 스레드에서 죽으면 「왜 소리가 안 나나」를
+       이어폰부터 의심하게 된다. _device 가 서버보다 먼저 불리므로 --mic-wav 와 같은 자리에서 걸린다
+    """
+    src = os.environ.get("E2E_AI_SRC") or str(Path(__file__).resolve().parent.parent / "ai" / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    try:
+        from interp import Glossary, create_synthesizer, create_translator, load_config
+        from interp.tts import split_clauses
+    except ImportError as e:
+        raise SystemExit(f"--play: 번역·합성 모델(interp)을 못 들여왔다 ({e}). "
+                         "ai 의존성이 든 가상환경에서 띄운다 (ai/requirements/pi.txt)") from e
+    config = load_config()  # 프로필은 INTERP_PROFILE 로 온다. 없으면 전부 목 엔진 - 소리가 나도 모델이 낸 것이 아니다
+    mt, tts = create_translator(config), create_synthesizer(config)
+    node.err(f"모델: 번역 {mt.name} · 합성 {tts.name} (INTERP_PROFILE={os.environ.get('INTERP_PROFILE') or '없음, 전부 목'})")
+    return mt, tts, Glossary.load(config.path("mt.glossary")), split_clauses
 
 
 async def _run(args):
