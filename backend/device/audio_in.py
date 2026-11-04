@@ -24,7 +24,9 @@
 #
 # 여기서 안 하는 것
 #   분절·무음 판정(VAD)   AI 트랙 몫.  on_block 이 그 자리다 — 감싸서 붙이면 된다
-#   무음 10초 신호         10초 타이머를 A 와 B 중 누가 쥐는지가 backend-split.md §9 ①번으로 열려 있다
+#   무음 한도 신호         **닫혔다 (D-30): B 가 잰다.** 재는 자리는 device/silence.py 이고,
+#                        여기 on_block 밖에서 돈다 - 블록이 끊겨도 돌아야 하기 때문이다.
+#                        한도 값은 MicOpen.silence_limit_s 가 준다
 #   contract/ 의 이름들    여기서는 안 받는다.  마이크 지시(MicOpen·MicClose)를 받아 이 어댑터를
 #                        부르는 것은 device/device_b.py 다.  이 어댑터는 "열라면 연다"까지다
 #

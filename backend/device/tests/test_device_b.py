@@ -12,10 +12,20 @@ import re
 import threading
 import time
 import wave
+from types import SimpleNamespace
 
 import pytest
 
-from contract.events import DeviceState, DeviceStatus, EndReason, MicClose, MicOpen, Play
+from contract.events import (
+    DeviceState,
+    DeviceStatus,
+    EndReason,
+    MicClose,
+    MicOpen,
+    Play,
+    SilenceReached,
+    Spoken,
+)
 from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, WavSource
 from device.device_b import DeviceB
 
@@ -190,9 +200,9 @@ def test_a_new_turn_reopens_the_mic(started, caplog):
         assert wait_until(lambda: source.starts == 2), "새 발언으로 다시 안 열었다"
 
     assert source.stops == 1, "앞 개방을 안 닫고 다시 열었다"
-    닫은줄 = [r.getMessage() for r in caplog.records if "마이크 닫힘" in r.getMessage()]
-    assert 닫은줄, "닫은 자국이 없다"
-    assert "새 발언 2" in 닫은줄[0], f"닫은 사유가 틀렸다: {닫은줄[0]}"
+    close_lines = [r.getMessage() for r in caplog.records if "마이크 닫힘" in r.getMessage()]
+    assert close_lines, "닫은 자국이 없다"
+    assert "새 발언 2" in close_lines[0], f"닫은 사유가 틀렸다: {close_lines[0]}"
 
 
 # --- 블록 ------------------------------------------------------------------
@@ -339,10 +349,10 @@ def test_close_stops_the_worker_and_the_mic():
 
     started_at = time.monotonic()
     b.close()
-    걸린시간 = time.monotonic() - started_at
+    took_s = time.monotonic() - started_at
 
     assert source.stops == 1, "연 채로 끝냈다"
-    assert 걸린시간 < 5.0, f"끝내는 데 {걸린시간:.2f}초 걸렸다"
+    assert took_s < 5.0, f"끝내는 데 {took_s:.2f}초 걸렸다"
     assert not worker.is_alive(), "작업 스레드가 남았다"
 
 
@@ -432,9 +442,9 @@ def test_wav_source_stands_in_for_the_mic(tmp_path, caplog):
         b.handle(MicClose(EndReason.SELF))
         b.close()
 
-    닫은줄 = [r.getMessage() for r in caplog.records if "마이크 닫힘" in r.getMessage()]
-    assert 닫은줄, f"닫은 자국이 없다: {[r.getMessage() for r in caplog.records]}"
-    assert "블록 5개" in 닫은줄[0], 닫은줄[0]
+    close_lines = [r.getMessage() for r in caplog.records if "마이크 닫힘" in r.getMessage()]
+    assert close_lines, f"닫은 자국이 없다: {[r.getMessage() for r in caplog.records]}"
+    assert "블록 5개" in close_lines[0], close_lines[0]
 
 
 def test_a_worker_that_will_not_stop_is_logged_as_an_error(monkeypatch, caplog):
@@ -462,9 +472,9 @@ def test_a_worker_that_will_not_stop_is_logged_as_an_error(monkeypatch, caplog):
         with caplog.at_level(logging.ERROR, logger="device.device_b"):
             started_at = time.monotonic()
             b.close()
-            걸린시간 = time.monotonic() - started_at
+            took_s = time.monotonic() - started_at
 
-        assert 걸린시간 < 1.0, f"안 끝나는 스레드를 {걸린시간:.2f}초나 기다렸다"
+        assert took_s < 1.0, f"안 끝나는 스레드를 {took_s:.2f}초나 기다렸다"
         오류줄 = [r.getMessage() for r in caplog.records if "작업 스레드가" in r.getMessage()]
         assert 오류줄, "안 끝났는데 조용히 지나갔다"
         assert "마이크가 열린 채 남았을 수 있다" in 오류줄[0]
@@ -875,3 +885,583 @@ def test_close_during_a_play_stops_at_the_next_clause_even_if_the_synthesizer_ig
 
     assert time.monotonic() - started_at < 1.0
     assert len(tts.calls) <= 2, f"끝내라는데 구를 {len(tts.calls)}개나 만들었다"
+# --- 받아 적기와 무음 한도 (S15P31E111-161) ----------------------------------
+#
+# ⚠️ 여기서 보는 축이 하나 더 는다 — **어느 스레드에서 올라갔나.** 문장은 받아 적는 쪽의
+#    작업 스레드에서, 무음 신호는 무음을 재는 스레드에서 온다. 둘 다 루프가 아니다.
+#    그래서 올라간 사건마다 스레드 이름을 같이 모은다.
+
+
+class FakeAsr:
+    """모델 래퍼를 대신한다. load · start · feed · stop 넷만 갖춘다 (계약 v2 2절).
+
+    say(글) 로 문장 하나를 **제 스레드에서** 올린다. 진짜 래퍼도 제 작업 스레드에서 부른다.
+    say_on_stop 에 적어 둔 글은 stop() 안에서 나온다 - 마이크를 닫은 뒤에 오는 그 문장이다
+    (D-32).
+    """
+
+    name = "fake"
+
+    def __init__(self, load_s=0.0, say_on_stop=()):
+        self.steps = []  # 「모델 올리기」·「시작」 같은 자국. 순서를 보려고 모은다
+        self.blocks = 0
+        self.lang = None
+        self._load_s = load_s
+        self._say_on_stop = list(say_on_stop)
+        self._on = None
+
+    def load(self):
+        time.sleep(self._load_s)
+        self.steps.append("load")
+
+    def start(self, lang, on_utterance):
+        self.lang, self._on = lang, on_utterance
+        self.steps.append("start")
+
+    def feed(self, pcm):
+        self.blocks += 1
+
+    def stop(self):
+        for text in self._say_on_stop:
+            self.say(text)
+        self._say_on_stop = []
+        self._on = None
+        self.steps.append("stop")
+
+    def say(self, text, lang=None):
+        """문장 하나를 올린다. **다른 스레드에서** 부른다 - 진짜 래퍼와 같게."""
+        on = self._on
+        assert on is not None, "start 전에 문장을 올리려 했다"
+        spoken_rows = SimpleNamespace(text=text, lang=lang or self.lang)
+        thread = threading.Thread(target=on, args=(spoken_rows,), name="fake-asr")
+        thread.start()
+        thread.join()
+
+
+class Control:
+    """B → A 로 올라간 사건과 그것을 올린 스레드 이름을 모은다."""
+
+    def __init__(self, boom=False):
+        self.events = []
+        self.threads = []
+        self._boom = boom
+        self._lock = threading.Lock()
+
+    def __call__(self, event):
+        with self._lock:
+            self.events.append(event)
+            self.threads.append(threading.current_thread().name)
+        if self._boom:
+            raise RuntimeError("Event loop is closed")  # 루프가 이미 닫혔다
+
+    def of(self, kind):
+        with self._lock:
+            return [e for e in self.events if isinstance(e, kind)]
+
+
+@pytest.fixture
+def speaking():
+    """받아 적는 쪽까지 붙인 DeviceB. (b, source, asr, control) 을 준다."""
+    made = []
+
+    def make(asr=None, source=None, control=None, lang="ko"):
+        source = source if source is not None else MockSource()
+        asr = asr if asr is not None else FakeAsr()
+        control = control if control is not None else Control()
+        b = DeviceB(source, transcriber=asr, lang=lang)
+        b.start(control)
+        made.append(b)
+        return b, source, asr, control
+
+    yield make
+    for b in made:
+        b.close()
+
+
+# --- 모델은 켤 때 올린다 -----------------------------------------------------
+
+
+def test_the_model_is_loaded_when_the_device_starts(speaking):
+    """⚠️ 첫 발언권을 받을 때 올리면 **첫 발언이 9초 늦는다** (파이 8.91초)."""
+    b, source, asr, _ = speaking()
+
+    assert wait_until(lambda: asr.steps == ["load"]), f"안 올렸다: {asr.steps}"
+
+
+def test_a_mic_open_waits_for_the_model(speaking):
+    """큐가 FIFO 라, 올리는 동안 들어온 열기 지시는 올라간 뒤에 선다."""
+    asr = FakeAsr(load_s=0.2)
+    b, source, _, _ = speaking(asr)
+
+    b.handle(MicOpen(1, 10.0))
+
+    assert wait_until(lambda: source.starts == 1)
+    assert asr.steps[:2] == ["load", "start"], f"모델보다 마이크가 먼저 섰다: {asr.steps}"
+
+
+# --- 받아 적어 올린다 --------------------------------------------------------
+
+
+def test_a_finished_sentence_goes_up_as_a_spoken(speaking):
+    b, source, asr, control = speaking()
+    b.handle(MicOpen(9, 10.0))
+    assert wait_until(lambda: source.running)
+
+    asr.say("안녕하세요.")
+
+    spoken = control.of(Spoken)
+    assert len(spoken) == 1, f"{len(spoken)}개가 올라갔다"
+    assert spoken[0].text == "안녕하세요."
+    assert spoken[0].lang == "ko"
+    assert spoken[0].local_id, "로그 두 줄을 잇는 이름표가 비었다"
+
+
+def test_the_turn_comes_from_mic_open(speaking):
+    """⚠️ B 가 제 번호를 매기지 않는다. 마이크 열기 지시가 준 값을 그대로 돌려준다."""
+    b, source, asr, control = speaking()
+    b.handle(MicOpen(42, 10.0))
+    assert wait_until(lambda: source.running)
+
+    asr.say("첫 문장입니다.")
+
+    assert [m.turn for m in control.of(Spoken)] == [42]
+
+
+def test_each_sentence_gets_its_own_name_tag(speaking):
+    """local_id 는 단말 안에서 겹치지 않는다. 겹치면 로그 두 줄을 엉뚱하게 잇는다."""
+    b, source, asr, control = speaking()
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.running)
+
+    asr.say("하나.")
+    asr.say("둘.")
+
+    name_tags = [m.local_id for m in control.of(Spoken)]
+    assert len(set(name_tags)) == 2, f"이름표가 겹쳤다: {name_tags}"
+
+
+def test_the_language_is_the_one_the_device_runs_with(speaking):
+    """언어는 마이크 열기 지시에 없다. 단말이 뜰 때 받은 것을 쓴다."""
+    b, source, asr, control = speaking(lang="en")
+    b.handle(MicOpen(1, 10.0))
+
+    assert wait_until(lambda: asr.lang == "en"), f"받아 적는 쪽에 넘긴 언어: {asr.lang}"
+
+
+def test_blocks_are_fed_to_the_transcriber(speaking):
+    """⚠️ 소리 콜백 안에서 그대로 먹인다. 노트북 0.04 ms · 파이 0.01 ms 라 큐를 안 둔다."""
+    b, source, asr, _ = speaking()
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.running)
+
+    for _ in range(5):
+        assert source.push()
+
+    assert asr.blocks == 5
+
+
+def test_the_last_sentence_after_close_keeps_the_closing_turn(speaking):
+    """⚠️ 마이크를 닫은 뒤에도 하던 문장 하나가 온다 (D-32).
+
+    그 문장에 **다음** 발언 번호가 붙으면 A 가 엉뚱한 발언의 글로 보낸다. 그래서 발언
+    번호는 받아 적는 쪽이 멈춘 뒤에 지운다. 보낼지 말지는 A 가 가린다.
+    """
+    asr = FakeAsr(say_on_stop=["닫은 뒤에 온 문장입니다."])
+    b, source, _, control = speaking(asr)
+    b.handle(MicOpen(3, 10.0))
+    assert wait_until(lambda: source.running)
+
+    b.handle(MicClose(EndReason.SELF))
+    assert wait_until(lambda: source.stops == 1)
+
+    spoken = control.of(Spoken)
+    assert len(spoken) == 1, f"늦은 문장이 안 올라갔다: {spoken}"
+    assert spoken[0].turn == 3, f"닫은 발언의 번호가 아니다: {spoken[0].turn}"
+
+
+def test_a_new_turn_closes_the_old_one_before_it_starts(speaking):
+    """닫기 없이 다음 발언이 왔다. 앞 개방의 늦은 문장은 **앞 번호**를 달고 간다."""
+    asr = FakeAsr(say_on_stop=["앞 발언의 끝 문장."])
+    b, source, _, control = speaking(asr)
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.starts == 1)
+
+    b.handle(MicOpen(2, 10.0))
+    assert wait_until(lambda: source.starts == 2)
+
+    assert [m.turn for m in control.of(Spoken)] == [1]
+
+
+def test_sentences_go_up_from_the_transcriber_thread(speaking):
+    """⚠️ 루프 스레드가 아니다. to_control 이 loop.call_soon_threadsafe 로 넘긴다."""
+    b, source, asr, control = speaking()
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.running)
+
+    asr.say("한 문장.")
+
+    assert control.threads == ["fake-asr"], f"올린 스레드: {control.threads}"
+
+
+def test_a_closed_loop_does_not_kill_the_transcriber_thread(speaking, caplog):
+    """⚠️ 끝내는 중에 마지막 문장이 오는 자리다. 여기서 예외가 올라가면 안 된다.
+
+    받아 적는 쪽의 작업 스레드가 죽으면 stop() 이 기다리는 스레드가 없어져 끝내기가
+    _JOIN_S 를 다 쓴다. 적어 두고 지나간다.
+    """
+    b, source, asr, control = speaking(control=Control(boom=True))
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.running)
+
+    with caplog.at_level(logging.WARNING, logger="device.device_b"):
+        asr.say("루프가 닫힌 뒤에 온 문장.")
+        asr.say("그다음 문장.")
+
+    closed_loop_lines = [r.getMessage() for r in caplog.records if "루프가 닫혀" in r.getMessage()]
+    assert len(closed_loop_lines) == 1, f"두 문장에 {len(closed_loop_lines)}줄이 쌓였다: {closed_loop_lines}"
+    b.handle(MicClose(EndReason.SELF))
+    assert wait_until(lambda: source.stops == 1), "예외가 올라가 그 뒤가 안 돌았다"
+
+
+def test_no_transcriber_means_no_spoken(speaking):
+    """받아 적는 쪽을 안 준 회차 - 마이크만 보는 회차다. 블록은 그냥 세기만 한다."""
+    source = MockSource()
+    control = Control()
+    b = DeviceB(source)  # transcriber 없이
+    b.start(control)
+    try:
+        b.handle(MicOpen(1, 10.0))
+        assert wait_until(lambda: source.running)
+        assert source.push()
+        b.handle(MicClose(EndReason.SELF))
+        assert wait_until(lambda: source.stops == 1)
+    finally:
+        b.close()
+
+    assert control.of(Spoken) == []
+
+
+# --- 무음 한도 --------------------------------------------------------------
+
+
+def test_silence_is_told_once_per_opening(speaking):
+    """두 번 보내면 A 가 두 번 반납한다 (contract SilenceReached)."""
+    b, source, asr, control = speaking()
+
+    b.handle(MicOpen(8, 0.05))
+
+    assert wait_until(lambda: control.of(SilenceReached))
+    time.sleep(0.3)  # 한도의 여섯 배
+    signals = control.of(SilenceReached)
+    assert [s.turn for s in signals] == [8], f"{len(signals)}번 올라갔다"
+
+
+def test_silence_is_told_even_when_no_block_ever_arrives(speaking):
+    """⚠️ 이것이 소리 콜백 밖에서 재는 이유다.
+
+    마이크는 뽑혀도 예외가 발생하지 않고 플래그도 안 선다. 콜백 안에서 재면 블록이 끊긴
+    회차에서 **신호가 영영 안 나려** 발언권이 안 풀린다 (2026-11-04 실측, 네 회차 중 넷째).
+    """
+    b, source, asr, control = speaking()
+
+    b.handle(MicOpen(1, 0.05))  # 블록을 한 개도 안 넣는다
+
+    assert wait_until(lambda: control.of(SilenceReached)), "블록이 없으니 신호가 안 갔다"
+    assert source.block_threads == [], "시험이 블록을 넣어 버렸다 - 보려던 자리가 아니다"
+
+
+def test_a_sentence_puts_the_silence_clock_back(speaking):
+    """⚠️ 대조군이 든 시험이다. 글자가 나오는 동안은 **신호가 안 가야** 한다.
+
+    신호가 안 가는 것만 보면 재는 스레드가 죽어 있어도 통과한다. 그래서 글자를 끊고
+    **신호가 가는 것까지** 본다.
+    """
+    b, source, asr, control = speaking()
+    limit_s = 0.3
+    b.handle(MicOpen(2, limit_s))
+    assert wait_until(lambda: source.running)
+
+    until = time.monotonic() + limit_s * 3
+    while time.monotonic() < until:
+        asr.say("말하는 중입니다.")
+        time.sleep(limit_s / 6)
+
+    assert control.of(SilenceReached) == [], "말하는 중에 반납했다"
+
+    # 대조군 - 말을 멈추면 신호가 간다
+    assert wait_until(lambda: control.of(SilenceReached))
+    assert [s.turn for s in control.of(SilenceReached)] == [2]
+
+
+def test_closing_the_mic_stops_the_silence_clock(speaking):
+    """제때 닫은 개방이다. 닫은 뒤에 신호가 가면 A 가 다음 발언을 반납한다."""
+    b, source, asr, control = speaking()
+    b.handle(MicOpen(1, 0.05))
+    b.handle(MicClose(EndReason.SELF))
+    assert wait_until(lambda: source.stops == 1)
+
+    time.sleep(0.3)  # 한도의 여섯 배
+    assert control.of(SilenceReached) == []
+
+    # 대조군 - 같은 객체로 다시 열면 신호가 간다. 닫기가 재는 스레드를 죽인 것이 아니다
+    b.handle(MicOpen(2, 0.05))
+    assert wait_until(lambda: control.of(SilenceReached))
+    assert [s.turn for s in control.of(SilenceReached)] == [2]
+
+
+def test_the_silence_limit_comes_from_mic_open(speaking):
+    """⚠️ 10 을 여기에 박지 않는다. 값을 A 가 쥐고 열 때마다 보낸다 (D-30)."""
+    b, source, asr, control = speaking()
+
+    b.handle(MicOpen(1, 10.0))  # 시험이 끝날 때까지 안 닿는 한도
+    assert wait_until(lambda: source.running)
+    time.sleep(0.3)
+    assert control.of(SilenceReached) == []
+
+    # 대조군 - 짧은 한도로 다시 열면 바로 신호가 간다
+    b.handle(MicOpen(2, 0.05))
+    assert wait_until(lambda: control.of(SilenceReached))
+
+
+def test_silence_goes_up_from_its_own_thread(speaking):
+    """소리 콜백도 루프도 아니다. 블록이 안 와도 도는 자리라는 뜻이다."""
+    b, source, asr, control = speaking()
+
+    b.handle(MicOpen(1, 0.05))
+
+    assert wait_until(lambda: control.of(SilenceReached))
+    assert control.threads == ["silence-watch"], f"올린 스레드: {control.threads}"
+
+
+def test_silence_is_armed_even_when_the_mic_fails_to_open(speaking, caplog):
+    """⚠️ 마이크가 안 열려도 A 는 열린 줄로 알고 발언권을 쥔다.
+
+    여기서 안 걸면 그 발언권이 영영 안 풀린다. 글자가 아직 없으면 연 시각부터 잰다.
+    """
+    b, source, asr, control = speaking(source=MockSource(fail_times=1))
+
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b.handle(MicOpen(5, 0.05))
+
+    assert wait_until(lambda: control.of(SilenceReached)), "못 연 개방이 영영 안 풀린다"
+    assert [s.turn for s in control.of(SilenceReached)] == [5]
+    assert source.starts == 0, "시험이 보려던 자리가 아니다 - 마이크가 열렸다"
+
+
+def test_nothing_is_told_after_close(speaking):
+    """끝낸 뒤에 무음 신호가 나가면 닫힌 루프에 넣는 일이 된다."""
+    source = MockSource()
+    control = Control()
+    b = DeviceB(source, transcriber=FakeAsr(), lang="ko")
+    b.start(control)
+    b.handle(MicOpen(1, 0.05))
+    assert wait_until(lambda: source.running)
+
+    b.close()
+    time.sleep(0.3)  # 한도의 여섯 배
+
+    assert control.of(SilenceReached) == [], "끝낸 뒤에 올라갔다"
+
+
+def test_close_ends_in_time_while_speaking(speaking):
+    """끝내라는 신호 뒤 5초 안에 끝난다. **말하는 중**에 끝내도 같다."""
+    source = MockSource()
+    control = Control()
+    b = DeviceB(source, transcriber=FakeAsr(), lang="ko")
+    b.start(control)
+    worker = b._thread
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.running)
+    for _ in range(5):
+        source.push()
+
+    started_at = time.monotonic()
+    b.close()
+    took_s = time.monotonic() - started_at
+
+    assert took_s < 5.0, f"끝내는 데 {took_s:.2f}초 걸렸다"
+    assert not worker.is_alive(), "작업 스레드가 남았다"
+    assert source.stops == 1, "연 채로 끝냈다"
+
+
+def test_a_new_turn_after_a_failed_open_keeps_the_old_turn_on_the_late_sentence(speaking):
+    """⚠️ 조합표에 빠져 있던 칸 — **열다 실패한 뒤** 닫기 없이 다음 발언이 왔다.
+
+    마이크는 안 열렸는데 받아 적는 쪽은 이미 돌고 있다(그쪽을 먼저 시작하므로). 앞 개방을
+    닫을지를 「마이크가 열려 있나」로 가르면 이 칸에서 건너뛰고, 앞 발언의 늦은 문장(D-32)에
+    **다음 발언 번호**가 붙는다. 그걸 막으려고 번호를 쥐고 있는 것인데 거꾸로 된다.
+    """
+    asr = FakeAsr(say_on_stop=["앞 발언의 끝 문장."])
+    b, source, _, control = speaking(asr, source=MockSource(fail_times=1))
+    b.handle(MicOpen(1, 10.0))  # 여는 데 실패한다
+    assert wait_until(lambda: asr.steps[:2] == ["load", "start"]), f"받아 적는 쪽이 안 섰다: {asr.steps}"
+
+    b.handle(MicOpen(2, 10.0))  # 닫기 없이 다음 발언
+    assert wait_until(lambda: source.starts == 1), "두 번째 열기가 안 됐다"
+
+    spoken = control.of(Spoken)
+    assert [m.turn for m in spoken] == [1], f"늦은 문장이 받은 번호: {[m.turn for m in spoken]}"
+
+
+def test_reopening_the_same_turn_after_a_failed_open_tries_again(speaking):
+    """실패한 뒤 **같은 번호**가 다시 오면 다시 열어 봐야 한다.
+
+    ⚠️ 멱등을 「번호가 같으면 아무것도 안 한다」로만 적으면, 한 번 실패한 발언은 영영 안 열린다.
+       멱등은 **열려 있을 때** 같은 지시를 무시하는 것이지, 실패를 기억하는 것이 아니다.
+    """
+    b, source, asr, _ = speaking(source=MockSource(fail_times=1))
+    b.handle(MicOpen(1, 10.0))  # 실패
+    assert wait_until(lambda: asr.steps[:2] == ["load", "start"])
+
+    b.handle(MicOpen(1, 10.0))  # 같은 번호로 다시
+
+    assert wait_until(lambda: source.starts == 1), "실패한 발언을 다시 안 열었다"
+
+
+def test_the_held_time_in_the_log_is_the_mic_time_not_the_transcriber_time(speaking, caplog):
+    """⚠️ 「몇 초 동안 열려 있었나」에 받아 적는 쪽 마무리 시간이 섞이면 안 된다.
+
+    asr.stop() 은 남은 구간을 확정하느라 막힌다(긴 발언에서 노트북 2.5초). 그 뒤에 재면
+    0.3초 연 마이크가 2.8초로 찍힌다. 「블록 0개」 경고에도 같은 값이 들어가서, 「몇 초 동안
+    0개인가」를 근거로 쓰면 실제보다 길게 읽는다.
+    """
+    class SlowStopAsr(FakeAsr):
+        def stop(self):
+            time.sleep(0.5)
+            super().stop()
+
+    b, source, _, _ = speaking(SlowStopAsr())
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.running)
+    source.push()
+
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b.handle(MicClose(EndReason.SELF))
+        # ⚠️ source.stops 로 기다리면 **이르다.** 그 줄은 asr.stop() 이 끝난 뒤에 찍힌다
+        assert wait_until(lambda: any("마이크 닫힘" in r.getMessage() for r in caplog.records))
+
+    close_lines = [r.getMessage() for r in caplog.records if "마이크 닫힘" in r.getMessage()]
+    held_s = float(close_lines[0].split("사유 self): ")[1].split("초")[0])
+    assert held_s < 0.4, f"받아 적는 쪽 멈추는 0.5초가 섞여 들어갔다: {held_s}초"
+
+
+# --- 조합표 ②: 마이크 쪽과 재생 쪽이 서로 안 기다리는가 -----------------------
+#
+# ⚠️ 이 둘이 **스레드를 가른 이유** 그 자체인데 시험이 없었다 (조합표에 재생 축이 없었다).
+#    모델 올리는 데 받아 적기 3.6초 · 합성 3.8초가 걸린다(2026-11-04 파이). 한 줄에 세우면
+#    둘 중 하나가 먼저 올라갈 때까지 다른 쪽이 통째로 멈춘다.
+
+
+def test_a_mic_open_does_not_wait_for_the_play_models(started):
+    """재생 모델이 올라가는 **동안** 마이크가 열려야 한다."""
+    slow_tts = BareModel()
+    real_load = slow_tts.load
+
+    def slow_load():
+        time.sleep(0.5)
+        real_load()
+
+    slow_tts.load = slow_load
+    b, source = started(transcriber=FakeAsr(), lang="ko", mt=MockModel(), tts=slow_tts)
+
+    b.handle(MicOpen(1, 10.0))
+
+    assert wait_until(lambda: source.starts == 1, timeout=0.4), "재생 모델을 기다리느라 마이크가 밀렸다"
+    assert not slow_tts.is_ready, "시험이 보려던 자리가 아니다 - 재생 모델이 벌써 올라갔다"
+
+
+def test_the_play_models_do_not_wait_for_the_transcriber(started):
+    """받아 적는 모델이 올라가는 **동안** 재생 모델이 올라가야 한다."""
+    tts = BareModel()
+    b, source = started(transcriber=FakeAsr(load_s=0.5), lang="ko", mt=MockModel(), tts=tts)
+
+    assert wait_until(lambda: tts.is_ready, timeout=0.4), "받아 적는 모델을 기다리느라 재생이 밀렸다"
+    assert source.starts == 0, "시험이 보려던 자리가 아니다 - 마이크가 열렸다"
+
+
+def test_the_two_workers_load_on_their_own_threads(started):
+    """올리는 자리가 루프가 아니라 **제 스레드**인가. 로그 줄이 아니라 스레드 이름으로 본다."""
+    tts = BareModel()
+    asr = FakeAsr()
+    b, _ = started(transcriber=asr, lang="ko", mt=MockModel(), tts=tts)
+
+    assert wait_until(lambda: tts.is_ready and asr.steps[:1] == ["load"])
+    assert tts.loaded_in == "device-b-play", f"재생 모델을 올린 스레드: {tts.loaded_in}"
+
+
+def test_a_play_arriving_while_stopping_is_not_spoken(started):
+    """끝내는 중에 들어온 재생 지시는 안 튼다. 마이크 지시와 같은 규칙이다."""
+    tts, mt = BareModel(), MockModel()
+    b, source = started(transcriber=FakeAsr(), lang="ko", mt=mt, tts=tts)
+    assert wait_until(lambda: tts.is_ready)
+
+    b._stopping.set()  # close() 가 서는 그 순간을 만든다
+    b.handle(Play("ssafy-01", 1, 0, "en", "hello", True))
+    b.handle(MicOpen(1, 10.0))  # 뒤의 것이 지나가면 앞의 것도 지나갔다 (FIFO)
+    time.sleep(0.2)
+
+    assert source.starts == 0, "끝내는 중에 마이크를 열었다"
+
+
+def test_without_a_transcriber_the_floor_is_not_released_by_silence(speaking):
+    """⚠️ 받아 적는 쪽이 없으면 **글자가 영영 안 나온다.** 그런데 시계를 걸면 한도마다 신호가 간다.
+
+    신호가 가면 A 가 Release(TIMEOUT) 을 만들어 **말하는 중에 발언권을 뺏는다.** -160 에서는
+    이 회차에 무음 반납이 아예 없었다(main.py 가 그렇게 적어 뒀다). 되돌아가면 안 된다.
+    """
+    source = MockSource()
+    control = Control()
+    b = DeviceB(source)  # 받아 적는 쪽 없이 - 마이크만 보는 회차
+    b.start(control)
+    try:
+        b.handle(MicOpen(1, 0.05))
+        assert wait_until(lambda: source.running)
+        time.sleep(0.4)  # 한도의 여덟 배
+        assert control.of(SilenceReached) == [], "글자가 날 수 없는 회차에서 발언권을 뺏었다"
+    finally:
+        b.close()
+
+
+def test_with_a_transcriber_that_cannot_run_the_floor_is_still_released(speaking):
+    """⚠️ 거꾸로 — 받아 적는 쪽이 **있는데 못 쓰는** 회차(언어를 못 받았다)는 신호를 보내야 한다.
+
+    마이크는 돌지만 글자는 안 나온다. 여기서도 안 신호가 가면 그 사람이 발언권을 쥔 채
+    회의가 멈춘다. 「없다」와 「있는데 못 쓴다」는 손을 대는 자리가 다르다.
+    """
+    source = MockSource()
+    control = Control()
+    b = DeviceB(source, transcriber=FakeAsr(), lang=None)  # 언어를 안 줬다
+    b.start(control)
+    try:
+        b.handle(MicOpen(1, 0.05))
+        assert wait_until(lambda: control.of(SilenceReached)), "글이 안 나오는데 발언권이 안 풀린다"
+        assert [s.turn for s in control.of(SilenceReached)] == [1]
+    finally:
+        b.close()
+
+
+def test_a_transcriber_that_fails_to_load_does_not_take_the_mic_down(speaking, caplog):
+    """⚠️ 모델이 안 올라가면 start() 가 매 발언 예외를 일으키고, 그 앞에 있는 **마이크가 안 열린다.**
+
+    그러면 장치 쪽 자국(기본 장치로 떨어졌나 · 블록 0개)이 **한 줄도 안 남아** 모델 탓인데
+    하드웨어부터 의심하게 된다. 못 쓰는 받아 적는 쪽은 끄고 마이크는 살려 둔다 -
+    언어를 못 받은 회차(lang=None)와 같은 자리로 모은다.
+    """
+    class UnloadableAsr(FakeAsr):
+        def load(self):
+            raise RuntimeError("모델 파일이 없다")
+
+        def start(self, lang, on_utterance):
+            raise RuntimeError("load() 먼저")  # 진짜 래퍼는 NotReady 를 일으킨다
+
+    b, source, _, control = speaking(UnloadableAsr())
+
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b.handle(MicOpen(1, 0.05))
+        assert wait_until(lambda: source.starts == 1), "모델이 안 올라갔다고 마이크까지 안 열렸다"
+
+    assert wait_until(lambda: control.of(SilenceReached)), "글이 안 나오는데 발언권이 안 풀린다"
+    b.handle(MicClose(EndReason.SELF))
+    assert wait_until(lambda: source.stops == 1)
+    assert [r.getMessage() for r in caplog.records if "블록을 **하나도 못 받았다**" in r.getMessage()], \
+        "마이크 쪽 자국이 한 줄도 안 남았다"

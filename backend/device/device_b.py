@@ -1,4 +1,4 @@
-# device_b.py: 단말 입출력 객체. A 가 부르는 B 쪽 입구다 (S15P31E111-160, -162)
+# device_b.py: 단말 입출력 객체. A 가 부르는 B 쪽 입구다 (S15P31E111-160 · -161 · -162)
 #
 # 계약이 정한 셋만 밖으로 낸다 (contract/events.py "B 객체" 절, MR !47 합의).
 #   start(to_control)  처음 한 번. to_control 이 B → A 입구다
@@ -11,6 +11,7 @@
 #   cd backend && python -m main --name ssafy-02 --mic                    # 진짜 마이크 → **단말에서**
 #   cd backend && python -m main --name ssafy-02 --mic --mic-wav ko.wav   # 파일로 대신 → 노트북 WSL
 #   cd backend && INTERP_PROFILE=pi python -m main --name ssafy-02 --mic --play   # + 받은 발화를 이어폰으로
+#   INTERP_PROFILE=mock 을 붙이면 모델 없이 대본 문장이 나온다 (ai/src/interp/asr/mock.py)
 #
 # ⚠️ **윈도에서는 이 명령이 안 돈다.** 마이크 때문이 아니라 단말이 뜨는 자리에서 막힌다.
 #    node.run 이 loop.add_signal_handler 를 조건 없이 부르는데(control/node.py:531), 윈도
@@ -23,9 +24,13 @@
 #    윈도에서 마이크만 따로 보려면 단말 전체가 아니라 어댑터를 띄운다:
 #      ..\.venv\Scripts\python -X utf8 -m device.audio_in     (audio_in.py 머리 참고)
 #
-# ---- -160 이 한 것 ----
+# ---- -160·-161 이 하는 것: 마이크와 받아 적기 ----
 #
-#   마이크 열기 지시를 받으면 열고, 마이크 닫기 지시를 받으면 닫는다. 블록을 꺼내는 데까지다.
+#   마이크 열기 지시를 받으면 열고, 블록을 받아 적는 쪽에 먹이고, 문장이 확정될 때마다
+#   Spoken 을 A 에 올린다. 무음이 한도에 닿으면 SilenceReached 를 한 번 올린다.
+#   마이크 닫기 지시를 받으면 닫는다.
+#
+#   받아 적는 쪽은 device/asr_in.py, 무음을 재는 자리는 device/silence.py 다.
 #
 # ---- -162 가 하는 것: 재생 ----
 #
@@ -51,14 +56,13 @@
 #   한 번에 하나씩이다. 재생 큐·적체 버리기·중단 지시(StopPlay)는 다음 스토리다.
 #
 # 여기서 안 하는 것 (각각 다른 스토리다)
-#   받아 적기        블록을 ASR 에 넘기는 일. _deliver 가 그 자리다
-#   무음 한도 도달    무음은 「지금 − 마지막 글자가 나온 시각」으로 재는데(2026-10-25 결정),
-#                  글자를 만드는 것이 받아 적기다. 그전에 재면 사람이 말하는 중에 끊긴다.
-#                  ⚠️ 그래서 **--mic 로 켠 판에서는 무음 반납이 안 된다.** 알고 간다 —
-#                     그 판은 마이크를 보려고 켜는 판이고, 팀 시험은 깃발 없이 가짜 B 로 돈다
-#   장치가 빠진 것을 알아채기   마이크는 조용히 죽는다(뽑아도 예외가 발생하지 않는다).
+#   재생 큐 · 중단 지시          한 번에 하나씩이다 (StopPlay 는 다음 스토리)
+#   화면에 띄우기               화면 앱이 붙는 일
+#   빈 결과 거르기              받아 적는 쪽이 이미 한다 (asr_in.py 머리)
+#   모델을 단말에 깔기           지금은 저장소의 ai/src 를 경로에 끼워 쓴다 (asr_in.py 머리)
+#   장치가 빠진 것을 알아채기     마이크는 조용히 죽는다(뽑아도 예외가 발생하지 않는다).
 #                            여기서는 「블록 0개」를 경고로 남기는 데까지다
-#   버튼 · LED       이 객체에 나중에 얹힌다
+#   버튼 · LED                 이 객체에 나중에 얹힌다
 #
 # ---- ⚠️ 마이크는 **작업 스레드**에서 연다 ----
 #
@@ -68,6 +72,30 @@
 #
 # ⚠️ MicInput 은 open() 과 close() 를 **한 스레드에서만** 부르기로 되어 있다(락이 없다).
 #    여기서는 그 한 스레드가 **작업 스레드**다 — 루프가 아니다. 루프 스레드는 큐에 넣기만 한다.
+#
+# ---- 스레드 여섯이 이 객체를 만진다 ----
+#
+#   루프 스레드        start · handle · close. 큐에 넣고 바로 돌아온다
+#   작업 스레드        device-b. 받아 적는 모델 올리기 · 마이크 여닫기 · 받아 적는 쪽 start/stop
+#   재생 스레드        device-b-play. 번역·합성 모델 올리기 · 이어폰 · 받은 발화 하나씩 (-162)
+#   소스 스레드        _deliver - 블록 하나를 세고 받아 적는 쪽에 먹인다
+#   받아 적는 쪽 스레드   _on_text - 문장 하나. 여기서 A 를 바로 부르면 안 된다
+#   무음 재는 스레드     _on_silence - 한도에 닿았다 (device/silence.py)
+#
+# ⚠️ **작업 스레드와 재생 스레드를 갈라 둔 이유가 서로 다르다.** 작업 스레드는 마이크를 여닫는
+#    한 스레드여야 해서(MicInput 에 락이 없다), 재생 스레드는 재생 한 건이 6초라 마이크 열기를
+#    밀지 않으려고다. 둘을 합치면 양쪽 이유가 다 깨진다.
+#
+# 마지막 둘이 A 에 넘기는 길은 _send() 하나다. to_control 이 loop.call_soon_threadsafe 로
+# 넘긴다 (contract/events.py "스레드", control/device_link.py entry).
+#
+# ---- 모델은 **켤 때** 올린다 ----
+#
+# 올리는 데 파이에서 **3.6 ~ 8.9초**다 (2026-11-04 실측. 가상환경과 파일 캐시에 따라 갈린다 -
+# asr_in.py 머리에 셋을 다 적었다). 처음 발언권을 받을 때 올리면 **첫 발언이 그만큼 늦는다.**
+# 회의 중에 첫 발언만 먹통인 것보다 켜는 데 오래 걸리는 쪽이 낫다.
+# start() 가 큐에 「모델 올리기」를 먼저 넣고, 작업 스레드가 그것부터 처리한다. 큐가 FIFO 라
+# 그 9초 안에 들어온 마이크 열기 지시는 모델이 올라간 뒤에 선다.
 #
 # ---- 지시가 지시를 따라잡는 자리 (조합표) ----
 #
@@ -85,51 +113,134 @@
 #   (안 연 상태)       닫기              아무 일도 없다
 #   열기(1)           close()           5초 안에 끝나고 마이크는 닫힌다 (아래 "끝내기")
 #
+# ⚠️ **축이 하나 더 있다 — 「열다 실패했나」.** 여는 데 실패하면 마이크는 안 열렸는데 받아
+#    적는 쪽은 이미 돌고 있다(그쪽을 먼저 시작한다). 이 두 줄이 그 칸이고, 처음에 비어
+#    있었다 (리뷰 1회차에서 나왔다).
+#
+#   열기(1) 실패       열기(2)           ⚠️ 1 을 **닫고** 2 로 연다. 안 닫으면 1 의 늦은 문장에
+#                                      2 번이 붙는다 - 번호를 쥐고 있는 이유가 거꾸로 된다
+#   열기(1) 실패       열기(1)           다시 열어 본다. 멱등은 **열려 있을 때** 무시하는 것이지
+#                                      실패를 기억하는 것이 아니다
+#
+# ---- 조합표 ② : 재생 지시가 섞이는 자리 (-162 가 들어오며 생겼다) ----
+#
+# 위 표는 축이 **마이크 지시 하나**다. 재생 스레드가 생긴 뒤로 축이 둘이 됐는데 표가 안 늘었다.
+# 그래서 먼저 **두 스레드가 무엇을 나눠 쓰나**를 셌다 — 필드 열둘을 훑어 보니 둘뿐이다.
+#
+#   _stopping   Event. close() 만 쓰고 두 스레드는 읽기만 한다
+#   _lang       만들 때 정해지고 안 바뀐다. 마이크 쪽은 받아 적을 말의 언어, 재생 쪽은 도착 언어
+#
+# 큐도(_commands · _plays) 스레드도 갈라져 있다. _turn · _mic · _silence 는 마이크 쪽만,
+# _ear · _mt · _tts 는 재생 쪽만 만진다 (close() 의 _interrupt 만 예외인데, 래퍼의 cancel 은
+# 다른 스레드에서 불러도 되는 것이 계약이다).
+#
+# **그래서 겹치는 것은 상태가 아니라 시간 하나다 — 끝내기 시한.**
+#
+#   마이크 쪽            재생 쪽              끝난 자리
+#   열기(1)             재생 중              둘 다 돈다. 서로 안 기다린다
+#   열기 지시            모델 올리는 중        마이크가 먼저 열린다 (재생 모델 3.8초를 안 기다린다)
+#   모델 올리는 중        재생 지시            재생이 먼저 간다 (받아 적는 모델 3.6초를 안 기다린다)
+#   열기(1) + 재생 중     close()             ⚠️ **셋이 한 시한을 나눠 쓴다** (close 주석)
+#   끝내는 중            재생 지시            안 튼다. 재생 스레드가 _stopping 을 보고 건너뛴다
+#   (재생 꺼짐)          재생 지시            ⚠️ **아래** - 꺼내는 쪽이 없는데 큐에 쌓인다
+#
+# ⚠️ 마지막 칸은 **아직 안 고쳤다.** --play 없이 --mic 만 주면 재생 스레드가 안 서는데
+#    handle() 은 Play 를 _plays 에 그대로 넣는다. 회의 내내 쌓이고 아무도 안 꺼낸다.
+#    한 건이 작아 실제로 깨지는 자리는 아니고, -162 가 알고 적어 둔 것이다(그 줄 주석).
+#    **-161 의 완료 조건 밖이라 여기서 안 고치고 -162 쪽에 넘긴다.** 고친다면 재생 스레드가
+#    설 때만 넣는 한 줄이다.
+#
+# ---- 발언 번호는 A 가 준 것을 그대로 돌려준다 ----
+#
+# 마이크를 닫은 뒤에도 하던 문장 하나가 온다(D-32). asr.stop() 이 받아 적는 쪽의 작업
+# 스레드를 기다리는 동안 A 가 다음 발언 상태를 받으면, **A 가 붙이는 번호가 다음 발언의
+# 것이 된다.** MicOpen.turn 을 그대로 실어 보내면 이 일이 없다 (contract Spoken.turn).
+# 그래서 _turn 은 asr.stop() 이 **돌아온 뒤에** 지운다 (_stop_mic).
+#
+# 그 늦은 문장을 보낼지 말지는 A 가 가린다 — 본인 반납·시간 초과면 보내고, 회수 넷(진행자
+# 회수·끼어들기·끊김·세션 종료)이면 버린다 (D-32 · F-04-R4, control/device_link.py KEPT).
+#
 # ---- 끝내기 ----
 #
 # 단말은 끝내라는 신호를 받고 **5초 안에** 스스로 끝나야 한다. 아니면 강제로 종료된다.
 # close() 는 작업 스레드에 끝내라고 넣고 _JOIN_S 만큼 기다린다. 그 안에 안 끝나면
-# **조용히 지나가지 않고 오류로 남긴다** — 마이크가 열린 채 남은 것을 모르면 안 된다.
+# **조용히 지나가지 않고 오류로 남긴다** — 무엇을 하다 못 끝냈는지도 같이 적는다.
 # 작업 스레드는 데몬이다. join 이 시간 초과해도 프로세스가 그 스레드 때문에 멈춰 있지 않게.
+#
+# ⚠️ 작업 스레드가 **모델을 올리는 중**이면 못 기다린다 (파이 3.6~8.9초 > _JOIN_S 2.0). 켠 직후
+#    Ctrl+C 를 누르는 회차가 그것이다. 오류 한 줄을 남기고 나가고, 데몬이라 프로세스는 끝난다.
 
 import logging
 import queue
 import threading
 import time
+import uuid
 
-from contract.events import MicClose, MicOpen, Play
+from contract.events import MicClose, MicOpen, Play, SilenceReached, Spoken
+from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
 from device.audio_out import DeviceSink, EarOutput
 from device.log_gate import LogGate
 from device.play import Speaking, stream_clauses
+from device.silence import SilenceWatch
 
 _log = logging.getLogger(__name__)
 
-# 작업 스레드가 끝나기를 기다리는 시간. 단말에 주어진 5초 안에 넉넉히 든다.
+# 작업 스레드가 끝나기를 기다리는 시간. 단말에 주어진 5초 안에 든다.
 # 파이 실측 2026-11-04: 마이크를 연 채로 끝내도 0.06초다.
 _JOIN_S = 2.0
-# 재생 스레드는 더 기다린다. ⚠️ Supertonic 은 cancel() 을 받아도 **지금 만들던 구는 끝까지 만든다**
+# 두 스레드를 합쳐 기다리는 시한. 따로 주면 합이 단말에 주어진 5초에 닿는다.
+# ⚠️ 재생 스레드: Supertonic 은 cancel() 을 받아도 **지금 만들던 구는 끝까지 만든다**
 # (2026-11-04 2호기: 구 하나 1.0~1.4초. 래퍼의 콜백 중단이 안 먹는다 - ai 쪽에서 볼 일). 그래서 구 사이에서
-# 멈추는데, 긴 구(60자, 소리 3초쯤)는 CPU 가 붐빌 때 2초를 넘길 수 있다. 마이크 스레드(0.06초)에 이어 재고,
+# 멈추는데, 긴 구(60자, 소리 3초쯤)는 CPU 가 붐빌 때 2초를 넘길 수 있다.
 # 끊을 때 PUBACK 을 기다리는 1초(node.run)를 더해도 5초 안이다.
 _PLAY_JOIN_S = 3.5
+# 무음 재는 스레드 몫. Event 앞에 서 있어 바로 끝나지만, on_reached 안에서 막히면 여기까지다.
+# ⚠️ 이 값을 안 두고 「남은 시한 전부」를 주면, 그 스레드가 막혔을 때 **작업 스레드가 0초를
+#    받는다** - 마이크를 안 기다리고 나가는데 로그는 2.0초 기다린 것처럼 적힌다
+_SILENCE_JOIN_S = 1.0
+# ⚠️ 0.06초는 **받아 적는 쪽이 없던 때** 값이라 다시 쟀다. 지금은 끝내면서 asr.stop() 이
+#    남은 구간을 확정한다. 2026-11-04 교육장 파이(sensevoice): 말하는 중 close() 가
+#    **0.07초 · 0.20초**, 진짜 마이크를 연 채로 **0.00초**. _JOIN_S(2.0) 안에 넉넉히 든다.
+#    ⚠️ **안 재 본 자리가 아직 남았다** - 쉬지 않고 15초를 넘겨 말해 음성 인식이 긴 구간을
+#       확정하는 중에 끝내는 경우다. 그때 asr.stop() 이 얼마나 잡는지는 모른다 (같은 날 노트북에서
+#       그 구간 인식에 2.5초가 걸린 적이 있다). 넘으면 오류 한 줄이 남고 재생 스레드 몫이 준다.
 
-_STOP = object()  # 작업 스레드에게 끝내라고 넣는 표. 사건과 섞이지 않게 사건이 아닌 것으로 둔다
+
+class _Signal:
+    """작업 스레드에 보내는 표. 사건과 섞이지 않게 사건이 아닌 것으로 둔다.
+
+    repr 을 이름으로 둔다 — 작업 스레드가 예외를 적을 때 「무엇을 하다」가 보이게.
+    """
+
+    def __init__(self, name):
+        self._name = name
+
+    def __repr__(self):
+        return self._name
+
+
+_STOP = _Signal("끝내기")
+_LOAD = _Signal("모델 올리기")
 
 
 class DeviceB:
     """단말 입출력. A 가 start · handle · close 셋으로만 부른다.
 
     source 를 안 주면 실제 마이크(DeviceSource)다. 노트북 시험에서는 WavSource 를 준다.
+    transcriber 를 안 주면 **받아 적지 않는다** — 마이크만 보는 회차다. 단말을 띄우는
+    main.py 는 늘 준다 (device/asr_in.py make_transcriber).
     sink 는 표본율을 받아 AudioSink 를 돌려주는 함수다. 안 주면 실제 이어폰(DeviceSink)이다.
     노트북 시험에서는 WavSink 를 만드는 함수를 준다. 함수인 이유: 표본율을 합성 모델을 올린 뒤에야 안다.
+    lang 은 이 단말 사용자의 언어다. **두 쪽이 같이 쓴다** - 받아 적는 쪽에 넘기는 말의 언어이고
+    (Spoken.lang 으로 돌아온다), 받은 발화를 옮길 때는 도착 언어다 (설정 파일 D-33, main.py 가 준다).
     """
 
-    def __init__(self, source=None, *, lang=None, mt=None, tts=None, glossary=None, split=None, sink=None,
-                 fill_first=True):
+    def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
+                 split=None, sink=None, fill_first=True):
         self._source = source if source is not None else DeviceSource()
         self._fill_first = fill_first  # 첫 소리 시작 규칙. 참이면 티켓 3-3 의 ②, 거짓이면 ③ (play.py)
-        self._lang = lang  # 이 단말 사용자의 언어. 옮길 때 도착 언어다 (설정 파일 D-33, main.py 가 준다)
+        self._lang = lang  # 이 단말 사용자의 언어. 받아 적을 때도 옮길 때도 이것이다 (독스트링)
         self._split = split  # 글을 구로 나누는 함수 (interp.tts.split_clauses). 번역 조각을 모아 끊을 때 쓴다
         self._make_sink = sink if sink is not None else DeviceSink
         self._ear = None  # 재생 스레드만 건드린다. 모델을 올린 뒤 _open_ear 가 채운다
@@ -140,11 +251,22 @@ class DeviceB:
         self._play_thread = None
         self._drop_gate = LogGate()  # 「모델·이어폰이 없어 재생 지시를 버린다」를 누른다. 발화마다 쌓이지 않게
         self._mic = MicInput(self._source, self._deliver)
+        self._asr = AsrInput(transcriber) if transcriber is not None else None
+        # 무음을 재나. ⚠️ **_asr 로 가르면 안 된다** - _asr 를 비우는 자리가 **둘** 있는데
+        #    (start() 가 언어를 못 받았을 때 · 모델을 못 올렸을 때) 그 둘은 마이크가 돌면서
+        #    글자만 안 나오는 회차라 **무음 신호를 보내야** 한다. 안 보내면 A 가 발언권을
+        #    회수할 근거가 없어서, 그 사람이 발언권을 쥔 채 회의가 멈춘다.
+        #    여기서 가르는 것은 「애초에 받아 적을 생각이 없는 회차인가」다 - 마이크만 보는
+        #    진단 회차(transcriber 를 안 준다)에서는 글자가 날 수 없어, 걸면 한도마다 신호가
+        #    나가 말하는 중에 발언권을 뺏는다. -160 도 그 회차에서는 무음 반납을 안 했다.
+        #    그래서 **만들 때 정해지고 안 바뀐다.**
+        self._watch_silence = transcriber is not None
+        self._silence = SilenceWatch(self._on_silence)
         self._commands = queue.Queue()
         self._thread = None
         self._stopping = threading.Event()
-        # B → A 입구. 이번 스토리에서는 보낼 것이 없다(받아 적기·무음 한도가 다음 스토리다).
-        # 계약이 start 에서 받으라고 정했으므로 받아 둔다.
+        self._doing = None  # 작업 스레드가 지금 하는 일. close() 가 시간 초과 때 적는다
+        # B → A 입구. 받아 적은 문장(Spoken)과 무음 신호(SilenceReached)가 이리로 나간다.
         self._to_control = None
         # --- 아래는 작업 스레드와 소스 스레드만 건드린다 ---
         self._turn = None  # 열려 있는 개방의 발언 번호. 닫혀 있으면 None
@@ -164,14 +286,29 @@ class DeviceB:
         #    보였다 (2026-11-04 대조군). 한 줄로 합치려면 audio_in 쪽을 고쳐야 하는데
         #    그건 이 티켓이 아니다.
         self._device_gate = LogGate()
+        # 「루프가 닫혀 못 넘겼다」를 누르는 LogGate. 끝내는 중에는 남은 문장이 여럿 올 수 있다
+        self._send_gate = LogGate()
 
     # ---- 계약이 정한 셋 (A 의 루프 스레드에서 불린다) ----
 
     def start(self, to_control):
-        """처음 한 번. 작업 스레드를 띄운다."""
+        """처음 한 번. 작업 스레드를 띄우고 모델을 올리라고 넣는다."""
         self._to_control = to_control
         if self._thread is not None:
             return  # 두 번 불러도 스레드는 하나다
+        if self._asr is not None and self._lang is None:
+            # 받아 적는 쪽에 넘길 언어가 없다. 그대로 두면 발언마다 래퍼가 예외를 일으킨다.
+            # ⚠️ 여기서 멈추지는 않는다 - 마이크와 재생은 멀쩡하다. 끄고 한 번 크게 적는다
+            _log.error(
+                "언어(lang)를 안 받아서 받아 적기를 끈다. 마이크는 돌지만 글자가 안 나오므로 "
+                "무음 한도마다 발언권이 반납된다 - main.py 가 주는 값이다"
+            )
+            self._asr = None
+        self._silence.start()
+        if self._asr is not None:
+            # ⚠️ 스레드를 띄우기 **전에** 넣는다. 큐가 FIFO 라, 이 뒤에 루프가 넣는 마이크
+            #    열기 지시는 모델이 올라간 뒤에 선다 (머리 "모델은 켤 때 올린다")
+            self._commands.put(_LOAD)
         self._thread = threading.Thread(target=self._work, name="device-b", daemon=True)
         self._thread.start()
         if self._mt is not None and self._tts is not None:
@@ -192,6 +329,16 @@ class DeviceB:
         """끝낼 때 한 번. 작업 스레드를 세우고 마이크를 닫는다. 재생 스레드가 있으면 그것도 세우고 모델을 닫는다."""
         thread, self._thread = self._thread, None
         play_thread, self._play_thread = self._play_thread, None
+        # ⚠️ **세 스레드가 한 시한을 나눠 쓴다.** 각자 제 시한을 쓰면 합이 단말에 주어진 5초에
+        #    닿는다 - 무음 재는 스레드 1.0 + 작업 2.0 + 재생 3.5 에 PUBACK 1초를 더하면 넘는다
+        deadline = time.monotonic() + _PLAY_JOIN_S
+
+        def left_s():
+            return max(0.0, deadline - time.monotonic())
+
+        # 무음 재는 스레드를 먼저 세운다. 끝내는 중에 신호가 나가지 않게.
+        # ⚠️ **제 몫만** 준다. 남은 전부를 주면 뒤의 둘이 굶는다
+        self._silence.stop(timeout=min(_SILENCE_JOIN_S, left_s()))
         if thread is None:
             return  # start() 전이거나 이미 닫았다
         self._stopping.set()  # 큐에 남은 열기·재생 지시를 두 스레드가 건너뛰게
@@ -199,17 +346,23 @@ class DeviceB:
         if play_thread is not None:
             self._plays.put(_STOP)
             self._interrupt()  # 합성 중이면 거기서 멈추게. 안 하면 발화 하나(6초)를 다 만들고야 끝난다
-        # 둘을 **한 시한**으로 기다린다. 따로 주면 합이 단말에 주어진 5초에 닿는다
-        deadline = time.monotonic() + _PLAY_JOIN_S
-        thread.join(timeout=_JOIN_S)
+        waited_s = min(_JOIN_S, left_s())
+        thread.join(timeout=waited_s)
         if thread.is_alive():
             # 조용히 지나가면 마이크가 열린 채 남은 것을 아무도 모른다.
-            _log.error("작업 스레드가 %.1f초 안에 안 끝났다. 마이크가 열린 채 남았을 수 있다", _JOIN_S)
+            # 「하던 일」을 같이 적는다 - 모델 올리기(파이 3.6~8.9초 > _JOIN_S 2.0)면 못 기다린 것이 맞다
+            _log.error(
+                # ⚠️ 상수가 아니라 **실제로 기다린 값**을 적는다. 앞 스레드가 시한을 먹으면
+                #    여기가 0초가 될 수 있는데, 그때 「2.0초 기다렸다」로 적으면 거짓이다
+                "작업 스레드가 %.1f초 안에 안 끝났다 (하던 일: %r). 마이크가 열린 채 남았을 수 있다",
+                waited_s, self._doing,
+            )
         if play_thread is not None:
-            play_thread.join(timeout=max(0.0, deadline - time.monotonic()))
+            play_left_s = left_s()
+            play_thread.join(timeout=play_left_s)
             if play_thread.is_alive():
                 # ⚠️ 이 채로 프로세스가 끝나면 onnxruntime 스레드가 죽으면서 abort 가 난다 (2호기에서 봤다)
-                _log.error("재생 스레드가 %.1f초 안에 안 끝났다. 모델을 올리는 중이거나 합성 중일 수 있다", _PLAY_JOIN_S)
+                _log.error("재생 스레드가 %.1f초 안에 안 끝났다. 모델을 올리는 중이거나 합성 중일 수 있다", play_left_s)
 
     # ---- 작업 스레드 ----
 
@@ -221,57 +374,105 @@ class DeviceB:
                     return
                 if self._stopping.is_set():
                     continue  # 끝내는 중에 들어온 지시로 마이크를 다시 열지 않는다
+                self._doing = command
                 try:
                     self._apply(command)
                 except Exception:
                     # 한 번 실패했다고 스레드를 죽이지 않는다. 장치가 잠깐 점유되면
                     # 여기서 예외가 발생하는데, 다음 발언권에서 다시 열어야 한다.
-                    _log.exception("마이크 지시를 처리하다 예외가 발생했다: %r", command)
+                    _log.exception("지시를 처리하다 예외가 발생했다: %r", command)
+                finally:
+                    self._doing = None
         finally:
             # 어떤 길로 나가든 마이크는 닫고 나간다. 여기서 예외를 올려 보내면 스레드가
             # 통째로 터지면서 「끝났다」와 구별이 안 된다 — 적어 두고 조용히 나간다
+            self._doing = _STOP
             try:
                 self._stop_mic("끝내기")
             except Exception:
                 _log.exception("끝내면서 마이크를 닫다 예외가 발생했다")
 
     def _apply(self, command):
+        if command is _LOAD:
+            try:
+                self._asr.load()  # 오래 걸린다. 걸린 시간은 AsrInput 이 적는다
+            except Exception:
+                # ⚠️ **끄고 간다.** 안 끄면 발언마다 start() 가 예외를 일으키는데, 그 줄이
+                #    마이크 여는 줄보다 **앞**이라 마이크가 영영 안 열린다. 그러면 장치 쪽
+                #    자국(기본 장치로 떨어졌나 · 블록 0개)이 한 줄도 안 남아, 모델 탓인데
+                #    하드웨어부터 의심하게 된다. 언어를 못 받은 회차와 같은 자리로 모은다 -
+                #    _watch_silence 는 그대로라 발언권은 한도마다 풀린다
+                _log.exception("받아 적는 모델을 못 올렸다. 받아 적기를 끈다 - 마이크는 돌고 "
+                               "무음 한도마다 발언권이 반납된다")
+                self._asr = None
+            return
         match command:
-            case MicOpen(turn, _):
-                self._open_mic(turn)
+            case MicOpen(turn, silence_limit_s):
+                self._open_mic(turn, silence_limit_s)
             case MicClose(reason):
                 self._stop_mic(reason.value)
 
-    def _open_mic(self, turn):
-        if self._mic.is_open:
-            if turn == self._turn:
-                return  # 같은 지시가 두 번 왔다. 발언권은 멱등이다
-            # 번호가 다르다. 두 발언이 한 개방을 나눠 쓰지 않게 닫고 연다.
-            # ⚠️ 닫는 사유를 「끝내기」로 적으면 안 된다 - 끝나는 것이 아니라 다음 발언이다
-            self._stop_mic(f"새 발언 {turn}")
+    def _open_mic(self, turn, silence_limit_s):
+        # ⚠️ 가르는 축은 **「마이크가 열려 있나」가 아니라 「발언을 쥐고 있나」**다.
+        #    여는 데 실패하면 마이크는 안 열렸는데 받아 적는 쪽은 돌고 있다(그쪽을 먼저 시작한다).
+        #    is_open 으로 가르면 그 회차에서 앞 개방을 안 닫고 _turn 만 덮어써서, 앞 발언의
+        #    늦은 문장(D-32)에 **다음 발언 번호**가 붙는다 - 번호를 쥐고 있는 이유가 거꾸로 된다.
+        if self._turn is not None:
+            if turn == self._turn and self._mic.is_open:
+                return  # 같은 지시가 두 번 왔고 열려 있다. 발언권은 멱등이다
+            # ⚠️ 닫는 사유를 「끝내기」로 적으면 안 된다 - 끝나는 것이 아니라 다음 발언이다.
+            #    번호가 같으면 **다시 여는 것**이다 (앞서 열다 실패한 회차). 멱등은 열려 있을
+            #    때 무시하는 것이지 실패를 기억하는 것이 아니다
+            self._stop_mic(f"새 발언 {turn}" if turn != self._turn else f"발언 {turn} 다시 열기")
         self._turn = turn
         self._blocks = 0
+        self._opened_at = None  # 여는 데 실패했을 때 지난 개방의 시각으로 재지 않게
         self._block_gate.clear()  # 지난 개방의 자국이 이번 개방을 누르지 않게
+        # ⚠️ 무음 재기를 **제일 먼저** 건다. 아래에서 예외가 발생해 마이크가 안 열려도,
+        #    A 는 열린 줄로 알고 발언권을 쥐고 있다. 걸어 두지 않으면 그 발언권이 영영
+        #    안 풀린다. 글자가 아직 없으면 이 순간부터 잰다 (contract SilenceReached)
+        if self._watch_silence:
+            self._silence.open(turn, silence_limit_s)
+        # ⚠️ 받아 적는 쪽을 **마이크보다 먼저** 시작한다. 반대로 하면 첫 블록이 start() 전에
+        #    도착해 버려진다 (AsrInput.feed)
+        if self._asr is not None:
+            self._asr.start(self._lang, self._on_text)
         started = time.monotonic()
         try:
             self._mic.open()  # 실패하면 예외가 올라간다. _work 가 받아 적는다
             self._opened_at = time.monotonic()
             _log.info("마이크 열림 (발언 %d, %.0fms)", turn, (self._opened_at - started) * 1000)
         finally:
-            # ⚠️ **열다 예외가 발생해도 적는다.** 카드가 빠진 판에서 파이는 기본 입력 장치가
+            # ⚠️ **열다 예외가 발생해도 적는다.** 카드가 빠진 회차에서 파이는 기본 입력 장치가
             #    아예 없어서(-1) 여는 자리에서 예외가 발생한다 — 2026-11-04 교육장 대조군.
             #    이 줄을 open() 뒤에만 두면, 하필 이 줄이 필요한 바로 그 경우에 안 적힌다.
             #    고른 장치 이름은 여는 데 실패해도 남는다 (DeviceSource 독스트링).
+            #
+            # ⚠️ **카드가 없는 회차가 둘인데 여기서 나오는 줄이 다르다** (2026-11-04 교육장 실측).
+            #    띄울 때 이미 없다   fell_back=True · 이름 None → 「입력 장치가 하나도 없을 수 있다」
+            #    도는 중에 빠졌다    fell_back=**False** · 이름은 낡은 값 그대로 → **이 줄이 아무
+            #                      말도 안 한다.** PortAudio 목록이 프로세스 동안 안 바뀌어
+            #                      고르는 데는 성공하고 여는 데서 터지기 때문이다. 그 회차에
+            #                      남는 단서는 AudioFormatError 하나뿐이다
             self._note_device()
 
     def _stop_mic(self, why):
         """마이크를 닫는다. why 는 로그에 그대로 적는 글자다 — 닫기 사유 · 끝내기 · 새 발언."""
-        if not self._mic.is_open:
-            self._turn = None
-            return  # 안 열렸는데 닫으라는 지시. 아무 일도 없다
-        turn, self._turn = self._turn, None
+        self._silence.close()
+        was_open = self._mic.is_open
+        # ⚠️ 쥔 시간을 **여기서** 잰다. 아래 _stop_asr() 은 남은 구간을 확정하느라 막히는데
+        #    (긴 발언에서 노트북 2.5초) 그 뒤에 재면 0.3초 연 마이크가 2.8초로 찍힌다.
+        #    같은 값이 「블록 0개」 경고에도 들어가서 「몇 초 동안 0개인가」를 길게 읽게 된다
         held = time.monotonic() - self._opened_at if self._opened_at is not None else 0.0
-        self._mic.close()
+        if was_open:
+            self._mic.close()  # 블록은 이 순간 끊긴다
+        # ⚠️ 마이크를 닫은 **뒤에** 멈춘다. 남은 구간을 확정하면서 문장 하나가 더 올 수 있고
+        #    (D-32), 그 문장에는 **이번** 발언 번호가 붙어야 한다. 그래서 _turn 은 아래에서
+        #    지운다 - 이 줄이 돌아오면 받아 적는 쪽의 작업 스레드는 끝나 있다
+        self._stop_asr()
+        turn, self._turn = self._turn, None
+        if not was_open:
+            return  # 안 열렸는데 닫으라는 지시. 적을 것이 없다
         blocks = self._blocks
         if blocks:
             _log.info(
@@ -287,6 +488,19 @@ class DeviceB:
                 "- 마이크가 빠졌거나 다른 장치로 열렸을 수 있다",
                 turn, why, held,
             )
+
+    def _stop_asr(self):
+        """받아 적는 쪽을 멈춘다. 남은 문장 하나가 이 안에서 _on_text 로 온다 (D-32).
+
+        ⚠️ 예외를 올려 보내지 않는다. 여기서 올려 보내면 _stop_mic 이 중간에 끊겨 _turn 이
+           안 지워지고, 다음 개방이 「같은 발언이 두 번 왔다」로 읽혀 마이크가 안 열린다.
+        """
+        if self._asr is None:
+            return
+        try:
+            self._asr.stop()
+        except Exception:
+            _log.exception("받아 적는 쪽을 멈추다 예외가 발생했다")
 
     def _note_device(self):
         """USB 사운드카드를 못 찾아 기본 장치로 떨어졌나. 그 값을 읽는 곳이 여기다.
@@ -446,9 +660,10 @@ class DeviceB:
         """블록 하나. **소스 스레드**에서 불린다.
 
         ⚠️ 예산은 블록당 20 ms 다. 파이 실측 2026-11-04: 받는 쪽이 25 ms 를 쓰면 199개 중
-           126개만 왔다(31회 흘림). 넘기면 늦게 오는 게 아니라 **잃는다.** 그래서 여기서는
-           세는 것과 길이 확인만 한다. 받아 적기는 다음 스토리이고, 그것도 여기서 바로
-           하지 않고 제 스레드로 넘긴다.
+           126개만 왔다(31회 흘림). 넘기면 늦게 오는 게 아니라 **잃는다.** 그래서 여기서
+           하는 일은 세기 · 길이 확인 · 받아 적는 쪽에 먹이기 셋뿐이다. 먹이는 데 드는 값은
+           노트북 중앙값 0.04 ms · 파이 0.01 ms 로 예산의 0.2% 라 큐를 따로 두지 않는다
+           (asr_in.py 머리).
 
         ⚠️ 이 스레드에서 close() 를 부르면 안 된다 — 소스를 멈추는 일이 바로 이 스레드가
            끝나기를 기다린다. MicInput 이 MicContractError 로 알려 준다. 닫는 일은 작업
@@ -457,3 +672,45 @@ class DeviceB:
         self._blocks += 1
         if len(pcm) != BLOCK_BYTES and self._block_gate.fail():
             _log.warning("블록 길이가 %d바이트가 아니다: %d바이트", BLOCK_BYTES, len(pcm))
+        if self._asr is not None:
+            # 예외가 발생하면 MicInput 이 받아 이 블록만 버리고 마이크는 계속 돈다
+            # (audio_in.py MicInput._deliver). 그 횟수는 MicInput.consumer_errors 에 쌓인다
+            self._asr.feed(pcm)
+
+    # ---- 받아 적는 쪽 스레드 · 무음 재는 스레드 ----
+
+    def _on_text(self, text, lang):
+        """문장 하나가 확정됐다. **받아 적는 쪽의 작업 스레드**에서 불린다.
+
+        ⚠️ 여기서 A 를 바로 부르면 안 된다. _send 가 to_control 로 넘기고, to_control 이
+           loop.call_soon_threadsafe 로 루프에 넘긴다 (contract/events.py "스레드").
+        """
+        turn = self._turn
+        if turn is None:
+            # 열린 개방이 없다. _turn 은 asr.stop() 이 돌아온 뒤에 지우므로 늦은 문장도
+            # 번호를 받는다 - 그래도 나면 번호 없이 보낼 수는 없어 버리고 적는다
+            _log.warning("발언 번호가 없는데 문장이 왔다. 버린다: %r", text)
+            return
+        self._silence.mark()  # 글자가 나왔다. 무음을 처음부터 다시 잰다
+        self._send(Spoken(turn=turn, lang=lang, text=text, local_id=uuid.uuid4().hex))
+
+    def _on_silence(self, turn):
+        """무음이 한도에 닿았다. **무음을 재는 스레드**에서 불린다. 개방 한 번에 한 번이다."""
+        _log.info("무음이 한도에 닿았다 (발언 %s). A 에 알린다", turn)
+        self._send(SilenceReached(turn))
+
+    def _send(self, event):
+        """B → A. 어느 스레드에서 불러도 된다 - to_control 이 루프에 넘긴다."""
+        to_control = self._to_control
+        if to_control is None:
+            # start() 전이다. 계약대로면 날 수 없는 자리라 버리고 적는다
+            _log.warning("A 쪽 입구가 아직 없다. 버린다: %r", event)
+            return
+        try:
+            to_control(event)
+        except RuntimeError:
+            # ⚠️ 루프가 이미 닫혔다. 끝내는 중에 마지막 문장이 오는 자리다 (D-32).
+            #    올려 보내면 받아 적는 쪽의 작업 스레드가 통째로 죽는다. 그 스레드는
+            #    asr.stop() 이 기다리는 스레드라, 죽으면 끝내기가 _JOIN_S 를 다 쓴다
+            if self._send_gate.fail():
+                _log.warning("루프가 닫혀 A 에 못 넘겼다: %r", event)
