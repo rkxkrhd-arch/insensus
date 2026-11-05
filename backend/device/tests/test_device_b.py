@@ -1465,3 +1465,75 @@ def test_a_transcriber_that_fails_to_load_does_not_take_the_mic_down(speaking, c
     assert wait_until(lambda: source.stops == 1)
     assert [r.getMessage() for r in caplog.records if "블록을 **하나도 못 받았다**" in r.getMessage()], \
         "마이크 쪽 자국이 한 줄도 안 남았다"
+
+
+# ---- 화면 쪽 예외가 단말을 안 죽인다 (S15P31E111-163) ----
+
+
+def test_a_broken_screen_does_not_take_the_device_down(caplog):
+    """⚠️ -162 까지 handle() 은 큐에 넣기만 해서 예외가 날 수 없었다. 화면 서버가 들어오면서
+    **보낼 값을 만드는 일**이 그 안에서 돌게 됐는데, A 쪽에는 이것을 감싸는 자리가 없다
+    (control/node.py consume). 그대로 올려 보내면 화면 하나 때문에 루프가 끝나고
+    **MQTT · 마이크 · 발언권이 같이 죽는다.** 화면이 안 그려지는 것과 단말이 꺼지는 것은 다르다.
+    """
+    class BrokenScreen:
+        def __init__(self):
+            self.seen = 0
+
+        def start(self, _to_control):
+            pass
+
+        def handle(self, _event):
+            self.seen += 1
+            raise RuntimeError("화면에 보낼 값을 만들다 터졌다")
+
+        def spoken(self, *_args):
+            pass
+
+        def close(self):
+            pass
+
+    b = DeviceB(MockSource())
+    b.screen = BrokenScreen()
+
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b.handle(DeviceState(DeviceStatus.IDLE, False))  # 예외가 여기서 멈춰야 한다
+        b.handle(MicOpen(1, 0.05))  # ⚠️ 대조군 - 뒤에 오는 마이크 지시가 그대로 큐에 서나
+
+    assert b.screen.seen == 2, "화면에 넘기는 일 자체가 안 일어났다"
+    assert b._commands.qsize() == 1, "화면이 터지면서 마이크 지시가 같이 없어졌다"
+    assert [r for r in caplog.records if "화면에 알리다 예외가 발생했다" in r.getMessage()], \
+        "조용히 삼켰다 - 화면이 왜 안 그려지는지 아무도 모른다"
+    b.close()
+
+
+def test_a_broken_screen_does_not_stop_the_device_from_closing(caplog):
+    """⚠️ close() 의 **첫 줄**이 화면 닫기다. 거기서 터지면 아래가 통째로 안 돈다 -
+    마이크가 열린 채 남고 두 스레드도 안 선다. 1회차 리뷰에서 handle() 에만 경계를 세우고
+    여기를 안 봤다 (같은 종류인데 한 자리만 고쳤다).
+    """
+    class BrokenScreen:
+        def start(self, _to_control):
+            pass
+
+        def handle(self, _event):
+            pass
+
+        def spoken(self, *_args):
+            pass
+
+        def close(self):
+            raise RuntimeError("화면을 닫다 터졌다")
+
+    source = MockSource()
+    b = DeviceB(source)
+    b.screen = BrokenScreen()
+    b.start(lambda _event: None)
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.starts == 1), "마이크가 안 열렸으면 아래가 아무것도 안 잰다"
+
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b.close()
+
+    assert wait_until(lambda: source.stops == 1), "화면이 터지면서 마이크가 열린 채 남았다"
+    assert [r for r in caplog.records if "화면을 닫다 예외가 발생했다" in r.getMessage()]

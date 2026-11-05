@@ -1,4 +1,4 @@
-# device_b.py: 단말 입출력 객체. A 가 부르는 B 쪽 입구다 (S15P31E111-160 · -161 · -162)
+# device_b.py: 단말 입출력 객체. A 가 부르는 B 쪽 입구다 (S15P31E111-160 · -161 · -162 · -163)
 #
 # 계약이 정한 셋만 밖으로 낸다 (contract/events.py "B 객체" 절, MR !47 합의).
 #   start(to_control)  처음 한 번. to_control 이 B → A 입구다
@@ -55,9 +55,24 @@
 #      0 이고 짧을 때만 첫 소리 2.4초를 더 써서 1.3초 틈을 없앤다 (play.py 머리의 파이 실측). 정해지면 고친다
 #   한 번에 하나씩이다. 재생 큐·적체 버리기·중단 지시(StopPlay)는 다음 스토리다.
 #
+# ---- -163 이 하는 것: 화면 앱 ----
+#
+#   화면 앱(Chromium 키오스크)이 WebSocket 으로 붙는 자리를 들고 있는다. 안은
+#   device/screen_ws.py 이고, 이 파일이 하는 일은 **들고 있다가 넘겨 주는 것**뿐이다.
+#
+#     A 에게서 받은 사건    handle() 이 하나도 빼지 않고 화면 서버에 넘긴다
+#     받아 적은 문장        _on_text 가 A 에 올리면서 화면에도 올린다 (자기 발화 · 받아 적힌 글)
+#     화면이 누른 것        화면 서버가 _send 로 올린다 - 받아 적은 문장과 **같은 입구**다
+#     끝낼 때              close() 가 **맨 먼저** 화면을 닫는다 (아래 close 주석)
+#
+#   ⚠️ 스레드가 늘지 않는다. 화면 서버는 A 의 asyncio 루프 위에서 돈다.
+#   ⚠️ 라우트(/ws)를 거는 것은 이 파일이 아니다. 화면 앱을 내주는 HTTP 서버가 main.py 에서
+#      서므로 거기서 `device.screen.attach(app)` 로 단다.
+#
 # 여기서 안 하는 것 (각각 다른 스토리다)
 #   재생 큐 · 중단 지시          한 번에 하나씩이다 (StopPlay 는 다음 스토리)
-#   화면에 띄우기               화면 앱이 붙는 일
+#   발화 번역문을 화면에          원문만 내린다 (screen_ws.py 머리 "빈 칸")
+#   참여자가 화면에서 누른 것      계약에 사건이 없다. 누가 판정할지가 정해진 뒤다
 #   빈 결과 거르기              받아 적는 쪽이 이미 한다 (asr_in.py 머리)
 #   모델을 단말에 깔기           지금은 저장소의 ai/src 를 경로에 끼워 쓴다 (asr_in.py 머리)
 #   장치가 빠진 것을 알아채기     마이크는 조용히 죽는다(뽑아도 예외가 발생하지 않는다).
@@ -76,6 +91,8 @@
 # ---- 스레드 여섯이 이 객체를 만진다 ----
 #
 #   루프 스레드        start · handle · close. 큐에 넣고 바로 돌아온다
+#                    ⚠️ **화면 서버도 여기서 돈다** (-163) - WebSocket 처리기 · 화면마다 쓰는
+#                      작업 · 1초 주기 전송. 스레드가 아니라 같은 루프 위의 작업들이다
 #   작업 스레드        device-b. 받아 적는 모델 올리기 · 마이크 여닫기 · 받아 적는 쪽 start/stop
 #   재생 스레드        device-b-play. 번역·합성 모델 올리기 · 이어폰 · 받은 발화 하나씩 (-162)
 #   소스 스레드        _deliver - 블록 하나를 세고 받아 적는 쪽에 먹인다
@@ -88,6 +105,8 @@
 #
 # 마지막 둘이 A 에 넘기는 길은 _send() 하나다. to_control 이 loop.call_soon_threadsafe 로
 # 넘긴다 (contract/events.py "스레드", control/device_link.py entry).
+# **화면 서버도 같은 _send() 를 쓴다** - 화면이 누른 것이 받아 적은 문장과 한 입구로 나간다.
+# 그쪽은 이미 루프 스레드라 call_soon_threadsafe 가 한 바퀴 돌 뿐이다.
 #
 # ---- 모델은 **켤 때** 올린다 ----
 #
@@ -182,6 +201,7 @@ from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
 from device.audio_out import DeviceSink, EarOutput
 from device.log_gate import LogGate
 from device.play import Speaking, stream_clauses
+from device.screen_ws import ScreenServer
 from device.silence import SilenceWatch
 
 _log = logging.getLogger(__name__)
@@ -237,7 +257,7 @@ class DeviceB:
     """
 
     def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
-                 split=None, sink=None, fill_first=True):
+                 split=None, sink=None, fill_first=True, device_no=None, role=None):
         self._source = source if source is not None else DeviceSource()
         self._fill_first = fill_first  # 첫 소리 시작 규칙. 참이면 티켓 3-3 의 ②, 거짓이면 ③ (play.py)
         self._lang = lang  # 이 단말 사용자의 언어. 받아 적을 때도 옮길 때도 이것이다 (독스트링)
@@ -288,12 +308,19 @@ class DeviceB:
         self._device_gate = LogGate()
         # 「루프가 닫혀 못 넘겼다」를 누르는 LogGate. 끝내는 중에는 남은 문장이 여럿 올 수 있다
         self._send_gate = LogGate()
+        # 「화면에 알리다 터졌다」를 누르는 LogGate. 한 번 터지면 사건마다 터질 수 있다
+        self._screen_gate = LogGate()
+        # 화면 앱이 붙는 자리 (S15P31E111-163). **B 가 들고만 있고** 안은 device/screen_ws.py 다.
+        # ⚠️ 라우트(/ws)를 다는 것은 밖이다 - 화면 앱을 내주는 HTTP 서버가 main.py 에서 서므로,
+        #    거기서 `device.screen.attach(app)` 로 단다. A 는 이 칸을 모른다 (계약은 셋뿐이다)
+        self.screen = ScreenServer(device_no, role, lang, silence_elapsed=lambda: self._silence.elapsed_s)
 
     # ---- 계약이 정한 셋 (A 의 루프 스레드에서 불린다) ----
 
     def start(self, to_control):
         """처음 한 번. 작업 스레드를 띄우고 모델을 올리라고 넣는다."""
         self._to_control = to_control
+        self.screen.start(self._send)  # 화면이 누른 것은 받아 적은 문장과 **같은 입구**로 A 에 간다
         if self._thread is not None:
             return  # 두 번 불러도 스레드는 하나다
         if self._asr is not None and self._lang is None:
@@ -316,17 +343,44 @@ class DeviceB:
             self._play_thread.start()
 
     def handle(self, event):
-        """A → B 사건 하나. 큐에 넣고 바로 돌아온다. 여는 일은 작업 스레드가 한다."""
+        """A → B 사건 하나. 큐에 넣고 바로 돌아온다. 여는 일은 작업 스레드가 한다.
+
+        ⚠️ **사건을 하나도 빼지 않고 화면 서버에도 넘긴다.** 거기서 가리는 쪽이 낫다 -
+           화면에 무엇이 필요한지를 두 자리(여기와 screen_ws)에서 따로 세면 한쪽만 늘어난다.
+           화면과 상관없는 것(마이크 지시 · 재생 중단)은 거기서 조용히 지나간다.
+
+        ⚠️ **화면 쪽 예외를 여기서 막는다.** -162 까지 이 메서드는 큐에 넣기만 해서 예외가 날
+           수 없었는데, 화면 서버가 들어오면서 **보낼 값을 만드는 일**이 이 안에서 돌게 됐다.
+           A 쪽에는 이것을 감싸는 자리가 없어서(control/node.py consume), 그대로 올려 보내면
+           화면 하나 때문에 **루프가 끝나고 MQTT·마이크·발언권이 같이 죽는다.**
+           화면이 안 그려지는 것과 단말이 꺼지는 것은 다르다.
+        """
         match event:
             case MicOpen() | MicClose():
                 self._commands.put(event)
             case Play():
                 self._plays.put(event)  # 재생 스레드가 꺼내 간다. 재생 스레드가 없으면(모델 없음) 거기 쌓일 뿐이다
             case _:
-                pass  # 나머지(중단 · 단말 상태 · 화면용 발언권 정보 · 명령 결과 · 세션)는 다른 스토리다
+                pass  # 중단 지시는 아직 다른 스토리다. 나머지는 아래 화면 서버가 받는다
+        try:
+            self.screen.handle(event)
+        except Exception:
+            # 큐에 넣는 일은 위에서 이미 끝났다. 여기서 막아도 마이크·재생은 그대로 간다
+            if self._screen_gate.fail():
+                _log.exception("화면에 알리다 예외가 발생했다: %r", event)
 
     def close(self):
         """끝낼 때 한 번. 작업 스레드를 세우고 마이크를 닫는다. 재생 스레드가 있으면 그것도 세우고 모델을 닫는다."""
+        # ⚠️ **화면부터 닫는다.** 붙어 있는 WebSocket 처리기가 살아 있으면 뒤에서 서버를
+        #    내릴 때(main.py 의 runner.cleanup) 그것을 기다린다 - 단말에 주어진 시간은 5초다.
+        #    기다리지 않고 걸어만 두므로 아래 시한을 안 먹는다 (2026-11-04 실측 7 ms)
+        try:
+            self.screen.close()
+        except Exception:
+            # ⚠️ handle() 과 **같은 까닭**으로 막는다. 여기가 close() 의 첫 줄이라, 터지면
+            #    아래가 통째로 안 돈다 - 마이크가 열린 채 남고 두 스레드도 안 선다.
+            #    1회차 리뷰에서 handle() 에만 경계를 세우고 여기를 안 봤다
+            _log.exception("화면을 닫다 예외가 발생했다")
         thread, self._thread = self._thread, None
         play_thread, self._play_thread = self._play_thread, None
         # ⚠️ **세 스레드가 한 시한을 나눠 쓴다.** 각자 제 시한을 쓰면 합이 단말에 주어진 5초에
@@ -693,6 +747,9 @@ class DeviceB:
             return
         self._silence.mark()  # 글자가 나왔다. 무음을 처음부터 다시 잰다
         self._send(Spoken(turn=turn, lang=lang, text=text, local_id=uuid.uuid4().hex))
+        # 화면에도 올린다. ⚠️ 자기 발화는 **MQTT 를 돌아오지 않는다** - A 가 제 발화를 재생
+        # 쪽으로 안 보내므로, 이 단말 화면에 띄울 길은 여기뿐이다 (계약 §5-4)
+        self.screen.spoken(turn, lang, text)
 
     def _on_silence(self, turn):
         """무음이 한도에 닿았다. **무음을 재는 스레드**에서 불린다. 개방 한 번에 한 번이다."""
