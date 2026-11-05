@@ -193,6 +193,51 @@ def write_wav(path, frames=320):
     return path
 
 
+def test_the_device_carries_its_number_and_role_to_the_screen(monkeypatch):
+    """화면에 내리는 device.info 가 이 값으로 찬다 (계약 §5-1). A 는 제 것을 따로 안다."""
+    fake_interp(monkeypatch)
+
+    device = main._device(main.parse_args(
+        ["--name", "ssafy-02", "--role", "participant", "--lang", "en", "--mic"]))
+
+    assert (device.screen.device_no, device.screen.role, device.screen.lang) == ("ssafy-02", "participant", "en")
+
+
+def test_the_screen_socket_is_attached_only_with_the_mic_flag(tmp_path, monkeypatch):
+    """⚠️ 화면 서버는 **진짜 B 가 들고 있다.** 가짜 B 회차에는 /ws 가 없고, 화면 조작은
+    지금까지처럼 표준 입력의 /screen 으로 들어온다 (control/fake_b.py)."""
+    fake_interp(monkeypatch)
+    seen = {}
+
+    def run_once(argv):
+        args = main.parse_args([*argv, "--bundle", str(tmp_path / "없는-번들"),
+                                "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port())])
+
+        async def fake_run(_got, device=None, buttons=None):
+            base = f"http://127.0.0.1:{args.http_port}"
+            async with ClientSession() as session:
+                try:
+                    async with session.ws_connect(base + "/ws") as ws:
+                        seen["first"] = (await ws.receive_json())["type"]
+                        seen["attached"] = True
+                except Exception as e:  # 라우트가 없으면 404 로 돌아온다
+                    seen["attached"] = False
+                    seen["why"] = type(e).__name__
+            if device is not None:
+                device.close()  # 띄운 작업 스레드를 거둔다
+
+        monkeypatch.setattr(main.node, "run", fake_run)
+        asyncio.run(main._run(args))
+        return dict(seen)
+
+    without = run_once(["--name", "ssafy-02"])
+    with_mic = run_once(["--name", "ssafy-02", "--role", "moderator", "--lang", "ko", "--mic"])
+
+    assert without["attached"] is False, "가짜 B 회차에 /ws 가 열렸다"
+    assert with_mic["attached"] is True
+    assert with_mic["first"] == "device.info"  # 붙자마자 이 단말이 무엇인지 온다
+
+
 def test_mic_wav_stands_in_for_the_device(tmp_path, monkeypatch):
     """노트북에는 USB 사운드카드가 없어도 된다. 파일로 마이크를 대신한다."""
     fake_interp(monkeypatch)

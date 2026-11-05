@@ -13,7 +13,9 @@
 # ⚠️ 포트를 못 잡으면 예외가 그대로 올라가 백엔드가 안 뜬다. 일부러 그렇게 둔다 —
 #    8000 을 쥐고 있는 것은 대개 이미 도는 다른 백엔드이고, 그 위에 하나 더 띄우면 같은 단말 번호로
 #    MQTT 에 둘이 붙는다. 노트북에서 여러 개를 띄울 때는 --http-port 로 포트를 달리한다
-# ⚠️ 여기서는 파일을 내주는 것까지다. WebSocket 과 REST 는 다음 스토리다 (같은 포트에 더 단다)
+# ⚠️ 여기서는 파일을 내주는 것까지다. **화면 앱이 붙는 /ws 는 부르는 쪽이 단다** —
+#    start(..., ws=...) 에 라우트를 거는 함수를 주면 app 에 더 달아 준다 (device/screen_ws.py).
+#    여기서 device/ 를 들이지 않으려는 것이다. REST(설정 저장)는 다음 스토리다
 
 import html
 import re
@@ -35,6 +37,23 @@ BUNDLE = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 # aiohttp 는 "/he{" 같은 값에 ValueError 를 내고, 그러면 백엔드가 통째로 안 뜬다.
 # "/{id}" 처럼 등록은 되지만 맨 위 주소를 전부 먹어 버리는 값도 여기서 걸린다
 HEALTHZ_OK = re.compile(r"/[A-Za-z0-9._~/-]+")
+
+# 서버를 내리는 데 쓰는 시간.
+# ⚠️ **aiohttp 기본값은 60초다.** 안 주면 붙어 있는 WebSocket 처리기 하나가 안 끝날 때
+#    거기서 1분을 기다린다 — 단말은 끝내라는 신호 뒤 **5초 안에** 끝나야 한다
+#    (infra/systemd/e111-backend.service:29 TimeoutStopSec=5. 넘으면 강제로 죽는다).
+#    ⚠️ 화면 서버 쪽 on_shutdown 에 시한을 걸어도 이 시간은 안 묶인다. aiohttp 가 그 신호를
+#       부른 **뒤에** 처리기를 따로 기다린다 (BaseRunner.cleanup). 묶는 자리는 여기 하나다.
+#
+# ⚠️ **5초는 여기 오기 전에 거의 다 쓰인다.** 끝내는 차례가 이렇다:
+#      단말 입출력 닫기          최대 3.5초 (device/device_b.py _PLAY_JOIN_S)
+#      떠난다고 브로커에 알리기    최대 1.0초 (control/node.py hang_up 의 PUBACK)
+#      여기                    이 값
+#    셋을 더하면 3.5 + 1.0 + 0.5 = 5.0 으로 **남는 자리가 없다.** 실제로는 앞의 둘이 거의
+#    0 이라 (2026-11-05 교육장 파이: 화면 둘이 붙은 채로 단말 전체가 0.36초) 문제가 안 나지만,
+#    최악을 더하면 딱 찬다. 줄이려면 _PLAY_JOIN_S 를 깎거나 TimeoutStopSec 을 늘려야 하는데
+#    **둘 다 이 파일 밖의 결정**이다. 여기서는 제 몫을 작게 잡는 데까지 한다
+CLEANUP_S = 0.5
 
 # 번들이 없을 때 맨 위에 내주는 안내 화면. 480x320 기준, 대기 화면(infra/kiosk/waiting.html)과 같은 톤.
 # 크로미움 404 화면 대신 이것을 보인다 — 키오스크는 /healthz 가 답하는 순간 대기 화면을 버리고
@@ -118,7 +137,8 @@ def http_port(value, log=err):
     return value
 
 
-async def start(bundle=BUNDLE, port=PORT, healthz=HEALTHZ, host=HOST, device_id="", log=err):
+async def start(bundle=BUNDLE, port=PORT, healthz=HEALTHZ, host=HOST, device_id="", log=err, ws=None,
+                cleanup_s=CLEANUP_S):
     """서버를 띄우고 AppRunner 를 돌려준다. 끝낼 때 `await runner.cleanup()`.
 
     번들이 없어도 뜬다. 폴더를 가리킨 채로 정적 라우트를 달면 폴더가 없을 때 ValueError 가 나고
@@ -126,6 +146,13 @@ async def start(bundle=BUNDLE, port=PORT, healthz=HEALTHZ, host=HOST, device_id=
     끝나지 않는 재시작이 된다 (infra/systemd/e111-backend.service:33~34).
     번들은 저장소에 없고 배포 기본 경로(deploy.sh:22 "infra eval backend")에도 없으니
     **번들 없는 단말이 예외가 아니라 지금 기본값이다.**
+
+    ws 를 주면 `ws(app)` 을 한 번 불러 라우트를 더 달게 한다. 화면 앱이 붙는 /ws 를 같은
+    포트에 다는 자리다 - 그래야 화면 앱이 **자기를 내려받은 주소 그대로** ws 로 바꿔 붙는다.
+    부르는 자리는 맨 위(/) 뒤이고 번들의 정적 라우트보다 **앞**인데, **순서는 상관없다**
+    (그 줄의 주석).
+
+    cleanup_s 는 `runner.cleanup()` 이 **처리기가 끝나기를 기다리는 한도**다 (위 CLEANUP_S).
 
     번들 유무는 요청마다 다시 본다. 배포가 도는 중에 index.html 이 생기면 다시 띄우지 않아도
     화면 앱으로 넘어간다. 다만 **폴더 자체가 없던 단말은 다시 띄워야 한다** — 정적 라우트를
@@ -157,12 +184,17 @@ async def start(bundle=BUNDLE, port=PORT, healthz=HEALTHZ, host=HOST, device_id=
     # 맨 위는 index.html(V1), 나머지는 번들 폴더 그대로. 없는 주소는 404 다.
     # 두 장(index.html·v2.html)이라 없는 주소를 어느 쪽으로 돌릴지 답이 없어 돌리지 않는다
     app.router.add_get("/", index)
+    if ws is not None:
+        # ⚠️ **아래 정적 라우트보다 뒤에 달아도 된다.** aiohttp 3.10 부터 주소를 뒤에서부터
+        #    잘라 가며 찾아서 /ws 가 add_static("/") 보다 먼저 걸린다. 2026-11-04 에 양쪽
+        #    순서를 다 세워 보고 확인했다 - 여기 둔 것은 읽는 순서일 뿐 제약이 아니다
+        ws(app)
     if served:
         # 폴더 밖으로 나가는 주소를 막는 것은 aiohttp 가 한다. 손으로 짜면 그 자리에 구멍이 난다
         app.router.add_static("/", bundle)
 
     # access_log 를 끈다. 대기 화면이 2초마다 찌르는 것까지 한 줄씩 남으면 로그가 그것으로 찬다
-    runner = web.AppRunner(app, access_log=None)
+    runner = web.AppRunner(app, access_log=None, shutdown_timeout=cleanup_s)
     await runner.setup()
     try:
         await web.TCPSite(runner, host, port).start()

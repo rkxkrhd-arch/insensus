@@ -90,6 +90,22 @@ class SilenceWatch:
         with self._lock:
             return self._turn is not None
 
+    @property
+    def elapsed_s(self):
+        """지금 개방에서 무음이 몇 초 흘렀나. 재고 있지 않으면 None.
+
+        화면에 "무음 n/10초" 를 보이는 데 쓴다 (device/screen_ws.py, 계약 §5-2 silenceSec).
+        **읽기만 한다** - 재는 스레드를 깨우지 않고 시한도 안 민다.
+
+        ⚠️ 한도에 닿아 신호를 보낸 뒤에는 None 이다. 개방 한 번에 한 번만 알리느라 그때
+           _turn 을 비우기 때문이다 (위 "개방 한 번에 한 번만 알린다"). 그 직후 A 가 마이크를
+           닫으므로 화면도 곧 발언 중이 아니게 된다 - 둘 사이의 짧은 구간에서는 칸이 빈다.
+        """
+        with self._lock:
+            if self._turn is None:
+                return None
+            return max(0.0, self._limit_s - (self._deadline - time.monotonic()))
+
     def start(self):
         if self._thread is not None:
             return  # 두 번 불러도 스레드는 하나다

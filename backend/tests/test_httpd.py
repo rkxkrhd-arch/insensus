@@ -8,6 +8,7 @@
 
 import asyncio
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -307,3 +308,42 @@ def test_로그에_진짜_잡은_포트를_찍는다(bundle):
     port = asyncio.run(run())
     assert port != 0
     assert f":{port}/" in lines[0] and ":0/" not in lines[0]
+
+
+# ---- 서버를 내리는 시간 (S15P31E111-163) ----
+
+
+def stuck_cleanup(cleanup_s):
+    """안 끝나는 처리기를 하나 붙여 둔 채 서버를 내린다. 내리는 데 걸린 시간을 준다.
+
+    ⚠️ **aiohttp 기본값은 60초다.** 안 묶으면 붙어 있는 처리기 하나가 거기서 1분을 잡는데,
+    단말은 끝내라는 신호 뒤 5초 안에 끝나야 한다 (infra/systemd/e111-backend.service).
+    화면 앱의 WebSocket 이 바로 그 「안 끝나는 처리기」다.
+    """
+    async def run():
+        async def never(_request):
+            await asyncio.sleep(3600)
+
+        runner = await httpd.start(None, port=0, log=lambda _line: None,
+                                   ws=lambda app: app.router.add_get("/never", never),
+                                   cleanup_s=cleanup_s)
+        port = runner.addresses[0][1]
+        async with ClientSession() as session:
+            waiting = asyncio.ensure_future(session.get(f"http://127.0.0.1:{port}/never"))
+            await asyncio.sleep(0.3)  # 처리기가 서도록
+            began = time.monotonic()
+            await runner.cleanup()
+            took_s = time.monotonic() - began
+            waiting.cancel()
+            return took_s
+
+    return asyncio.run(run())
+
+
+def test_cleanup_does_not_wait_out_the_whole_stop_budget():
+    assert stuck_cleanup(httpd.CLEANUP_S) < 2.0, "안 끝나는 처리기 하나가 끝내기를 붙잡는다"
+
+
+def test_the_cleanup_limit_is_the_thing_that_bounds_it():
+    """⚠️ 대조군이다. 위가 「원래 빠른 것」인지 「이 값이 묶은 것」인지 가른다."""
+    assert stuck_cleanup(2.5) > 2.0  # 늘려 주면 그만큼 기다린다 - 묶는 것이 이 값이 맞다

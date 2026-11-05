@@ -11,6 +11,8 @@
 #        받아 적은 문장이 발화로 나간다. 무음이 한도에 닿으면 발언권을 반납한다. 기본은 꺼짐
 #   ⚠️ 깃발을 안 주면 지금까지와 **완전히 같게** 가짜 B 로 돈다. 팀 시험 시나리오는 그 길을 쓴다
 #   ⚠️ 이 회차에서는 **표준 입력으로 치는 발화 · /screen · /btn 이 없다.** 가짜 B 가 들던 길이라서다
+#   ⚠️ 대신 **화면 앱이 /ws 로 붙는다** (S15P31E111-163). /screen 으로 치던 승인·회수·세션을
+#      화면 앱이 보낸다 - 가짜 B 판에는 그 자리가 없고, 이 판에만 선다
 #   ⚠️ 받아 적는 모델(interp)이 있어야 뜬다. backend/requirements.txt 에는 없다 - 저장소의 ai/src 를
 #      경로에 끼워 쓴다 (device/asr_in.py 머리). 못 들이면 **단말이 뜨기 전에** 멈춘다
 #   모델 프로필은 --play 와 **같은** INTERP_PROFILE 을 본다. 깃발로 따로 가르지 않는다 -
@@ -111,7 +113,7 @@ def _device(args):
     # ⚠️ 이 줄이 node.run 보다 **먼저** 나간다 (_device 를 서버보다 앞에서 부르므로).
     #    사이에 화면 앱 줄이 끼므로 「바로 아래」라고 쓰지 않는다
     node.err("주의: --mic 회차다. 아래에 나오는 「한 줄 = 발화 하나」·「/ 로 시작하면 명령」은 "
-             "여기서 안 먹는다 - 발화는 마이크로만 들어온다")
+             "여기서 안 먹는다 - 발화는 마이크로, 화면 조작은 화면 앱의 WebSocket(/ws)으로 들어온다")
 
     from device.asr_in import make_transcriber
     from device.audio_in import DeviceSource, WavSource
@@ -148,8 +150,10 @@ def _device(args):
 
         def sink(samplerate):
             return WavSink(args.play_wav, samplerate)  # realtime 기본값 - 틈을 재려면 실시간이어야 한다
+    # device_no · role 은 **화면에 내리는 값**이다 (계약 §5-1 device.info). A 는 제 것을 따로 안다
     return DeviceB(source, transcriber=transcriber, lang=args.lang,
-                   mt=mt, tts=tts, glossary=glossary, split=split, sink=sink)
+                   mt=mt, tts=tts, glossary=glossary, split=split, sink=sink,
+                   device_no=args.name, role=args.role)
 
 
 def _models():
@@ -185,7 +189,10 @@ async def _run(args):
     #    (paho 기본 연결 제한 5초). 그동안은 /healthz 도 안 답한다 — 노트북 실측 5.14초,
     #    대조군(붙는 주소) 0.13초. 키오스크는 1초마다 20초를 다시 보므로 결국 넘어온다.
     #    푸는 자리는 control/node.py 의 client.connect 다
-    server = await httpd.start(args.bundle, args.http_port, args.healthz, device_id=args.name)
+    # 화면 앱이 붙는 /ws 를 **같은 포트에** 더 단다 (S15P31E111-163). 진짜 B 가 그 서버를 들고 있다 -
+    # 가짜 B 회차에는 없고, 그때 화면 조작은 지금까지처럼 표준 입력의 /screen 으로 들어온다
+    server = await httpd.start(args.bundle, args.http_port, args.healthz, device_id=args.name,
+                               ws=device.screen.attach if device is not None else None)
     try:
         await node.run(args, device=device, buttons=GpioInput if args.gpio else None)
     finally:

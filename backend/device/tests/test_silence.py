@@ -224,3 +224,68 @@ def test_stop_is_not_swallowed_by_the_wake_clear():
 
     thread.join(timeout=WAIT_S)
     assert not thread.is_alive(), "stop 신호가 지워져 재는 스레드가 안 깼다"
+
+
+# ---- 밖에서 읽는 무음 경과 (S15P31E111-163, 화면의 silenceSec) ----
+
+
+def test_the_elapsed_time_is_none_while_nothing_is_watched(watch):
+    """⚠️ 대조군이다. 안 재고 있을 때 None 인 것만 보면 **늘 None 인 구현**도 통과한다.
+    그래서 열고 나서 숫자가 나오는 것까지 본다 - 그 뒤에야 이 None 이 셀 수 있는 자리의 None 이다."""
+    watcher, _reached = watch
+
+    assert watcher.elapsed_s is None  # 아직 안 열었다
+
+    watcher.open(1, 10.0)  # 한도를 길게 준다. 이 시험에서 신호는 안 간다
+    assert isinstance(watcher.elapsed_s, float)
+
+    watcher.close()
+    assert watcher.elapsed_s is None
+
+
+def test_the_elapsed_time_grows_from_the_opening(watch):
+    watcher, _reached = watch
+
+    watcher.open(1, 10.0)
+    first = watcher.elapsed_s
+    time.sleep(0.05)
+    second = watcher.elapsed_s
+
+    assert 0.0 <= first < 0.05
+    assert second > first
+
+
+def test_a_text_puts_the_elapsed_time_back_to_zero(watch):
+    """화면의 「무음 n/10초」가 글자마다 0 으로 돌아가는 자리다."""
+    watcher, _reached = watch
+
+    watcher.open(1, 10.0)
+    time.sleep(0.05)
+    assert watcher.elapsed_s >= 0.05
+
+    watcher.mark()
+
+    assert watcher.elapsed_s < 0.05
+
+
+def test_the_elapsed_time_is_none_after_the_signal_went_out(watch):
+    """⚠️ 신호를 보낸 뒤에는 개방이 닫힌 것으로 본다 - 개방 한 번에 한 번만 알리기 때문이다.
+    그 직후 A 가 마이크를 닫으므로 화면도 곧 발언 중이 아니게 된다."""
+    watcher, reached = watch
+
+    watcher.open(1, LIMIT_S)
+    assert wait_until(lambda: len(reached) == 1)
+
+    assert watcher.elapsed_s is None
+
+
+def test_reading_the_elapsed_time_does_not_push_the_deadline(watch):
+    """⚠️ 읽기만 한다. 읽을 때마다 시한이 밀리면 **화면을 보는 동안 발언권이 영영 안 풀린다.**"""
+    watcher, reached = watch
+
+    watcher.open(1, LIMIT_S)
+    end = time.monotonic() + LIMIT_S * 4
+    while time.monotonic() < end:  # 한도의 네 배 동안 계속 읽는다
+        watcher.elapsed_s
+
+    assert reached.turns == [1]
