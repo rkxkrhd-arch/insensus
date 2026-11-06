@@ -147,22 +147,67 @@ def test_단말_설정과_공통_설정을_같이_읽는다(tmp_path):
         pytest.param("{not json", "읽을 수 없음 (JSONDecodeError)", id="broken"),
         pytest.param([1], "dict 아님", id="list"),
         pytest.param({**COMMON, "schema": 2}, "schema 가 1이 아님", id="schema"),
-        pytest.param({**COMMON, "mqtt": "10.42.0.1"}, "mqtt 가 dict 아님", id="mqtt-str"),
-        pytest.param({**COMMON, "mqtt": {"host": ""}}, "mqtt.host 값이 틀림", id="host-empty"),
-        pytest.param({**COMMON, "mqtt": {"port": "1883"}}, "mqtt.port 값이 틀림", id="port-str"),
-        pytest.param({**COMMON, "mqtt": {"keepalive_s": 0}}, "mqtt.keepalive_s 값이 틀림", id="keepalive-0"),
-        pytest.param({**COMMON, "mqtt": {"keepalive_s": True}}, "mqtt.keepalive_s 값이 틀림", id="keepalive-bool"),
-        pytest.param({**COMMON, "link": {"will_delay_s": -1}}, "link.will_delay_s 값이 틀림", id="will-negative"),
-        pytest.param({**COMMON, "link": {"reconnect_max_s": 1.5}}, "link.reconnect_max_s 값이 틀림", id="float"),
-        pytest.param({**COMMON, "backend": {"port": "8000"}}, "backend.port 값이 틀림", id="http-port-str"),
-        pytest.param({**COMMON, "backend": {"healthz": ""}}, "backend.healthz 값이 틀림", id="healthz-empty"),
     ],
 )
-def test_공통_설정이_틀리면_알리고_통째로_무시한다(tmp_path, capsys, data, why):
+def test_공통_설정을_읽을_수_없으면_알리고_통째로_무시한다(tmp_path, capsys, data, why):
     path = write_common(tmp_path, data)
     args = parse_args(["--name", "ssafy-09", "--common", str(path)])
     assert link_of(args) == LINK_DEFAULTS
     assert capsys.readouterr().err.splitlines() == [f"공통 설정 무시: {path} {why}"]
+
+
+@pytest.mark.parametrize(
+    "group, values, arg, why",
+    [
+        pytest.param("mqtt", {"host": ""}, "host", "mqtt.host 값이 틀림", id="host-empty"),
+        pytest.param("mqtt", {"port": "1883"}, "port", "mqtt.port 값이 틀림", id="port-str"),
+        pytest.param("mqtt", {"keepalive_s": 0}, "keepalive", "mqtt.keepalive_s 값이 틀림", id="keepalive-0"),
+        pytest.param("mqtt", {"keepalive_s": True}, "keepalive", "mqtt.keepalive_s 값이 틀림", id="keepalive-bool"),
+        pytest.param("link", {"will_delay_s": -1}, "will_delay", "link.will_delay_s 값이 틀림", id="will-negative"),
+        pytest.param("link", {"reconnect_max_s": 1.5}, "reconnect_max", "link.reconnect_max_s 값이 틀림", id="float"),
+        pytest.param("backend", {"port": "8000"}, "http_port", "backend.port 값이 틀림", id="http-port-str"),
+        pytest.param("backend", {"healthz": ""}, "healthz", "backend.healthz 값이 틀림", id="healthz-empty"),
+    ],
+)
+def test_공통_설정의_틀린_키만_기본값을_쓰고_나머지는_유지한다(tmp_path, capsys, group, values, arg, why):
+    base = {**COMMON, "backend": {"port": 8080, "healthz": "/hz"}}
+    path = write_common(tmp_path, {**base, group: {**base[group], **values}})
+    args = parse_args(["--name", "ssafy-09", "--common", str(path)])
+    expected = {"host": "10.42.0.1", "port": 1884, "keepalive": 9, "will_delay": 3, "session_expiry": 30,
+                "reconnect_min": 2, "reconnect_max": 4, "http_port": 8080, "healthz": "/hz"}
+    expected[arg] = {**LINK_DEFAULTS, **BACKEND_DEFAULTS}[arg]
+    assert {key: getattr(args, key) for key in expected} == expected
+    assert capsys.readouterr().err.splitlines() == [f"공통 설정 무시: {path} {why}, 기본값을 쓴다"]
+
+
+def test_keepalive_값이_틀려도_브로커_주소는_파일_값을_쓴다(tmp_path, capsys):
+    # 값 하나 때문에 파일을 버리면 localhost 에 붙는다. 단말끼리 못 만난다 (S15P31E111-168)
+    data = {**COMMON, "mqtt": {**COMMON["mqtt"], "keepalive_s": 0}}
+    path = write_common(tmp_path, data)
+    args = parse_args(["--name", "ssafy-09", "--common", str(path)])
+    assert link_of(args) == {"host": "10.42.0.1", "port": 1884, "keepalive": 7, "will_delay": 3,
+                             "session_expiry": 30, "reconnect_min": 2, "reconnect_max": 4}
+    assert capsys.readouterr().err.splitlines() == [f"공통 설정 무시: {path} mqtt.keepalive_s 값이 틀림, 기본값을 쓴다"]
+
+
+def test_공통_설정의_틀린_키가_여럿이면_키마다_알린다(tmp_path, capsys):
+    data = {**COMMON, "mqtt": {"host": "", "port": 1884}, "link": {**COMMON["link"], "will_delay_s": -1}}
+    path = write_common(tmp_path, data)
+    args = parse_args(["--name", "ssafy-09", "--common", str(path)])
+    assert link_of(args) == {"host": "localhost", "port": 1884, "keepalive": 7, "will_delay": 5,
+                             "session_expiry": 30, "reconnect_min": 2, "reconnect_max": 4}
+    assert capsys.readouterr().err.splitlines() == [
+        f"공통 설정 무시: {path} mqtt.host 값이 틀림, 기본값을 쓴다",
+        f"공통 설정 무시: {path} link.will_delay_s 값이 틀림, 기본값을 쓴다",
+    ]
+
+
+def test_공통_설정의_묶음이_dict_가_아니면_그_묶음만_기본값이고_한_번만_알린다(tmp_path, capsys):
+    path = write_common(tmp_path, {**COMMON, "mqtt": "10.42.0.1"})
+    args = parse_args(["--name", "ssafy-09", "--common", str(path)])
+    assert link_of(args) == {"host": "localhost", "port": 1883, "keepalive": 7, "will_delay": 3,
+                             "session_expiry": 30, "reconnect_min": 2, "reconnect_max": 4}
+    assert capsys.readouterr().err.splitlines() == [f"공통 설정 무시: {path} mqtt 가 dict 아님, 기본값을 쓴다"]
 
 
 def test_공통_설정이_없으면_HTTP_포트는_8000_이다(tmp_path, capsys):

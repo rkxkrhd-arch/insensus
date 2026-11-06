@@ -91,7 +91,8 @@ def state(seq, speaker=None, turn=5, queue=(), kind=Kind.RESYNC, device=None, re
 
 
 def run(node, *events):
-    """consume 을 돌린다. 루프 밖 스레드에서 events 를 차례로 넣고 STOP 을 넣는다."""
+    """consume 을 돌린다. 브로커에 붙은 단말로 시작한다. 루프 밖 스레드에서 events 를 차례로 넣고 STOP 을 넣는다."""
+    node.link_down = False  # LINK_UP 을 넣으면 진행자 스냅숏이 하나 더 나가 seq 와 보낸 목록이 달라진다
     b, client = RecordingB(), FakeClient()
 
     async def scenario():
@@ -148,7 +149,10 @@ def status_of(b):
 
 
 def moderator():
-    return Node(MOD, role=MODERATOR, epoch=EPOCH)
+    """브로커에 붙은 진행자 단말. 접속 전 거부는 test_node.py 가 본다."""
+    node = Node(MOD, role=MODERATOR, epoch=EPOCH)
+    node.link_down = False
+    return node
 
 
 def cmd_from(type_, **kwargs):

@@ -9,7 +9,17 @@
 
 import pytest
 
-from control.floor import Disconnect, Grant, ModeratorButton, Reason as FloorReason, Release, Request, Revoke, SessionEnd
+from control.floor import (
+    Disconnect,
+    Grant,
+    ModeratorButton,
+    Reason as FloorReason,
+    Reconnect,
+    Release,
+    Request,
+    Revoke,
+    SessionEnd,
+)
 from control.floor_link import LocalFloor, Moderator
 from control.receive_filter import Deduper, Judgement, Reason, Turns, Verdict, judge
 
@@ -276,14 +286,30 @@ def test_끼어들기_직후_늦게_온_발화는_버린다():
         pytest.param(Release(X, 1, FloorReason.SELF), id="self"),
         pytest.param(Release(X, 1, FloorReason.TIMEOUT), id="timeout"),
         pytest.param(Revoke(X), id="moderator"),
-        pytest.param(Disconnect(X), id="disconnect"),
     ],
 )
-def test_끼어들기가_아닌_종료_직후_늦게_온_발화는_받는다(end):
-    # F-07-R13: 끼어들기만 버린다. 반납·시간 초과는 진행 중이던 문장을 확정해 보낸다 (D-32)
+def test_반납_시간_초과_진행자_회수_직후_늦게_온_발화는_받는다(end):
+    # 반납·시간 초과는 진행 중이던 문장을 확정해 보낸다 (D-32). 끼어들기와 끊김 회수는 위아래 시험이 본다
     room = Room()
     room.do(*granted(X), end)
     assert room.hear(X, 1, index=2) == Judgement(Verdict.PLAY, Reason.OK)
+
+
+def test_끊김으로_회수된_발언의_문장이_재접속_뒤에_오면_버린다():
+    # 끊긴 단말이 들고 있던 QoS 1 문장은 다시 붙을 때 나온다. 그때는 이미 지난 말이다 (S15P31E111-168)
+    room = Room()
+    room.do(*granted(X))
+    assert room.hear(X, 1, index=1).verdict == Verdict.PLAY
+    room.do(Disconnect(X), Reconnect(X))
+    got = room.hear(X, 1, index=2)
+    assert (got.verdict, got.reason.value) == (Verdict.DROP, "disconnect")
+
+
+def test_다음_발언이_시작돼도_끊김으로_회수된_발언은_계속_버린다():
+    room = Room()
+    room.do(*granted(X), Disconnect(X), *granted(Y))
+    assert room.hear(X, 1).reason.value == "disconnect"
+    assert room.hear(Y, 2).verdict == Verdict.PLAY
 
 
 def test_세션_종료_뒤_늦게_온_발화는_세션_칸에서_버린다():

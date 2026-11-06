@@ -3,6 +3,7 @@
 # 형식·경로: infra/device-config.md §3·§4 (D-33·D-83). 읽기만 한다. 쓰기와 설정 화면은 B(B-9) 몫이다.
 # 명령 인자가 파일보다 먼저다. 노트북에서는 설정 파일 하나로 단말 여러 개를 띄운다.
 # 파일이 없으면 아래 기본값으로 돈다(노트북). 깨졌으면 한 줄 알리고 그 파일을 통째로 무시한다.
+# 공통 설정은 값이 틀린 키만 기본값을 쓰고 키마다 한 줄 알린다. 하나 때문에 브로커 주소까지 버리면 단말끼리 못 만난다 (-168)
 # ❓ 합의 필요: 설정은 B 가 읽어 사건으로 넘기기로 했다(계약 "남은 둘"). 그 사건이 오면 여기를 그것으로 바꾼다
 
 import json
@@ -77,15 +78,18 @@ def read_config(path):
 
 
 def read_common(path):
-    """공통 설정. ({인자 이름: 값}, None) 이나 ({}, 이유). 파일이 없으면 ({}, None). 없는 키는 기본값을 쓴다."""
+    """공통 설정. ({인자 이름: 값}, [알릴 이유]). 파일이 없으면 ({}, []). 없는 키와 값이 틀린 키는 기본값을 쓴다."""
     data, problem = _load(path)
     if problem:
-        return {}, problem
-    got = {}
+        return {}, [problem]
+    got, problems = {}, []
     for (group, key), (arg, default, least) in COMMON.items():
         section = data.get(group, {})
         if not isinstance(section, dict):
-            return {}, f"{group} 가 dict 아님"
+            problem = f"{group} 가 dict 아님, 기본값을 쓴다"
+            if problem not in problems:  # 묶음 안의 키마다 같은 줄을 남기지 않는다
+                problems.append(problem)
+            continue
         value = section.get(key)
         if value is None:
             continue
@@ -95,9 +99,10 @@ def read_common(path):
             # 파이썬에서 bool은 int의 자식이라 isinstance(True, int)가 True다. true/false를 먼저 거른다
             ok = isinstance(value, int) and not isinstance(value, bool) and value >= least
         if not ok:
-            return {}, f"{group}.{key} 값이 틀림"
+            problems.append(f"{group}.{key} 값이 틀림, 기본값을 쓴다")
+            continue
         got[arg] = value
-    return got, None
+    return got, problems
 
 
 def apply_config(args, warn):
@@ -109,8 +114,8 @@ def apply_config(args, warn):
     got, problem = read_config(args.config)
     if problem:
         warn(f"설정 파일 무시: {args.config} {problem}")
-    common, problem = read_common(args.common)
-    if problem:
+    common, problems = read_common(args.common)
+    for problem in problems:
         warn(f"공통 설정 무시: {args.common} {problem}")
     got.update(common)  # 두 파일의 인자 이름은 겹치지 않는다
 

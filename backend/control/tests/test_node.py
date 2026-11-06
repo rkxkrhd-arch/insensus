@@ -411,7 +411,10 @@ def test_자기_presence_는_거른다(capsys):
 
 
 def moderator(epoch=EPOCH):
-    return Node(MOD, role=MODERATOR, epoch=epoch)
+    """브로커에 붙은 진행자 단말. 접속 전 거부는 test_진행자는_첫_접속_전에… 가 따로 본다."""
+    node = Node(MOD, role=MODERATOR, epoch=epoch)
+    node.link_down = False  # LINK_UP 을 넣으면 스냅숏이 하나 더 나가 seq 와 보낸 목록이 달라진다
+    return node
 
 
 def cmd_bytes(type_, sender=ME, **kwargs):
@@ -618,6 +621,27 @@ def test_같은_발언_번호의_토글은_한_번만_바꾸고_승인_뒤_늦�
         ("grant", ME, None, ME, 2, []),
     ]
     assert b.reasons() == [None, None, RejectReason.STALE_TURN, None, None, RejectReason.STALE_TURN]
+
+
+def test_진행자는_첫_접속_전에_세션_시작을_거부하고_접속하면_받는다(capsys):
+    # 보내도 브로커가 없다. 받아들이면 화면에는 세션이 열렸는데 참여자는 모른다 (S15P31E111-168)
+    client, b = FakeClient(), ResultB()
+    run_consume(
+        feed(
+            (FROM_B, ScreenSessionStart()),
+            (TYPED, "/start"),
+            (LINK_UP, "접속: Success"),
+            (FROM_B, ScreenSessionStart()),
+        ),
+        Node(MOD, role=MODERATOR, epoch=EPOCH),
+        client,
+        b,
+    )
+
+    assert [c[0] for c in changes(client)] == ["resync", "session_start"]  # 접속 때 스냅숏, 그다음 세션 시작
+    assert client.sent(FLOOR_STATE)[1]["session_id"] == f"s-{EPOCH}-1"  # 거부한 시작은 세션 번호를 쓰지 않는다
+    assert b.reasons() == [RejectReason.DISCONNECTED, None]
+    assert "그대로: /start (disconnected)" in capsys.readouterr().err.splitlines()
 
 
 def test_진행자는_브로커와_끊긴_동안_버튼과_화면_조작을_거부하고_다시_붙으면_받는다(capsys):

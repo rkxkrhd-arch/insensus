@@ -157,7 +157,7 @@ class Node:
         self.turns = Turns(self.view)  # 수신 판정 #4·#5
         self.roster = Roster(name, err) if role == MODERATOR else None
         self.peers = {}  # 다른 단말 → 마지막 presence. 바뀔 때만 link_down·link_up 을 쓴다
-        self.link_down = False  # 브로커와 끊긴 동안(LINK_DOWN 부터 LINK_UP 까지) True
+        self.link_down = True  # 브로커와 끊긴 동안 True. 켜진 뒤 첫 LINK_UP 전과 LINK_DOWN 부터 LINK_UP 까지 (-168)
 
     @property
     def session_id(self):
