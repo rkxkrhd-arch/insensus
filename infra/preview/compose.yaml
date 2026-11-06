@@ -1,0 +1,30 @@
+# infra/preview/compose.yaml: 화면 앱 미리보기 (S15P31E111-181). EC2 의 /srv/e111-preview 에서:
+#   sudo docker compose up -d --build     → 127.0.0.1:${PREVIEW_PORT:-8090}
+#   공개 주소 https://k15e111.p.ssafy.io/ 는 EC2 의 nginx 가 넘긴다 (README)
+#
+# 파일 하나가 아니라 **폴더째** 붙인다. rsync 는 파일을 새로 만들어 바꿔치기해서, 파일 하나만 붙이면
+# 컨테이너가 옛 파일을 계속 본다. 번들을 바꿔도 재시작이 필요 없는 것은 이 덕분이다.
+#
+# 인터넷에 열리는 자리라 권한을 줄인다. 번들과 코드는 읽기만 하고, 쓸 곳이 없다.
+name: e111-preview
+
+services:
+  preview:
+    build: .
+    command: ["python", "/srv/e111-preview/server.py", "/srv/e111-preview/dist", "8080"]
+    ports:
+      - "127.0.0.1:${PREVIEW_PORT:-8090}:8080"
+    volumes:
+      - .:/srv/e111-preview:ro
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "2"
+    restart: unless-stopped

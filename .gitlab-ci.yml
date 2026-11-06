@@ -1,6 +1,6 @@
 # E111 GitLab CI 뼈대 (인프라, 2026-10-20) — 레포 루트에 둔다. 경로는 레포 구조 확정 뒤 infra/·eval/ 로 맞춘다.
 # 잡 설명: eval/README.md "CI" 절. SSAFY GitLab 공유 러너·Pi 러너 등록 가능 여부 ⚠️ 미확인 → 안 되면 해당 잡은 수동(when: manual) 유지.
-stages: [lint, test, eval, portability]
+stages: [lint, test, eval, portability, deploy]
 
 variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
@@ -43,6 +43,25 @@ test-backend:
     when: always
     reports:
       junit: junit-backend.xml
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 1.6 화면 앱 lint·build (모든 MR, develop) ----------
+# 산출물은 frontend-deploy 가 EC2 미리보기로 보낸다. 단말에는 보내지 않는다.
+# 저장소 전체 체크아웃이어야 한다. S15P31E111-185 가 들어오면 빌드가 ../backend/control/device_link.py 의 SILENCE_LIMIT_S 를 읽는다.
+# GIT_STRATEGY: none 이나 일부만 받는 설정을 넣지 않는다. changes 를 걸지 않아 그 파일만 고친 MR 에서도 돈다.
+frontend-build:
+  stage: test
+  image: node:24.21.0-slim
+  script:
+    - cd frontend
+    - npm ci --no-audit --no-fund
+    - npm run lint
+    - npm run build
+  artifacts:
+    paths: [frontend/dist/]
     expire_in: 1 week
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -135,3 +154,32 @@ portability:debian-trixie:
 portability:ubuntu-24.04:
   <<: *portability
   image: ubuntu:24.04
+
+# ---------- 5. 화면 앱 미리보기 자동 배포 (develop) ----------
+# PREVIEW_DEPLOY_KEY 를 등록하기 전에는 이 잡이 파이프라인에 생기지 않는다. 등록 절차: infra/preview/README.md
+# 키는 rrsync 로 /srv/e111-preview 쓰기에만 묶는다. 그래서 컨테이너를 재시작하지 못한다:
+#   번들(dist)은 바로 반영된다. server.py·compose.yaml·Dockerfile 이 바뀌면 사람이 다시 띄운다 (README).
+# changes 의 device_link.py: S15P31E111-185 부터 번들에 무음 한도가 빌드 때 들어간다. 빼면 한도만 바꾼 merge 에서 미리보기가 옛 값으로 남는다.
+frontend-deploy:
+  stage: deploy
+  image: alpine:3.23.8
+  needs: [frontend-build]
+  interruptible: false      # 보내는 도중에 취소되지 않게 한다
+  resource_group: preview   # 배포는 한 번에 하나만 돈다
+  variables:
+    PREVIEW_HOST: k15e111.p.ssafy.io
+  script:
+    - apk add --no-cache rsync openssh-client-default >/dev/null
+    - |
+      key="$(mktemp)"
+      tr -d '\r' < "$PREVIEW_DEPLOY_KEY" > "$key"
+      echo >> "$key"
+      ssh_cmd="ssh -i $key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$PREVIEW_DEPLOY_KNOWN_HOSTS"
+      remote="$PREVIEW_DEPLOY_USER@$PREVIEW_HOST"
+      echo "$CI_COMMIT_SHORT_SHA" > infra/preview/VERSION
+      rsync -a --delete-delay --delay-updates --chmod=D755,F644 -e "$ssh_cmd" frontend/dist/ "$remote:dist/"
+      rsync -a --chmod=D755,F644 -e "$ssh_cmd" infra/preview/server.py infra/preview/Dockerfile infra/preview/compose.yaml infra/preview/VERSION "$remote:./"
+      rm -f "$key"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop" && $PREVIEW_DEPLOY_KEY
+      changes: [frontend/**/*, infra/preview/**/*, backend/control/device_link.py]

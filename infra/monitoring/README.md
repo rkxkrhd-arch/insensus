@@ -27,7 +27,7 @@
 | `ec2/compose.yaml` | grafana 13.2.5 · loki 3.7.9 · alloy v1.20.1 (태그 고정) |
 | `ec2/loki.yaml` · `ec2/alloy.alloy` | 파일 저장·14일 보존 / jsonl 을 읽어 Loki 로 (단말 이름이 `host` 라벨) |
 | `ec2/grafana/` | 데이터 소스와 대시보드 `E111 단말 (개발용)` 자동 등록 |
-| `ec2/nginx/e111-grafana.conf` | 공개 주소. EC2 nginx 가 `/grafana/` 만 Grafana 로 넘긴다 (아래 "공개 주소") |
+| `ec2/nginx/e111-grafana.conf` | 공개 주소. EC2 nginx 가 `/grafana/` 는 Grafana 로, 그 밖의 주소는 화면 앱 미리보기로 넘긴다 (아래 "공개 주소", `infra/preview/README.md`) |
 | `ec2.env.example` | 노트북 설정 `~/.config/e111/ec2.env` 의 빈 예시 |
 
 ## 설정 파일과 비밀
@@ -163,8 +163,8 @@ rm -rf ~/e111-logship
 ## 공개 주소: https://k15e111.p.ssafy.io/grafana/
 
 팀원이 키와 터널 없이 웹 브라우저로 본다. (S15P31E111-123)
-EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 만 `127.0.0.1:3000` 으로 넘긴다.
-도메인 뿌리 `/` 는 다른 개발 도구용으로 비워 두고 404 를 준다. 80 은 인증서 발급과 HTTPS 로 넘기기에만 쓴다.
+EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 으로 넘긴다.
+도메인 뿌리 `/` 는 화면 앱 미리보기다 (-181, `infra/preview/README.md`). 80 은 인증서 발급과 HTTPS 로 넘기기에만 쓴다.
 
 ```
 웹 브라우저 ─ https://k15e111.p.ssafy.io/grafana/ ─▶ EC2 nginx :443 (Let's Encrypt, certbot 이 갱신)
@@ -201,7 +201,7 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 만 `127.0.0.1:3000` 
    ```bash
    sudo apt update && sudo apt install -y nginx certbot python3-certbot-nginx
    ```
-4. 설정을 넣고 켠다 (EC2). apt nginx 의 기본 사이트는 IP 로 들어온 요청에 nginx 환영 화면을 준다. 뿌리 404 원칙에 맞춰 끈다.
+4. 설정을 넣고 켠다 (EC2). apt nginx 의 기본 사이트는 IP 로 들어온 요청에 nginx 환영 화면을 준다. 끈다.
    **저장소의 nginx 파일을 다시 복사하면 certbot 이 넣은 TLS 줄이 사라진다. 그때는 6번 `certbot --nginx` 를 다시 돌린다.**
    ```bash
    sudo cp ~/e111-monitoring/nginx/e111-grafana.conf /etc/nginx/sites-available/
@@ -226,7 +226,7 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 만 `127.0.0.1:3000` 
 7. 확인 (노트북).
    ```bash
    curl -sI http://k15e111.p.ssafy.io/grafana/ | head -3                         # 301, Location: https://k15e111.p.ssafy.io/grafana/
-   curl -s -o /dev/null -w '%{http_code}\n' https://k15e111.p.ssafy.io/              # 404
+   curl -s -o /dev/null -w '%{http_code}\n' https://k15e111.p.ssafy.io/              # 200 (화면 앱 미리보기. 미리보기를 안 띄웠으면 502)
    curl -s -o /dev/null -w '%{http_code}\n' https://k15e111.p.ssafy.io/grafana/api/health   # 200
    ```
    웹 브라우저로 https://k15e111.p.ssafy.io/grafana/ 에 들어가 로그인한다. 대시보드를 연 채 개발자 도구 Network 의 WS 에 `/grafana/api/live/ws` 가 101 이면 실시간 갱신이 된다.
