@@ -5,6 +5,43 @@
   position: relative;
 }
 
+/* 남이 말하는 중에 연 대기열 화면의 발언자 줄 — 대기열이 보이도록 한 줄로 줄였다 */
+.host-screen__speaking {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 22px;
+  background: var(--color-speaking-bg);
+  border-bottom: 3px solid var(--color-speaking);
+}
+
+/* 발언자 이름 자체가 "그 수신 화면으로 돌아가기" 버튼이다 */
+.host-screen__rejoin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--color-speaking);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-speaking);
+  font-size: 26px;
+  font-weight: 800;
+  padding: 6px 14px;
+}
+
+.host-screen__speaking-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-speaking);
+}
+
+.host-screen__revoke {
+  margin-left: auto;
+  font-size: 24px;
+  padding: 10px 16px;
+}
+
 .host-screen__queue {
   flex: 1;
   padding: 19px 26px;

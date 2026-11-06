@@ -5,6 +5,33 @@
   position: relative;
 }
 
+/* 진행자 수신 화면의 발언 요청 수. 누르면 대기열 화면으로 간다. 하단 바(약 100px) 가운데에 놓는다 */
+.participant-screen__queue-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  background: var(--color-surface-alt);
+  color: var(--color-text-dim);
+  font-size: 29px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+}
+
+.participant-screen__queue-btn--pending {
+  border-color: var(--color-requesting);
+  background: var(--color-requesting);
+  color: #1a0f00;
+}
+
 .participant-screen__body {
   flex: 1;
   padding: 22px 26px;
@@ -27,6 +54,13 @@
   font-weight: 800;
   line-height: 1.3;
   margin: 0;
+}
+
+/* 끼어들기로 잘린 번역문 끝에 붙는 작은 표시 — 줄을 새로 쓰지 않는다 */
+.participant-screen__stopped {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-text-faint);
 }
 
 .participant-screen__section-label {

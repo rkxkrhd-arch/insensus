@@ -1,6 +1,7 @@
 // 화면(React) <-> 백엔드 WebSocket 계약 v3 (2026-11-03 전달, 저장소엔 문서 자체가 없다).
 // 실제 송수신 값은 backend/device/screen_ws.py(커밋 23168e2, S15P31E111-163)가 정본이다 —
 // 계약 문서가 정한 칸 중 백엔드가 아직 안 채우는 칸은 여기서도 뺀다(옵셔널이 아니라 아예 없음).
+// 예외: utterance.translated — 화면이 "번역문이 없을 때"를 따로 그려야 해서 옵셔널로 둔다.
 
 export type Lang = "ko" | "en";
 export type Role = "moderator" | "participant";
@@ -56,13 +57,24 @@ export interface ModeratorFloorState {
 }
 
 export interface IncomingUtterance {
-  seq: number; // 수신 순번. 화면의 정렬 기준 (시각은 안 온다 — 단말끼리 시계가 안 맞는다)
+  seq: number;
   fromDeviceNo: string;
-  fromRole?: Role; // 참여자 단말에서는 남의 역할을 가릴 수 없어 늘 빠진다
+  fromRole?: Role;
   srcLang: Lang;
   original: string;
-  // ⚠️ translated는 계약엔 있으나 백엔드가 아직 안 보낸다 (주석: "번역문은 다음 스토리다").
-  //    화면은 항상 원문만 온다고 가정한다 — 필드 자체를 타입에 넣지 않는다
+  // 번역문이 뒤따라 오는가. 백엔드(A)가 정한다 — 같은 언어면 false (screen_ws.py, S15P31E111-178)
+  willTranslate: boolean;
+  // 아래 셋은 utterance.translated 메시지로 채워진다 (sessionStore). 처음 올 때는 없다
+  translated?: string; // 지금까지 옮긴 전부. 구가 나올 때마다 길어진다
+  translationDone?: boolean; // true면 더 안 온다
+  translationStopped?: boolean; // done일 때만. true = 끼어들기로 잘림
+}
+
+export interface TranslatedUtterance {
+  seq: number; // 어느 원문 줄의 번역인가 (IncomingUtterance.seq)
+  translated: string;
+  done: boolean;
+  stopped?: boolean; // done일 때만 실린다
 }
 
 export interface SessionEvent {
@@ -93,6 +105,7 @@ export interface CommandRejected {
 export type ServerEvent =
   | { type: "device.info"; payload: DeviceInfo }
   | { type: "utterance"; payload: IncomingUtterance }
+  | { type: "utterance.translated"; payload: TranslatedUtterance }
   | { type: "floor.state.participant"; payload: ParticipantFloorState }
   | { type: "floor.state.moderator"; payload: ModeratorFloorState }
   | { type: "connection.status"; payload: { status: ConnectionStatus } }

@@ -123,6 +123,21 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
       };
     case "utterance":
       return { ...state, incoming: event.payload };
+    case "utterance.translated": {
+      // 번역문은 원문과 다른 메시지로, 구가 나올 때마다 온다 (backend/device/screen_ws.py:62-98).
+      // 지금 보이는 줄(seq)의 것만 받는다. 다른 줄의 늦은 번역은 버린다
+      const cur = state.incoming;
+      if (!cur || cur.seq !== event.payload.seq) return state;
+      return {
+        ...state,
+        incoming: {
+          ...cur,
+          translated: event.payload.translated,
+          translationDone: event.payload.done,
+          translationStopped: event.payload.stopped,
+        },
+      };
+    }
     case "floor.state.participant": {
       // 서버가 idle이 아닌 실제 상태를 보내주면 그 값이 진짜다 — 낙관적 표시는 더 이상 필요 없다.
       // ⚠️ 누군가(진행자 포함) 말하는 동안엔 status가 "idle" 그대로라도(대기열 자리는 그대로,
