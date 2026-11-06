@@ -5,6 +5,7 @@ import { FooterBar } from "../components/FooterBar";
 import { Button } from "../components/Button";
 import { effectiveParticipantStatus, useSession } from "../state/sessionStore";
 import { useT } from "../i18n/useT";
+import { displayedText, translationState } from "../state/utterance";
 import { OutOfRangeScreen } from "./OutOfRangeScreen";
 import { ReconnectedScreen } from "./ReconnectedScreen";
 import "./ParticipantScreen.css";
@@ -50,12 +51,12 @@ export function ParticipantScreen() {
 }
 
 // 진행자도 남이 말하는 동안은 참여자와 같은 수신 화면을 쓴다 (App.tsx)
-export function ReceivingScreen() {
+export function ReceivingScreen({ onOpenQueue }: { onOpenQueue: () => void }) {
   const { state } = useSession();
   return (
     <div className="participant-screen">
       <StatusHeader deviceNo={state.deviceNo} role={state.role} lang={state.lang} right={null} />
-      <ListeningBody />
+      <ListeningBody onOpenQueue={onOpenQueue} />
     </div>
   );
 }
@@ -71,8 +72,10 @@ export function TalkingScreen() {
   );
 }
 
-function ListeningBody() {
+// onOpenQueue는 진행자 수신 화면에서만 넘어온다 — 있으면 발언 요청 수 버튼을 띄운다
+function ListeningBody({ onOpenQueue }: { onOpenQueue?: () => void }) {
   const { state, requestFloor, sendCommand } = useSession();
+  const pendingCount = state.moderatorFloor.queue.length;
   const t = useT();
   const incoming = state.incoming;
   // 진행자는 승인 없이 바로 말하는 토글(floor.moderator_speak)이지만 화면에선 참여자의 대화 신청과 같은 버튼이다
@@ -81,24 +84,43 @@ function ListeningBody() {
       ? () => sendCommand({ type: "floor.moderator_speak", payload: { turn: state.moderatorFloor.turn } })
       : requestFloor;
 
+  const text = incoming ? displayedText(incoming) : null;
+  const placeholder = incoming
+    ? { pending: t.translationPending, stopped: t.translationStopped, failed: t.translationFailed }[translationState(incoming)]
+    : t.waitingPlaceholder;
+
   return (
     <>
-
       <StatusBanner
         tone="idle"
         title={t.receiving}
         subtitle={incoming ? t.speakerLine(incoming.fromDeviceNo, incoming.fromRole) : undefined}
       />
       <div className="participant-screen__body">
-        {incoming ? (
-          <p className="participant-screen__original">{incoming.original}</p>
+        {text ? (
+          <p className="participant-screen__translated">
+            {text}
+            {incoming?.translationStopped && <span className="participant-screen__stopped"> ({t.translationStopped})</span>}
+          </p>
         ) : (
-          <p className="participant-screen__placeholder">{t.waitingPlaceholder}</p>
+          <p className="participant-screen__placeholder">{placeholder}</p>
         )}
       </div>
+      {onOpenQueue && (
+        <button
+          type="button"
+          className={`participant-screen__queue-btn ${pendingCount > 0 ? "participant-screen__queue-btn--pending" : ""}`}
+          title={t.openQueue}
+          aria-label={t.openQueue}
+          onClick={onOpenQueue}
+        >
+          {pendingCount}
+        </button>
+      )}
       {/* 대화 신청은 요청 취소·발언 종료와 같은 자리(우측 아래)에 둔다 */}
       <FooterBar
-        left={t.pttRequest}
+        // 진행자 수신 화면은 가운데에 요청 수 버튼이 들어가므로 참여자용 안내(PTT 발언 요청)를 비운다
+        left={onOpenQueue ? null : t.pttRequest}
         right={
           <Button variant="subtle" onClick={press}>
             {t.requestFloor}

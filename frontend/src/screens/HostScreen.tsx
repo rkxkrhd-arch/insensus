@@ -12,7 +12,8 @@ function formatElapsed(totalSec: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export function HostScreen() {
+// onRejoin은 수신 중에 이 화면을 열었을 때만 넘어온다 — 발언 중인 참여자 줄을 누르면 그 수신 화면으로 돌아간다
+export function HostScreen({ onRejoin }: { onRejoin?: () => void }) {
   const { state, sendCommand } = useSession();
   const t = useT();
   const { currentSpeaker, queue, devices, turn, sessionElapsedSec } = state.moderatorFloor;
@@ -29,19 +30,25 @@ export function HostScreen() {
       />
 
       {currentSpeaker ? (
-        <StatusBanner
-          tone="speaking"
-          title={t.speaking}
-          subtitle={t.hostSpeakingLine(currentSpeaker.deviceNo, currentSpeaker.silenceSec ?? 0)}
-          // 진행자 본인이 말하는 중일 때 회수 명령은 moderator_speaking 사유로 거부된다 (계약 §7) — 버튼 자체를 안 보여준다
-          right={
-            moderatorSpeaking ? undefined : (
-              <Button variant="subtle" onClick={() => sendCommand({ type: "floor.revoke", payload: { deviceNo: currentSpeaker.deviceNo } })}>
-                {t.revokeFloor}
-              </Button>
-            )
-          }
-        />
+        // 남이 말하는 중에는 수신 화면에서 이 화면을 연 경우뿐이다 — 대기열이 보이도록 한 줄로 줄인다.
+        // 발언자 이름 버튼이 그 수신 화면으로 돌아가는 길이다
+        <div className="host-screen__speaking">
+          <button type="button" className="host-screen__rejoin" title={t.rejoin} onClick={onRejoin} disabled={!onRejoin}>
+            <span className="host-screen__speaking-dot" />
+            {currentSpeaker.deviceNo}
+            {onRejoin && " ▶"}
+          </button>
+          {/* 진행자 본인이 말하는 중일 때 회수 명령은 moderator_speaking 사유로 거부된다 (계약 §7) — 버튼 자체를 안 보여준다 */}
+          {!moderatorSpeaking && (
+            <Button
+              variant="subtle"
+              className="host-screen__revoke"
+              onClick={() => sendCommand({ type: "floor.revoke", payload: { deviceNo: currentSpeaker.deviceNo } })}
+            >
+              {t.revokeFloor}
+            </Button>
+          )}
+        </div>
       ) : (
         <StatusBanner tone="idle" title={t.hostIdleTitle} subtitle={t.hostIdleSubtitle} />
       )}

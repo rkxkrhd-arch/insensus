@@ -48,6 +48,9 @@ const KO = {
   speakerLine: (deviceNo: string, speakerRole?: Role) =>
     speakerRole ? `발화자 · ${roleLabel(speakerRole, "ko")}` : `발화자 · ${deviceNo}`,
   waitingPlaceholder: "대기 중입니다.",
+  translationPending: "번역 준비 중",
+  translationStopped: "번역 중단됨",
+  translationFailed: "번역 못 함",
   pttRequest: "PTT 눌러서 발언 요청",
   requestFloor: "대화 신청",
 
@@ -79,6 +82,8 @@ const KO = {
   devicesConnected: (n: number) => `참여 단말 ${n}대`,
   hostSpeakingLine: (deviceNo: string, sec: number) => `${deviceNo} · 침묵 ${sec}/10초`,
   revokeFloor: "발언권 회수",
+  openQueue: "발언 요청 대기열 보기",
+  rejoin: "수신 화면으로 돌아가기",
   queueCount: (n: number) => `발언 요청 대기열 ${n}건`,
   waitTime: (sec: number) => `대기 0:${pad(sec)}`,
   approve: "승인",
@@ -100,6 +105,9 @@ const EN: typeof KO = {
   speakerLine: (deviceNo, speakerRole) =>
     speakerRole ? `Speaker · ${roleLabel(speakerRole, "en")}` : `Speaker · ${deviceNo}`,
   waitingPlaceholder: "Waiting.",
+  translationPending: "Translation pending",
+  translationStopped: "Translation stopped",
+  translationFailed: "Translation unavailable",
   pttRequest: "Press PTT to request to speak",
   requestFloor: "Request to speak",
 
@@ -131,6 +139,8 @@ const EN: typeof KO = {
   devicesConnected: (n) => `${n} device${n === 1 ? "" : "s"} connected`,
   hostSpeakingLine: (deviceNo, sec) => `${deviceNo} · silence ${sec}/10s`,
   revokeFloor: "Revoke floor",
+  openQueue: "Open request queue",
+  rejoin: "Back to listening",
   queueCount: (n) => `${n} pending request${n === 1 ? "" : "s"}`,
   waitTime: (sec) => `waiting ${pad(sec)}s`,
   approve: "Approve",
