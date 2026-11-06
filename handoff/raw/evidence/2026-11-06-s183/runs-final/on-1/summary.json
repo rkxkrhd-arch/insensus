@@ -1,0 +1,105 @@
+{
+ "args": {
+  "run": "/home/ssafy/1557591/job/projects/S15P31E111/evidence/2026-11-06-s183/runs-final/on-1",
+  "repo": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging",
+  "python": "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/venv-ai/bin/python",
+  "rounds": "3",
+  "no_log": "False",
+  "log_text": "False",
+  "bundle": "None"
+ },
+ "devices": [
+  [
+   "ssafy-01",
+   "moderator",
+   "ko"
+  ],
+  [
+   "ssafy-02",
+   "participant",
+   "ko"
+  ],
+  [
+   "ssafy-03",
+   "participant",
+   "en"
+  ]
+ ],
+ "broker_port": 58209,
+ "timeline": [
+  {
+   "round": 0,
+   "speaker": "ssafy-02",
+   "t0": 1793936992.5583122,
+   "s": 3.44
+  },
+  {
+   "round": 0,
+   "speaker": "ssafy-03",
+   "t0": 1793936999.4955006,
+   "s": 3.44
+  },
+  {
+   "round": 0,
+   "speaker": "ssafy-01",
+   "t0": 1793937006.4324238,
+   "s": 3.42
+  },
+  {
+   "round": 1,
+   "speaker": "ssafy-02",
+   "t0": 1793937013.3593867,
+   "s": 3.43
+  },
+  {
+   "round": 1,
+   "speaker": "ssafy-03",
+   "t0": 1793937020.2939723,
+   "s": 3.44
+  },
+  {
+   "round": 1,
+   "speaker": "ssafy-01",
+   "t0": 1793937027.2298453,
+   "s": 3.42
+  },
+  {
+   "round": 2,
+   "speaker": "ssafy-02",
+   "t0": 1793937034.1554196,
+   "s": 3.43
+  },
+  {
+   "round": 2,
+   "speaker": "ssafy-03",
+   "t0": 1793937041.0910547,
+   "s": 3.44
+  },
+  {
+   "round": 2,
+   "speaker": "ssafy-01",
+   "t0": 1793937048.0267725,
+   "s": 3.42
+  }
+ ],
+ "seconds": 66.1,
+ "cpu_s": {
+  "ssafy-01": 2.19,
+  "ssafy-02": 1.55,
+  "ssafy-03": 1.64
+ },
+ "stops": {
+  "ssafy-01": {
+   "code": 0,
+   "stop_s": 0.064
+  },
+  "ssafy-02": {
+   "code": 0,
+   "stop_s": 0.064
+  },
+  "ssafy-03": {
+   "code": 0,
+   "stop_s": 0.114
+  }
+ }
+}

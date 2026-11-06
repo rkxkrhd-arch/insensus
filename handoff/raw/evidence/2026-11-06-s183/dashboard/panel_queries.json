@@ -1,0 +1,114 @@
+{
+ "utt": "s-18b49df4-1/1/ssafy-02/1",
+ "panels": [
+  {
+   "id": 9,
+   "title": "계측 줄 수 (줄 이름별)",
+   "ref": "A",
+   "series": [
+    "{'stage': 'asr_done'}",
+    "{'stage': 'client_cmd'}",
+    "{'stage': 'client_state'}",
+    "{'stage': 'client_ws'}",
+    "{'stage': 'floor_pub'}",
+    "{'stage': 'floor_recv'}"
+   ],
+   "points": 74,
+   "max": 163.0
+  },
+  {
+   "id": 10,
+   "title": "재생하지 못한 발화 · 안 보낸 발화",
+   "ref": "A",
+   "series": [],
+   "points": 0,
+   "max": null
+  },
+  {
+   "id": 10,
+   "title": "재생하지 못한 발화 · 안 보낸 발화",
+   "ref": "B",
+   "series": [],
+   "points": 0,
+   "max": null
+  },
+  {
+   "id": 10,
+   "title": "재생하지 못한 발화 · 안 보낸 발화",
+   "ref": "C",
+   "series": [],
+   "points": 0,
+   "max": null
+  },
+  {
+   "id": 11,
+   "title": "말 끝 → STT 결과 (같은 단말)",
+   "ref": "A",
+   "series": [
+    "{'host': 'ssafy-01'}",
+    "{'host': 'ssafy-02'}",
+    "{'host': 'ssafy-03'}"
+   ],
+   "points": 9,
+   "max": 0.2
+  },
+  {
+   "id": 11,
+   "title": "말 끝 → STT 결과 (같은 단말)",
+   "ref": "B",
+   "series": [
+    "{'host': 'ssafy-01'}",
+    "{'host': 'ssafy-02'}",
+    "{'host': 'ssafy-03'}"
+   ],
+   "points": 9,
+   "max": 0.29
+  },
+  {
+   "id": 12,
+   "title": "재생 지시 → 장치로 첫 샘플 (같은 단말)",
+   "ref": "A",
+   "series": [
+    "{'host': 'ssafy-01'}",
+    "{'host': 'ssafy-02'}",
+    "{'host': 'ssafy-03'}"
+   ],
+   "points": 9,
+   "max": 677.0
+  },
+  {
+   "id": 12,
+   "title": "재생 지시 → 장치로 첫 샘플 (같은 단말)",
+   "ref": "B",
+   "series": [
+    "{'host': 'ssafy-01'}",
+    "{'host': 'ssafy-02'}",
+    "{'host': 'ssafy-03'}"
+   ],
+   "points": 9,
+   "max": 2288.68
+  },
+  {
+   "id": 13,
+   "title": "한 발화의 줄 (위 발화 키로 거른다). 말 끝 → 첫 소리는 tools/utt_trace 로 낸다",
+   "ref": "A",
+   "lines": 19,
+   "sample": [
+    "1793935230207 ssafy-02 mqtt_pub s-18b49df4-1/1/ssafy-02/1 5763605afe8f4ab2b72bd3f6be3a1de9",
+    "1793935230208 ssafy-01 mqtt_recv s-18b49df4-1/1/ssafy-02/1 ",
+    "1793935230208 ssafy-01 play_cmd s-18b49df4-1/1/ssafy-02/1 "
+   ]
+  },
+  {
+   "id": 14,
+   "title": "화면 명령 (screen_cmd · screen_result · client_cmd)",
+   "ref": "A",
+   "lines": 89,
+   "sample": [
+    "1793935227537 ssafy-01 client_ws   open ",
+    "1793935227756 ssafy-01 client_ws   open ",
+    "1793935227959 ssafy-01 client_ws   open "
+   ]
+  }
+ ]
+}

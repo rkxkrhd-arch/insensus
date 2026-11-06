@@ -1,0 +1,155 @@
+{
+ "api": "http://127.0.0.1:42741/v1",
+ "train": 10,
+ "dev": 10,
+ "dspy": "3.4.1",
+ "same_as_prompt_v2": true,
+ "size": {
+  "v2_custom": {
+   "chars": [
+    122.6,
+    149
+   ],
+   "words": [
+    19.9,
+    24
+   ],
+   "o200k": [
+    27.2,
+    30
+   ]
+  },
+  "v2_custom_2demos": {
+   "chars": [
+    450.6,
+    477
+   ],
+   "words": [
+    76.9,
+    81
+   ],
+   "o200k": [
+    104.2,
+    107
+   ]
+  },
+  "chat_adapter": {
+   "chars": [
+    876.6,
+    903
+   ],
+   "words": [
+    162.9,
+    167
+   ],
+   "o200k": [
+    234.2,
+    237
+   ]
+  },
+  "chat_adapter_2demos": {
+   "chars": [
+    1298.6,
+    1325
+   ],
+   "words": [
+    263.9,
+    268
+   ],
+   "o200k": [
+    357.2,
+    360
+   ]
+  },
+  "json_adapter": {
+   "chars": [
+    871.6,
+    898
+   ],
+   "words": [
+    156.9,
+    161
+   ],
+   "o200k": [
+    231.2,
+    234
+   ]
+  }
+ },
+ "mipro_instruction": "Translate the following {src} text into {tgt}.\nOutput only the translation.",
+ "runs": {
+  "ChatAdapter (기본)": {
+   "score": 0.0,
+   "calls": 20,
+   "parse_errors": 10,
+   "s": 0.1
+  },
+  "v2 어댑터, 예시 없음": {
+   "score": 50.0,
+   "calls": 10,
+   "parse_errors": 0,
+   "s": 0.07
+  },
+  "compile:LabeledFewShot k=2": {
+   "calls": 0,
+   "s": 0.0,
+   "demos": 2
+  },
+  "v2 + LabeledFewShot": {
+   "score": 50.0,
+   "calls": 10,
+   "parse_errors": 0,
+   "s": 0.05
+  },
+  "compile:BootstrapFewShot 2": {
+   "calls": 3,
+   "s": 0.01,
+   "demos": 2
+  },
+  "v2 + BootstrapFewShot": {
+   "score": 50.0,
+   "calls": 10,
+   "parse_errors": 0,
+   "s": 0.04
+  },
+  "compile:MIPROv2 지시문만 (후보 3, 시도 4)": {
+   "calls": 60,
+   "s": 0.3,
+   "demos": 0
+  },
+  "v2 + MIPROv2 지시문만": {
+   "score": 50.0,
+   "calls": 10,
+   "parse_errors": 0,
+   "s": 0.04
+  }
+ },
+ "export": {
+  "bootstrap": {
+   "same": true,
+   "turns": 5,
+   "demos": 2,
+   "o200k": 102,
+   "json": "spike/out/dspy/compiled_bootstrap.json"
+  },
+  "mipro": {
+   "same": true,
+   "turns": 1,
+   "demos": 0,
+   "o200k": 27,
+   "json": "spike/out/dspy/compiled_mipro.json"
+  }
+ },
+ "request_keys": [
+  "max_completion_tokens",
+  "messages",
+  "model",
+  "temperature"
+ ],
+ "litellm_imported": false,
+ "total_requests": 125,
+ "demo_direction_mixed": {
+  "with_demos": 21,
+  "mixed": 11
+ }
+}

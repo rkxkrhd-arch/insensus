@@ -1,0 +1,19 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+11:01:21: mosquitto version 2.0.18 starting
+11:01:21: Config loaded from /home/ssafy/1557591/job/projects/S15P31E111/evidence/verify-e111/20261029-110121/broker.conf.
+11:01:21: Opening ipv4 listen socket on port 34155.
+11:01:21: mosquitto version 2.0.18 running
+11:01:21: New connection from 127.0.0.1:49084 on port 34155.
+11:01:21: Client <unknown> closed its connection.
+11:01:21: New connection from 127.0.0.1:47203 on port 34155.
+11:01:21: New client connected from 127.0.0.1:47203 as ssafy-01 (p5, c1, k7).
+11:01:21: New connection from 127.0.0.1:56927 on port 34155.
+11:01:21: New client connected from 127.0.0.1:56927 as ssafy-02 (p5, c1, k7).
+11:01:21: New connection from 127.0.0.1:44965 on port 34155.
+11:01:21: New client connected from 127.0.0.1:44965 as ssafy-03 (p5, c1, k7).
+11:01:21: New connection from 127.0.0.1:49100 on port 34155.
+11:01:21: Client <unknown> closed its connection.
+11:01:24: Client ssafy-02 disconnected.
+11:01:24: Client ssafy-01 disconnected.
+11:01:24: Client ssafy-03 disconnected.
+11:01:26: mosquitto version 2.0.18 terminating

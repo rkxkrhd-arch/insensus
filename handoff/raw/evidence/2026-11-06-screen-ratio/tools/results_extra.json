@@ -1,0 +1,4078 @@
+{
+ "chromium": "151.0.7922.34",
+ "runs": [
+  {
+   "ver": "V1",
+   "cond": "800x533@0.6",
+   "blockfont": false,
+   "errors": [],
+   "failed": [],
+   "states": [
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "setup-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 15,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "설정",
+     "fontsUsed": {
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 38,
+       "cls": {
+        "setup-screen__header": 6,
+        "setup-screen__device": 6,
+        "setup-screen__footer": 9,
+        "setup-screen__footer-text": 4,
+        "setup-screen__footer-sub": 4,
+        "setup-screen__dial-hint": 9
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 68,
+       "cls": {
+        "setup-screen__header": 13,
+        "setup-screen__device": 13,
+        "setup-screen__footer": 13,
+        "setup-screen__footer-text": 8,
+        "setup-screen__footer-sub": 8,
+        "setup-screen__dial-hint": 13
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 106,
+       "cls": {
+        "setup-screen__header": 5,
+        "setup-screen__title": 5,
+        "setup-screen__row": 31,
+        "setup-screen__row-label": 31,
+        "setup-screen__row-value": 10,
+        "setup-screen__chevron": 4,
+        "setup-screen__footer-text": 10,
+        "?": 10
+       }
+      },
+      "DejaVu Sans|system": {
+       "glyphs": 2,
+       "cls": {
+        "setup-screen__row": 1,
+        "setup-screen__row-arrow": 1
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 3,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 세션 전",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 6,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 7,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 대기",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 66,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 4,
+        "status-banner__title": 4,
+        "participant-screen__body": 8,
+        "participant-screen__placeholder": 8,
+        "footer-bar": 13,
+        "footer-bar__left": 13,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "participant-screen__waiting-desc",
+       "text": "진행자가 승인하면 LED가 초록으로 바뀌고 ",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 요청 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 184,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 16,
+        "status-banner__title": 7,
+        "status-banner__subtitle": 9,
+        "?": 52,
+        "participant-screen__waiting-title": 17,
+        "participant-screen__waiting-desc": 35,
+        "footer-bar": 16,
+        "footer-bar__left": 16,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 10,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 발언 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 130,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 18,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 6,
+        "status-banner__right": 8,
+        "participant-screen__body": 28,
+        "participant-screen__section-label": 9,
+        "participant-screen__original": 19,
+        "footer-bar": 11,
+        "footer-bar__left": 11,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 8,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 수신 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 100,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 18,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 14,
+        "participant-screen__body": 11,
+        "participant-screen__original": 11,
+        "footer-bar": 13,
+        "footer-bar__left": 13,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "out-of-range",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 10,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 연결 끊김",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 159,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "out-of-range__icon": 1,
+        "?": 76,
+        "out-of-range__title": 8,
+        "out-of-range__title-en": 12,
+        "out-of-range__desc": 16,
+        "out-of-range__desc-en": 31,
+        "out-of-range__footer": 9
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      },
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 4,
+       "cls": {
+        "status-header__right": 2,
+        "?": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "reconnected",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 10,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "재연결 직후",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 173,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "reconnected__body": 63,
+        "reconnected__icons": 3,
+        "reconnected__check": 1,
+        "reconnected__signal": 3,
+        "reconnected__title": 10,
+        "reconnected__title-en": 19,
+        "reconnected__desc": 34,
+        "reconnected__footer": 17,
+        "?": 17
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "host-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 세션 전",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 98,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 19,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 15,
+        "host-screen__queue": 12,
+        "host-screen__queue-label": 12,
+        "footer-bar": 10,
+        "footer-bar__left": 10,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 26,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2,
+        "status-header__right": 3,
+        "?": 3
+       }
+      },
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 10,
+       "cls": {
+        "status-header__right": 5,
+        "?": 5
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "host-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 세션 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 98,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 19,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 15,
+        "host-screen__queue": 12,
+        "host-screen__queue-label": 12,
+        "footer-bar": 10,
+        "footer-bar__left": 10,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 26,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2,
+        "status-header__right": 3,
+        "?": 3
+       }
+      },
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 10,
+       "cls": {
+        "status-header__right": 5,
+        "?": 5
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "host-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 17,
+     "texts": [],
+     "boxes": [
+      {
+       "cls": "host-screen__queue-list",
+       "px": 14,
+       "action": false,
+       "scrollable": true,
+       "invisible": false
+      },
+      {
+       "cls": "host-screen__queue-item",
+       "px": 14,
+       "action": false,
+       "scrollable": true,
+       "invisible": false
+      }
+     ],
+     "inner": [
+      {
+       "cls": "host-screen__queue",
+       "sh": 305,
+       "ch": 272,
+       "sw": 800,
+       "cw": 800,
+       "ov": "auto"
+      }
+     ],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 대기열 2명",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 142,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 19,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 15,
+        "host-screen__queue": 12,
+        "host-screen__queue-label": 12,
+        "host-screen__queue-item": 22,
+        "host-screen__queue-pos": 2,
+        "host-screen__queue-name": 16,
+        "btn": 9,
+        "footer-bar": 10,
+        "footer-bar__left": 10,
+        "footer-bar__right": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 46,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2,
+        "status-header__right": 3,
+        "?": 3,
+        "host-screen__queue-item": 10,
+        "host-screen__queue-wait": 10
+       }
+      },
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 18,
+       "cls": {
+        "status-header__right": 5,
+        "?": 5,
+        "host-screen__queue-item": 4,
+        "host-screen__queue-wait": 4
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 8,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 참여자 수신",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 100,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 18,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 14,
+        "participant-screen__body": 11,
+        "participant-screen__original": 11,
+        "footer-bar": 13,
+        "footer-bar__left": 13,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 10,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 본인 발언",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 112,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 18,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 6,
+        "status-banner__right": 8,
+        "participant-screen__body": 19,
+        "participant-screen__section-label": 9,
+        "participant-screen__original": 10,
+        "footer-bar": 11,
+        "footer-bar__left": 11,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 8,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "participant-screen__original",
+       "text": "오늘 작업은 1 층부터 시작해서 2 층에서 ",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E 참여자 수신 긴 문장",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 194,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 18,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 14,
+        "participant-screen__body": 58,
+        "participant-screen__original": 58,
+        "footer-bar": 13,
+        "footer-bar__left": 13,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 10,
+     "texts": [],
+     "boxes": [],
+     "inner": [
+      {
+       "cls": "participant-screen__body",
+       "sh": 273,
+       "ch": 259,
+       "sw": 800,
+       "cw": 800,
+       "ov": "hidden"
+      }
+     ],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "participant-screen__original",
+       "text": "오늘 작업은 1 층부터 시작해서 2 층에서 ",
+       "lines": 3,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E 참여자 발언 긴 문장",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 206,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 18,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 6,
+        "status-banner__right": 8,
+        "participant-screen__body": 66,
+        "participant-screen__section-label": 9,
+        "participant-screen__original": 57,
+        "footer-bar": 11,
+        "footer-bar__left": 11,
+        "footer-bar__right": 5,
+        "btn": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "host-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 29,
+     "texts": [
+      {
+       "cls": "host-screen__queue-pos",
+       "text": "3",
+       "px": 96.5,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "host-screen__queue-name",
+       "text": "ssafy-04",
+       "px": 100,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "host-screen__queue-wait",
+       "text": "대기 0:20",
+       "px": 93.5,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "btn",
+       "text": "승인",
+       "px": 100,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "host-screen__queue-pos",
+       "text": "4",
+       "px": 213.5,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "host-screen__queue-name",
+       "text": "ssafy-05",
+       "px": 217,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "host-screen__queue-wait",
+       "text": "대기 0:15",
+       "px": 210.5,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "btn",
+       "text": "승인",
+       "px": 217,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "host-screen__queue-pos",
+       "text": "5",
+       "px": 330.5,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "host-screen__queue-name",
+       "text": "ssafy-06",
+       "px": 334,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "host-screen__queue-wait",
+       "text": "대기 0:10",
+       "px": 327.5,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "btn",
+       "text": "승인",
+       "px": 334,
+       "hiddenPct": 100,
+       "scrollable": true
+      }
+     ],
+     "boxes": [
+      {
+       "cls": "host-screen__queue-list",
+       "px": 365,
+       "action": false,
+       "scrollable": true,
+       "invisible": false
+      },
+      {
+       "cls": "host-screen__queue-item",
+       "px": 14,
+       "action": false,
+       "scrollable": true,
+       "invisible": false
+      },
+      {
+       "cls": "host-screen__queue-item",
+       "px": 131,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-pos",
+       "px": 96.5,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-dot",
+       "px": 85.5,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-name",
+       "px": 100,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-wait",
+       "px": 94.5,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "btn",
+       "px": 117,
+       "action": true,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-item",
+       "px": 248,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-pos",
+       "px": 213.5,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-dot",
+       "px": 202.5,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-name",
+       "px": 217,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-wait",
+       "px": 211.5,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "btn",
+       "px": 234,
+       "action": true,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-item",
+       "px": 365,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-pos",
+       "px": 330.5,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-dot",
+       "px": 319.5,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-name",
+       "px": 334,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "host-screen__queue-wait",
+       "px": 328.5,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "btn",
+       "px": 351,
+       "action": true,
+       "scrollable": true,
+       "invisible": true
+      }
+     ],
+     "inner": [
+      {
+       "cls": "host-screen__queue",
+       "sh": 656,
+       "ch": 272,
+       "sw": 800,
+       "cw": 800,
+       "ov": "auto"
+      }
+     ],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E 진행자 대기열 5명",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 208,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "status-banner__row": 19,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 15,
+        "host-screen__queue": 12,
+        "host-screen__queue-label": 12,
+        "host-screen__queue-item": 55,
+        "host-screen__queue-pos": 5,
+        "host-screen__queue-name": 40,
+        "btn": 15,
+        "footer-bar": 10,
+        "footer-bar__left": 10,
+        "footer-bar__right": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 76,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2,
+        "status-header__right": 3,
+        "?": 3,
+        "host-screen__queue-item": 25,
+        "host-screen__queue-wait": 25
+       }
+      },
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 30,
+       "cls": {
+        "status-header__right": 5,
+        "?": 5,
+        "host-screen__queue-item": 10,
+        "host-screen__queue-wait": 10
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 3,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 세션 전",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 22,
+       "cls": {
+        "status-header": 11,
+        "status-header__role": 11
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 8,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "participant-screen__original",
+       "text": "오늘 작업은 1 층부터 시작해서 2 층에서 ",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 대기",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 282,
+       "cls": {
+        "status-header": 11,
+        "status-header__role": 11,
+        "status-banner__row": 27,
+        "status-banner__title": 9,
+        "status-banner__subtitle": 18,
+        "participant-screen__body": 58,
+        "participant-screen__original": 58,
+        "footer-bar": 29,
+        "footer-bar__left": 29,
+        "footer-bar__right": 16,
+        "btn": 16
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "participant-screen__waiting-desc",
+       "text": "Once approved, the LED t",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 요청 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 354,
+       "cls": {
+        "status-header": 11,
+        "status-header__role": 11,
+        "status-banner__row": 44,
+        "status-banner__title": 19,
+        "status-banner__subtitle": 25,
+        "?": 83,
+        "participant-screen__waiting-title": 20,
+        "participant-screen__waiting-desc": 63,
+        "footer-bar": 25,
+        "footer-bar__left": 25,
+        "footer-bar__right": 14,
+        "btn": 14
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 10,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 발언 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 196,
+       "cls": {
+        "status-header": 11,
+        "status-header__role": 11,
+        "status-banner__row": 29,
+        "status-banner__title": 8,
+        "status-banner__subtitle": 8,
+        "status-banner__right": 13,
+        "participant-screen__body": 35,
+        "participant-screen__section-label": 16,
+        "participant-screen__original": 19,
+        "footer-bar": 11,
+        "footer-bar__left": 11,
+        "footer-bar__right": 12,
+        "btn": 12
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 8,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 수신 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 188,
+       "cls": {
+        "status-header": 11,
+        "status-header__role": 11,
+        "status-banner__row": 27,
+        "status-banner__title": 9,
+        "status-banner__subtitle": 18,
+        "participant-screen__body": 11,
+        "participant-screen__original": 11,
+        "footer-bar": 29,
+        "footer-bar__left": 29,
+        "footer-bar__right": 16,
+        "btn": 16
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "out-of-range",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 10,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 연결 끊김",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 195,
+       "cls": {
+        "status-header": 11,
+        "status-header__role": 11,
+        "out-of-range__icon": 1,
+        "?": 86,
+        "out-of-range__title": 8,
+        "out-of-range__title-en": 12,
+        "out-of-range__desc": 16,
+        "out-of-range__desc-en": 31,
+        "out-of-range__footer": 19
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 28,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2,
+        "status-header__right": 4,
+        "?": 4
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "reconnected",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 10,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "재연결 직후 en",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 173,
+       "cls": {
+        "status-header": 3,
+        "status-header__role": 3,
+        "reconnected__body": 63,
+        "reconnected__icons": 3,
+        "reconnected__check": 1,
+        "reconnected__signal": 3,
+        "reconnected__title": 10,
+        "reconnected__title-en": 19,
+        "reconnected__desc": 34,
+        "reconnected__footer": 17,
+        "?": 17
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "host-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 세션 전",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 206,
+       "cls": {
+        "status-header": 9,
+        "status-header__role": 9,
+        "status-banner__row": 40,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 36,
+        "host-screen__queue": 18,
+        "host-screen__queue-label": 18,
+        "footer-bar": 20,
+        "footer-bar__left": 20,
+        "footer-bar__right": 16,
+        "btn": 16
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 58,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2,
+        "status-header__right": 19,
+        "?": 19
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "host-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 세션 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 206,
+       "cls": {
+        "status-header": 9,
+        "status-header__role": 9,
+        "status-banner__row": 40,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 36,
+        "host-screen__queue": 18,
+        "host-screen__queue-label": 18,
+        "footer-bar": 20,
+        "footer-bar__left": 20,
+        "footer-bar__right": 16,
+        "btn": 16
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 58,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2,
+        "status-header__right": 19,
+        "?": 19
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "host-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 17,
+     "texts": [],
+     "boxes": [
+      {
+       "cls": "host-screen__queue-list",
+       "px": 14,
+       "action": false,
+       "scrollable": true,
+       "invisible": false
+      },
+      {
+       "cls": "host-screen__queue-item",
+       "px": 14,
+       "action": false,
+       "scrollable": true,
+       "invisible": false
+      }
+     ],
+     "inner": [
+      {
+       "cls": "host-screen__queue",
+       "sh": 305,
+       "ch": 272,
+       "sw": 800,
+       "cw": 800,
+       "ov": "auto"
+      }
+     ],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 대기열 2명",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 270,
+       "cls": {
+        "status-header": 9,
+        "status-header__role": 9,
+        "status-banner__row": 40,
+        "status-banner__title": 4,
+        "status-banner__subtitle": 36,
+        "host-screen__queue": 18,
+        "host-screen__queue-label": 18,
+        "host-screen__queue-item": 32,
+        "host-screen__queue-pos": 2,
+        "host-screen__queue-name": 16,
+        "btn": 30,
+        "footer-bar": 20,
+        "footer-bar__left": 20,
+        "footer-bar__right": 16
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 102,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2,
+        "status-header__right": 19,
+        "?": 19,
+        "host-screen__queue-item": 22,
+        "host-screen__queue-wait": 22
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 8,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 참여자 수신",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 184,
+       "cls": {
+        "status-header": 9,
+        "status-header__role": 9,
+        "status-banner__row": 27,
+        "status-banner__title": 9,
+        "status-banner__subtitle": 18,
+        "participant-screen__body": 11,
+        "participant-screen__original": 11,
+        "footer-bar": 29,
+        "footer-bar__left": 29,
+        "footer-bar__right": 16,
+        "btn": 16
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "participant-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 10,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 본인 발언",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 174,
+       "cls": {
+        "status-header": 9,
+        "status-header__role": 9,
+        "status-banner__row": 29,
+        "status-banner__title": 8,
+        "status-banner__subtitle": 8,
+        "status-banner__right": 13,
+        "participant-screen__body": 26,
+        "participant-screen__section-label": 16,
+        "participant-screen__original": 10,
+        "footer-bar": 11,
+        "footer-bar__left": 11,
+        "footer-bar__right": 12,
+        "btn": 12
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 20,
+       "cls": {
+        "status-header": 10,
+        "status-header__channel": 8,
+        "status-header__chip": 2
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ver": "V2",
+   "cond": "800x533@0.6",
+   "blockfont": false,
+   "errors": [],
+   "failed": [],
+   "states": [
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-setup",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 11,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "설정",
+     "fontsUsed": {
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 24,
+       "cls": {
+        "v2-setup": 9,
+        "v2-setup__row": 3,
+        "v2-setup__join-meta": 3,
+        "v2-setup__dial-hint": 9
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 54,
+       "cls": {
+        "v2-setup": 13,
+        "v2-setup__row": 14,
+        "v2-setup__row-label": 12,
+        "v2-setup__join-meta": 2,
+        "v2-setup__dial-hint": 13
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 32,
+       "cls": {
+        "v2-setup__row-value": 10,
+        "v2-setup__chevron": 4,
+        "v2-setup__row": 9,
+        "?": 9
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-listening",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 세션 전",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 18,
+       "cls": {
+        "v2-listening": 5,
+        "v2-pill": 5,
+        "v2-listening__rail": 2,
+        "v2-listening__rail-icon": 2,
+        "v2-listening__rail-label": 2,
+        "v2-listening__content": 1,
+        "v2-listening__original": 1
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 36,
+       "cls": {
+        "v2-listening__rail": 2,
+        "v2-listening__rail-lang": 2,
+        "v2-listening__header": 16,
+        "?": 8,
+        "v2-listening__header-meta": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-listening",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 대기",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 18,
+       "cls": {
+        "v2-listening": 5,
+        "v2-pill": 5,
+        "v2-listening__rail": 2,
+        "v2-listening__rail-icon": 2,
+        "v2-listening__rail-label": 2,
+        "v2-listening__content": 1,
+        "v2-listening__original": 1
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 36,
+       "cls": {
+        "v2-listening__rail": 2,
+        "v2-listening__rail-lang": 2,
+        "v2-listening__header": 16,
+        "?": 8,
+        "v2-listening__header-meta": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 5,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 요청 중",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 26,
+       "cls": {
+        "flood-top-row": 13,
+        "flood-top-row__right": 13
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 72,
+       "cls": {
+        "flood-top-row": 4,
+        "flood-top-row__left": 4,
+        "v2-requesting__body": 17,
+        "v2-requesting__waiting": 17,
+        "flood-bottom-bar": 13,
+        "flood-bottom-bar__left": 13,
+        "flood-bottom-bar__right": 2,
+        "v2-pill": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 6,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 발언 중",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 26,
+       "cls": {
+        "flood-top-row": 13,
+        "flood-top-row__right": 13
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 64,
+       "cls": {
+        "flood-top-row": 5,
+        "flood-top-row__left": 6,
+        "?": 1,
+        "v2-speaking__body": 19,
+        "v2-speaking__recognized": 19,
+        "v2-speaking__silence": 10,
+        "flood-bottom-bar__right": 2,
+        "v2-pill": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-listening",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 수신 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 38,
+       "cls": {
+        "v2-listening": 5,
+        "v2-pill": 5,
+        "v2-listening__rail": 2,
+        "v2-listening__rail-icon": 2,
+        "v2-listening__rail-label": 2,
+        "v2-listening__content": 11,
+        "v2-listening__original": 11
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 50,
+       "cls": {
+        "v2-listening__rail": 2,
+        "v2-listening__rail-lang": 2,
+        "v2-listening__header": 23,
+        "?": 15,
+        "v2-listening__header-meta": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 6,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "참여자 연결 끊김",
+     "fontsUsed": {
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 8,
+       "cls": {
+        "flood-top-row": 4,
+        "flood-top-row__right": 4
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 24,
+       "cls": {
+        "flood-top-row": 12,
+        "flood-top-row__right": 12
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 132,
+       "cls": {
+        "flood-top-row__left": 1,
+        "v2-oor__icon": 1,
+        "v2-oor__body": 56,
+        "v2-oor__title": 5,
+        "v2-oor__title-en": 12,
+        "v2-oor__desc": 39,
+        "flood-bottom-bar": 9,
+        "flood-bottom-bar__left": 9
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 7,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "재연결 직후",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 16,
+       "cls": {
+        "flood-top-row": 8,
+        "flood-top-row__right": 8
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 144,
+       "cls": {
+        "flood-top-row__left": 1,
+        "v2-rc__check": 1,
+        "v2-rc__body": 63,
+        "v2-rc__title": 10,
+        "v2-rc__title-en": 19,
+        "v2-rc__desc": 34,
+        "flood-bottom-bar": 8,
+        "flood-bottom-bar__left": 3,
+        "flood-bottom-bar__right": 5
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-host",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 5,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-host__idle",
+       "text": "발언 중인 참여자 없음",
+       "lines": 2,
+       "short": true
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 세션 전",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 70,
+       "cls": {
+        "v2-host": 5,
+        "v2-pill": 5,
+        "v2-host__current": 26,
+        "v2-host__current-label": 14,
+        "v2-host__idle": 12,
+        "v2-host__queue-header": 4,
+        "v2-host__queue-count": 4
+       }
+      },
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 10,
+       "cls": {
+        "v2-host__queue-header": 5,
+        "v2-host__queue-meta": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 6,
+       "cls": {
+        "v2-host__queue-header": 3,
+        "v2-host__queue-meta": 3
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-host",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 5,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-host__idle",
+       "text": "발언 중인 참여자 없음",
+       "lines": 2,
+       "short": true
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 세션 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 70,
+       "cls": {
+        "v2-host": 5,
+        "v2-pill": 5,
+        "v2-host__current": 26,
+        "v2-host__current-label": 14,
+        "v2-host__idle": 12,
+        "v2-host__queue-header": 4,
+        "v2-host__queue-count": 4
+       }
+      },
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 10,
+       "cls": {
+        "v2-host__queue-header": 5,
+        "v2-host__queue-meta": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 6,
+       "cls": {
+        "v2-host__queue-header": 3,
+        "v2-host__queue-meta": 3
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-host",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 13,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-host__idle",
+       "text": "발언 중인 참여자 없음",
+       "lines": 2,
+       "short": true
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 대기열 2명",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 118,
+       "cls": {
+        "v2-host": 5,
+        "v2-pill": 13,
+        "v2-host__current": 26,
+        "v2-host__current-label": 14,
+        "v2-host__idle": 12,
+        "v2-host__queue-header": 4,
+        "v2-host__queue-count": 4,
+        "v2-host__queue-item": 8,
+        "?": 16,
+        "v2-host__queue-name": 16
+       }
+      },
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 10,
+       "cls": {
+        "v2-host__queue-header": 5,
+        "v2-host__queue-meta": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 22,
+       "cls": {
+        "v2-host__queue-header": 3,
+        "v2-host__queue-meta": 3,
+        "?": 8,
+        "v2-host__queue-meta2": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-listening",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 참여자 수신",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 38,
+       "cls": {
+        "v2-listening": 5,
+        "v2-pill": 5,
+        "v2-listening__rail": 2,
+        "v2-listening__rail-icon": 2,
+        "v2-listening__rail-label": 2,
+        "v2-listening__content": 11,
+        "v2-listening__original": 11
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 50,
+       "cls": {
+        "v2-listening__rail": 2,
+        "v2-listening__rail-lang": 2,
+        "v2-listening__header": 23,
+        "?": 15,
+        "v2-listening__header-meta": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 6,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "진행자 본인 발언",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 26,
+       "cls": {
+        "flood-top-row": 13,
+        "flood-top-row__right": 13
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 46,
+       "cls": {
+        "flood-top-row": 5,
+        "flood-top-row__left": 6,
+        "?": 1,
+        "v2-speaking__body": 10,
+        "v2-speaking__recognized": 10,
+        "v2-speaking__silence": 10,
+        "flood-bottom-bar__right": 2,
+        "v2-pill": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-listening",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-listening__original",
+       "text": "오늘 작업은 1 층부터 시작해서 2 층에서 ",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E 참여자 수신 긴 문장",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 134,
+       "cls": {
+        "v2-listening": 5,
+        "v2-pill": 5,
+        "v2-listening__rail": 2,
+        "v2-listening__rail-icon": 2,
+        "v2-listening__rail-label": 2,
+        "v2-listening__content": 59,
+        "v2-listening__original": 59
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 50,
+       "cls": {
+        "v2-listening__rail": 2,
+        "v2-listening__rail-lang": 2,
+        "v2-listening__header": 23,
+        "?": 15,
+        "v2-listening__header-meta": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 6,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-speaking__recognized",
+       "text": "오늘 작업은 1 층부터 시작해서 2 층에서 ",
+       "lines": 3,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E 참여자 발언 긴 문장",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 26,
+       "cls": {
+        "flood-top-row": 13,
+        "flood-top-row__right": 13
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 142,
+       "cls": {
+        "flood-top-row": 5,
+        "flood-top-row__left": 6,
+        "?": 1,
+        "v2-speaking__body": 58,
+        "v2-speaking__recognized": 58,
+        "v2-speaking__silence": 10,
+        "flood-bottom-bar__right": 2,
+        "v2-pill": 2
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-host",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 25,
+     "texts": [
+      {
+       "cls": "v2-host__queue-name",
+       "text": "ssafy-06",
+       "px": 59,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "v2-host__queue-meta2",
+       "text": "0:",
+       "px": 87,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "v2-host__queue-meta2",
+       "text": "10",
+       "px": 87,
+       "hiddenPct": 100,
+       "scrollable": true
+      },
+      {
+       "cls": "v2-pill",
+       "text": "승인",
+       "px": 71.5,
+       "hiddenPct": 100,
+       "scrollable": true
+      }
+     ],
+     "boxes": [
+      {
+       "cls": "v2-host__queue-list",
+       "px": 101,
+       "action": false,
+       "scrollable": true,
+       "invisible": false
+      },
+      {
+       "cls": "v2-host__queue-item",
+       "px": 101,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "div",
+       "px": 87,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "v2-host__queue-name",
+       "px": 59,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "v2-host__queue-meta2",
+       "px": 87,
+       "action": false,
+       "scrollable": true,
+       "invisible": true
+      },
+      {
+       "cls": "v2-pill",
+       "px": 84.5,
+       "action": true,
+       "scrollable": true,
+       "invisible": true
+      }
+     ],
+     "inner": [
+      {
+       "cls": "v2-host__queue",
+       "sh": 730,
+       "ch": 533,
+       "sw": 496,
+       "cw": 496,
+       "ov": "auto"
+      }
+     ],
+     "covered": [
+      {
+       "cls": "v2-pill",
+       "text": "승인",
+       "by": "v2-pill"
+      }
+     ],
+     "wraps": [
+      {
+       "cls": "v2-host__idle",
+       "text": "발언 중인 참여자 없음",
+       "lines": 2,
+       "short": true
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E 진행자 대기열 5명",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 178,
+       "cls": {
+        "v2-host": 5,
+        "v2-pill": 19,
+        "v2-host__current": 26,
+        "v2-host__current-label": 14,
+        "v2-host__idle": 12,
+        "v2-host__queue-header": 4,
+        "v2-host__queue-count": 4,
+        "v2-host__queue-item": 14,
+        "?": 40,
+        "v2-host__queue-name": 40
+       }
+      },
+      "JetBrainsMonoHangul|system": {
+       "glyphs": 10,
+       "cls": {
+        "v2-host__queue-header": 5,
+        "v2-host__queue-meta": 5
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 46,
+       "cls": {
+        "v2-host__queue-header": 3,
+        "v2-host__queue-meta": 3,
+        "?": 20,
+        "v2-host__queue-meta2": 20
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-listening",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-listening__original",
+       "text": "오늘 작업은 1 층부터 시작해서 2 층에서 ",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 세션 전",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 163,
+       "cls": {
+        "v2-listening": 16,
+        "v2-pill": 16,
+        "v2-listening__rail": 2,
+        "v2-listening__rail-icon": 2,
+        "v2-listening__rail-label": 9,
+        "v2-listening__content": 59,
+        "v2-listening__original": 59
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 50,
+       "cls": {
+        "v2-listening__rail": 2,
+        "v2-listening__rail-lang": 2,
+        "v2-listening__header": 23,
+        "?": 15,
+        "v2-listening__header-meta": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-listening",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-listening__original",
+       "text": "오늘 작업은 1 층부터 시작해서 2 층에서 ",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 대기",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 163,
+       "cls": {
+        "v2-listening": 16,
+        "v2-pill": 16,
+        "v2-listening__rail": 2,
+        "v2-listening__rail-icon": 2,
+        "v2-listening__rail-label": 9,
+        "v2-listening__content": 59,
+        "v2-listening__original": 59
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 50,
+       "cls": {
+        "v2-listening__rail": 2,
+        "v2-listening__rail-lang": 2,
+        "v2-listening__header": 23,
+        "?": 15,
+        "v2-listening__header-meta": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 5,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 요청 중",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 26,
+       "cls": {
+        "flood-top-row": 13,
+        "flood-top-row__right": 13
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 122,
+       "cls": {
+        "flood-top-row": 10,
+        "flood-top-row__left": 10,
+        "v2-requesting__body": 20,
+        "v2-requesting__waiting": 20,
+        "flood-bottom-bar": 25,
+        "flood-bottom-bar__left": 25,
+        "flood-bottom-bar__right": 6,
+        "v2-pill": 6
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 6,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 발언 중",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 26,
+       "cls": {
+        "flood-top-row": 13,
+        "flood-top-row__right": 13
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 81,
+       "cls": {
+        "flood-top-row": 10,
+        "flood-top-row__left": 11,
+        "?": 1,
+        "v2-speaking__body": 19,
+        "v2-speaking__recognized": 19,
+        "v2-speaking__silence": 15,
+        "flood-bottom-bar__right": 3,
+        "v2-pill": 3
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-listening",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 수신 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 67,
+       "cls": {
+        "v2-listening": 16,
+        "v2-pill": 16,
+        "v2-listening__rail": 2,
+        "v2-listening__rail-icon": 2,
+        "v2-listening__rail-label": 9,
+        "v2-listening__content": 11,
+        "v2-listening__original": 11
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 50,
+       "cls": {
+        "v2-listening__rail": 2,
+        "v2-listening__rail-lang": 2,
+        "v2-listening__header": 23,
+        "?": 15,
+        "v2-listening__header-meta": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 6,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 참여자 연결 끊김",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 40,
+       "cls": {
+        "flood-top-row": 20,
+        "flood-top-row__right": 20
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 152,
+       "cls": {
+        "flood-top-row__left": 1,
+        "v2-oor__icon": 1,
+        "v2-oor__body": 56,
+        "v2-oor__title": 5,
+        "v2-oor__title-en": 12,
+        "v2-oor__desc": 39,
+        "flood-bottom-bar": 19,
+        "flood-bottom-bar__left": 19
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 7,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "재연결 직후 en",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 16,
+       "cls": {
+        "flood-top-row": 8,
+        "flood-top-row__right": 8
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 144,
+       "cls": {
+        "flood-top-row__left": 1,
+        "v2-rc__check": 1,
+        "v2-rc__body": 63,
+        "v2-rc__title": 10,
+        "v2-rc__title-en": 19,
+        "v2-rc__desc": 34,
+        "flood-bottom-bar": 8,
+        "flood-bottom-bar__left": 3,
+        "flood-bottom-bar__right": 5
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-host",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 5,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-host__idle",
+       "text": "No one is speaking",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 세션 전",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 116,
+       "cls": {
+        "v2-host": 16,
+        "v2-pill": 16,
+        "v2-host__current": 32,
+        "v2-host__current-label": 15,
+        "v2-host__idle": 17,
+        "v2-host__queue-header": 10,
+        "v2-host__queue-count": 10
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 38,
+       "cls": {
+        "v2-host__queue-header": 19,
+        "v2-host__queue-meta": 19
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-host",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 5,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-host__idle",
+       "text": "No one is speaking",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 세션 중",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 116,
+       "cls": {
+        "v2-host": 16,
+        "v2-pill": 16,
+        "v2-host__current": 32,
+        "v2-host__current-label": 15,
+        "v2-host__idle": 17,
+        "v2-host__queue-header": 10,
+        "v2-host__queue-count": 10
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 38,
+       "cls": {
+        "v2-host__queue-header": 19,
+        "v2-host__queue-meta": 19
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-host",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 13,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [
+      {
+       "cls": "v2-host__idle",
+       "text": "No one is speaking",
+       "lines": 2,
+       "short": false
+      }
+     ],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 대기열 2명",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 190,
+       "cls": {
+        "v2-host": 16,
+        "v2-pill": 37,
+        "v2-host__current": 32,
+        "v2-host__current-label": 15,
+        "v2-host__idle": 17,
+        "v2-host__queue-header": 10,
+        "v2-host__queue-count": 10,
+        "v2-host__queue-item": 21,
+        "?": 16,
+        "v2-host__queue-name": 16
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 54,
+       "cls": {
+        "v2-host__queue-header": 19,
+        "v2-host__queue-meta": 19,
+        "?": 8,
+        "v2-host__queue-meta2": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "v2-listening",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 9,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 참여자 수신",
+     "fontsUsed": {
+      "Noto Sans KR Thin|web": {
+       "glyphs": 67,
+       "cls": {
+        "v2-listening": 16,
+        "v2-pill": 16,
+        "v2-listening__rail": 2,
+        "v2-listening__rail-icon": 2,
+        "v2-listening__rail-label": 9,
+        "v2-listening__content": 11,
+        "v2-listening__original": 11
+       }
+      },
+      "DejaVu Sans Mono|system": {
+       "glyphs": 50,
+       "cls": {
+        "v2-listening__rail": 2,
+        "v2-listening__rail-lang": 2,
+        "v2-listening__header": 23,
+        "?": 15,
+        "v2-listening__header-meta": 8
+       }
+      }
+     }
+    },
+    {
+     "iw": 800,
+     "ih": 533,
+     "dpr": 0.6000000238418579,
+     "screen": "flood-screen",
+     "rootCls": "kiosk-frame__screen kiosk-frame__screen--full",
+     "doc": {
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800
+     },
+     "root": {
+      "w": 800,
+      "h": 533,
+      "sh": 533,
+      "ch": 533,
+      "sw": 800,
+      "cw": 800,
+      "scrollTop": 0
+     },
+     "nText": 6,
+     "texts": [],
+     "boxes": [],
+     "inner": [],
+     "covered": [],
+     "wraps": [],
+     "fonts": [
+      [
+       "Noto Sans KR",
+       "100 900",
+       "loaded"
+      ]
+     ],
+     "notoCheck": true,
+     "state": "E en 진행자 본인 발언",
+     "fontsUsed": {
+      "DejaVu Sans Mono|system": {
+       "glyphs": 26,
+       "cls": {
+        "flood-top-row": 13,
+        "flood-top-row__right": 13
+       }
+      },
+      "Noto Sans KR Thin|web": {
+       "glyphs": 63,
+       "cls": {
+        "flood-top-row": 10,
+        "flood-top-row__left": 11,
+        "?": 1,
+        "v2-speaking__body": 10,
+        "v2-speaking__recognized": 10,
+        "v2-speaking__silence": 15,
+        "flood-bottom-bar__right": 3,
+        "v2-pill": 3
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

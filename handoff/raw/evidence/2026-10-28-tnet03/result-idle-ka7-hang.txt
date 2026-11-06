@@ -1,0 +1,23 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+  1/20: 12.70초
+  2/20: 12.12초
+  3/20: 10.42초
+  4/20: 8.72초
+  5/20: 14.05초
+  6/20: 12.42초
+  7/20: 10.62초
+  8/20: 8.92초
+  9/20: 14.24초
+  10/20: 12.62초
+  11/20: 10.82초
+  12/20: 9.12초
+  13/20: 14.44초
+  14/20: 12.81초
+  15/20: 11.02초
+  16/20: 9.32초
+  17/20: 14.64초
+  18/20: 12.99초
+  19/20: 11.22초
+  20/20: 9.62초
+[detect:hang] ssafy-02 -> 192.168.30.58:1883  Keep Alive 7s, Will Delay 3s
+  20/20회 감지  min 8.72 | 중앙 11.67 | max 14.64 초

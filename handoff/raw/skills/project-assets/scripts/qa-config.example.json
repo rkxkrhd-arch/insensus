@@ -1,0 +1,18 @@
+{
+  "_설명": "회사마다 이 파일을 qa-<회사>.json 으로 복사해 값만 바꾼다. 상대 경로는 이 설정 파일이 있는 폴더 기준이다. palette 는 HTML 에 쓴 hex 값 전부(CI 원색, 톤다운, 농도 색, 검정, 회색, 흰색)여야 한다.",
+  "html": "portfolio-<회사>.html",
+  "pdf": "<이름>_포트폴리오_<회사>_제출.pdf",
+  "pages": 5,
+  "page_margin_mm": 14,
+  "font_family_regex": "Pretendard",
+  "font_check": "700 16px \"Pretendard Variable\"",
+  "images": ["photo.jpg", "<회사>-logo.png"],
+  "palette": ["#ED1C24", "#BE161D", "#000000", "#5E6A71", "#A2A4A3", "#fff", "#ffffff", "#DADBDA", "#C7C8C8", "#ECEDED", "#F6F6F6", "#FEF1F2"],
+  "forbidden": [
+    ["010-", "전화번호"],
+    ["편입|중퇴|전적", "편입과 전적 학교"],
+    ["이 문서를 읽는 법|공고 번호 그대로|써 본 정도", "편집 메모"],
+    ["두 줄은 해 본 일|맞대 보았", "AI 같은 대칭 문장"],
+    ["<정직상한.md 의 금지 표현을 | 로 이어서 여기에>", "정직 상한 금지어"]
+  ]
+}

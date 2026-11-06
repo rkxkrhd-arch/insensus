@@ -1,0 +1,41 @@
+{
+ "repo": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-120-receive-speaker",
+ "head": "9b7d506",
+ "branch": "be-feature/S15P31E111-120-receive-speaker",
+ "python": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-120-receive-speaker/.venv/bin/python",
+ "entry": "control.node",
+ "port": 54813,
+ "fake_b": false,
+ "nodes": {
+  "ssafy-01": {
+   "role": "moderator",
+   "lang": "ko",
+   "device": "ssafy-01",
+   "wrappers": [
+    1521744,
+    1522186
+   ]
+  },
+  "ssafy-02": {
+   "role": "participant",
+   "lang": "ko",
+   "device": "ssafy-02",
+   "wrappers": [
+    1521751,
+    1521983
+   ]
+  },
+  "ssafy-03": {
+   "role": "participant",
+   "lang": "en",
+   "device": "ssafy-03",
+   "wrappers": [
+    1521752,
+    1522109
+   ]
+  }
+ },
+ "node_args": [],
+ "started": "2026-10-29T10:26:46.417",
+ "broker_pid": 1521743
+}

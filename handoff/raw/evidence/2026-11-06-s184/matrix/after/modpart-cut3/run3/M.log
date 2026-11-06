@@ -1,0 +1,29 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+  -0.297 err ssafy-mbd2375: moderator ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+  -0.297 err 접속: Success
+  -0.296 err 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+  -0.296 err 나: 세션 대기
+  -0.295 err 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/cmd/+, e111/v1/device/+/info (QoS 1, e111/v1/utterance/+ 은 No Local)
+  -0.193 err presence: ssafy-bbd2375 online
+  -0.193 err 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+  -0.193 err presence: ssafy-abd2375 online
+  -0.193 err 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+  -0.181 err 발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-48874f10-1 (#4)
+  -0.181 err 세션 로그 시작: s-48874f10-1
+  -0.181 err 나: 대기
+  -0.101 err 발언권: request ssafy-abd2375 · 발언자 - · 발언 0 · 대기열 ssafy-abd2375 · 세션 s-48874f10-1 (#5)
+  -0.101 err 발언권: grant ssafy-abd2375 · 발언자 ssafy-abd2375 · 발언 1 · 대기열 - · 세션 s-48874f10-1 (#6)
+  -0.010 out [ssafy-abd2375] 참여자 끊기기 전
+   0.000 err 끊김: Unspecified error
+   0.000 err 나: 연결 끊김
+   1.001 err TCP 연결 실패: 127.0.0.1:44201 (다시 시도함)
+   3.002 err 접속: Success
+   3.003 err 발언권: resync · 발언자 ssafy-abd2375 · 발언 1 · 대기열 - · 세션 s-48874f10-1 (#7)
+   3.003 err 나: 대기
+   3.003 err 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/cmd/+, e111/v1/device/+/info (QoS 1, e111/v1/utterance/+ 은 No Local)
+   3.003 err presence: ssafy-bbd2375 online
+   3.004 err 발언권: resync · 발언자 ssafy-abd2375 · 발언 1 · 대기열 - · 세션 s-48874f10-1 (#8)
+   3.004 err presence: ssafy-abd2375 online
+   3.004 err 발언권: resync · 발언자 ssafy-abd2375 · 발언 1 · 대기열 - · 세션 s-48874f10-1 (#9)
+   4.523 out [ssafy-abd2375] 돌아온 뒤 문장
+   6.024 err 끝

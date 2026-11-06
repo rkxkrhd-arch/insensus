@@ -1,0 +1,595 @@
+{
+ "names": [
+  "참여자 세션 전",
+  "참여자 대기",
+  "참여자 요청 중",
+  "참여자 발언 중",
+  "참여자 수신 중",
+  "참여자 연결 끊김",
+  "진행자 세션 전",
+  "진행자 세션 중",
+  "진행자 대기열 2명",
+  "진행자 참여자 수신",
+  "진행자 본인 발언"
+ ],
+ "chromium": "151.0.7922.34",
+ "V1": {
+  "setup": {
+   "client": [
+    800,
+    480
+   ],
+   "scroll": [
+    800,
+    515
+   ],
+   "inner": [
+    800,
+    480
+   ],
+   "doc": 480
+  },
+  "joinBox": {
+   "x": 19,
+   "y": 314,
+   "width": 762,
+   "height": 88
+  },
+  "joinReachableWithoutScroll": true,
+  "joined": true,
+  "states": {
+   "참여자 세션 전": {
+    "file": "V1_800x480_01_참여자_세션_전.png",
+    "sha": "a686fff2ee0e",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "ssafy-02 참여자 KO"
+   },
+   "참여자 대기": {
+    "file": "V1_800x480_02_참여자_대기.png",
+    "sha": "44661b60d3cb",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "ssafy-02 참여자 KO 수신 중 대기 중입니다. PTT 눌러서 발언 요청 대화 신청"
+   },
+   "참여자 요청 중": {
+    "file": "V1_800x480_03_참여자_요청_중.png",
+    "sha": "9f67e97515bc",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "ssafy-02 참여자 KO 발언 요청 중 진행자 승인 대기 진행자 승인을 기다리는 중입니다 진행자가 승인하면 LED가 초록으로 바뀌고 바로 말할 수 있어요. PTT 한 번 더 누르면 취소 요청 취소"
+   },
+   "참여자 발언 중": {
+    "file": "V1_800x480_04_참여자_발언_중.png",
+    "sha": "faf14905f372",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "오늘 작업은 오른쪽부터 시작합니다.",
+    "expectedShown": true,
+    "text": "ssafy-02 참여자 KO 발언 중 마이크 열림 침묵 7/10초 인식 중 · ko 오늘 작업은 오른쪽부터 시작합니다. LED ● 초록 점등 발언 종료"
+   },
+   "참여자 수신 중": {
+    "file": "V1_800x480_05_참여자_수신_중.png",
+    "sha": "c5dfe7ec8715",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "모니터를 잘 보세요.",
+    "expectedShown": true,
+    "text": "ssafy-02 참여자 KO 수신 중 발화자 · ssafy-01 모니터를 잘 보세요. PTT 눌러서 발언 요청 대화 신청"
+   },
+   "참여자 연결 끊김": {
+    "file": "V1_800x480_06_참여자_연결_끊김.png",
+    "sha": "abf4b4de7044",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "ssafy-02 참여자 KO 약함 ! 통신 범위 이탈 Out of range 진행자 쪽으로 이동해 주세요. Move closer to the host device. 범위 이탈 2초째"
+   },
+   "진행자 세션 전": {
+    "file": "V1_800x480_07_진행자_세션_전.png",
+    "sha": "5ef1d5edaf26",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "ssafy-01 진행자 KO 참여 단말 2대 대기 중 발언 중인 참여자가 없습니다 발언 요청 대기열 0건 세션 0:00 경과 대화 신청"
+   },
+   "진행자 세션 중": {
+    "file": "V1_800x480_08_진행자_세션_중.png",
+    "sha": "80cb2fb21855",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "ssafy-01 진행자 KO 참여 단말 2대 대기 중 발언 중인 참여자가 없습니다 발언 요청 대기열 0건 세션 2:14 경과 대화 신청"
+   },
+   "진행자 대기열 2명": {
+    "file": "V1_800x480_09_진행자_대기열_2명.png",
+    "sha": "07294fe82722",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "ssafy-03",
+    "expectedShown": true,
+    "text": "ssafy-01 진행자 KO 참여 단말 2대 대기 중 발언 중인 참여자가 없습니다 발언 요청 대기열 2건 1 ssafy-02 대기 0:12 승인 2 ssafy-03 대기 0:04 승인 세션 2:14 경과 대화 신청"
+   },
+   "진행자 참여자 수신": {
+    "file": "V1_800x480_10_진행자_참여자_수신.png",
+    "sha": "9ec40f912223",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "출구는 어디에 있나요",
+    "expectedShown": true,
+    "text": "ssafy-01 진행자 KO 수신 중 발화자 · 참여자 출구는 어디에 있나요 PTT 눌러서 발언 요청 대화 신청"
+   },
+   "진행자 본인 발언": {
+    "file": "V1_800x480_11_진행자_본인_발언.png",
+    "sha": "04af3d18e7e8",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "진행자 공지입니다.",
+    "expectedShown": true,
+    "text": "ssafy-01 진행자 KO 발언 중 마이크 열림 침묵 3/10초 인식 중 · ko 진행자 공지입니다. LED ● 초록 점등 발언 종료"
+   }
+  },
+  "log": {
+   "pageErrors": [],
+   "failedRequests": [],
+   "consoleErrors": [],
+   "badResponses": [],
+   "websockets": [
+    {
+     "url": "wss://k15e111.p.ssafy.io/ws",
+     "received": 41,
+     "sent": [],
+     "types": {
+      "device.info": 13,
+      "floor.state.participant": 8,
+      "connection.status": 13,
+      "utterance": 2,
+      "floor.state.moderator": 5
+     },
+     "closed": false
+    }
+   ]
+  }
+ },
+ "V2": {
+  "setup": {
+   "client": [
+    800,
+    480
+   ],
+   "scroll": [
+    800,
+    480
+   ],
+   "inner": [
+    800,
+    480
+   ],
+   "doc": 480
+  },
+  "joinBox": {
+   "x": 16,
+   "y": 296.671875,
+   "width": 768,
+   "height": 127.328125
+  },
+  "joinReachableWithoutScroll": true,
+  "joined": true,
+  "states": {
+   "참여자 세션 전": {
+    "file": "V2_800x480_01_참여자_세션_전.png",
+    "sha": "28486cba0db6",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "대화 신청 ◁) 수신 KO FROM · — ssafy-02 —"
+   },
+   "참여자 대기": {
+    "file": "V2_800x480_02_참여자_대기.png",
+    "sha": "28486cba0db6",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "대화 신청 ◁) 수신 KO FROM · — ssafy-02 —"
+   },
+   "참여자 요청 중": {
+    "file": "V2_800x480_03_참여자_요청_중.png",
+    "sha": "5e8228705602",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "요청 중 ssafy-02 · KO 진행자 승인을 기다리는 중입니다 PTT 다시 누르면 취소 취소"
+   },
+   "참여자 발언 중": {
+    "file": "V2_800x480_04_참여자_발언_중.png",
+    "sha": "3e78f2c22b3c",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "오늘 작업은 오른쪽부터 시작합니다.",
+    "expectedShown": true,
+    "text": "● 말하세요 ssafy-02 · KO 오늘 작업은 오른쪽부터 시작합니다. 침묵 7 / 10초 종료"
+   },
+   "참여자 수신 중": {
+    "file": "V2_800x480_05_참여자_수신_중.png",
+    "sha": "38cecfd76c20",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "모니터를 잘 보세요.",
+    "expectedShown": true,
+    "text": "대화 신청 ◁) 수신 KO FROM · ssafy-01 ssafy-02 모니터를 잘 보세요."
+   },
+   "참여자 연결 끊김": {
+    "file": "V2_800x480_06_참여자_연결_끊김.png",
+    "sha": "b45c6a6bcf27",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "⚠ ssafy-02 · 신호 없음 범위 이탈 Out of range 진행자 쪽으로 이동하세요 · Move closer to the host 범위 이탈 2초째"
+   },
+   "진행자 세션 전": {
+    "file": "V2_800x480_07_진행자_세션_전.png",
+    "sha": "61a54fc39fe4",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "대화 신청 진행자 · ssafy-01 발언 중인 참여자 없음 요청 0 참여 단말 2대"
+   },
+   "진행자 세션 중": {
+    "file": "V2_800x480_08_진행자_세션_중.png",
+    "sha": "61a54fc39fe4",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": null,
+    "expectedShown": null,
+    "text": "대화 신청 진행자 · ssafy-01 발언 중인 참여자 없음 요청 0 참여 단말 2대"
+   },
+   "진행자 대기열 2명": {
+    "file": "V2_800x480_09_진행자_대기열_2명.png",
+    "sha": "7bd6ecf055e7",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "ssafy-03",
+    "expectedShown": true,
+    "text": "대화 신청 진행자 · ssafy-01 발언 중인 참여자 없음 요청 2 참여 단말 2대 ssafy-02 0:12 탭하여 승인 ssafy-03 0:04 승인"
+   },
+   "진행자 참여자 수신": {
+    "file": "V2_800x480_10_진행자_참여자_수신.png",
+    "sha": "6f8f0c5a2e90",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "출구는 어디에 있나요",
+    "expectedShown": true,
+    "text": "대화 신청 ◁) 수신 KO FROM · 참여자 ssafy-01 출구는 어디에 있나요"
+   },
+   "진행자 본인 발언": {
+    "file": "V2_800x480_11_진행자_본인_발언.png",
+    "sha": "ad3525264757",
+    "rootScrollHeight": 480,
+    "clientHeight": 480,
+    "inner": [
+     800,
+     480
+    ],
+    "expected": "진행자 공지입니다.",
+    "expectedShown": true,
+    "text": "● 말하세요 ssafy-01 · KO 진행자 공지입니다. 침묵 3 / 10초 종료"
+   }
+  },
+  "log": {
+   "pageErrors": [],
+   "failedRequests": [],
+   "consoleErrors": [],
+   "badResponses": [],
+   "websockets": [
+    {
+     "url": "wss://k15e111.p.ssafy.io/ws",
+     "received": 41,
+     "sent": [],
+     "types": {
+      "device.info": 13,
+      "floor.state.participant": 8,
+      "connection.status": 13,
+      "utterance": 2,
+      "floor.state.moderator": 5
+     },
+     "closed": false
+    }
+   ]
+  }
+ },
+ "panel": {
+  "title": "화면 앱 미리보기 · develop 6cc7930",
+  "saysFake": true,
+  "saysCondition": true,
+  "buttons": 11,
+  "frames": {
+   "V1": {
+    "rect": {
+     "x": 19,
+     "y": 327.5,
+     "width": 480.0000305175781,
+     "height": 320.0159912109375
+    },
+    "inner": [
+     800,
+     480
+    ],
+    "setupRootScrollHeight": 515,
+    "joinRow": [
+     19,
+     314,
+     762,
+     88
+    ],
+    "joinInsideFrame": true,
+    "joinedByMouse": true
+   },
+   "V2": {
+    "rect": {
+     "x": 519,
+     "y": 327.5,
+     "width": 480,
+     "height": 320.0159912109375
+    },
+    "inner": [
+     800,
+     480
+    ],
+    "setupRootScrollHeight": 480,
+    "joinRow": [
+     16,
+     296.671875,
+     768,
+     127.328125
+    ],
+    "joinInsideFrame": true,
+    "joinedByMouse": true
+   }
+  },
+  "transitions": {
+   "참여자 세션 전": {
+    "buttonOn": true,
+    "v1": "ssafy-02 참여자 KO",
+    "v2": "대화 신청 ◁) 수신 KO FROM · — ssafy-02 —",
+    "expected": null,
+    "v1Shown": null,
+    "v2Shown": null
+   },
+   "참여자 대기": {
+    "buttonOn": true,
+    "v1": "ssafy-02 참여자 KO 수신 중 대기 중입니다. PTT 눌러서 발언 요청 대화 신청",
+    "v2": "대화 신청 ◁) 수신 KO FROM · — ssafy-02 —",
+    "expected": null,
+    "v1Shown": null,
+    "v2Shown": null
+   },
+   "참여자 요청 중": {
+    "buttonOn": true,
+    "v1": "ssafy-02 참여자 KO 발언 요청 중 진행자 승인 대기 진행자 승인을 기다리는 중입니다 진행자가 승인하면 LED가 초록으로 바뀌고 바로 말할 수 있어요. PTT 한 번 더 누",
+    "v2": "요청 중 ssafy-02 · KO 진행자 승인을 기다리는 중입니다 PTT 다시 누르면 취소 취소",
+    "expected": null,
+    "v1Shown": null,
+    "v2Shown": null
+   },
+   "참여자 발언 중": {
+    "buttonOn": true,
+    "v1": "ssafy-02 참여자 KO 발언 중 마이크 열림 침묵 7/10초 인식 중 · ko 오늘 작업은 오른쪽부터 시작합니다. LED ● 초록 점등 발언 종료",
+    "v2": "● 말하세요 ssafy-02 · KO 오늘 작업은 오른쪽부터 시작합니다. 침묵 7 / 10초 종료",
+    "expected": "오늘 작업은 오른쪽부터 시작합니다.",
+    "v1Shown": true,
+    "v2Shown": true
+   },
+   "참여자 수신 중": {
+    "buttonOn": true,
+    "v1": "ssafy-02 참여자 KO 수신 중 발화자 · ssafy-01 모니터를 잘 보세요. PTT 눌러서 발언 요청 대화 신청",
+    "v2": "대화 신청 ◁) 수신 KO FROM · ssafy-01 ssafy-02 모니터를 잘 보세요.",
+    "expected": "모니터를 잘 보세요.",
+    "v1Shown": true,
+    "v2Shown": true
+   },
+   "참여자 연결 끊김": {
+    "buttonOn": true,
+    "v1": "ssafy-02 참여자 KO 약함 ! 통신 범위 이탈 Out of range 진행자 쪽으로 이동해 주세요. Move closer to the host device. 범위 이탈 2초",
+    "v2": "⚠ ssafy-02 · 신호 없음 범위 이탈 Out of range 진행자 쪽으로 이동하세요 · Move closer to the host 범위 이탈 2초째",
+    "expected": null,
+    "v1Shown": null,
+    "v2Shown": null
+   },
+   "진행자 세션 전": {
+    "buttonOn": true,
+    "v1": "ssafy-01 진행자 KO 참여 단말 2대 대기 중 발언 중인 참여자가 없습니다 발언 요청 대기열 0건 세션 0:00 경과 대화 신청",
+    "v2": "대화 신청 진행자 · ssafy-01 발언 중인 참여자 없음 요청 0 참여 단말 2대",
+    "expected": null,
+    "v1Shown": null,
+    "v2Shown": null
+   },
+   "진행자 세션 중": {
+    "buttonOn": true,
+    "v1": "ssafy-01 진행자 KO 참여 단말 2대 대기 중 발언 중인 참여자가 없습니다 발언 요청 대기열 0건 세션 2:14 경과 대화 신청",
+    "v2": "대화 신청 진행자 · ssafy-01 발언 중인 참여자 없음 요청 0 참여 단말 2대",
+    "expected": null,
+    "v1Shown": null,
+    "v2Shown": null
+   },
+   "진행자 대기열 2명": {
+    "buttonOn": true,
+    "v1": "ssafy-01 진행자 KO 참여 단말 2대 대기 중 발언 중인 참여자가 없습니다 발언 요청 대기열 2건 1 ssafy-02 대기 0:12 승인 2 ssafy-03 대기 0:04 ",
+    "v2": "대화 신청 진행자 · ssafy-01 발언 중인 참여자 없음 요청 2 참여 단말 2대 ssafy-02 0:12 탭하여 승인 ssafy-03 0:04 승인",
+    "expected": "ssafy-03",
+    "v1Shown": true,
+    "v2Shown": true
+   },
+   "진행자 참여자 수신": {
+    "buttonOn": true,
+    "v1": "ssafy-01 진행자 KO 수신 중 발화자 · 참여자 출구는 어디에 있나요 PTT 눌러서 발언 요청 대화 신청",
+    "v2": "대화 신청 ◁) 수신 KO FROM · 참여자 ssafy-01 출구는 어디에 있나요",
+    "expected": "출구는 어디에 있나요",
+    "v1Shown": true,
+    "v2Shown": true
+   },
+   "진행자 본인 발언": {
+    "buttonOn": true,
+    "v1": "ssafy-01 진행자 KO 발언 중 마이크 열림 침묵 3/10초 인식 중 · ko 진행자 공지입니다. LED ● 초록 점등 발언 종료",
+    "v2": "● 말하세요 ssafy-01 · KO 진행자 공지입니다. 침묵 3 / 10초 종료",
+    "expected": "진행자 공지입니다.",
+    "v1Shown": true,
+    "v2Shown": true
+   }
+  },
+  "afterReloadOn": "진행자 본인 발언",
+  "log": {
+   "pageErrors": [],
+   "failedRequests": [],
+   "consoleErrors": [],
+   "badResponses": [],
+   "websockets": [
+    {
+     "url": "wss://k15e111.p.ssafy.io/ws",
+     "received": 38,
+     "sent": [],
+     "types": {
+      "device.info": 12,
+      "floor.state.participant": 7,
+      "connection.status": 12,
+      "utterance": 2,
+      "floor.state.moderator": 5
+     },
+     "closed": false
+    },
+    {
+     "url": "wss://k15e111.p.ssafy.io/ws",
+     "received": 38,
+     "sent": [],
+     "types": {
+      "device.info": 12,
+      "floor.state.participant": 7,
+      "connection.status": 12,
+      "utterance": 2,
+      "floor.state.moderator": 5
+     },
+     "closed": false
+    },
+    {
+     "url": "wss://k15e111.p.ssafy.io/ws",
+     "received": 3,
+     "sent": [],
+     "types": {
+      "device.info": 1,
+      "floor.state.moderator": 1,
+      "connection.status": 1
+     },
+     "closed": false
+    },
+    {
+     "url": "wss://k15e111.p.ssafy.io/ws",
+     "received": 3,
+     "sent": [],
+     "types": {
+      "device.info": 1,
+      "floor.state.moderator": 1,
+      "connection.status": 1
+     },
+     "closed": false
+    }
+   ]
+  }
+ }
+}

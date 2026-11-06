@@ -1,0 +1,130 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+...F....                                                                 [100%]
+=================================== FAILURES ===================================
+___________________________ test_마이크를_닫으면_무음을_재지_않는다 ___________________________
+
+self = <Thread(Thread-2 (_read), stopped daemon 131019865847488)>
+
+    def _bootstrap_inner(self):
+        try:
+            self._set_ident()
+            if _HAVE_THREAD_NATIVE_ID:
+                self._set_native_id()
+            self._started.set()
+            with _active_limbo_lock:
+                _active[self._ident] = self
+                del _limbo[self]
+    
+            if _trace_hook:
+                _sys.settrace(_trace_hook)
+            if _profile_hook:
+                _sys.setprofile(_profile_hook)
+    
+            try:
+>               self.run()
+
+/home/ssafy/miniforge3/lib/python3.13/threading.py:1044: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/ssafy/miniforge3/lib/python3.13/threading.py:995: in run
+    self._target(*self._args, **self._kwargs)
+backend/control/fake_b.py:122: in _read
+    loop.call_soon_threadsafe(self._command, None)
+/home/ssafy/miniforge3/lib/python3.13/asyncio/base_events.py:878: in call_soon_threadsafe
+    self._check_closed()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_UnixSelectorEventLoop running=False closed=True debug=False>
+
+    def _check_closed(self):
+        if self._closed:
+>           raise RuntimeError('Event loop is closed')
+E           RuntimeError: Event loop is closed
+
+/home/ssafy/miniforge3/lib/python3.13/asyncio/base_events.py:556: RuntimeError
+
+The above exception was the direct cause of the following exception:
+
+cls = <class '_pytest.runner.CallInfo'>
+func = <function call_and_report.<locals>.<lambda> at 0x77297136bec0>
+when = 'call'
+reraise = (<class '_pytest.outcomes.Exit'>, <class 'KeyboardInterrupt'>)
+
+    @classmethod
+    def from_call(
+        cls,
+        func: Callable[[], TResult],
+        when: Literal["collect", "setup", "call", "teardown"],
+        reraise: type[BaseException] | tuple[type[BaseException], ...] | None = None,
+    ) -> CallInfo[TResult]:
+        """Call func, wrapping the result in a CallInfo.
+    
+        :param func:
+            The function to call. Called without arguments.
+        :type func: Callable[[], _pytest.runner.TResult]
+        :param when:
+            The phase in which the function is called.
+        :param reraise:
+            Exception or exceptions that shall propagate if raised by the
+            function, instead of being wrapped in the CallInfo.
+        """
+        excinfo = None
+        instant = timing.Instant()
+        try:
+>           result: TResult | None = func()
+                                     ^^^^^^
+
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/_pytest/runner.py:361: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/_pytest/runner.py:250: in <lambda>
+    lambda: runtest_hook(item=item, **kwds),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/pluggy/_caller.py:197: in __call__
+    return self._hookexec(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/pluggy/_manager.py:183: in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/_pytest/logging.py:865: in pytest_runtest_call
+    yield
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/_pytest/capture.py:900: in pytest_runtest_call
+    return (yield)
+            ^^^^^
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/_pytest/skipping.py:268: in pytest_runtest_call
+    return (yield)
+            ^^^^^
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:147: in pytest_runtest_call
+    collect_thread_exception(item.config)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:70: in collect_thread_exception
+    raise errors[0]
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+config = <_pytest.config.Config object at 0x772971732ba0>
+
+    def collect_thread_exception(config: Config) -> None:
+        pop_thread_exception = config.stash[thread_exceptions].pop
+        errors: list[pytest.PytestUnhandledThreadExceptionWarning | RuntimeError] = []
+        meta = None
+        hook_error = None
+        try:
+            while True:
+                try:
+                    meta = pop_thread_exception()
+                except IndexError:
+                    break
+    
+                if isinstance(meta, BaseException):
+                    hook_error = RuntimeError("Failed to process thread exception")
+                    hook_error.__cause__ = meta
+                    errors.append(hook_error)
+                    continue
+    
+                msg = meta.msg
+                try:
+>                   warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+E                   pytest.PytestUnhandledThreadExceptionWarning: Exception in thread Thread-2 (_read)
+E                   Enable tracemalloc to get traceback where the object was allocated.
+E                   See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-140-load-sim/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning
+=========================== short test summary info ============================
+FAILED backend/control/tests/test_fake_b.py::test_마이크를_닫으면_무음을_재지_않는다
+1 failed, 7 passed in 2.00s

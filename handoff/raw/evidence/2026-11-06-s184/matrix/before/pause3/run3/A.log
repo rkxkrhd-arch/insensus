@@ -1,0 +1,27 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+  -0.190 err ssafy-a61c0fd: participant ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+  -0.190 err 접속: Success
+  -0.189 err 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/state (QoS 1, e111/v1/utterance/+ 은 No Local)
+  -0.189 err presence: ssafy-m61c0fd online
+  -0.188 err 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+  -0.188 err 나: 세션 대기
+  -0.188 err presence: ssafy-b61c0fd online
+  -0.144 err 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+  -0.144 err 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+  -0.144 err 발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-184ce390-1 (#4)
+  -0.143 err 세션 로그 시작: s-184ce390-1
+  -0.143 err 나: 대기
+  -0.141 err 보냄: floor_request
+  -0.141 err 나: 요청 중
+  -0.052 err 발언권: request ssafy-a61c0fd · 발언자 - · 발언 0 · 대기열 ssafy-a61c0fd · 세션 s-184ce390-1 (#5)
+  -0.052 err 발언권: grant ssafy-a61c0fd · 발언자 ssafy-a61c0fd · 발언 1 · 대기열 - · 세션 s-184ce390-1 (#6)
+  -0.052 err 나: 발언 중
+  -0.040 err 보냄 #1: 끊기기 전 하나
+  -0.040 err 보냄 #2: 끊기기 전 둘
+   0.051 err 보냄 #3: 멈춘 동안 문장
+   4.571 err 보냄 #4: 돌아온 뒤 셋
+   4.572 err 보냄 #5: 돌아온 뒤 넷
+   6.071 err 보냄 #6: 다시 말한다
+   7.072 err presence: ssafy-m61c0fd offline
+   7.072 err 나: 연결 끊김
+   7.165 err 끝

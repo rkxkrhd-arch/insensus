@@ -1,0 +1,25 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+npm notice run frontend@0.0.0 test
+npm notice run node --test tests/*.test.ts
+✔ 명령은 cmd_id 와 대상을 시각과 함께 남긴다 (1.446602ms)
+✔ 연결과 끊김을 시도 횟수와 함께 남긴다 (0.180493ms)
+✔ 같은 발언권 상태는 한 번만 남긴다. 1초 주기 전송이 줄을 채우지 않게 (0.289171ms)
+✔ 다시 붙으면 같은 상태도 다시 남긴다. 다시 받은 것을 보이게 (0.137422ms)
+✔ 자막은 번호와 보낸 단말만 남기고 원문은 안 남긴다 (0.241023ms)
+✔ 거부는 cmd_id 와 사유를 남긴다 (0.118092ms)
+✔ 세션은 시작·끝과 ID 를 남긴다 (0.866378ms)
+✔ 1초 타이머로 묶어 보낸다. 줄마다 보내지 않는다 (0.188127ms)
+✔ 많이 쌓이면 타이머를 안 기다린다 (0.184059ms)
+✔ 끊긴 동안은 들고 있다가 다시 붙으면 보낸다 (0.204679ms)
+✔ 한도를 넘으면 오래된 것부터 버리고 버린 수를 알린다 (2.777646ms)
+✔ 보내다 터져도 부르는 쪽으로 안 올라간다 (0.237499ms)
+✔ 모양을 모르는 메시지도 안 터진다 (0.173992ms)
+✔ 닫으면 남은 것을 보내고 타이머를 치운다 (0.09558ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 89.312355

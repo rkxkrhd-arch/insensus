@@ -1,0 +1,38 @@
+{
+ "repo": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-156-floor-scenario-3pi",
+ "head": "fbfb8d9",
+ "branch": "be-test/S15P31E111-156-floor-scenario-3pi",
+ "python": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-156-floor-scenario-3pi/.venv/bin/python",
+ "entry": "control.node",
+ "port": 36851,
+ "fake_b": true,
+ "nodes": {
+  "ssafy-01": {
+   "role": "moderator",
+   "lang": "ko",
+   "device": "ssafy-01",
+   "wrappers": [
+    2829243
+   ]
+  },
+  "ssafy-04": {
+   "role": "moderator",
+   "lang": "ko",
+   "device": "ssafy-04",
+   "wrappers": [
+    2829250
+   ]
+  },
+  "ssafy-02": {
+   "role": "participant",
+   "lang": "ko",
+   "device": "ssafy-02",
+   "wrappers": [
+    2829257
+   ]
+  }
+ },
+ "node_args": [],
+ "started": "2026-11-03T09:38:58.309",
+ "broker_pid": 2829242
+}

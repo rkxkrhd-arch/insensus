@@ -1,0 +1,30 @@
+---
+name: project-offline-interpreter
+description: "S15P31E111 오프라인 한↔영 통역(오니온AI 연계) 프로젝트 — 팀 역할, 기간, 문서/개발 분리 구조"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: 7369a402-b57d-4618-94f8-2e08ce3735fb
+  modified: 2026-10-26T01:49:26.065Z
+---
+> [E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+
+SSAFY 자율 PJT E111: Raspberry Pi 5 온디바이스 한↔영 1:N 무전기형 통역 (기업: 오니온AI). 기간 2026-10-12 ~ 2026-11-30.
+
+- 역할(2026-10-12 확정): 김상해(사용자, 백엔드) = 네트워크·MQTT·발언권 + 백엔드 뼈대(단말 상태 머신·오케스트레이터), 이정범(백엔드) = WS API·재생 큐·GPIO·로그, 권준선(AI) = MT/gemma 이식, 차서영(AI) = ASR·TTS, 손정민(인프라) = OS 이미지·배포, 이승현(프론트) = React 키오스크
+- 2026-11-06 변경: 손정민이 프로젝트에서 빠졌다. 인프라·CI 담당은 김상해(사용자)다. 앞으로 인프라 일을 다른 사람 몫으로 넘기거나 리뷰를 손정민에게 요청하지 않는다. 이미 끝낸 작업의 작성자는 그대로 손정민이다.
+- 의뢰 기업 오니온에이아이(AunionAI) = GIST(광주과학기술원) 교원 창업 기업. AI 자동 다국어 더빙·자막 솔루션을 만드는 미디어테크 스타트업(사용자 10/21). 레포 문서에는 GIST가 없다. 그래서 사용자는 결과물을 학교식 SW 공학(시험 결과·추적표·버전별 지표)에 맞추고 싶어 한다
+- 멘토 김재호(2026-10-20 화 MM 채팅, 손정민 -48·-49·-50이 같은 날 16:52에 생김): 시연·디버깅 환경(가상 단말, 로깅, 목 데이터)과 버전별 성능 보고서를 git에 남기라고 했다. 발표 평가 지표로 쓴다. 10/21로 잘못 적은 적이 있다(Jira -55·-56·-57 본문 포함)
+- 멘토링 #3(10/23) 답(10/26 공유받음): 회수 때 TTS를 끊는 인터럽트 추천(안 되면 발언권만 회수), 번역 과정만 1~2초(문장 통번역), FE 목록형+다이얼 위아래+버튼 확인(TV UI), 근거 있으면 모델 교체 환영, 용어 오인식은 발화자 확인·수정 화면. 상해 백엔드 질문은 10/26 상해가 직접 결정: D-17 응답 없음=10초 기다림·프로그램 종료=즉시 끊김, D-03 진행자에도 무음 10초 적용, D-09·D-18 팀 안 그대로, 개발용 무선망 상해가 해결, MQTT v1 리뷰는 상해가 나중에 직접, 산출물은 SSAFY 기준, 수정 화면은 "보내기 전 확인". 기록 초안은 Downloads/E111_멘토링03_기록초안_1023.md → -57 MR의 docs/meetings로. 중간 점검은 멘토 #1이 기대치만 말했고 날짜·주최는 미확인(10/30은 로드맵 가정)
+- 멘토링 기록에 D-02(진행자 우선권 방식) 답은 없다: #1(10/7)·#2(10/16)·10/20 채팅 모두. #3에서 인터럽트 추천으로 사실상 답을 받음. #1은 "관리자가 마이크를 열어 주고 발언이 끝나면 회수", "빈 발언권은 관리자가 부여"까지만
+- 사용자는 Java 경험, Python은 처음 → 학습 경로 docs/03-cs/backend/
+- 워크트리 배치(2026-10-14~): 메인 `/mnt/c/Users/SSAFY/orca/S15P31E111` = `develop` 고정(보기 전용, 커밋 안 함) / Orca `~/orca/workspaces/S15P31E111/study` = 학습 + 세션 조율 Claude 세션(학습 스토리 브랜치) / Orca `.../backend` = 구현 스토리 브랜치. 10/22 추가: `.../filter` = -44 수신 거르기(`be-feature/S15P31E111-44-receive-filter`, rebase·pytest 준비됨), `.../wireframe` = -79 설계 발표용 화면 와이어프레임(`common-docs/S15P31E111-79-screen-wireframes`, Claude 에이전트 띄움, 재료는 Downloads의 `E111_설계정보_와이어프레임용_1022.md`). `infra`(-21)·`srs`(-18)·`backend`(-12)는 머지 끝난 브랜치라 정리 후보. 10/26 추가: `.../devenv` = -86 팀 개발 환경(`common-chore/S15P31E111-86-dev-env`, start-story.sh --orca로 생성). 여기에 루트 CLAUDE.md, .claude/settings.json(attribution 끔·push ask·훅), .claude/hooks/e111_guard.py(스토리 브랜치 아닌 체크아웃의 Edit·Write·git commit 차단, 탈출구 E111_ALLOW_ANY_BRANCH=1), .claude/rules/, .claude/skills/e111-workflow(Orca 저장소를 id 대신 wslpath 경로로 찾게 고침), docs/05-plan/dev-env.md를 넣음. 머지되면 develop 메인 체크아웃에서 띄운 세션은 저장소 파일을 못 고친다(조율 세션은 E111_ALLOW_ANY_BRANCH=1로 띄울 것). 10/26 추가: `.../srs11` = -57 SRS v1.1(`common-docs/S15P31E111-57-srs-v1-1`). 멘토링 #3 답과 10/26 결정을 SRS·mqtt-protocol·floor-control·backend-split·ADR-0002(accepted)·roadmap·컨벤션·meetings에 반영(123곳, 커밋 전). -57의 나머지(역할 13절, D-30·32~35 동기화, LED, 5.3.3, mqtt_drop, D-36)는 아직. `srs` 워크트리에는 다른 세션이 남긴 미추적 파일(docs/meetings/2026-10-20-role-assignment.md)이 있어 손대지 않음. Orca는 워크트리 이름과 같은 브랜치를 만들므로 생성 후 스토리 브랜치로 switch하고 이름 브랜치는 지운다. Claude 세션끼리 맞추는 일은 "세션 조율"이라 부른다(제품 용어 오케스트레이션과 구분)
+- 개인 층은 Linear 프로젝트 P-SSA-20 「S15P31E111 오프라인 통역」(학습·개인 할 일·조율), 팀 작업 정본은 Jira. 둘은 연결하지 않는다 [[feedback-linear-jira-separate]]
+- GitLab(lab.ssafy.com/s15-final/S15P31E111): 사용자는 10/13부터 Maintainer, glab 로그인됨(`glab api --hostname lab.ssafy.com`, zsh라 플래그를 변수에 넣지 말 것). MR 코멘트 POST는 본문을 python으로 `{"body":…}` JSON 파일에 쓰고 `-X POST -H "Content-Type: application/json" --input 파일`로 올린다(헤더 없으면 HTTP 415, 10/22 확인). 사용자가 "너가 써"라고 하면 사용자 계정(dev.pelikan)으로 올라간다. 기본 브랜치 main(master 삭제됨), main·develop 보호(push No one), squash 기본 켜짐. 브랜치 `{분류}/S15P31E111-N-설명` → develop MR (docs/05-plan/git-jira-convention.md). Jira issues 연동 동작(10/13, 범위 지정 토큰이라 Jira API URL=api.atlassian.com/ex/jira/<cloudId> 필수, 자동 전환 끔). Atlassian MCP가 끊겨도 `~/.local/bin/twg`로 Jira 읽기·본문 수정이 된다: `twg jira workitem get KEY --site ssafy.atlassian.net`, `twg jira workitem update --id KEY --site ssafy.atlassian.net --description-format markdown --description "$(cat 파일.md)"` (10/22 확인). 상태 전환은 팀 규칙상 사람이 직접이지만, 10/26 상해가 "Jira In Progress로 옮기는 건 너가 해", "머지됐으면 Done으로 바꿔"라고 맡겼다 → 상해가 시키면 Claude가 `twg jira workitem transition --id KEY --transition-id 21|31 --site ssafy.atlassian.net`으로 옮긴다(시작하면 21, 머지되면 31). 다른 팀원 스토리는 머지 확인된 것만.
+- GitLab 운영(10/13~): 라벨 담당(be/ai/infra/fe/common)+분야(feature/fix/refactor/test/docs/chore), 마일스톤 M0~M5 = id 827~832 (roadmap 날짜). MR은 템플릿 .gitlab/merge_request_templates/Default.md 형식 + 라벨 2·마일스톤·assignee·time_estimate. 팀 GitLab: 권준선 rkxkrhd(30810), 이정범 ljb8512(30848), 차서영 sherry107(30829), 손정민 thswjdals258(30866), 이승현 ynmeea(30822), 본인 dev.pelikan(30859)
+- Jira 키 S15P31E111: 에픽 -1~-9(컨벤션 표 순서, -9=문서·멘토링), 상태는 To Do/In Progress/Done뿐(In Review 없음). 보드 16664(scrum). 스프린트는 Atlassian MCP로 불가 → `twg jira sprint create/start --board-id 16664`, 이슈 배정은 `twg jira workitem update --id KEY --sprint <id>`. 스프린트 목록은 `twg jira board sprints query --id 16664`. 닫기는 `twg jira sprint complete --id <id>`만(`--board-id`·`--incomplete-issues-destination-id`를 주면 400). 미완료 이슈는 닫기 전에 update --sprint로 먼저 옮긴다. W1 58916(10/12~10/16, 닫힘), W2 59046(10/19~10/23, 10/26 닫음), W3 59138(10/26~10/30, 활성). 스토리 생성은 `twg jira workitem create --space S15P31E111 --type Story --parent S15P31E111-N --field customfield_10031=<pt> --field customfield_10020=<sprint>`. -86 = 팀 개발 환경 통일(10/26 생성, W3)
+- KOSIS API 키는 `~/.kosis.env`
+- Pi 5 8GB 3대 10/13 수령. 저장장치(microSD/SSD)·USB 오디오 없음 → OS 설치(Jira -16)·핫스팟 실측(-17) 대기
+
+**Why:** 세션이 바뀌어도 역할·구조를 다시 묻지 않기 위해.
+**How to apply:** 백엔드 질문은 사용자 트랙 기준으로 답하고, "오케스트레이션"은 단말 간(진행자=발언권)과 단말 안(각 단말 Python 백엔드)을 구분해 쓴다. 관련: [[feedback-precise-terms]]

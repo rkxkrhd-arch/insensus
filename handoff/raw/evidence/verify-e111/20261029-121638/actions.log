@@ -1,0 +1,11 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-10-29T12:16:38.891 up broker:41215 repo:/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-55-event-log be-feature/S15P31E111-55-event-log@a170e63 fake_b:True
+2026-10-29T12:16:38.892 start ssafy-01
+2026-10-29T12:16:39.094 start ssafy-02
+2026-10-29T12:16:39.095 start ssafy-03
+2026-10-29T12:16:39.379 send ssafy-01 <- /start
+2026-10-29T12:16:39.562 send ssafy-02 <- /btn
+2026-10-29T12:16:39.646 send ssafy-01 <- /grant ssafy-02
+2026-10-29T12:16:39.730 send ssafy-02 <- 리베이스 확인 55-event-log
+2026-10-29T12:16:40.066 send ssafy-01 <- /btn
+2026-10-29T12:16:44.750 down 강제로 끈 것:[] 남은 것:[]

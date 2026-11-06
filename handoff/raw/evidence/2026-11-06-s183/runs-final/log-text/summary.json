@@ -1,0 +1,69 @@
+{
+ "args": {
+  "run": "/home/ssafy/1557591/job/projects/S15P31E111/evidence/2026-11-06-s183/runs-final/log-text",
+  "repo": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging",
+  "python": "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/venv-ai/bin/python",
+  "rounds": "1",
+  "no_log": "False",
+  "log_text": "True",
+  "bundle": "None"
+ },
+ "devices": [
+  [
+   "ssafy-01",
+   "moderator",
+   "ko"
+  ],
+  [
+   "ssafy-02",
+   "participant",
+   "ko"
+  ],
+  [
+   "ssafy-03",
+   "participant",
+   "en"
+  ]
+ ],
+ "broker_port": 38369,
+ "timeline": [
+  {
+   "round": 0,
+   "speaker": "ssafy-02",
+   "t0": 1793937331.721093,
+   "s": 3.43
+  },
+  {
+   "round": 0,
+   "speaker": "ssafy-03",
+   "t0": 1793937338.6570914,
+   "s": 3.43
+  },
+  {
+   "round": 0,
+   "speaker": "ssafy-01",
+   "t0": 1793937345.5927348,
+   "s": 3.42
+  }
+ ],
+ "seconds": 24.5,
+ "cpu_s": {
+  "ssafy-01": 1.87,
+  "ssafy-02": 1.17,
+  "ssafy-03": 1.44
+ },
+ "stops": {
+  "ssafy-01": {
+   "code": 0,
+   "stop_s": 0.064
+  },
+  "ssafy-02": {
+   "code": 0,
+   "stop_s": 0.064
+  },
+  "ssafy-03": {
+   "code": 0,
+   "stop_s": 0.064
+  }
+ }
+}

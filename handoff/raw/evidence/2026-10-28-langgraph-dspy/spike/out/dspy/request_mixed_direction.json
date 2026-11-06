@@ -1,0 +1,27 @@
+{
+ "model": "gemma4-e2b",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Translate the following English text into Korean.\nOutput only the translation.\n\nKeep to the left side of the trail where the ground is wet."
+  },
+  {
+   "role": "assistant",
+   "content": "땅이 젖은 곳에서는 등산로 왼쪽으로 다녀 주세요."
+  },
+  {
+   "role": "user",
+   "content": "Translate the following English text into Korean.\nOutput only the translation.\nTerms: Onion AI -> 오니온에이아이\n\nOur guide from Onion AI will explain the next section."
+  },
+  {
+   "role": "assistant",
+   "content": "오니온에이아이의 가이드가 다음 구간을 설명하겠습니다."
+  },
+  {
+   "role": "user",
+   "content": "Translate the following Korean text into English.\nOutput only the translation.\n\n굴착기가 움직이는 동안에는 2미터 이상 떨어져 주세요."
+  }
+ ],
+ "max_completion_tokens": 256,
+ "temperature": 0.0
+}

@@ -1,0 +1,17 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+1793934156: mosquitto version 2.0.18 starting
+1793934156: Config loaded from /home/ssafy/1557591/job/projects/S15P31E111/evidence/2026-11-06-s184/matrix/before/pause8/run1/e111-test.conf.
+1793934156: Opening ipv4 listen socket on port 33689.
+1793934156: mosquitto version 2.0.18 running
+1793934156: New connection from 127.0.0.1:44796 on port 33689.
+1793934156: Client <unknown> closed its connection.
+1793934156: New connection from 127.0.0.1:51187 on port 33689.
+1793934156: New client connected from 127.0.0.1:51187 as ssafy-m7e9b90 (p5, c1, k7).
+1793934156: New connection from 127.0.0.1:51587 on port 33689.
+1793934156: New client connected from 127.0.0.1:51587 as ssafy-b7e9b90 (p5, c1, k7).
+1793934156: New connection from 127.0.0.1:44808 on port 33689.
+1793934156: New client connected from 127.0.0.1:44808 as ssafy-a7e9b90 (p5, c1, k7).
+1793934168: Client ssafy-m7e9b90 disconnected.
+1793934168: Client ssafy-a7e9b90 disconnected.
+1793934168: Client ssafy-b7e9b90 disconnected.
+1793934168: mosquitto version 2.0.18 terminating

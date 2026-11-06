@@ -1,0 +1,1209 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+1793338091: mosquitto version 2.0.18 starting
+1793338091: Config loaded from /home/ssafy/1557591/job/projects/S15P31E111/evidence/2026-10-30-s145-flaky-fix/runs/broker-c/broker.conf.
+1793338091: Opening ipv4 listen socket on port 46903.
+1793338091: mosquitto version 2.0.18 running
+1793338104: New connection from 127.0.0.1:41117 on port 46903.
+1793338104: New client connected from 127.0.0.1:41117 as auto-7BC197E3-4EDD-830E-7E1D-1A9F79F8D585 (p5, c1, k60).
+1793338104: Client auto-7BC197E3-4EDD-830E-7E1D-1A9F79F8D585 disconnected.
+1793338113: New connection from 127.0.0.1:51216 on port 46903.
+1793338113: Client <unknown> closed its connection.
+1793338113: New connection from 127.0.0.1:51228 on port 46903.
+1793338113: Client <unknown> closed its connection.
+1793338113: New connection from 127.0.0.1:43539 on port 46903.
+1793338113: New client connected from 127.0.0.1:43539 as obs-a838e5d3 (p5, c1, k7).
+1793338113: New connection from 127.0.0.1:41145 on port 46903.
+1793338113: New client connected from 127.0.0.1:41145 as obs-48c07176 (p5, c1, k7).
+1793338113: New connection from 127.0.0.1:36793 on port 46903.
+1793338113: New client connected from 127.0.0.1:36793 as ssafy-t3c13d9 (p5, c1, k7).
+1793338113: New connection from 127.0.0.1:43189 on port 46903.
+1793338113: New client connected from 127.0.0.1:43189 as ssafy-t78c1e9 (p5, c1, k7).
+1793338113: Client ssafy-t78c1e9 disconnected.
+1793338113: Client ssafy-t3c13d9 disconnected.
+1793338119: Client obs-a838e5d3 disconnected.
+1793338119: Client obs-48c07176 disconnected.
+1793338119: New connection from 127.0.0.1:51937 on port 46903.
+1793338119: New connection from 127.0.0.1:51095 on port 46903.
+1793338119: New client connected from 127.0.0.1:51937 as auto-1300CA50-0B18-1D39-B72F-3DB29F57A7F8 (p5, c1, k7).
+1793338119: New client connected from 127.0.0.1:51095 as auto-32BE8A2E-134E-95C4-2F2D-4DF5D2E545E4 (p5, c1, k7).
+1793338119: Client auto-1300CA50-0B18-1D39-B72F-3DB29F57A7F8 disconnected.
+1793338119: Client auto-32BE8A2E-134E-95C4-2F2D-4DF5D2E545E4 disconnected.
+1793338120: New connection from 127.0.0.1:50344 on port 46903.
+1793338120: Client <unknown> closed its connection.
+1793338120: New connection from 127.0.0.1:40905 on port 46903.
+1793338120: New connection from 127.0.0.1:50360 on port 46903.
+1793338120: New client connected from 127.0.0.1:40905 as obs-1abebccd (p5, c1, k7).
+1793338120: Client <unknown> closed its connection.
+1793338120: New connection from 127.0.0.1:34915 on port 46903.
+1793338120: New client connected from 127.0.0.1:34915 as obs-e73ba462 (p5, c1, k7).
+1793338120: New connection from 127.0.0.1:50327 on port 46903.
+1793338120: New client connected from 127.0.0.1:50327 as ssafy-tb66138 (p5, c1, k7).
+1793338120: New connection from 127.0.0.1:45167 on port 46903.
+1793338120: New client connected from 127.0.0.1:45167 as ssafy-tf9f88a (p5, c1, k7).
+1793338120: Client ssafy-tf9f88a disconnected.
+1793338120: Client ssafy-tb66138 disconnected.
+1793338126: Client obs-1abebccd disconnected.
+1793338126: Client obs-e73ba462 disconnected.
+1793338126: New connection from 127.0.0.1:42523 on port 46903.
+1793338126: New connection from 127.0.0.1:52769 on port 46903.
+1793338126: New client connected from 127.0.0.1:42523 as auto-BCA74A53-E823-1BEF-2B69-ACC324E22629 (p5, c1, k7).
+1793338126: New client connected from 127.0.0.1:52769 as auto-FDCD8794-7AF1-18BF-2310-693AE797320B (p5, c1, k7).
+1793338126: Client auto-FDCD8794-7AF1-18BF-2310-693AE797320B disconnected.
+1793338126: Client auto-BCA74A53-E823-1BEF-2B69-ACC324E22629 disconnected.
+1793338126: New connection from 127.0.0.1:36640 on port 46903.
+1793338126: Client <unknown> closed its connection.
+1793338126: New connection from 127.0.0.1:48207 on port 46903.
+1793338126: New client connected from 127.0.0.1:48207 as obs-ecaf4cbf (p5, c1, k7).
+1793338126: New connection from 127.0.0.1:36646 on port 46903.
+1793338126: Client <unknown> closed its connection.
+1793338126: New connection from 127.0.0.1:34121 on port 46903.
+1793338126: New client connected from 127.0.0.1:34121 as obs-f517fc1b (p5, c1, k7).
+1793338127: New connection from 127.0.0.1:55871 on port 46903.
+1793338127: New client connected from 127.0.0.1:55871 as ssafy-tcae7e0 (p5, c1, k7).
+1793338127: New connection from 127.0.0.1:42651 on port 46903.
+1793338127: New client connected from 127.0.0.1:42651 as ssafy-tc3822f (p5, c1, k7).
+1793338127: Client ssafy-tcae7e0 disconnected.
+1793338127: Client ssafy-tc3822f disconnected.
+1793338133: Client obs-ecaf4cbf disconnected.
+1793338133: New connection from 127.0.0.1:55331 on port 46903.
+1793338133: New client connected from 127.0.0.1:55331 as auto-458878E4-F354-E206-6826-6A018433A51C (p5, c1, k7).
+1793338133: Client auto-458878E4-F354-E206-6826-6A018433A51C disconnected.
+1793338133: Client obs-f517fc1b disconnected.
+1793338133: New connection from 127.0.0.1:47231 on port 46903.
+1793338133: New client connected from 127.0.0.1:47231 as auto-45A9B799-CE14-0A39-17A3-B76D1C8E21BB (p5, c1, k7).
+1793338133: Client auto-45A9B799-CE14-0A39-17A3-B76D1C8E21BB disconnected.
+1793338133: New connection from 127.0.0.1:36648 on port 46903.
+1793338133: Client <unknown> closed its connection.
+1793338133: New connection from 127.0.0.1:52089 on port 46903.
+1793338133: New client connected from 127.0.0.1:52089 as obs-5d337e08 (p5, c1, k7).
+1793338133: New connection from 127.0.0.1:36664 on port 46903.
+1793338133: Client <unknown> closed its connection.
+1793338133: New connection from 127.0.0.1:36341 on port 46903.
+1793338133: New client connected from 127.0.0.1:36341 as ssafy-t3b70d3 (p5, c1, k7).
+1793338133: New connection from 127.0.0.1:50229 on port 46903.
+1793338133: New client connected from 127.0.0.1:50229 as obs-b77ccd63 (p5, c1, k7).
+1793338133: New connection from 127.0.0.1:44093 on port 46903.
+1793338133: New client connected from 127.0.0.1:44093 as ssafy-t7975ac (p5, c1, k7).
+1793338133: Client ssafy-t3b70d3 disconnected.
+1793338133: Client ssafy-t7975ac disconnected.
+1793338140: Client obs-5d337e08 disconnected.
+1793338140: New connection from 127.0.0.1:44805 on port 46903.
+1793338140: New client connected from 127.0.0.1:44805 as auto-A569A794-F13D-90D8-A7C8-6218634D1745 (p5, c1, k7).
+1793338140: Client auto-A569A794-F13D-90D8-A7C8-6218634D1745 disconnected.
+1793338140: Client obs-b77ccd63 disconnected.
+1793338140: New connection from 127.0.0.1:44347 on port 46903.
+1793338140: New client connected from 127.0.0.1:44347 as auto-E24DC39A-D92E-D84C-0A31-9E1B3CE34100 (p5, c1, k7).
+1793338140: Client auto-E24DC39A-D92E-D84C-0A31-9E1B3CE34100 disconnected.
+1793338140: New connection from 127.0.0.1:35784 on port 46903.
+1793338140: Client <unknown> closed its connection.
+1793338140: New connection from 127.0.0.1:60535 on port 46903.
+1793338140: New client connected from 127.0.0.1:60535 as obs-b619a9dd (p5, c1, k7).
+1793338140: New connection from 127.0.0.1:58481 on port 46903.
+1793338140: New client connected from 127.0.0.1:58481 as ssafy-teaf0ae (p5, c1, k7).
+1793338140: New connection from 127.0.0.1:35788 on port 46903.
+1793338140: Client <unknown> closed its connection.
+1793338140: New connection from 127.0.0.1:45637 on port 46903.
+1793338140: New client connected from 127.0.0.1:45637 as obs-821f33f3 (p5, c1, k7).
+1793338140: Client ssafy-teaf0ae disconnected.
+1793338140: New connection from 127.0.0.1:39395 on port 46903.
+1793338140: New client connected from 127.0.0.1:39395 as ssafy-t49e78b (p5, c1, k7).
+1793338140: Client ssafy-t49e78b disconnected.
+1793338147: Client obs-b619a9dd disconnected.
+1793338147: New connection from 127.0.0.1:46055 on port 46903.
+1793338147: New client connected from 127.0.0.1:46055 as auto-8BD4CBB6-37CF-4F50-4358-B9FA0929C0C1 (p5, c1, k7).
+1793338147: Client auto-8BD4CBB6-37CF-4F50-4358-B9FA0929C0C1 disconnected.
+1793338147: Client obs-821f33f3 disconnected.
+1793338147: New connection from 127.0.0.1:50795 on port 46903.
+1793338147: New client connected from 127.0.0.1:50795 as auto-B8420B28-5275-E6B3-90C6-D504F2E0E9A0 (p5, c1, k7).
+1793338147: Client auto-B8420B28-5275-E6B3-90C6-D504F2E0E9A0 disconnected.
+1793338147: New connection from 127.0.0.1:53798 on port 46903.
+1793338147: Client <unknown> closed its connection.
+1793338147: New connection from 127.0.0.1:57091 on port 46903.
+1793338147: New client connected from 127.0.0.1:57091 as obs-53a22c87 (p5, c1, k7).
+1793338147: New connection from 127.0.0.1:51899 on port 46903.
+1793338147: New client connected from 127.0.0.1:51899 as ssafy-t98011d (p5, c1, k7).
+1793338147: New connection from 127.0.0.1:53800 on port 46903.
+1793338147: Client <unknown> closed its connection.
+1793338147: New connection from 127.0.0.1:38353 on port 46903.
+1793338147: New client connected from 127.0.0.1:38353 as obs-f5e7dbfe (p5, c1, k7).
+1793338147: Client ssafy-t98011d disconnected.
+1793338147: New connection from 127.0.0.1:56399 on port 46903.
+1793338147: New client connected from 127.0.0.1:56399 as ssafy-t9e4a46 (p5, c1, k7).
+1793338147: Client ssafy-t9e4a46 disconnected.
+1793338154: Client obs-53a22c87 disconnected.
+1793338154: New connection from 127.0.0.1:51449 on port 46903.
+1793338154: New client connected from 127.0.0.1:51449 as auto-685CB9B8-615A-5A7B-5770-DD0E0D0D4BF8 (p5, c1, k7).
+1793338154: Client auto-685CB9B8-615A-5A7B-5770-DD0E0D0D4BF8 disconnected.
+1793338154: Client obs-f5e7dbfe disconnected.
+1793338154: New connection from 127.0.0.1:49079 on port 46903.
+1793338154: New client connected from 127.0.0.1:49079 as auto-2A2D0330-A9B3-32B8-4938-6766AA221A07 (p5, c1, k7).
+1793338154: Client auto-2A2D0330-A9B3-32B8-4938-6766AA221A07 disconnected.
+1793338154: New connection from 127.0.0.1:53816 on port 46903.
+1793338154: Client <unknown> closed its connection.
+1793338154: New connection from 127.0.0.1:53009 on port 46903.
+1793338154: New client connected from 127.0.0.1:53009 as obs-bbe947c6 (p5, c1, k7).
+1793338154: New connection from 127.0.0.1:53830 on port 46903.
+1793338154: Client <unknown> closed its connection.
+1793338154: New connection from 127.0.0.1:36807 on port 46903.
+1793338154: New client connected from 127.0.0.1:36807 as obs-1a2b45c5 (p5, c1, k7).
+1793338155: New connection from 127.0.0.1:49697 on port 46903.
+1793338155: New client connected from 127.0.0.1:49697 as ssafy-t890fca (p5, c1, k7).
+1793338155: Client ssafy-t890fca disconnected.
+1793338155: New connection from 127.0.0.1:43007 on port 46903.
+1793338155: New client connected from 127.0.0.1:43007 as ssafy-tfd61ed (p5, c1, k7).
+1793338155: Client ssafy-tfd61ed disconnected.
+1793338161: Client obs-bbe947c6 disconnected.
+1793338161: New connection from 127.0.0.1:42763 on port 46903.
+1793338161: New client connected from 127.0.0.1:42763 as auto-CF330457-CB50-6026-F417-4C7BAE4FAE9B (p5, c1, k7).
+1793338161: Client auto-CF330457-CB50-6026-F417-4C7BAE4FAE9B disconnected.
+1793338161: Client obs-1a2b45c5 disconnected.
+1793338161: New connection from 127.0.0.1:50239 on port 46903.
+1793338161: New client connected from 127.0.0.1:50239 as auto-685FEC18-8C80-91CB-2990-7E6F4C79D6A7 (p5, c1, k7).
+1793338161: Client auto-685FEC18-8C80-91CB-2990-7E6F4C79D6A7 disconnected.
+1793338161: New connection from 127.0.0.1:42826 on port 46903.
+1793338161: Client <unknown> closed its connection.
+1793338161: New connection from 127.0.0.1:53909 on port 46903.
+1793338161: New client connected from 127.0.0.1:53909 as obs-a5fb35de (p5, c1, k7).
+1793338161: New connection from 127.0.0.1:49145 on port 46903.
+1793338161: New client connected from 127.0.0.1:49145 as ssafy-t6be08d (p5, c1, k7).
+1793338162: New connection from 127.0.0.1:42828 on port 46903.
+1793338162: Client <unknown> closed its connection.
+1793338162: New connection from 127.0.0.1:54861 on port 46903.
+1793338162: New client connected from 127.0.0.1:54861 as obs-884ef04a (p5, c1, k7).
+1793338162: Client ssafy-t6be08d disconnected.
+1793338162: New connection from 127.0.0.1:51659 on port 46903.
+1793338162: New client connected from 127.0.0.1:51659 as ssafy-t361fb3 (p5, c1, k7).
+1793338162: Client ssafy-t361fb3 disconnected.
+1793338168: Client obs-a5fb35de disconnected.
+1793338168: New connection from 127.0.0.1:37881 on port 46903.
+1793338168: New client connected from 127.0.0.1:37881 as auto-B949617D-6134-0116-3C10-4C5E9FEFFBA6 (p5, c1, k7).
+1793338168: Client auto-B949617D-6134-0116-3C10-4C5E9FEFFBA6 disconnected.
+1793338168: Client obs-884ef04a disconnected.
+1793338168: New connection from 127.0.0.1:38949 on port 46903.
+1793338168: New client connected from 127.0.0.1:38949 as auto-89D3AADA-E50D-A0DC-2F69-D4BA3FB4FB9F (p5, c1, k7).
+1793338168: Client auto-89D3AADA-E50D-A0DC-2F69-D4BA3FB4FB9F disconnected.
+1793338168: New connection from 127.0.0.1:49682 on port 46903.
+1793338168: Client <unknown> closed its connection.
+1793338168: New connection from 127.0.0.1:59357 on port 46903.
+1793338168: New client connected from 127.0.0.1:59357 as obs-237cf70c (p5, c1, k7).
+1793338168: New connection from 127.0.0.1:39445 on port 46903.
+1793338168: New client connected from 127.0.0.1:39445 as ssafy-t3da7c1 (p5, c1, k7).
+1793338168: New connection from 127.0.0.1:49692 on port 46903.
+1793338168: Client <unknown> closed its connection.
+1793338168: New connection from 127.0.0.1:35329 on port 46903.
+1793338168: New client connected from 127.0.0.1:35329 as obs-8a08b51a (p5, c1, k7).
+1793338168: Client ssafy-t3da7c1 disconnected.
+1793338169: New connection from 127.0.0.1:53187 on port 46903.
+1793338169: New client connected from 127.0.0.1:53187 as ssafy-tfcd55c (p5, c1, k7).
+1793338169: Client ssafy-tfcd55c disconnected.
+1793338174: Expiring client ssafy-t3c13d9 due to timeout.
+1793338174: Expiring client ssafy-t78c1e9 due to timeout.
+1793338175: Client obs-237cf70c disconnected.
+1793338175: New connection from 127.0.0.1:50641 on port 46903.
+1793338175: New client connected from 127.0.0.1:50641 as auto-B63F49C0-7297-47FB-2FEE-933BF3D5D61E (p5, c1, k7).
+1793338175: Client auto-B63F49C0-7297-47FB-2FEE-933BF3D5D61E disconnected.
+1793338175: Client obs-8a08b51a disconnected.
+1793338175: New connection from 127.0.0.1:39745 on port 46903.
+1793338175: New client connected from 127.0.0.1:39745 as auto-F51C3F0D-B656-A22E-6920-7E6232945B2E (p5, c1, k7).
+1793338175: Client auto-F51C3F0D-B656-A22E-6920-7E6232945B2E disconnected.
+1793338175: New connection from 127.0.0.1:49708 on port 46903.
+1793338175: Client <unknown> closed its connection.
+1793338175: New connection from 127.0.0.1:37823 on port 46903.
+1793338175: New client connected from 127.0.0.1:37823 as obs-81581b5c (p5, c1, k7).
+1793338175: New connection from 127.0.0.1:44951 on port 46903.
+1793338175: New client connected from 127.0.0.1:44951 as ssafy-t107499 (p5, c1, k7).
+1793338175: Client ssafy-t107499 disconnected.
+1793338175: New connection from 127.0.0.1:49718 on port 46903.
+1793338175: Client <unknown> closed its connection.
+1793338175: New connection from 127.0.0.1:40891 on port 46903.
+1793338175: New client connected from 127.0.0.1:40891 as obs-b5056086 (p5, c1, k7).
+1793338176: New connection from 127.0.0.1:51309 on port 46903.
+1793338176: New client connected from 127.0.0.1:51309 as ssafy-t2a6b55 (p5, c1, k7).
+1793338176: Client ssafy-t2a6b55 disconnected.
+1793338181: Expiring client ssafy-tb66138 due to timeout.
+1793338181: Expiring client ssafy-tf9f88a due to timeout.
+1793338182: Client obs-81581b5c disconnected.
+1793338182: New connection from 127.0.0.1:46611 on port 46903.
+1793338182: New client connected from 127.0.0.1:46611 as auto-DC3AA1D9-0E8F-03AC-90BC-D40F424BB104 (p5, c1, k7).
+1793338182: Client auto-DC3AA1D9-0E8F-03AC-90BC-D40F424BB104 disconnected.
+1793338182: Client obs-b5056086 disconnected.
+1793338182: New connection from 127.0.0.1:54433 on port 46903.
+1793338182: New client connected from 127.0.0.1:54433 as auto-0D9D7C32-5C39-D172-1170-2FD5E16FFB14 (p5, c1, k7).
+1793338182: Client auto-0D9D7C32-5C39-D172-1170-2FD5E16FFB14 disconnected.
+1793338182: New connection from 127.0.0.1:55218 on port 46903.
+1793338182: Client <unknown> closed its connection.
+1793338182: New connection from 127.0.0.1:51307 on port 46903.
+1793338182: New client connected from 127.0.0.1:51307 as obs-88fe3811 (p5, c1, k7).
+1793338182: New connection from 127.0.0.1:58525 on port 46903.
+1793338182: New client connected from 127.0.0.1:58525 as ssafy-t706797 (p5, c1, k7).
+1793338182: Client ssafy-t706797 disconnected.
+1793338182: New connection from 127.0.0.1:55234 on port 46903.
+1793338182: Client <unknown> closed its connection.
+1793338182: New connection from 127.0.0.1:56463 on port 46903.
+1793338182: New client connected from 127.0.0.1:56463 as obs-c6d3b75f (p5, c1, k7).
+1793338183: New connection from 127.0.0.1:52237 on port 46903.
+1793338183: New client connected from 127.0.0.1:52237 as ssafy-t3641a0 (p5, c1, k7).
+1793338183: Client ssafy-t3641a0 disconnected.
+1793338188: Expiring client ssafy-tc3822f due to timeout.
+1793338188: Expiring client ssafy-tcae7e0 due to timeout.
+1793338189: Client obs-88fe3811 disconnected.
+1793338189: New connection from 127.0.0.1:55537 on port 46903.
+1793338189: New client connected from 127.0.0.1:55537 as auto-AA944E0A-D182-54E3-ED2D-22317EA0A170 (p5, c1, k7).
+1793338189: Client auto-AA944E0A-D182-54E3-ED2D-22317EA0A170 disconnected.
+1793338189: Client obs-c6d3b75f disconnected.
+1793338189: New connection from 127.0.0.1:60855 on port 46903.
+1793338189: New client connected from 127.0.0.1:60855 as auto-4BA63B1D-6F0B-85FA-A4AD-F4AF7C7B3278 (p5, c1, k7).
+1793338189: Client auto-4BA63B1D-6F0B-85FA-A4AD-F4AF7C7B3278 disconnected.
+1793338189: New connection from 127.0.0.1:38652 on port 46903.
+1793338189: Client <unknown> closed its connection.
+1793338189: New connection from 127.0.0.1:53429 on port 46903.
+1793338189: New client connected from 127.0.0.1:53429 as obs-e1cda4a7 (p5, c1, k7).
+1793338189: New connection from 127.0.0.1:51491 on port 46903.
+1793338189: New client connected from 127.0.0.1:51491 as ssafy-t332e6c (p5, c1, k7).
+1793338189: Client ssafy-t332e6c disconnected.
+1793338189: New connection from 127.0.0.1:38668 on port 46903.
+1793338189: Client <unknown> closed its connection.
+1793338189: New connection from 127.0.0.1:59571 on port 46903.
+1793338189: New client connected from 127.0.0.1:59571 as obs-7e5de3f8 (p5, c1, k7).
+1793338189: New connection from 127.0.0.1:43063 on port 46903.
+1793338189: New client connected from 127.0.0.1:43063 as ssafy-t94cb71 (p5, c1, k7).
+1793338189: Client ssafy-t94cb71 disconnected.
+1793338194: Expiring client ssafy-t7975ac due to timeout.
+1793338194: Expiring client ssafy-t3b70d3 due to timeout.
+1793338196: Client obs-e1cda4a7 disconnected.
+1793338196: New connection from 127.0.0.1:43569 on port 46903.
+1793338196: New client connected from 127.0.0.1:43569 as auto-A61335C6-AFB9-8899-88DB-7A681F64779D (p5, c1, k7).
+1793338196: Client auto-A61335C6-AFB9-8899-88DB-7A681F64779D disconnected.
+1793338196: Client obs-7e5de3f8 disconnected.
+1793338196: New connection from 127.0.0.1:33687 on port 46903.
+1793338196: New client connected from 127.0.0.1:33687 as auto-13FFE485-2095-F660-C7E0-2EAA746990CC (p5, c1, k7).
+1793338196: Client auto-13FFE485-2095-F660-C7E0-2EAA746990CC disconnected.
+1793338196: New connection from 127.0.0.1:35364 on port 46903.
+1793338196: Client <unknown> closed its connection.
+1793338196: New connection from 127.0.0.1:41421 on port 46903.
+1793338196: New client connected from 127.0.0.1:41421 as obs-440154fc (p5, c1, k7).
+1793338196: New connection from 127.0.0.1:53025 on port 46903.
+1793338196: New client connected from 127.0.0.1:53025 as ssafy-tc9e544 (p5, c1, k7).
+1793338196: Client ssafy-tc9e544 disconnected.
+1793338196: New connection from 127.0.0.1:35380 on port 46903.
+1793338196: Client <unknown> closed its connection.
+1793338196: New connection from 127.0.0.1:50407 on port 46903.
+1793338196: New client connected from 127.0.0.1:50407 as obs-2fce6bcc (p5, c1, k7).
+1793338196: New connection from 127.0.0.1:44275 on port 46903.
+1793338196: New client connected from 127.0.0.1:44275 as ssafy-t7f717c (p5, c1, k7).
+1793338196: Client ssafy-t7f717c disconnected.
+1793338201: Expiring client ssafy-t49e78b due to timeout.
+1793338201: Expiring client ssafy-teaf0ae due to timeout.
+1793338203: Client obs-440154fc disconnected.
+1793338203: New connection from 127.0.0.1:55801 on port 46903.
+1793338203: New client connected from 127.0.0.1:55801 as auto-EBC9BEA4-5284-C089-A27F-B40088A4E9BE (p5, c1, k7).
+1793338203: Client auto-EBC9BEA4-5284-C089-A27F-B40088A4E9BE disconnected.
+1793338203: Client obs-2fce6bcc disconnected.
+1793338203: New connection from 127.0.0.1:48235 on port 46903.
+1793338203: New client connected from 127.0.0.1:48235 as auto-525FBDB4-B98C-AD43-666A-0955E7821A91 (p5, c1, k7).
+1793338203: Client auto-525FBDB4-B98C-AD43-666A-0955E7821A91 disconnected.
+1793338203: New connection from 127.0.0.1:35390 on port 46903.
+1793338203: Client <unknown> closed its connection.
+1793338203: New connection from 127.0.0.1:51571 on port 46903.
+1793338203: New client connected from 127.0.0.1:51571 as obs-b926039b (p5, c1, k7).
+1793338203: New connection from 127.0.0.1:39853 on port 46903.
+1793338203: New client connected from 127.0.0.1:39853 as ssafy-t9dbf31 (p5, c1, k7).
+1793338203: Client ssafy-t9dbf31 disconnected.
+1793338203: New connection from 127.0.0.1:35404 on port 46903.
+1793338203: Client <unknown> closed its connection.
+1793338203: New connection from 127.0.0.1:44461 on port 46903.
+1793338203: New client connected from 127.0.0.1:44461 as obs-7f211d39 (p5, c1, k7).
+1793338203: New connection from 127.0.0.1:37185 on port 46903.
+1793338203: New client connected from 127.0.0.1:37185 as ssafy-t04089e (p5, c1, k7).
+1793338203: Client ssafy-t04089e disconnected.
+1793338208: Expiring client ssafy-t9e4a46 due to timeout.
+1793338208: Expiring client ssafy-t98011d due to timeout.
+1793338210: Client obs-b926039b disconnected.
+1793338210: New connection from 127.0.0.1:53965 on port 46903.
+1793338210: New client connected from 127.0.0.1:53965 as auto-6367EBB3-FBBB-42B3-9FB5-C1AD74380868 (p5, c1, k7).
+1793338210: Client auto-6367EBB3-FBBB-42B3-9FB5-C1AD74380868 disconnected.
+1793338210: New connection from 127.0.0.1:55538 on port 46903.
+1793338210: Client <unknown> closed its connection.
+1793338210: New connection from 127.0.0.1:39363 on port 46903.
+1793338210: New client connected from 127.0.0.1:39363 as obs-3e147c3e (p5, c1, k7).
+1793338210: Client obs-7f211d39 disconnected.
+1793338210: New connection from 127.0.0.1:41705 on port 46903.
+1793338210: New client connected from 127.0.0.1:41705 as auto-01678F14-D931-D50F-42BD-7123A2ABEC6E (p5, c1, k7).
+1793338210: Client auto-01678F14-D931-D50F-42BD-7123A2ABEC6E disconnected.
+1793338210: New connection from 127.0.0.1:50737 on port 46903.
+1793338210: New client connected from 127.0.0.1:50737 as ssafy-tb9bff2 (p5, c1, k7).
+1793338210: Client ssafy-tb9bff2 disconnected.
+1793338210: New connection from 127.0.0.1:55552 on port 46903.
+1793338210: Client <unknown> closed its connection.
+1793338210: New connection from 127.0.0.1:33263 on port 46903.
+1793338210: New client connected from 127.0.0.1:33263 as obs-2569ba21 (p5, c1, k7).
+1793338210: New connection from 127.0.0.1:47251 on port 46903.
+1793338210: New client connected from 127.0.0.1:47251 as ssafy-t70f973 (p5, c1, k7).
+1793338210: Client ssafy-t70f973 disconnected.
+1793338216: Expiring client ssafy-tfd61ed due to timeout.
+1793338216: Expiring client ssafy-t890fca due to timeout.
+1793338216: Client obs-3e147c3e disconnected.
+1793338216: New connection from 127.0.0.1:48995 on port 46903.
+1793338216: New client connected from 127.0.0.1:48995 as auto-451D436A-32E1-F08F-2041-DA5367B959FC (p5, c1, k7).
+1793338216: Client auto-451D436A-32E1-F08F-2041-DA5367B959FC disconnected.
+1793338217: New connection from 127.0.0.1:48270 on port 46903.
+1793338217: Client <unknown> closed its connection.
+1793338217: New connection from 127.0.0.1:58883 on port 46903.
+1793338217: New client connected from 127.0.0.1:58883 as obs-71ac6441 (p5, c1, k7).
+1793338217: Client obs-2569ba21 disconnected.
+1793338217: New connection from 127.0.0.1:58985 on port 46903.
+1793338217: New client connected from 127.0.0.1:58985 as auto-9749F558-D6F8-F4DC-A360-65A0F9FCCF49 (p5, c1, k7).
+1793338217: Client auto-9749F558-D6F8-F4DC-A360-65A0F9FCCF49 disconnected.
+1793338217: New connection from 127.0.0.1:50233 on port 46903.
+1793338217: New client connected from 127.0.0.1:50233 as ssafy-tf170db (p5, c1, k7).
+1793338217: Client ssafy-tf170db disconnected.
+1793338217: New connection from 127.0.0.1:48284 on port 46903.
+1793338217: Client <unknown> closed its connection.
+1793338217: New connection from 127.0.0.1:37145 on port 46903.
+1793338217: New client connected from 127.0.0.1:37145 as obs-9173e1d9 (p5, c1, k7).
+1793338217: New connection from 127.0.0.1:53565 on port 46903.
+1793338217: New client connected from 127.0.0.1:53565 as ssafy-t24a2f6 (p5, c1, k7).
+1793338217: Client ssafy-t24a2f6 disconnected.
+1793338223: Expiring client ssafy-t361fb3 due to timeout.
+1793338223: Expiring client ssafy-t6be08d due to timeout.
+1793338223: Client obs-71ac6441 disconnected.
+1793338223: New connection from 127.0.0.1:56393 on port 46903.
+1793338223: New client connected from 127.0.0.1:56393 as auto-0471C915-99DA-AD3D-4AF2-FB0BE5928DEF (p5, c1, k7).
+1793338223: Client auto-0471C915-99DA-AD3D-4AF2-FB0BE5928DEF disconnected.
+1793338224: New connection from 127.0.0.1:48288 on port 46903.
+1793338224: Client <unknown> closed its connection.
+1793338224: New connection from 127.0.0.1:38729 on port 46903.
+1793338224: New client connected from 127.0.0.1:38729 as obs-1bad76c0 (p5, c1, k7).
+1793338224: New connection from 127.0.0.1:47603 on port 46903.
+1793338224: New client connected from 127.0.0.1:47603 as ssafy-t551378 (p5, c1, k7).
+1793338224: Client obs-9173e1d9 disconnected.
+1793338224: New connection from 127.0.0.1:41731 on port 46903.
+1793338224: New client connected from 127.0.0.1:41731 as auto-01D6ED3A-720F-01D9-75CD-35DE4673EC5B (p5, c1, k7).
+1793338224: Client auto-01D6ED3A-720F-01D9-75CD-35DE4673EC5B disconnected.
+1793338224: Client ssafy-t551378 disconnected.
+1793338224: New connection from 127.0.0.1:48290 on port 46903.
+1793338224: Client <unknown> closed its connection.
+1793338224: New connection from 127.0.0.1:47437 on port 46903.
+1793338224: New client connected from 127.0.0.1:47437 as obs-e44f5386 (p5, c1, k7).
+1793338224: New connection from 127.0.0.1:58463 on port 46903.
+1793338224: New client connected from 127.0.0.1:58463 as ssafy-tdbb92a (p5, c1, k7).
+1793338224: Client ssafy-tdbb92a disconnected.
+1793338229: Expiring client ssafy-t3da7c1 due to timeout.
+1793338230: Expiring client ssafy-tfcd55c due to timeout.
+1793338230: Client obs-1bad76c0 disconnected.
+1793338230: New connection from 127.0.0.1:48351 on port 46903.
+1793338230: New client connected from 127.0.0.1:48351 as auto-FE851854-C8D0-B99F-8AD1-55B9A3B8B104 (p5, c1, k7).
+1793338230: Client auto-FE851854-C8D0-B99F-8AD1-55B9A3B8B104 disconnected.
+1793338230: New connection from 127.0.0.1:39574 on port 46903.
+1793338230: Client <unknown> closed its connection.
+1793338230: New connection from 127.0.0.1:44867 on port 46903.
+1793338230: New client connected from 127.0.0.1:44867 as obs-54e909cd (p5, c1, k7).
+1793338231: Client obs-e44f5386 disconnected.
+1793338231: New connection from 127.0.0.1:38539 on port 46903.
+1793338231: New client connected from 127.0.0.1:38539 as auto-F0FAECE6-8238-16A9-6C37-775F3F126E3E (p5, c1, k7).
+1793338231: Client auto-F0FAECE6-8238-16A9-6C37-775F3F126E3E disconnected.
+1793338231: New connection from 127.0.0.1:53359 on port 46903.
+1793338231: New client connected from 127.0.0.1:53359 as ssafy-tc3b0c4 (p5, c1, k7).
+1793338231: Client ssafy-tc3b0c4 disconnected.
+1793338231: New connection from 127.0.0.1:39584 on port 46903.
+1793338231: Client <unknown> closed its connection.
+1793338231: New connection from 127.0.0.1:48665 on port 46903.
+1793338231: New client connected from 127.0.0.1:48665 as obs-0befc405 (p5, c1, k7).
+1793338231: New connection from 127.0.0.1:35593 on port 46903.
+1793338231: New client connected from 127.0.0.1:35593 as ssafy-ta5196d (p5, c1, k7).
+1793338231: Client ssafy-ta5196d disconnected.
+1793338236: Expiring client ssafy-t107499 due to timeout.
+1793338237: Expiring client ssafy-t2a6b55 due to timeout.
+1793338237: Client obs-54e909cd disconnected.
+1793338237: New connection from 127.0.0.1:53043 on port 46903.
+1793338237: New client connected from 127.0.0.1:53043 as auto-83179ED1-0751-13C5-5EB3-31211DEF995E (p5, c1, k7).
+1793338237: Client auto-83179ED1-0751-13C5-5EB3-31211DEF995E disconnected.
+1793338237: New connection from 127.0.0.1:38070 on port 46903.
+1793338237: Client <unknown> closed its connection.
+1793338237: New connection from 127.0.0.1:40805 on port 46903.
+1793338237: New client connected from 127.0.0.1:40805 as obs-67b7b490 (p5, c1, k7).
+1793338237: New connection from 127.0.0.1:50115 on port 46903.
+1793338237: New client connected from 127.0.0.1:50115 as ssafy-t332fbc (p5, c1, k7).
+1793338238: Client ssafy-t332fbc disconnected.
+1793338238: Client obs-0befc405 disconnected.
+1793338238: New connection from 127.0.0.1:39201 on port 46903.
+1793338238: New client connected from 127.0.0.1:39201 as auto-C7F6A6ED-0563-196A-F40B-B21869CA1EA5 (p5, c1, k7).
+1793338238: Client auto-C7F6A6ED-0563-196A-F40B-B21869CA1EA5 disconnected.
+1793338238: New connection from 127.0.0.1:38082 on port 46903.
+1793338238: Client <unknown> closed its connection.
+1793338238: New connection from 127.0.0.1:41323 on port 46903.
+1793338238: New client connected from 127.0.0.1:41323 as obs-650619f2 (p5, c1, k7).
+1793338238: New connection from 127.0.0.1:54087 on port 46903.
+1793338238: New client connected from 127.0.0.1:54087 as ssafy-t3042f6 (p5, c1, k7).
+1793338238: Client ssafy-t3042f6 disconnected.
+1793338243: Expiring client ssafy-t706797 due to timeout.
+1793338244: Expiring client ssafy-t3641a0 due to timeout.
+1793338244: Client obs-67b7b490 disconnected.
+1793338244: New connection from 127.0.0.1:59227 on port 46903.
+1793338244: New client connected from 127.0.0.1:59227 as auto-93C79BB1-8B05-4600-87C8-BB77DFD18D6C (p5, c1, k7).
+1793338244: Client auto-93C79BB1-8B05-4600-87C8-BB77DFD18D6C disconnected.
+1793338244: New connection from 127.0.0.1:38084 on port 46903.
+1793338244: Client <unknown> closed its connection.
+1793338244: New connection from 127.0.0.1:59695 on port 46903.
+1793338244: New client connected from 127.0.0.1:59695 as obs-e177fd24 (p5, c1, k7).
+1793338244: New connection from 127.0.0.1:36557 on port 46903.
+1793338244: New client connected from 127.0.0.1:36557 as ssafy-t6ecfb6 (p5, c1, k7).
+1793338244: Client ssafy-t6ecfb6 disconnected.
+1793338244: Client obs-650619f2 disconnected.
+1793338244: New connection from 127.0.0.1:37951 on port 46903.
+1793338244: New client connected from 127.0.0.1:37951 as auto-916E8D65-CB3B-E7EF-C77B-979F8FC0E5FE (p5, c1, k7).
+1793338244: Client auto-916E8D65-CB3B-E7EF-C77B-979F8FC0E5FE disconnected.
+1793338245: New connection from 127.0.0.1:38088 on port 46903.
+1793338245: Client <unknown> closed its connection.
+1793338245: New connection from 127.0.0.1:33755 on port 46903.
+1793338245: New client connected from 127.0.0.1:33755 as obs-9e7ebbf5 (p5, c1, k7).
+1793338245: New connection from 127.0.0.1:60553 on port 46903.
+1793338245: New client connected from 127.0.0.1:60553 as ssafy-tcac484 (p5, c1, k7).
+1793338245: Client ssafy-tcac484 disconnected.
+1793338250: Expiring client ssafy-t94cb71 due to timeout.
+1793338250: Expiring client ssafy-t332e6c due to timeout.
+1793338251: Client obs-e177fd24 disconnected.
+1793338251: New connection from 127.0.0.1:54715 on port 46903.
+1793338251: New client connected from 127.0.0.1:54715 as auto-D7A0EB66-9D45-948F-9456-8695193ED8E2 (p5, c1, k7).
+1793338251: Client auto-D7A0EB66-9D45-948F-9456-8695193ED8E2 disconnected.
+1793338251: New connection from 127.0.0.1:33932 on port 46903.
+1793338251: Client <unknown> closed its connection.
+1793338251: New connection from 127.0.0.1:48347 on port 46903.
+1793338251: New client connected from 127.0.0.1:48347 as obs-f8fadc80 (p5, c1, k7).
+1793338251: New connection from 127.0.0.1:45797 on port 46903.
+1793338251: New client connected from 127.0.0.1:45797 as ssafy-teb1c76 (p5, c1, k7).
+1793338251: Client ssafy-teb1c76 disconnected.
+1793338251: Client obs-9e7ebbf5 disconnected.
+1793338251: New connection from 127.0.0.1:58453 on port 46903.
+1793338251: New client connected from 127.0.0.1:58453 as auto-A02FDFC8-3CD1-F64F-2E47-5C898360A0F4 (p5, c1, k7).
+1793338251: Client auto-A02FDFC8-3CD1-F64F-2E47-5C898360A0F4 disconnected.
+1793338252: New connection from 127.0.0.1:33946 on port 46903.
+1793338252: Client <unknown> closed its connection.
+1793338252: New connection from 127.0.0.1:33933 on port 46903.
+1793338252: New client connected from 127.0.0.1:33933 as obs-c9aed647 (p5, c1, k7).
+1793338252: New connection from 127.0.0.1:57025 on port 46903.
+1793338252: New client connected from 127.0.0.1:57025 as ssafy-t23f7f8 (p5, c1, k7).
+1793338252: Client ssafy-t23f7f8 disconnected.
+1793338257: Expiring client ssafy-t7f717c due to timeout.
+1793338257: Expiring client ssafy-tc9e544 due to timeout.
+1793338258: Client obs-f8fadc80 disconnected.
+1793338258: New connection from 127.0.0.1:52111 on port 46903.
+1793338258: New client connected from 127.0.0.1:52111 as auto-9592FC5A-CBD8-EB1E-1D22-ADA20F273F52 (p5, c1, k7).
+1793338258: Client auto-9592FC5A-CBD8-EB1E-1D22-ADA20F273F52 disconnected.
+1793338258: New connection from 127.0.0.1:34954 on port 46903.
+1793338258: Client <unknown> closed its connection.
+1793338258: New connection from 127.0.0.1:52627 on port 46903.
+1793338258: New client connected from 127.0.0.1:52627 as obs-8684eb8f (p5, c1, k7).
+1793338258: New connection from 127.0.0.1:41231 on port 46903.
+1793338258: New client connected from 127.0.0.1:41231 as ssafy-td9f8bd (p5, c1, k7).
+1793338258: Client ssafy-td9f8bd disconnected.
+1793338258: Client obs-c9aed647 disconnected.
+1793338258: New connection from 127.0.0.1:56879 on port 46903.
+1793338258: New client connected from 127.0.0.1:56879 as auto-CFCD8034-33D5-03F5-FDBA-4C5F43231560 (p5, c1, k7).
+1793338258: Client auto-CFCD8034-33D5-03F5-FDBA-4C5F43231560 disconnected.
+1793338259: New connection from 127.0.0.1:34962 on port 46903.
+1793338259: Client <unknown> closed its connection.
+1793338259: New connection from 127.0.0.1:42229 on port 46903.
+1793338259: New client connected from 127.0.0.1:42229 as obs-6f121dc3 (p5, c1, k7).
+1793338259: New connection from 127.0.0.1:47285 on port 46903.
+1793338259: New client connected from 127.0.0.1:47285 as ssafy-t1ef0d4 (p5, c1, k7).
+1793338259: Client ssafy-t1ef0d4 disconnected.
+1793338264: Expiring client ssafy-t04089e due to timeout.
+1793338264: Expiring client ssafy-t9dbf31 due to timeout.
+1793338265: Client obs-8684eb8f disconnected.
+1793338265: New connection from 127.0.0.1:47503 on port 46903.
+1793338265: New client connected from 127.0.0.1:47503 as auto-4157BFBE-DA56-5249-4B5D-6089FA21BA53 (p5, c1, k7).
+1793338265: Client auto-4157BFBE-DA56-5249-4B5D-6089FA21BA53 disconnected.
+1793338265: New connection from 127.0.0.1:34966 on port 46903.
+1793338265: Client <unknown> closed its connection.
+1793338265: New connection from 127.0.0.1:34499 on port 46903.
+1793338265: New client connected from 127.0.0.1:34499 as obs-46e56e93 (p5, c1, k7).
+1793338265: New connection from 127.0.0.1:51183 on port 46903.
+1793338265: New client connected from 127.0.0.1:51183 as ssafy-tc640c0 (p5, c1, k7).
+1793338265: Client ssafy-tc640c0 disconnected.
+1793338265: Client obs-6f121dc3 disconnected.
+1793338265: New connection from 127.0.0.1:44789 on port 46903.
+1793338265: New client connected from 127.0.0.1:44789 as auto-004D4173-C7D9-DD75-5580-5BB92259DC7D (p5, c1, k7).
+1793338265: Client auto-004D4173-C7D9-DD75-5580-5BB92259DC7D disconnected.
+1793338265: New connection from 127.0.0.1:34970 on port 46903.
+1793338265: Client <unknown> closed its connection.
+1793338265: New connection from 127.0.0.1:43851 on port 46903.
+1793338265: New client connected from 127.0.0.1:43851 as obs-89aa7e1e (p5, c1, k7).
+1793338265: New connection from 127.0.0.1:32777 on port 46903.
+1793338265: New client connected from 127.0.0.1:32777 as ssafy-tb2e4cb (p5, c1, k7).
+1793338265: Client ssafy-tb2e4cb disconnected.
+1793338271: Expiring client ssafy-t70f973 due to timeout.
+1793338271: Expiring client ssafy-tb9bff2 due to timeout.
+1793338271: Client obs-46e56e93 disconnected.
+1793338271: New connection from 127.0.0.1:38337 on port 46903.
+1793338271: New client connected from 127.0.0.1:38337 as auto-138D4CA7-B0ED-B8FD-8405-C42F2820BA3E (p5, c1, k7).
+1793338271: Client auto-138D4CA7-B0ED-B8FD-8405-C42F2820BA3E disconnected.
+1793338272: New connection from 127.0.0.1:54924 on port 46903.
+1793338272: Client <unknown> closed its connection.
+1793338272: New connection from 127.0.0.1:46893 on port 46903.
+1793338272: New client connected from 127.0.0.1:46893 as obs-1e5c4722 (p5, c1, k7).
+1793338272: New connection from 127.0.0.1:60035 on port 46903.
+1793338272: New client connected from 127.0.0.1:60035 as ssafy-t43fd27 (p5, c1, k7).
+1793338272: Client ssafy-t43fd27 disconnected.
+1793338272: Client obs-89aa7e1e disconnected.
+1793338272: New connection from 127.0.0.1:51609 on port 46903.
+1793338272: New client connected from 127.0.0.1:51609 as auto-717FF93E-81C3-4C9E-467C-4CE39D09B234 (p5, c1, k7).
+1793338272: Client auto-717FF93E-81C3-4C9E-467C-4CE39D09B234 disconnected.
+1793338272: New connection from 127.0.0.1:54932 on port 46903.
+1793338272: Client <unknown> closed its connection.
+1793338272: New connection from 127.0.0.1:34815 on port 46903.
+1793338272: New client connected from 127.0.0.1:34815 as obs-b2fac633 (p5, c1, k7).
+1793338272: New connection from 127.0.0.1:55843 on port 46903.
+1793338272: New client connected from 127.0.0.1:55843 as ssafy-t7cbda9 (p5, c1, k7).
+1793338272: Client ssafy-t7cbda9 disconnected.
+1793338278: Expiring client ssafy-t24a2f6 due to timeout.
+1793338278: Expiring client ssafy-tf170db due to timeout.
+1793338278: Client obs-1e5c4722 disconnected.
+1793338278: New connection from 127.0.0.1:36369 on port 46903.
+1793338278: New client connected from 127.0.0.1:36369 as auto-B36D762E-9F89-146C-74FB-1AD94598EE79 (p5, c1, k7).
+1793338278: Client auto-B36D762E-9F89-146C-74FB-1AD94598EE79 disconnected.
+1793338279: New connection from 127.0.0.1:43254 on port 46903.
+1793338279: Client <unknown> closed its connection.
+1793338279: New connection from 127.0.0.1:57571 on port 46903.
+1793338279: New client connected from 127.0.0.1:57571 as obs-fe715352 (p5, c1, k7).
+1793338279: Client obs-b2fac633 disconnected.
+1793338279: New connection from 127.0.0.1:41751 on port 46903.
+1793338279: New client connected from 127.0.0.1:41751 as auto-FF8F1157-44BC-4842-BE7F-DA4F62F25DB9 (p5, c1, k7).
+1793338279: Client auto-FF8F1157-44BC-4842-BE7F-DA4F62F25DB9 disconnected.
+1793338279: New connection from 127.0.0.1:57693 on port 46903.
+1793338279: New client connected from 127.0.0.1:57693 as ssafy-td9072e (p5, c1, k7).
+1793338279: Client ssafy-td9072e disconnected.
+1793338279: New connection from 127.0.0.1:43266 on port 46903.
+1793338279: Client <unknown> closed its connection.
+1793338279: New connection from 127.0.0.1:33283 on port 46903.
+1793338279: New client connected from 127.0.0.1:33283 as obs-4d9e6bce (p5, c1, k7).
+1793338279: New connection from 127.0.0.1:59669 on port 46903.
+1793338279: New client connected from 127.0.0.1:59669 as ssafy-t0d8135 (p5, c1, k7).
+1793338279: Client ssafy-t0d8135 disconnected.
+1793338285: Expiring client ssafy-tdbb92a due to timeout.
+1793338285: Expiring client ssafy-t551378 due to timeout.
+1793338285: Client obs-fe715352 disconnected.
+1793338285: New connection from 127.0.0.1:54615 on port 46903.
+1793338285: New client connected from 127.0.0.1:54615 as auto-6391EDE5-F760-D909-0A12-FA6D8FB25981 (p5, c1, k7).
+1793338285: Client auto-6391EDE5-F760-D909-0A12-FA6D8FB25981 disconnected.
+1793338286: New connection from 127.0.0.1:43272 on port 46903.
+1793338286: Client <unknown> closed its connection.
+1793338286: New connection from 127.0.0.1:46939 on port 46903.
+1793338286: New client connected from 127.0.0.1:46939 as obs-2fe0c134 (p5, c1, k7).
+1793338286: New connection from 127.0.0.1:44595 on port 46903.
+1793338286: New client connected from 127.0.0.1:44595 as ssafy-tf18c49 (p5, c1, k7).
+1793338286: Client ssafy-tf18c49 disconnected.
+1793338286: Client obs-4d9e6bce disconnected.
+1793338286: New connection from 127.0.0.1:50599 on port 46903.
+1793338286: New client connected from 127.0.0.1:50599 as auto-C2981E0D-AA41-F1F2-1B53-B2DBFFD79611 (p5, c1, k7).
+1793338286: Client auto-C2981E0D-AA41-F1F2-1B53-B2DBFFD79611 disconnected.
+1793338286: New connection from 127.0.0.1:48880 on port 46903.
+1793338286: Client <unknown> closed its connection.
+1793338286: New connection from 127.0.0.1:59093 on port 46903.
+1793338286: New client connected from 127.0.0.1:59093 as obs-627f02d3 (p5, c1, k7).
+1793338286: New connection from 127.0.0.1:38947 on port 46903.
+1793338286: New client connected from 127.0.0.1:38947 as ssafy-t1db7f1 (p5, c1, k7).
+1793338286: Client ssafy-t1db7f1 disconnected.
+1793338292: Expiring client ssafy-ta5196d due to timeout.
+1793338292: Expiring client ssafy-tc3b0c4 due to timeout.
+1793338292: Client obs-2fe0c134 disconnected.
+1793338292: New connection from 127.0.0.1:48761 on port 46903.
+1793338292: New client connected from 127.0.0.1:48761 as auto-F7EC3CD9-D258-5752-7772-5A10F975D72A (p5, c1, k7).
+1793338292: Client auto-F7EC3CD9-D258-5752-7772-5A10F975D72A disconnected.
+1793338293: New connection from 127.0.0.1:48888 on port 46903.
+1793338293: Client <unknown> closed its connection.
+1793338293: New connection from 127.0.0.1:37009 on port 46903.
+1793338293: New client connected from 127.0.0.1:37009 as obs-f357c36f (p5, c1, k7).
+1793338293: New connection from 127.0.0.1:54465 on port 46903.
+1793338293: New client connected from 127.0.0.1:54465 as ssafy-t2c60bb (p5, c1, k7).
+1793338293: Client ssafy-t2c60bb disconnected.
+1793338293: Client obs-627f02d3 disconnected.
+1793338293: New connection from 127.0.0.1:56935 on port 46903.
+1793338293: New client connected from 127.0.0.1:56935 as auto-19F086CD-F9A0-8938-6946-058B7133E8F0 (p5, c1, k7).
+1793338293: Client auto-19F086CD-F9A0-8938-6946-058B7133E8F0 disconnected.
+1793338293: New connection from 127.0.0.1:48894 on port 46903.
+1793338293: Client <unknown> closed its connection.
+1793338293: New connection from 127.0.0.1:50069 on port 46903.
+1793338293: New client connected from 127.0.0.1:50069 as obs-fa2174e3 (p5, c1, k7).
+1793338293: New connection from 127.0.0.1:44425 on port 46903.
+1793338293: New client connected from 127.0.0.1:44425 as ssafy-t6d35bc (p5, c1, k7).
+1793338293: Client ssafy-t6d35bc disconnected.
+1793338299: Expiring client ssafy-t3042f6 due to timeout.
+1793338299: Expiring client ssafy-t332fbc due to timeout.
+1793338299: Client obs-f357c36f disconnected.
+1793338299: New connection from 127.0.0.1:45769 on port 46903.
+1793338299: New client connected from 127.0.0.1:45769 as auto-A15C9221-D1E5-0146-27E8-6BE9DB291568 (p5, c1, k7).
+1793338299: Client auto-A15C9221-D1E5-0146-27E8-6BE9DB291568 disconnected.
+1793338299: New connection from 127.0.0.1:56708 on port 46903.
+1793338299: Client <unknown> closed its connection.
+1793338299: New connection from 127.0.0.1:49199 on port 46903.
+1793338299: New client connected from 127.0.0.1:49199 as obs-eee71dda (p5, c1, k7).
+1793338299: New connection from 127.0.0.1:43665 on port 46903.
+1793338299: New client connected from 127.0.0.1:43665 as ssafy-tcfdfa1 (p5, c1, k7).
+1793338299: Client ssafy-tcfdfa1 disconnected.
+1793338300: Client obs-fa2174e3 disconnected.
+1793338300: New connection from 127.0.0.1:46179 on port 46903.
+1793338300: New client connected from 127.0.0.1:46179 as auto-5CE0046F-BA1C-4E90-B575-C0785430A9DC (p5, c1, k7).
+1793338300: Client auto-5CE0046F-BA1C-4E90-B575-C0785430A9DC disconnected.
+1793338300: New connection from 127.0.0.1:56716 on port 46903.
+1793338300: Client <unknown> closed its connection.
+1793338300: New connection from 127.0.0.1:36427 on port 46903.
+1793338300: New client connected from 127.0.0.1:36427 as obs-20a61a7a (p5, c1, k7).
+1793338300: New connection from 127.0.0.1:45515 on port 46903.
+1793338300: New client connected from 127.0.0.1:45515 as ssafy-t52b90d (p5, c1, k7).
+1793338300: Client ssafy-t52b90d disconnected.
+1793338305: Expiring client ssafy-t6ecfb6 due to timeout.
+1793338306: Expiring client ssafy-tcac484 due to timeout.
+1793338306: Client obs-eee71dda disconnected.
+1793338306: New connection from 127.0.0.1:59793 on port 46903.
+1793338306: New client connected from 127.0.0.1:59793 as auto-29484DBE-E933-1DB2-CE24-E0D30FA8F0EF (p5, c1, k7).
+1793338306: Client auto-29484DBE-E933-1DB2-CE24-E0D30FA8F0EF disconnected.
+1793338306: New connection from 127.0.0.1:48274 on port 46903.
+1793338306: Client <unknown> closed its connection.
+1793338306: New connection from 127.0.0.1:45561 on port 46903.
+1793338306: New client connected from 127.0.0.1:45561 as obs-03dc750d (p5, c1, k7).
+1793338306: New connection from 127.0.0.1:33103 on port 46903.
+1793338306: New client connected from 127.0.0.1:33103 as ssafy-t67c199 (p5, c1, k7).
+1793338306: Client ssafy-t67c199 disconnected.
+1793338307: Client obs-20a61a7a disconnected.
+1793338307: New connection from 127.0.0.1:60327 on port 46903.
+1793338307: New client connected from 127.0.0.1:60327 as auto-331364FE-99D0-DD2B-FD9C-660CA2C1704D (p5, c1, k7).
+1793338307: Client auto-331364FE-99D0-DD2B-FD9C-660CA2C1704D disconnected.
+1793338307: New connection from 127.0.0.1:48284 on port 46903.
+1793338307: Client <unknown> closed its connection.
+1793338307: New connection from 127.0.0.1:60381 on port 46903.
+1793338307: New client connected from 127.0.0.1:60381 as obs-54647741 (p5, c1, k7).
+1793338307: New connection from 127.0.0.1:53945 on port 46903.
+1793338307: New client connected from 127.0.0.1:53945 as ssafy-t4b6b6a (p5, c1, k7).
+1793338307: Client ssafy-t4b6b6a disconnected.
+1793338312: Expiring client ssafy-teb1c76 due to timeout.
+1793338313: Expiring client ssafy-t23f7f8 due to timeout.
+1793338313: Client obs-03dc750d disconnected.
+1793338313: New connection from 127.0.0.1:48643 on port 46903.
+1793338313: New client connected from 127.0.0.1:48643 as auto-268479C7-2DA4-9959-33A0-0ECB81A618EA (p5, c1, k7).
+1793338313: Client auto-268479C7-2DA4-9959-33A0-0ECB81A618EA disconnected.
+1793338313: New connection from 127.0.0.1:48292 on port 46903.
+1793338313: Client <unknown> closed its connection.
+1793338313: New connection from 127.0.0.1:53385 on port 46903.
+1793338313: New client connected from 127.0.0.1:53385 as obs-bb877ea6 (p5, c1, k7).
+1793338313: New connection from 127.0.0.1:38393 on port 46903.
+1793338313: New client connected from 127.0.0.1:38393 as ssafy-t52faab (p5, c1, k7).
+1793338313: Client ssafy-t52faab disconnected.
+1793338313: Client obs-54647741 disconnected.
+1793338313: New connection from 127.0.0.1:42619 on port 46903.
+1793338313: New client connected from 127.0.0.1:42619 as auto-C41C8F5B-E8B8-B57B-FCA7-1C7B09726C8A (p5, c1, k7).
+1793338313: Client auto-C41C8F5B-E8B8-B57B-FCA7-1C7B09726C8A disconnected.
+1793338314: New connection from 127.0.0.1:48294 on port 46903.
+1793338314: Client <unknown> closed its connection.
+1793338314: New connection from 127.0.0.1:37163 on port 46903.
+1793338314: New client connected from 127.0.0.1:37163 as obs-31298b2e (p5, c1, k7).
+1793338314: New connection from 127.0.0.1:59207 on port 46903.
+1793338314: New client connected from 127.0.0.1:59207 as ssafy-t24e425 (p5, c1, k7).
+1793338314: Client ssafy-t24e425 disconnected.
+1793338319: Expiring client ssafy-td9f8bd due to timeout.
+1793338320: Expiring client ssafy-t1ef0d4 due to timeout.
+1793338320: Client obs-bb877ea6 disconnected.
+1793338320: New connection from 127.0.0.1:54577 on port 46903.
+1793338320: New client connected from 127.0.0.1:54577 as auto-0D07089D-F70D-38BC-4D43-1CC70785A9DD (p5, c1, k7).
+1793338320: Client auto-0D07089D-F70D-38BC-4D43-1CC70785A9DD disconnected.
+1793338320: New connection from 127.0.0.1:51924 on port 46903.
+1793338320: Client <unknown> closed its connection.
+1793338320: New connection from 127.0.0.1:37603 on port 46903.
+1793338320: New client connected from 127.0.0.1:37603 as obs-1d3a756f (p5, c1, k7).
+1793338320: New connection from 127.0.0.1:38525 on port 46903.
+1793338320: New client connected from 127.0.0.1:38525 as ssafy-t5d50f0 (p5, c1, k7).
+1793338320: Client ssafy-t5d50f0 disconnected.
+1793338320: Client obs-31298b2e disconnected.
+1793338320: New connection from 127.0.0.1:36357 on port 46903.
+1793338320: New client connected from 127.0.0.1:36357 as auto-55EC41FB-FB82-42A9-12F7-4212A74B63CC (p5, c1, k7).
+1793338320: Client auto-55EC41FB-FB82-42A9-12F7-4212A74B63CC disconnected.
+1793338321: New connection from 127.0.0.1:51926 on port 46903.
+1793338321: Client <unknown> closed its connection.
+1793338321: New connection from 127.0.0.1:41579 on port 46903.
+1793338321: New client connected from 127.0.0.1:41579 as obs-551e947e (p5, c1, k7).
+1793338321: New connection from 127.0.0.1:50533 on port 46903.
+1793338321: New client connected from 127.0.0.1:50533 as ssafy-ta95d79 (p5, c1, k7).
+1793338321: Client ssafy-ta95d79 disconnected.
+1793338326: Expiring client ssafy-tb2e4cb due to timeout.
+1793338326: Expiring client ssafy-tc640c0 due to timeout.
+1793338326: Client obs-1d3a756f disconnected.
+1793338326: New connection from 127.0.0.1:33411 on port 46903.
+1793338326: New client connected from 127.0.0.1:33411 as auto-73FE00F2-1FCA-E087-7C9E-2C3EAC152742 (p5, c1, k7).
+1793338326: Client auto-73FE00F2-1FCA-E087-7C9E-2C3EAC152742 disconnected.
+1793338327: New connection from 127.0.0.1:56258 on port 46903.
+1793338327: Client <unknown> closed its connection.
+1793338327: New connection from 127.0.0.1:49433 on port 46903.
+1793338327: New client connected from 127.0.0.1:49433 as obs-ececa104 (p5, c1, k7).
+1793338327: New connection from 127.0.0.1:53739 on port 46903.
+1793338327: New client connected from 127.0.0.1:53739 as ssafy-tb38c7c (p5, c1, k7).
+1793338327: Client ssafy-tb38c7c disconnected.
+1793338327: Client obs-551e947e disconnected.
+1793338327: New connection from 127.0.0.1:42815 on port 46903.
+1793338327: New client connected from 127.0.0.1:42815 as auto-8E825B24-6435-D2F0-4057-888ECECF57BE (p5, c1, k7).
+1793338327: Client auto-8E825B24-6435-D2F0-4057-888ECECF57BE disconnected.
+1793338327: New connection from 127.0.0.1:56268 on port 46903.
+1793338327: Client <unknown> closed its connection.
+1793338327: New connection from 127.0.0.1:47069 on port 46903.
+1793338327: New client connected from 127.0.0.1:47069 as obs-89ee479f (p5, c1, k7).
+1793338327: New connection from 127.0.0.1:45721 on port 46903.
+1793338327: New client connected from 127.0.0.1:45721 as ssafy-t3e180b (p5, c1, k7).
+1793338328: Client ssafy-t3e180b disconnected.
+1793338333: Expiring client ssafy-t7cbda9 due to timeout.
+1793338333: Expiring client ssafy-t43fd27 due to timeout.
+1793338333: Client obs-ececa104 disconnected.
+1793338333: New connection from 127.0.0.1:56499 on port 46903.
+1793338333: New client connected from 127.0.0.1:56499 as auto-C83D7844-62EB-581D-3872-CA944118AA1C (p5, c1, k7).
+1793338333: Client auto-C83D7844-62EB-581D-3872-CA944118AA1C disconnected.
+1793338334: New connection from 127.0.0.1:56274 on port 46903.
+1793338334: Client <unknown> closed its connection.
+1793338334: New connection from 127.0.0.1:37761 on port 46903.
+1793338334: New client connected from 127.0.0.1:37761 as obs-5df015d9 (p5, c1, k7).
+1793338334: New connection from 127.0.0.1:56273 on port 46903.
+1793338334: New client connected from 127.0.0.1:56273 as ssafy-tb59397 (p5, c1, k7).
+1793338334: Client ssafy-tb59397 disconnected.
+1793338334: Client obs-89ee479f disconnected.
+1793338334: New connection from 127.0.0.1:36361 on port 46903.
+1793338334: New client connected from 127.0.0.1:36361 as auto-6DDFA2FB-E73D-D0DA-B2D7-3152CBCAEC8C (p5, c1, k7).
+1793338334: Client auto-6DDFA2FB-E73D-D0DA-B2D7-3152CBCAEC8C disconnected.
+1793338334: New connection from 127.0.0.1:56290 on port 46903.
+1793338334: Client <unknown> closed its connection.
+1793338334: New connection from 127.0.0.1:37697 on port 46903.
+1793338334: New client connected from 127.0.0.1:37697 as obs-47682cfe (p5, c1, k7).
+1793338334: New connection from 127.0.0.1:50899 on port 46903.
+1793338334: New client connected from 127.0.0.1:50899 as ssafy-t774334 (p5, c1, k7).
+1793338334: Client ssafy-t774334 disconnected.
+1793338340: Expiring client ssafy-t0d8135 due to timeout.
+1793338340: Expiring client ssafy-td9072e due to timeout.
+1793338340: Client obs-5df015d9 disconnected.
+1793338340: New connection from 127.0.0.1:52357 on port 46903.
+1793338340: New client connected from 127.0.0.1:52357 as auto-83D567E2-BF2D-38F3-0455-4853675014EB (p5, c1, k7).
+1793338340: Client auto-83D567E2-BF2D-38F3-0455-4853675014EB disconnected.
+1793338340: New connection from 127.0.0.1:51978 on port 46903.
+1793338340: Client <unknown> closed its connection.
+1793338340: New connection from 127.0.0.1:35907 on port 46903.
+1793338340: New client connected from 127.0.0.1:35907 as obs-2d9ce01a (p5, c1, k7).
+1793338340: New connection from 127.0.0.1:40713 on port 46903.
+1793338340: New client connected from 127.0.0.1:40713 as ssafy-t8628d5 (p5, c1, k7).
+1793338341: Client ssafy-t8628d5 disconnected.
+1793338341: Client obs-47682cfe disconnected.
+1793338341: New connection from 127.0.0.1:43173 on port 46903.
+1793338341: New client connected from 127.0.0.1:43173 as auto-7293DEED-811A-E017-4108-772895333162 (p5, c1, k7).
+1793338341: Client auto-7293DEED-811A-E017-4108-772895333162 disconnected.
+1793338341: New connection from 127.0.0.1:51992 on port 46903.
+1793338341: Client <unknown> closed its connection.
+1793338341: New connection from 127.0.0.1:38001 on port 46903.
+1793338341: New client connected from 127.0.0.1:38001 as obs-88be6679 (p5, c1, k7).
+1793338341: New connection from 127.0.0.1:38863 on port 46903.
+1793338341: New client connected from 127.0.0.1:38863 as ssafy-t81b64f (p5, c1, k7).
+1793338341: Client ssafy-t81b64f disconnected.
+1793338347: Expiring client ssafy-t1db7f1 due to timeout.
+1793338347: Expiring client ssafy-tf18c49 due to timeout.
+1793338347: Client obs-2d9ce01a disconnected.
+1793338347: New connection from 127.0.0.1:58885 on port 46903.
+1793338347: New client connected from 127.0.0.1:58885 as auto-17E65DC3-D6BB-AB4E-480E-E4509F2E8061 (p5, c1, k7).
+1793338347: Client auto-17E65DC3-D6BB-AB4E-480E-E4509F2E8061 disconnected.
+1793338347: New connection from 127.0.0.1:49440 on port 46903.
+1793338347: Client <unknown> closed its connection.
+1793338347: New connection from 127.0.0.1:39655 on port 46903.
+1793338347: New client connected from 127.0.0.1:39655 as obs-d3d1bd16 (p5, c1, k7).
+1793338347: New connection from 127.0.0.1:34261 on port 46903.
+1793338347: New client connected from 127.0.0.1:34261 as ssafy-tffc4dd (p5, c1, k7).
+1793338347: Client ssafy-tffc4dd disconnected.
+1793338348: Client obs-88be6679 disconnected.
+1793338348: New connection from 127.0.0.1:46093 on port 46903.
+1793338348: New client connected from 127.0.0.1:46093 as auto-02D83ED9-1923-E2DD-36E2-31C7B21CF026 (p5, c1, k7).
+1793338348: Client auto-02D83ED9-1923-E2DD-36E2-31C7B21CF026 disconnected.
+1793338348: New connection from 127.0.0.1:49444 on port 46903.
+1793338348: Client <unknown> closed its connection.
+1793338348: New connection from 127.0.0.1:41285 on port 46903.
+1793338348: New client connected from 127.0.0.1:41285 as obs-943ca146 (p5, c1, k7).
+1793338348: New connection from 127.0.0.1:40489 on port 46903.
+1793338348: New client connected from 127.0.0.1:40489 as ssafy-t7345c9 (p5, c1, k7).
+1793338348: Client ssafy-t7345c9 disconnected.
+1793338354: Expiring client ssafy-t6d35bc due to timeout.
+1793338354: Expiring client ssafy-t2c60bb due to timeout.
+1793338354: Client obs-d3d1bd16 disconnected.
+1793338354: New connection from 127.0.0.1:32995 on port 46903.
+1793338354: New client connected from 127.0.0.1:32995 as auto-A0F56019-3842-D4F0-407A-FF61A902441B (p5, c1, k7).
+1793338354: Client auto-A0F56019-3842-D4F0-407A-FF61A902441B disconnected.
+1793338354: New connection from 127.0.0.1:49448 on port 46903.
+1793338354: Client <unknown> closed its connection.
+1793338354: New connection from 127.0.0.1:44421 on port 46903.
+1793338354: New client connected from 127.0.0.1:44421 as obs-a11de0ba (p5, c1, k7).
+1793338354: New connection from 127.0.0.1:56873 on port 46903.
+1793338354: New client connected from 127.0.0.1:56873 as ssafy-t6282f5 (p5, c1, k7).
+1793338354: Client ssafy-t6282f5 disconnected.
+1793338355: Client obs-943ca146 disconnected.
+1793338355: New connection from 127.0.0.1:44019 on port 46903.
+1793338355: New client connected from 127.0.0.1:44019 as auto-E64DF062-72F4-D9D5-ADA8-C30CB2891C31 (p5, c1, k7).
+1793338355: Client auto-E64DF062-72F4-D9D5-ADA8-C30CB2891C31 disconnected.
+1793338355: New connection from 127.0.0.1:49458 on port 46903.
+1793338355: Client <unknown> closed its connection.
+1793338355: New connection from 127.0.0.1:46517 on port 46903.
+1793338355: New client connected from 127.0.0.1:46517 as obs-d5a8b35f (p5, c1, k7).
+1793338355: New connection from 127.0.0.1:49899 on port 46903.
+1793338355: New client connected from 127.0.0.1:49899 as ssafy-t3687db (p5, c1, k7).
+1793338355: Client ssafy-t3687db disconnected.
+1793338360: Expiring client ssafy-tcfdfa1 due to timeout.
+1793338361: Expiring client ssafy-t52b90d due to timeout.
+1793338361: Client obs-a11de0ba disconnected.
+1793338361: New connection from 127.0.0.1:47641 on port 46903.
+1793338361: New client connected from 127.0.0.1:47641 as auto-08DFF551-F81B-84A6-D4EB-72712A5F0FFD (p5, c1, k7).
+1793338361: Client auto-08DFF551-F81B-84A6-D4EB-72712A5F0FFD disconnected.
+1793338361: New connection from 127.0.0.1:48272 on port 46903.
+1793338361: Client <unknown> closed its connection.
+1793338361: New connection from 127.0.0.1:49491 on port 46903.
+1793338361: New client connected from 127.0.0.1:49491 as obs-49b64bf2 (p5, c1, k7).
+1793338361: New connection from 127.0.0.1:41289 on port 46903.
+1793338361: New client connected from 127.0.0.1:41289 as ssafy-taa023e (p5, c1, k7).
+1793338361: Client ssafy-taa023e disconnected.
+1793338361: Client obs-d5a8b35f disconnected.
+1793338361: New connection from 127.0.0.1:54111 on port 46903.
+1793338361: New client connected from 127.0.0.1:54111 as auto-CF74B2F3-9D1D-F815-BB86-464B6328C017 (p5, c1, k7).
+1793338361: Client auto-CF74B2F3-9D1D-F815-BB86-464B6328C017 disconnected.
+1793338362: New connection from 127.0.0.1:48280 on port 46903.
+1793338362: Client <unknown> closed its connection.
+1793338362: New connection from 127.0.0.1:60121 on port 46903.
+1793338362: New client connected from 127.0.0.1:60121 as obs-a9cc4a30 (p5, c1, k7).
+1793338362: New connection from 127.0.0.1:34043 on port 46903.
+1793338362: New client connected from 127.0.0.1:34043 as ssafy-te46664 (p5, c1, k7).
+1793338362: Client ssafy-te46664 closed its connection.
+1793338367: Expiring client ssafy-t67c199 due to timeout.
+1793338368: Expiring client ssafy-t4b6b6a due to timeout.
+1793338368: Client obs-49b64bf2 disconnected.
+1793338368: New connection from 127.0.0.1:46849 on port 46903.
+1793338368: New client connected from 127.0.0.1:46849 as auto-FF26C430-3041-0D12-5C72-84A20B78D9C4 (p5, c1, k7).
+1793338368: Client auto-FF26C430-3041-0D12-5C72-84A20B78D9C4 disconnected.
+1793338368: New connection from 127.0.0.1:57538 on port 46903.
+1793338368: Client <unknown> closed its connection.
+1793338368: New connection from 127.0.0.1:42653 on port 46903.
+1793338368: New client connected from 127.0.0.1:42653 as obs-5d8f5e7e (p5, c1, k7).
+1793338368: New connection from 127.0.0.1:43081 on port 46903.
+1793338368: New client connected from 127.0.0.1:43081 as ssafy-t2d8a23 (p5, c1, k7).
+1793338368: Client ssafy-t2d8a23 disconnected.
+1793338368: Client obs-a9cc4a30 disconnected.
+1793338368: New connection from 127.0.0.1:50023 on port 46903.
+1793338368: New client connected from 127.0.0.1:50023 as auto-87363A6B-6C7A-4851-1871-6DC267A40AF7 (p5, c1, k7).
+1793338368: Client auto-87363A6B-6C7A-4851-1871-6DC267A40AF7 disconnected.
+1793338369: New connection from 127.0.0.1:57550 on port 46903.
+1793338369: Client <unknown> closed its connection.
+1793338369: New connection from 127.0.0.1:38059 on port 46903.
+1793338369: New client connected from 127.0.0.1:38059 as obs-c6c5f22a (p5, c1, k7).
+1793338369: New connection from 127.0.0.1:41593 on port 46903.
+1793338369: New client connected from 127.0.0.1:41593 as ssafy-t1f2bdc (p5, c1, k7).
+1793338369: Client ssafy-t1f2bdc disconnected.
+1793338374: Expiring client ssafy-t52faab due to timeout.
+1793338375: Client obs-5d8f5e7e disconnected.
+1793338375: Expiring client ssafy-t24e425 due to timeout.
+1793338375: New connection from 127.0.0.1:47615 on port 46903.
+1793338375: New client connected from 127.0.0.1:47615 as auto-DE5934AD-56C2-DD6B-CB31-B2FFFD751587 (p5, c1, k7).
+1793338375: Client auto-DE5934AD-56C2-DD6B-CB31-B2FFFD751587 disconnected.
+1793338375: New connection from 127.0.0.1:57566 on port 46903.
+1793338375: Client <unknown> closed its connection.
+1793338375: New connection from 127.0.0.1:52863 on port 46903.
+1793338375: New client connected from 127.0.0.1:52863 as obs-8a674311 (p5, c1, k7).
+1793338375: New connection from 127.0.0.1:37539 on port 46903.
+1793338375: New client connected from 127.0.0.1:37539 as ssafy-tda482f (p5, c1, k7).
+1793338375: Client ssafy-tda482f disconnected.
+1793338375: Client obs-c6c5f22a disconnected.
+1793338375: New connection from 127.0.0.1:55377 on port 46903.
+1793338375: New client connected from 127.0.0.1:55377 as auto-76D3945B-FA8E-C690-7D77-A38195C6FB97 (p5, c1, k7).
+1793338375: Client auto-76D3945B-FA8E-C690-7D77-A38195C6FB97 disconnected.
+1793338375: New connection from 127.0.0.1:57574 on port 46903.
+1793338375: Client <unknown> closed its connection.
+1793338375: New connection from 127.0.0.1:59113 on port 46903.
+1793338375: New client connected from 127.0.0.1:59113 as obs-b6086fc4 (p5, c1, k7).
+1793338375: New connection from 127.0.0.1:40329 on port 46903.
+1793338375: New client connected from 127.0.0.1:40329 as ssafy-tfc3fbe (p5, c1, k7).
+1793338375: Client ssafy-tfc3fbe disconnected.
+1793338381: Expiring client ssafy-t5d50f0 due to timeout.
+1793338381: Client obs-8a674311 disconnected.
+1793338381: New connection from 127.0.0.1:43503 on port 46903.
+1793338381: New client connected from 127.0.0.1:43503 as auto-BAF259CC-B1BA-F7FB-ADA6-6C8C97A38FF5 (p5, c1, k7).
+1793338381: Client auto-BAF259CC-B1BA-F7FB-ADA6-6C8C97A38FF5 disconnected.
+1793338382: New connection from 127.0.0.1:44194 on port 46903.
+1793338382: Expiring client ssafy-ta95d79 due to timeout.
+1793338382: Client <unknown> closed its connection.
+1793338382: New connection from 127.0.0.1:45783 on port 46903.
+1793338382: New client connected from 127.0.0.1:45783 as obs-12d9f479 (p5, c1, k7).
+1793338382: New connection from 127.0.0.1:55323 on port 46903.
+1793338382: New client connected from 127.0.0.1:55323 as ssafy-t86be2b (p5, c1, k7).
+1793338382: Client ssafy-t86be2b disconnected.
+1793338382: Client obs-b6086fc4 disconnected.
+1793338382: New connection from 127.0.0.1:36605 on port 46903.
+1793338382: New client connected from 127.0.0.1:36605 as auto-F9E2727E-1345-ED73-784C-015E417EF484 (p5, c1, k7).
+1793338382: Client auto-F9E2727E-1345-ED73-784C-015E417EF484 disconnected.
+1793338382: New connection from 127.0.0.1:44206 on port 46903.
+1793338382: Client <unknown> closed its connection.
+1793338382: New connection from 127.0.0.1:52355 on port 46903.
+1793338382: New client connected from 127.0.0.1:52355 as obs-3e1ef88e (p5, c1, k7).
+1793338382: New connection from 127.0.0.1:36495 on port 46903.
+1793338382: New client connected from 127.0.0.1:36495 as ssafy-t3c9be2 (p5, c1, k7).
+1793338382: Client ssafy-t3c9be2 disconnected.
+1793338388: Expiring client ssafy-tb38c7c due to timeout.
+1793338388: Client obs-12d9f479 disconnected.
+1793338388: New connection from 127.0.0.1:55955 on port 46903.
+1793338388: New client connected from 127.0.0.1:55955 as auto-472F94AD-BC3E-BBF2-DFCA-7DEBD6FA6777 (p5, c1, k7).
+1793338388: Client auto-472F94AD-BC3E-BBF2-DFCA-7DEBD6FA6777 disconnected.
+1793338388: New connection from 127.0.0.1:33520 on port 46903.
+1793338388: Client <unknown> closed its connection.
+1793338388: New connection from 127.0.0.1:33931 on port 46903.
+1793338388: New client connected from 127.0.0.1:33931 as obs-ff9e9732 (p5, c1, k7).
+1793338388: New connection from 127.0.0.1:41381 on port 46903.
+1793338388: New client connected from 127.0.0.1:41381 as ssafy-tc3baf1 (p5, c1, k7).
+1793338388: Client ssafy-tc3baf1 disconnected.
+1793338389: Expiring client ssafy-t3e180b due to timeout.
+1793338389: Client obs-3e1ef88e disconnected.
+1793338389: New connection from 127.0.0.1:55945 on port 46903.
+1793338389: New client connected from 127.0.0.1:55945 as auto-0FC0CEF1-EEFE-0184-62CF-113ED1F2D7C2 (p5, c1, k7).
+1793338389: Client auto-0FC0CEF1-EEFE-0184-62CF-113ED1F2D7C2 disconnected.
+1793338389: New connection from 127.0.0.1:33522 on port 46903.
+1793338389: Client <unknown> closed its connection.
+1793338389: New connection from 127.0.0.1:51433 on port 46903.
+1793338389: New client connected from 127.0.0.1:51433 as obs-74b85469 (p5, c1, k7).
+1793338389: New connection from 127.0.0.1:38785 on port 46903.
+1793338389: New client connected from 127.0.0.1:38785 as ssafy-t4a0a2f (p5, c1, k7).
+1793338389: Client ssafy-t4a0a2f disconnected.
+1793338395: Expiring client ssafy-t774334 due to timeout.
+1793338395: Expiring client ssafy-tb59397 due to timeout.
+1793338395: Client obs-ff9e9732 disconnected.
+1793338395: New connection from 127.0.0.1:36581 on port 46903.
+1793338395: New client connected from 127.0.0.1:36581 as auto-BF416EAE-43B7-BFF3-57DE-CE4B77D474C7 (p5, c1, k7).
+1793338395: Client auto-BF416EAE-43B7-BFF3-57DE-CE4B77D474C7 disconnected.
+1793338395: New connection from 127.0.0.1:33526 on port 46903.
+1793338395: Client <unknown> closed its connection.
+1793338395: New connection from 127.0.0.1:56329 on port 46903.
+1793338395: New client connected from 127.0.0.1:56329 as obs-4ca17667 (p5, c1, k7).
+1793338395: New connection from 127.0.0.1:40773 on port 46903.
+1793338395: New client connected from 127.0.0.1:40773 as ssafy-t90ac2b (p5, c1, k7).
+1793338395: Client ssafy-t90ac2b disconnected.
+1793338396: Client obs-74b85469 disconnected.
+1793338396: New connection from 127.0.0.1:60471 on port 46903.
+1793338396: New client connected from 127.0.0.1:60471 as auto-AF325BE0-6220-1138-2163-D81B562FD6BC (p5, c1, k7).
+1793338396: Client auto-AF325BE0-6220-1138-2163-D81B562FD6BC disconnected.
+1793338396: New connection from 127.0.0.1:33540 on port 46903.
+1793338396: Client <unknown> closed its connection.
+1793338396: New connection from 127.0.0.1:33643 on port 46903.
+1793338396: New client connected from 127.0.0.1:33643 as obs-6085942a (p5, c1, k7).
+1793338396: New connection from 127.0.0.1:44131 on port 46903.
+1793338396: New client connected from 127.0.0.1:44131 as ssafy-tfb44d1 (p5, c1, k7).
+1793338396: Client ssafy-tfb44d1 disconnected.
+1793338402: Expiring client ssafy-t81b64f due to timeout.
+1793338402: Expiring client ssafy-t8628d5 due to timeout.
+1793338402: Client obs-4ca17667 disconnected.
+1793338402: New connection from 127.0.0.1:47899 on port 46903.
+1793338402: New client connected from 127.0.0.1:47899 as auto-C9856864-D582-3CA0-9725-EF0193D19B06 (p5, c1, k7).
+1793338402: Client auto-C9856864-D582-3CA0-9725-EF0193D19B06 disconnected.
+1793338402: New connection from 127.0.0.1:57942 on port 46903.
+1793338402: Client <unknown> closed its connection.
+1793338402: New connection from 127.0.0.1:44059 on port 46903.
+1793338402: New client connected from 127.0.0.1:44059 as obs-e00b2f25 (p5, c1, k7).
+1793338402: New connection from 127.0.0.1:59173 on port 46903.
+1793338402: New client connected from 127.0.0.1:59173 as ssafy-tf102aa (p5, c1, k7).
+1793338402: Client ssafy-tf102aa disconnected.
+1793338402: Client obs-6085942a disconnected.
+1793338402: New connection from 127.0.0.1:45791 on port 46903.
+1793338402: New client connected from 127.0.0.1:45791 as auto-6F8A3D8C-C14E-86E0-0C07-D172B7458433 (p5, c1, k7).
+1793338402: Client auto-6F8A3D8C-C14E-86E0-0C07-D172B7458433 disconnected.
+1793338403: New connection from 127.0.0.1:57946 on port 46903.
+1793338403: Client <unknown> closed its connection.
+1793338403: New connection from 127.0.0.1:52287 on port 46903.
+1793338403: New client connected from 127.0.0.1:52287 as obs-f6a4d6e3 (p5, c1, k7).
+1793338403: New connection from 127.0.0.1:50405 on port 46903.
+1793338403: New client connected from 127.0.0.1:50405 as ssafy-t1d59ff (p5, c1, k7).
+1793338403: Client ssafy-t1d59ff disconnected.
+1793338408: Expiring client ssafy-tffc4dd due to timeout.
+1793338409: Expiring client ssafy-t7345c9 due to timeout.
+1793338409: Client obs-e00b2f25 disconnected.
+1793338409: New connection from 127.0.0.1:34771 on port 46903.
+1793338409: New client connected from 127.0.0.1:34771 as auto-1842B066-0B80-CBEE-9DE5-10C92616CB36 (p5, c1, k7).
+1793338409: Client auto-1842B066-0B80-CBEE-9DE5-10C92616CB36 disconnected.
+1793338409: New connection from 127.0.0.1:58010 on port 46903.
+1793338409: Client <unknown> closed its connection.
+1793338409: New connection from 127.0.0.1:36583 on port 46903.
+1793338409: New client connected from 127.0.0.1:36583 as obs-160aa6c9 (p5, c1, k7).
+1793338409: New connection from 127.0.0.1:58559 on port 46903.
+1793338409: New client connected from 127.0.0.1:58559 as ssafy-t6ecb96 (p5, c1, k7).
+1793338409: Client ssafy-t6ecb96 disconnected.
+1793338409: Client obs-f6a4d6e3 disconnected.
+1793338409: New connection from 127.0.0.1:44303 on port 46903.
+1793338409: New client connected from 127.0.0.1:44303 as auto-6B040016-A03F-7191-5087-FD396EB0695B (p5, c1, k7).
+1793338409: Client auto-6B040016-A03F-7191-5087-FD396EB0695B disconnected.
+1793338410: New connection from 127.0.0.1:58016 on port 46903.
+1793338410: Client <unknown> closed its connection.
+1793338410: New connection from 127.0.0.1:56291 on port 46903.
+1793338410: New client connected from 127.0.0.1:56291 as obs-9856d66b (p5, c1, k7).
+1793338410: New connection from 127.0.0.1:33687 on port 46903.
+1793338410: New client connected from 127.0.0.1:33687 as ssafy-ta6b6f8 (p5, c1, k7).
+1793338410: Client ssafy-ta6b6f8 disconnected.
+1793338415: Expiring client ssafy-t6282f5 due to timeout.
+1793338416: Client obs-160aa6c9 disconnected.
+1793338416: Expiring client ssafy-t3687db due to timeout.
+1793338416: New connection from 127.0.0.1:59723 on port 46903.
+1793338416: New client connected from 127.0.0.1:59723 as auto-D436178F-4F5D-7CA0-FE6D-1CAECD54A684 (p5, c1, k7).
+1793338416: Client auto-D436178F-4F5D-7CA0-FE6D-1CAECD54A684 disconnected.
+1793338416: New connection from 127.0.0.1:58028 on port 46903.
+1793338416: Client <unknown> closed its connection.
+1793338416: New connection from 127.0.0.1:56763 on port 46903.
+1793338416: New client connected from 127.0.0.1:56763 as obs-78dc2ed6 (p5, c1, k7).
+1793338416: New connection from 127.0.0.1:54309 on port 46903.
+1793338416: New client connected from 127.0.0.1:54309 as ssafy-tc2694c (p5, c1, k7).
+1793338416: Client ssafy-tc2694c disconnected.
+1793338416: Client obs-9856d66b disconnected.
+1793338416: New connection from 127.0.0.1:57351 on port 46903.
+1793338416: New client connected from 127.0.0.1:57351 as auto-4CD6379C-1C90-2F18-5752-9C6DB16EBFDB (p5, c1, k7).
+1793338416: Client auto-4CD6379C-1C90-2F18-5752-9C6DB16EBFDB disconnected.
+1793338416: New connection from 127.0.0.1:59008 on port 46903.
+1793338416: Client <unknown> closed its connection.
+1793338416: New connection from 127.0.0.1:45941 on port 46903.
+1793338416: New client connected from 127.0.0.1:45941 as obs-b7cb656f (p5, c1, k7).
+1793338417: New connection from 127.0.0.1:43271 on port 46903.
+1793338417: New client connected from 127.0.0.1:43271 as ssafy-t9a041a (p5, c1, k7).
+1793338417: Client ssafy-t9a041a disconnected.
+1793338422: Expiring client ssafy-taa023e due to timeout.
+1793338422: Client obs-78dc2ed6 disconnected.
+1793338422: New connection from 127.0.0.1:57987 on port 46903.
+1793338422: New client connected from 127.0.0.1:57987 as auto-6E7C2C46-1810-E8E0-0C12-308E2B455169 (p5, c1, k7).
+1793338422: Client auto-6E7C2C46-1810-E8E0-0C12-308E2B455169 disconnected.
+1793338423: Expiring client ssafy-te46664 due to timeout.
+1793338423: New connection from 127.0.0.1:59012 on port 46903.
+1793338423: Client <unknown> closed its connection.
+1793338423: New connection from 127.0.0.1:45571 on port 46903.
+1793338423: New client connected from 127.0.0.1:45571 as obs-7278dac0 (p5, c1, k7).
+1793338423: New connection from 127.0.0.1:55543 on port 46903.
+1793338423: New client connected from 127.0.0.1:55543 as ssafy-t9b843a (p5, c1, k7).
+1793338423: Client ssafy-t9b843a disconnected.
+1793338423: Client obs-b7cb656f disconnected.
+1793338423: New connection from 127.0.0.1:44693 on port 46903.
+1793338423: New client connected from 127.0.0.1:44693 as auto-269B12FA-C9C6-0E9D-02AF-E6314116B234 (p5, c1, k7).
+1793338423: Client auto-269B12FA-C9C6-0E9D-02AF-E6314116B234 disconnected.
+1793338423: New connection from 127.0.0.1:59024 on port 46903.
+1793338423: Client <unknown> closed its connection.
+1793338423: New connection from 127.0.0.1:43193 on port 46903.
+1793338423: New client connected from 127.0.0.1:43193 as obs-46eb27bd (p5, c1, k7).
+1793338423: New connection from 127.0.0.1:59935 on port 46903.
+1793338423: New client connected from 127.0.0.1:59935 as ssafy-tb4ea19 (p5, c1, k7).
+1793338423: Client ssafy-tb4ea19 disconnected.
+1793338429: Expiring client ssafy-t2d8a23 due to timeout.
+1793338429: Client obs-7278dac0 disconnected.
+1793338429: New connection from 127.0.0.1:35515 on port 46903.
+1793338429: New client connected from 127.0.0.1:35515 as auto-8A2D3368-1517-8179-18E6-0045FC729099 (p5, c1, k7).
+1793338429: Client auto-8A2D3368-1517-8179-18E6-0045FC729099 disconnected.
+1793338430: Expiring client ssafy-t1f2bdc due to timeout.
+1793338430: New connection from 127.0.0.1:47052 on port 46903.
+1793338430: Client <unknown> closed its connection.
+1793338430: New connection from 127.0.0.1:46637 on port 46903.
+1793338430: New client connected from 127.0.0.1:46637 as obs-b90cffb1 (p5, c1, k7).
+1793338430: New connection from 127.0.0.1:39585 on port 46903.
+1793338430: New client connected from 127.0.0.1:39585 as ssafy-tffca16 (p5, c1, k7).
+1793338430: Client ssafy-tffca16 disconnected.
+1793338430: Client obs-46eb27bd disconnected.
+1793338430: New connection from 127.0.0.1:52743 on port 46903.
+1793338430: New client connected from 127.0.0.1:52743 as auto-B43F946B-5306-5384-F3A1-BDE03992346A (p5, c1, k7).
+1793338430: Client auto-B43F946B-5306-5384-F3A1-BDE03992346A disconnected.
+1793338430: New connection from 127.0.0.1:47064 on port 46903.
+1793338430: Client <unknown> closed its connection.
+1793338430: New connection from 127.0.0.1:58103 on port 46903.
+1793338430: New client connected from 127.0.0.1:58103 as obs-4df49838 (p5, c1, k7).
+1793338430: New connection from 127.0.0.1:47083 on port 46903.
+1793338430: New client connected from 127.0.0.1:47083 as ssafy-t4b01c1 (p5, c1, k7).
+1793338430: Client ssafy-t4b01c1 disconnected.
+1793338436: Expiring client ssafy-tfc3fbe due to timeout.
+1793338436: Expiring client ssafy-tda482f due to timeout.
+1793338436: Client obs-b90cffb1 disconnected.
+1793338436: New connection from 127.0.0.1:59269 on port 46903.
+1793338436: New client connected from 127.0.0.1:59269 as auto-0C9E427B-8A94-728E-F9FF-FB4AADEAB7F8 (p5, c1, k7).
+1793338436: Client auto-0C9E427B-8A94-728E-F9FF-FB4AADEAB7F8 disconnected.
+1793338436: New connection from 127.0.0.1:34706 on port 46903.
+1793338436: Client <unknown> closed its connection.
+1793338436: New connection from 127.0.0.1:57425 on port 46903.
+1793338436: New client connected from 127.0.0.1:57425 as obs-bae0f242 (p5, c1, k7).
+1793338437: New connection from 127.0.0.1:35241 on port 46903.
+1793338437: New client connected from 127.0.0.1:35241 as ssafy-tdd0a7b (p5, c1, k7).
+1793338437: Client ssafy-tdd0a7b disconnected.
+1793338437: Client obs-4df49838 disconnected.
+1793338437: New connection from 127.0.0.1:39439 on port 46903.
+1793338437: New client connected from 127.0.0.1:39439 as auto-DE622CC0-3C75-DAF7-96D0-0A2C6195C025 (p5, c1, k7).
+1793338437: Client auto-DE622CC0-3C75-DAF7-96D0-0A2C6195C025 disconnected.
+1793338437: New connection from 127.0.0.1:34722 on port 46903.
+1793338437: Client <unknown> closed its connection.
+1793338437: New connection from 127.0.0.1:34203 on port 46903.
+1793338437: New client connected from 127.0.0.1:34203 as obs-a35f2831 (p5, c1, k7).
+1793338437: New connection from 127.0.0.1:39655 on port 46903.
+1793338437: New client connected from 127.0.0.1:39655 as ssafy-tf7e1d1 (p5, c1, k7).
+1793338437: Client ssafy-tf7e1d1 disconnected.
+1793338443: Expiring client ssafy-t3c9be2 due to timeout.
+1793338443: Expiring client ssafy-t86be2b due to timeout.
+1793338443: Client obs-bae0f242 disconnected.
+1793338443: New connection from 127.0.0.1:51071 on port 46903.
+1793338443: New client connected from 127.0.0.1:51071 as auto-32A91A70-FD2B-6D06-FC06-17172A349FCB (p5, c1, k7).
+1793338443: Client auto-32A91A70-FD2B-6D06-FC06-17172A349FCB disconnected.
+1793338443: New connection from 127.0.0.1:34738 on port 46903.
+1793338443: Client <unknown> closed its connection.
+1793338443: New connection from 127.0.0.1:57455 on port 46903.
+1793338443: New client connected from 127.0.0.1:57455 as obs-435dea8d (p5, c1, k7).
+1793338443: New connection from 127.0.0.1:48299 on port 46903.
+1793338443: New client connected from 127.0.0.1:48299 as ssafy-t47c929 (p5, c1, k7).
+1793338443: Client ssafy-t47c929 disconnected.
+1793338444: Client obs-a35f2831 disconnected.
+1793338444: New connection from 127.0.0.1:40917 on port 46903.
+1793338444: New client connected from 127.0.0.1:40917 as auto-E1F4C081-B158-2C7A-15C3-9411DDE9CA93 (p5, c1, k7).
+1793338444: Client auto-E1F4C081-B158-2C7A-15C3-9411DDE9CA93 disconnected.
+1793338444: New connection from 127.0.0.1:34742 on port 46903.
+1793338444: Client <unknown> closed its connection.
+1793338444: New connection from 127.0.0.1:40257 on port 46903.
+1793338444: New client connected from 127.0.0.1:40257 as obs-f76526f4 (p5, c1, k7).
+1793338444: New connection from 127.0.0.1:39837 on port 46903.
+1793338444: New client connected from 127.0.0.1:39837 as ssafy-te95a60 (p5, c1, k7).
+1793338444: Client ssafy-te95a60 closed its connection.
+1793338449: Expiring client ssafy-tc3baf1 due to timeout.
+1793338450: Expiring client ssafy-t4a0a2f due to timeout.
+1793338450: Client obs-435dea8d disconnected.
+1793338450: New connection from 127.0.0.1:59851 on port 46903.
+1793338450: New client connected from 127.0.0.1:59851 as auto-AC89FE93-2F94-4540-D6D0-B1BC4BF69FA1 (p5, c1, k7).
+1793338450: Client auto-AC89FE93-2F94-4540-D6D0-B1BC4BF69FA1 disconnected.
+1793338450: New connection from 127.0.0.1:44114 on port 46903.
+1793338450: Client <unknown> closed its connection.
+1793338450: New connection from 127.0.0.1:53215 on port 46903.
+1793338450: New client connected from 127.0.0.1:53215 as obs-ddb11965 (p5, c1, k7).
+1793338451: New connection from 127.0.0.1:46033 on port 46903.
+1793338451: New client connected from 127.0.0.1:46033 as ssafy-t070a0e (p5, c1, k7).
+1793338451: Client ssafy-t070a0e disconnected.
+1793338451: Client obs-f76526f4 disconnected.
+1793338451: New connection from 127.0.0.1:38231 on port 46903.
+1793338451: New client connected from 127.0.0.1:38231 as auto-7B8BC877-4520-C3CD-9582-836924825482 (p5, c1, k7).
+1793338451: Client auto-7B8BC877-4520-C3CD-9582-836924825482 disconnected.
+1793338451: New connection from 127.0.0.1:44124 on port 46903.
+1793338451: Client <unknown> closed its connection.
+1793338451: New connection from 127.0.0.1:54945 on port 46903.
+1793338451: New client connected from 127.0.0.1:54945 as obs-afdc8dc8 (p5, c1, k7).
+1793338451: New connection from 127.0.0.1:36539 on port 46903.
+1793338451: New client connected from 127.0.0.1:36539 as ssafy-tf9a73e (p5, c1, k7).
+1793338451: Client ssafy-tf9a73e disconnected.
+1793338456: Expiring client ssafy-t90ac2b due to timeout.
+1793338457: Expiring client ssafy-tfb44d1 due to timeout.
+1793338457: Client obs-ddb11965 disconnected.
+1793338457: New connection from 127.0.0.1:41801 on port 46903.
+1793338457: New client connected from 127.0.0.1:41801 as auto-802079A2-BB0B-44F3-0ABA-C4A77996BCD5 (p5, c1, k7).
+1793338457: Client auto-802079A2-BB0B-44F3-0ABA-C4A77996BCD5 disconnected.
+1793338458: Client obs-afdc8dc8 disconnected.
+1793338458: New connection from 127.0.0.1:40369 on port 46903.
+1793338458: New client connected from 127.0.0.1:40369 as auto-8A8902CF-43B0-4368-7C8A-7B646B6A84F1 (p5, c1, k7).
+1793338458: Client auto-8A8902CF-43B0-4368-7C8A-7B646B6A84F1 disconnected.
+1793338463: Expiring client ssafy-tf102aa due to timeout.
+1793338464: Expiring client ssafy-t1d59ff due to timeout.
+1793338470: Expiring client ssafy-t6ecb96 due to timeout.
+1793338471: Expiring client ssafy-ta6b6f8 due to timeout.
+1793338477: Expiring client ssafy-tc2694c due to timeout.
+1793338478: Expiring client ssafy-t9a041a due to timeout.
+1793338484: Expiring client ssafy-tb4ea19 due to timeout.
+1793338484: Expiring client ssafy-t9b843a due to timeout.
+1793338491: Expiring client ssafy-t4b01c1 due to timeout.
+1793338491: Expiring client ssafy-tffca16 due to timeout.
+1793338498: Expiring client ssafy-tf7e1d1 due to timeout.
+1793338498: Expiring client ssafy-tdd0a7b due to timeout.
+1793338504: Expiring client ssafy-t47c929 due to timeout.
+1793338505: Expiring client ssafy-te95a60 due to timeout.
+1793338512: Expiring client ssafy-tf9a73e due to timeout.
+1793338512: Expiring client ssafy-t070a0e due to timeout.
+1793339216: mosquitto version 2.0.18 terminating

@@ -1,0 +1,52 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+chromium 151.0.7922.34 상태 수 11
+
+[V1 800x480] 설정 뿌리 [800, 515] 입장 줄 프레임 안 True, 마우스 입장 True
+ 오류: {'pageErrors': [], 'failedRequests': [], 'consoleErrors': [], 'badResponses': []}
+ ws: wss://k15e111.p.ssafy.io/ws 받음 41 {'device.info': 13, 'floor.state.participant': 8, 'connection.status': 13, 'utterance': 2, 'floor.state.moderator': 5} 보냄 [] 닫힘 False
+  참여자 세션 전: 뿌리 480/480 창 [800, 480] 기대글 None sha a686fff2ee0e
+  참여자 대기: 뿌리 480/480 창 [800, 480] 기대글 None sha 44661b60d3cb
+  참여자 요청 중: 뿌리 480/480 창 [800, 480] 기대글 None sha 9f67e97515bc
+  참여자 발언 중: 뿌리 480/480 창 [800, 480] 기대글 True sha faf14905f372
+  참여자 수신 중: 뿌리 480/480 창 [800, 480] 기대글 True sha c5dfe7ec8715
+  참여자 연결 끊김: 뿌리 480/480 창 [800, 480] 기대글 None sha abf4b4de7044
+  진행자 세션 전: 뿌리 480/480 창 [800, 480] 기대글 None sha 5ef1d5edaf26
+  진행자 세션 중: 뿌리 480/480 창 [800, 480] 기대글 None sha 80cb2fb21855
+  진행자 대기열 2명: 뿌리 480/480 창 [800, 480] 기대글 True sha 07294fe82722
+  진행자 참여자 수신: 뿌리 480/480 창 [800, 480] 기대글 True sha 9ec40f912223
+  진행자 본인 발언: 뿌리 480/480 창 [800, 480] 기대글 True sha 04af3d18e7e8
+
+[V2 800x480] 설정 뿌리 [800, 480] 입장 줄 프레임 안 True, 마우스 입장 True
+ 오류: {'pageErrors': [], 'failedRequests': [], 'consoleErrors': [], 'badResponses': []}
+ ws: wss://k15e111.p.ssafy.io/ws 받음 41 {'device.info': 13, 'floor.state.participant': 8, 'connection.status': 13, 'utterance': 2, 'floor.state.moderator': 5} 보냄 [] 닫힘 False
+  참여자 세션 전: 뿌리 480/480 창 [800, 480] 기대글 None sha 28486cba0db6
+  참여자 대기: 뿌리 480/480 창 [800, 480] 기대글 None sha 28486cba0db6
+  참여자 요청 중: 뿌리 480/480 창 [800, 480] 기대글 None sha 5e8228705602
+  참여자 발언 중: 뿌리 480/480 창 [800, 480] 기대글 True sha 3e78f2c22b3c
+  참여자 수신 중: 뿌리 480/480 창 [800, 480] 기대글 True sha 38cecfd76c20
+  참여자 연결 끊김: 뿌리 480/480 창 [800, 480] 기대글 None sha b45c6a6bcf27
+  진행자 세션 전: 뿌리 480/480 창 [800, 480] 기대글 None sha 61a54fc39fe4
+  진행자 세션 중: 뿌리 480/480 창 [800, 480] 기대글 None sha 61a54fc39fe4
+  진행자 대기열 2명: 뿌리 480/480 창 [800, 480] 기대글 True sha 7bd6ecf055e7
+  진행자 참여자 수신: 뿌리 480/480 창 [800, 480] 기대글 True sha 6f8f0c5a2e90
+  진행자 본인 발언: 뿌리 480/480 창 [800, 480] 기대글 True sha ad3525264757
+
+[패널] 화면 앱 미리보기 · develop 6cc7930 | 가짜 표시 True | 조건 표시 True | 버튼 11 | 다시 열면 켜진 버튼 진행자 본인 발언
+ V1: 표시 크기 480.0x320.0 안쪽 창 [800, 480] 입장 줄 프레임 안 True 마우스 입장 True
+ V2: 표시 크기 480.0x320.0 안쪽 창 [800, 480] 입장 줄 프레임 안 True 마우스 입장 True
+ 오류: {'pageErrors': [], 'failedRequests': [], 'consoleErrors': [], 'badResponses': []}
+ ws: wss://k15e111.p.ssafy.io/ws 받음 38 보냄 [] 닫힘 False
+ ws: wss://k15e111.p.ssafy.io/ws 받음 38 보냄 [] 닫힘 False
+ ws: wss://k15e111.p.ssafy.io/ws 받음 3 보냄 [] 닫힘 False
+ ws: wss://k15e111.p.ssafy.io/ws 받음 3 보냄 [] 닫힘 False
+  참여자 세션 전: 버튼 True V1글 None V2글 None | V1: ssafy-02 참여자 KO | V2: 대화 신청 ◁) 수신 KO FROM · — ssafy-02 —
+  참여자 대기: 버튼 True V1글 None V2글 None | V1: ssafy-02 참여자 KO 수신 중 대기 중입니다. PTT 눌러서 발언 요청 대화 신청 | V2: 대화 신청 ◁) 수신 KO FROM · — ssafy-02 —
+  참여자 요청 중: 버튼 True V1글 None V2글 None | V1: ssafy-02 참여자 KO 발언 요청 중 진행자 승인 대기 진행자 승인을 기다리는 중입니 | V2: 요청 중 ssafy-02 · KO 진행자 승인을 기다리는 중입니다 PTT 다시 누르면 취소
+  참여자 발언 중: 버튼 True V1글 True V2글 True | V1: ssafy-02 참여자 KO 발언 중 마이크 열림 침묵 7/10초 인식 중 · ko 오늘  | V2: ● 말하세요 ssafy-02 · KO 오늘 작업은 오른쪽부터 시작합니다. 침묵 7 / 10
+  참여자 수신 중: 버튼 True V1글 True V2글 True | V1: ssafy-02 참여자 KO 수신 중 발화자 · ssafy-01 모니터를 잘 보세요. PT | V2: 대화 신청 ◁) 수신 KO FROM · ssafy-01 ssafy-02 모니터를 잘 보세요
+  참여자 연결 끊김: 버튼 True V1글 None V2글 None | V1: ssafy-02 참여자 KO 약함 ! 통신 범위 이탈 Out of range 진행자 쪽으로 | V2: ⚠ ssafy-02 · 신호 없음 범위 이탈 Out of range 진행자 쪽으로 이동하세
+  진행자 세션 전: 버튼 True V1글 None V2글 None | V1: ssafy-01 진행자 KO 참여 단말 2대 대기 중 발언 중인 참여자가 없습니다 발언 요 | V2: 대화 신청 진행자 · ssafy-01 발언 중인 참여자 없음 요청 0 참여 단말 2대
+  진행자 세션 중: 버튼 True V1글 None V2글 None | V1: ssafy-01 진행자 KO 참여 단말 2대 대기 중 발언 중인 참여자가 없습니다 발언 요 | V2: 대화 신청 진행자 · ssafy-01 발언 중인 참여자 없음 요청 0 참여 단말 2대
+  진행자 대기열 2명: 버튼 True V1글 True V2글 True | V1: ssafy-01 진행자 KO 참여 단말 2대 대기 중 발언 중인 참여자가 없습니다 발언 요 | V2: 대화 신청 진행자 · ssafy-01 발언 중인 참여자 없음 요청 2 참여 단말 2대 ss
+  진행자 참여자 수신: 버튼 True V1글 True V2글 True | V1: ssafy-01 진행자 KO 수신 중 발화자 · 참여자 출구는 어디에 있나요 PTT 눌러서 | V2: 대화 신청 ◁) 수신 KO FROM · 참여자 ssafy-01 출구는 어디에 있나요
+  진행자 본인 발언: 버튼 True V1글 True V2글 True | V1: ssafy-01 진행자 KO 발언 중 마이크 열림 침묵 3/10초 인식 중 · ko 진행자 | V2: ● 말하세요 ssafy-01 · KO 진행자 공지입니다. 침묵 3 / 10초 종료

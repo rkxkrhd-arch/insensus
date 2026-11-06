@@ -1,0 +1,30 @@
+> [E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+- [오프라인 통역 프로젝트](project-offline-interpreter.md) — 팀 역할, 기간, 워크트리 배치(develop·study·backend), GitLab·Jira ID
+- [정확한 용어](feedback-precise-terms.md) — "브라우저" 대신 "화면 앱", 오케스트레이션 두 층 구분
+- [Claude 공동작성자 금지](feedback-no-claude-coauthor.md) — 커밋·MR에 Co-Authored-By Claude 넣지 않음
+- [Linear·Jira 분리](feedback-linear-jira-separate.md) — Linear(개인)와 Jira(팀) 연동·링크 금지, Jira 키도 안 넣음
+- [Pi 명령은 보이는 창으로](feedback-pi-visible-terminal.md) — Pi 쓰기 명령은 Orca SSH 창에 send, 다른 팀원이 쓰는 Pi는 읽기도 안 함
+- [속도 모드 (공부 모드 해제)](feedback-teach-dont-do.md) — 10/27부터 E111은 바로 구현→피드백→고도화, 결정은 추천안으로 진행 후 보고, 공부는 사용자가 나중에
+- [사람이 읽는 문서](feedback-human-docs.md) — 진행표·정리 문서는 표·ID 대응 말고 "지금 어디, 다음 할 일, 끝나는 조건"부터 글로
+- [GSAT 기간 가용 시간](project-gsat-capacity.md) — 10/21부터 GSAT 준비로 투입 감소, 하루 계획은 사용자만 할 일부터 짧게
+- [카파시식 답변](feedback-output-format.md) — ASD-STE100 80% 글, 결론→근거→사실과 다른 곳→확인 안 한 것→초안, 구조는 그림, 탐색은 HTML
+- [프로젝트 자산화 스킬](project-assets-skill.md) — "포트폴리오" = 자산 6문서, 스킬 project-assets, 출력 job/projects/<저장소>/, E111 증거 목록 10/22
+- [와이어프레임 렌더 검사](project-wireframe-render-check.md) — HTML 한 파일 결정(10/23), Playwright+캐시 Chromium으로 480x320 넘침 검사, nowrap은 minmax(0,1fr)과 함께
+- [부수 작업은 먼저 말하기](feedback-say-side-effects-first.md) — 팀원용 결과물을 만들며 내 PC에 워크트리 등을 만들 때 이유를 첫 줄에
+- [맞히기 질문은 자족적으로](feedback-guess-questions-self-contained.md) — 공부 모드 예측 질문에 필요한 데이터 모양·코드 줄을 질문 안에 다 넣는다
+- [티켓 기록 자동화](feedback-ticket-log.md) — E111 스토리마다 트레이드오프·성능 지표·정직 상한을 ~/1557591/job/projects/S15P31E111/tickets/ 에 남김 (MR 때 생성, 머지 때 갱신)
+- [코드는 각주로](feedback-code-footnotes.md) — 답에서 코드를 근거로 들 때 실제 코드 몇 줄을 [^n] 각주로 붙인다 (10/28)
+- [Pi sudo 입력란은 내가 친다](feedback-no-password-handling.md) — ssafy-NN 보이는 창의 sudo 입력란만 OK, 파일·명령줄·메모리에는 안 씀 (10/28 허락)
+- [push 전에 코드를 읽는다](feedback-read-code-before-push.md) — 세션 커밋은 diff를 줄마다 읽은 뒤 push·보고, 보고·시험만 믿지 않음 (10/28)
+- [결정 기록](feedback-decision-records.md) — 결정이 나면 그 자리에서 decisions/ 에 한 장 (상황·고른 것·버린 것·근거·다시 볼 조건), 저장소 밖, 금요일 "금주의 고민" 재료 (10/29)
+- [MR 답글 나누기](feedback-mr-reply-split.md) — 내 MR 답글은 각 워크트리 세션이 검증 사실로 초안, 팀원 MR 리뷰는 조율 세션에서 병렬 (10/29)
+- [팀 댓글 글투](feedback-team-comment-style.md) — MR 댓글은 원어(테스트·fail·stdout), 번호 기호·굵은 소제목 없이 링크로, 개인 도구 이름 금지 (10/29)
+- [리뷰는 구조도](feedback-review-structure.md) — 팀원 MR 리뷰 때 파일 크기·책임 분리·주석 비율도 본다 (!54 1000줄 놓침, 10/29)
+- [Pi sbin PATH](feedback-pi-sbin-path.md) — Pi 일반 사용자 PATH 에 /usr/sbin 없음, 도구 유무는 전체 경로·sudo 로 (!53 iw 오판 10/29)
+- [WSL 에서 user unit 돌려 보기](reference-wsl-user-unit-check.md) — MR unit 사본을 /run/user/1000/systemd/user 에 두고 실제 systemd 로 확인 (!61, 10/30)
+- [조율 세션은 관제탑](feedback-control-tower-worktrees.md) — 독립 작업은 전부 Orca 워크트리 세션으로, 이 세션 안 Agent 금지 (11/06)
+- [브로커 시험은 전용 포트로 가린다](reference-broker-test-private-port.md) — 시스템 1883 을 세션끼리 같이 써 흔들린다. E111_TEST_MQTT_PORT (11/06)
+- [병렬 세션과 공유 브로커](reference-e111-broker-tests-parallel-sessions.md) — 1883 에서 세션끼리 시험이 섞인다, 판정은 E111_TEST_MQTT_PORT 전용 브로커로 (-184, 11/06)
+- [NM 컨테이너 실험](reference-nm-container-lab.md) — Pi 없이 진짜 NM 공유 모드·NAT·DHCP 재기: trixie 컨테이너 + veth, Wi-Fi 만 못 봄 (-62, 11/06)
+- [공유 문서는 먼저 피드백](feedback-share-docs-review-first.md) — 팀 공유 문서는 사용자 확인 후 전달, 왜/해결/요청 3부로 짧게 (11/06)
+- [WSL PDF 도구](reference-wsl-pdf-tools.md) — WSL 에 poppler 없음, Windows winget 판 pdftoppm.exe 를 전체 경로로 부른다 (11/06)

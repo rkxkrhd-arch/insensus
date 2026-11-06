@@ -1,0 +1,30 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+== 값 집합
+develop 화면 EndReason 에 없는 백엔드 값: ['device_fault']
+develop 화면 RejectReason 에 없는 백엔드 값: ['wrong_state']
+보고서가 더한 뒤 EndReason 같음: True
+보고서가 더한 뒤 RejectReason 같음: True
+보고서 2절 표의 일곱 값 == 백엔드 EndReason: True
+== 무음 상수 (보고서의 정규식)
+HEAD 10.0
+origin/develop 10.0
+origin/be-fix/S15P31E111-168-floor-settings 20.0
+MicOpen 칸: ['turn', 'silence_limit_s']
+== 끼어들기 뒤 진행자 반납
+  currentSpeaker None · lastEndReason None
+  currentSpeaker ssafy-02 · lastEndReason None
+  currentSpeaker ssafy-01 · lastEndReason barge_in
+  currentSpeaker None · lastEndReason self
+== 회수 뒤 다음 발언
+  currentSpeaker None · lastEndReason None
+  currentSpeaker ssafy-02 · lastEndReason None
+  currentSpeaker None · lastEndReason moderator
+  currentSpeaker ssafy-01 · lastEndReason None
+== 장치 실패
+  currentSpeaker None · lastEndReason None
+  currentSpeaker ssafy-02 · lastEndReason None
+  currentSpeaker None · lastEndReason device_fault
+== 진행자 자기 장치 실패
+  currentSpeaker None · lastEndReason None
+  currentSpeaker ssafy-01 · lastEndReason None
+  currentSpeaker None · lastEndReason device_fault

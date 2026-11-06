@@ -1,0 +1,1489 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+FFF..FFFF.FFFF.FFFF.FFF...FFFFF...FFFFFFFFFFFFFFFFFFFFFFFFF...........FF [ 10%]
+F....................................................................... [ 20%]
+........................................................................ [ 31%]
+........................................................................ [ 41%]
+........................................................................ [ 52%]
+..................FFF................................................... [ 62%]
+........................................................................ [ 72%]
+........................................................................ [ 83%]
+........................................................................ [ 93%]
+............................................                             [100%]
+=================================== FAILURES ===================================
+______________________ test_참여자_상태와_입력의_조합[idle-physical] ______________________
+
+before = 'idle', intent = None, sent = 'floor_request', reason = None
+after = <DeviceStatus.REQUESTING: 'requesting'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+>       assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+E       AssertionError: assert [] == ['floor_request']
+E         
+E         Right contains one more item: 'floor_request'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:211: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+___________________ test_참여자_상태와_입력의_조합[requesting-physical] ___________________
+
+before = 'requesting', intent = None, sent = 'floor_cancel', reason = None
+after = <DeviceStatus.IDLE: 'idle'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+>       assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+E       AssertionError: assert [] == ['floor_cancel']
+E         
+E         Right contains one more item: 'floor_cancel'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:211: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+____________________ test_참여자_상태와_입력의_조합[speaking-physical] ____________________
+
+before = 'speaking', intent = None, sent = 'floor_release', reason = None
+after = <DeviceStatus.IDLE: 'idle'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+>       assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+E       AssertionError: assert [] == ['floor_release']
+E         
+E         Right contains one more item: 'floor_release'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:211: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+______________________ test_참여자_상태와_입력의_조합[idle-request] _______________________
+
+before = 'idle', intent = <ButtonIntent.REQUEST: 'request'>
+sent = 'floor_request', reason = None
+after = <DeviceStatus.REQUESTING: 'requesting'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+>       assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+E       AssertionError: assert [] == ['floor_request']
+E         
+E         Right contains one more item: 'floor_request'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:211: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+___________________ test_참여자_상태와_입력의_조합[requesting-request] ____________________
+
+before = 'requesting', intent = <ButtonIntent.REQUEST: 'request'>, sent = None
+reason = <RejectReason.WRONG_STATE: 'wrong_state'>
+after = <DeviceStatus.REQUESTING: 'requesting'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+        assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+        assert status_of(b) == after
+        if intent is None:
+            assert b.of(CommandResult) == []  # 물리 버튼은 화면 조작이 아니다
+        else:
+            [result] = b.of(CommandResult)
+>           assert result == CommandResult(op, reason is None, reason)
+E           AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing attributes:
+E             ['reason']
+E             
+E             Drill down into differing attribute reason:
+E               reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+E               - wrong_state
+E               + disconnected
+
+backend/control/tests/test_button_press.py:217: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+____________________ test_참여자_상태와_입력의_조합[speaking-request] _____________________
+
+before = 'speaking', intent = <ButtonIntent.REQUEST: 'request'>, sent = None
+reason = <RejectReason.WRONG_STATE: 'wrong_state'>
+after = <DeviceStatus.SPEAKING: 'speaking'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+        assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+        assert status_of(b) == after
+        if intent is None:
+            assert b.of(CommandResult) == []  # 물리 버튼은 화면 조작이 아니다
+        else:
+            [result] = b.of(CommandResult)
+>           assert result == CommandResult(op, reason is None, reason)
+E           AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing attributes:
+E             ['reason']
+E             
+E             Drill down into differing attribute reason:
+E               reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+E               - wrong_state
+E               + disconnected
+
+backend/control/tests/test_button_press.py:217: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+__________________ test_참여자_상태와_입력의_조합[session-wait-request] ___________________
+
+before = 'session-wait', intent = <ButtonIntent.REQUEST: 'request'>, sent = None
+reason = <RejectReason.NO_SESSION: 'no_session'>
+after = <DeviceStatus.SESSION_WAIT: 'session_wait'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+        assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+        assert status_of(b) == after
+        if intent is None:
+            assert b.of(CommandResult) == []  # 물리 버튼은 화면 조작이 아니다
+        else:
+            [result] = b.of(CommandResult)
+>           assert result == CommandResult(op, reason is None, reason)
+E           AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing attributes:
+E             ['reason']
+E             
+E             Drill down into differing attribute reason:
+E               reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.NO_SESSION: 'no_session'>
+E               - no_session
+E               + disconnected
+
+backend/control/tests/test_button_press.py:217: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 - (#1)
+나: 세션 대기
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+_______________________ test_참여자_상태와_입력의_조합[idle-cancel] _______________________
+
+before = 'idle', intent = <ButtonIntent.CANCEL: 'cancel'>, sent = None
+reason = <RejectReason.WRONG_STATE: 'wrong_state'>
+after = <DeviceStatus.IDLE: 'idle'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+        assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+        assert status_of(b) == after
+        if intent is None:
+            assert b.of(CommandResult) == []  # 물리 버튼은 화면 조작이 아니다
+        else:
+            [result] = b.of(CommandResult)
+>           assert result == CommandResult(op, reason is None, reason)
+E           AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing attributes:
+E             ['reason']
+E             
+E             Drill down into differing attribute reason:
+E               reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+E               - wrong_state
+E               + disconnected
+
+backend/control/tests/test_button_press.py:217: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+____________________ test_참여자_상태와_입력의_조합[requesting-cancel] ____________________
+
+before = 'requesting', intent = <ButtonIntent.CANCEL: 'cancel'>
+sent = 'floor_cancel', reason = None, after = <DeviceStatus.IDLE: 'idle'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+>       assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+E       AssertionError: assert [] == ['floor_cancel']
+E         
+E         Right contains one more item: 'floor_cancel'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:211: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+_____________________ test_참여자_상태와_입력의_조합[speaking-cancel] _____________________
+
+before = 'speaking', intent = <ButtonIntent.CANCEL: 'cancel'>
+sent = 'floor_release', reason = None, after = <DeviceStatus.IDLE: 'idle'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+>       assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+E       AssertionError: assert [] == ['floor_release']
+E         
+E         Right contains one more item: 'floor_release'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:211: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+___________________ test_참여자_상태와_입력의_조합[session-wait-cancel] ___________________
+
+before = 'session-wait', intent = <ButtonIntent.CANCEL: 'cancel'>, sent = None
+reason = <RejectReason.NO_SESSION: 'no_session'>
+after = <DeviceStatus.SESSION_WAIT: 'session_wait'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+        assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+        assert status_of(b) == after
+        if intent is None:
+            assert b.of(CommandResult) == []  # 물리 버튼은 화면 조작이 아니다
+        else:
+            [result] = b.of(CommandResult)
+>           assert result == CommandResult(op, reason is None, reason)
+E           AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing attributes:
+E             ['reason']
+E             
+E             Drill down into differing attribute reason:
+E               reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.NO_SESSION: 'no_session'>
+E               - no_session
+E               + disconnected
+
+backend/control/tests/test_button_press.py:217: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 - (#1)
+나: 세션 대기
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+______________________ test_참여자_상태와_입력의_조합[idle-release] _______________________
+
+before = 'idle', intent = <ButtonIntent.RELEASE: 'release'>, sent = None
+reason = <RejectReason.WRONG_STATE: 'wrong_state'>
+after = <DeviceStatus.IDLE: 'idle'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+        assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+        assert status_of(b) == after
+        if intent is None:
+            assert b.of(CommandResult) == []  # 물리 버튼은 화면 조작이 아니다
+        else:
+            [result] = b.of(CommandResult)
+>           assert result == CommandResult(op, reason is None, reason)
+E           AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing attributes:
+E             ['reason']
+E             
+E             Drill down into differing attribute reason:
+E               reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+E               - wrong_state
+E               + disconnected
+
+backend/control/tests/test_button_press.py:217: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+___________________ test_참여자_상태와_입력의_조합[requesting-release] ____________________
+
+before = 'requesting', intent = <ButtonIntent.RELEASE: 'release'>, sent = None
+reason = <RejectReason.WRONG_STATE: 'wrong_state'>
+after = <DeviceStatus.REQUESTING: 'requesting'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+        assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+        assert status_of(b) == after
+        if intent is None:
+            assert b.of(CommandResult) == []  # 물리 버튼은 화면 조작이 아니다
+        else:
+            [result] = b.of(CommandResult)
+>           assert result == CommandResult(op, reason is None, reason)
+E           AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing attributes:
+E             ['reason']
+E             
+E             Drill down into differing attribute reason:
+E               reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+E               - wrong_state
+E               + disconnected
+
+backend/control/tests/test_button_press.py:217: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+____________________ test_참여자_상태와_입력의_조합[speaking-release] _____________________
+
+before = 'speaking', intent = <ButtonIntent.RELEASE: 'release'>
+sent = 'floor_release', reason = None, after = <DeviceStatus.IDLE: 'idle'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+>       assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+E       AssertionError: assert [] == ['floor_release']
+E         
+E         Right contains one more item: 'floor_release'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:211: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+__________________ test_참여자_상태와_입력의_조합[session-wait-release] ___________________
+
+before = 'session-wait', intent = <ButtonIntent.RELEASE: 'release'>, sent = None
+reason = <RejectReason.NO_SESSION: 'no_session'>
+after = <DeviceStatus.SESSION_WAIT: 'session_wait'>
+
+    @pytest.mark.parametrize(
+        "before, intent, sent, reason, after",
+        MATRIX,
+        ids=[f"{case[0]}-{case[1].value if case[1] else 'physical'}" for case in MATRIX],
+    )
+    def test_참여자_상태와_입력의_조합(before, intent, sent, reason, after):
+        op = ButtonPress(intent)
+        b, client = run(Node(ME), *BEFORE[before], (FROM_B, op))
+    
+        assert [c[0] for c in cmds(client)] == ([sent] if sent else [])
+        assert status_of(b) == after
+        if intent is None:
+            assert b.of(CommandResult) == []  # 물리 버튼은 화면 조작이 아니다
+        else:
+            [result] = b.of(CommandResult)
+>           assert result == CommandResult(op, reason is None, reason)
+E           AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing attributes:
+E             ['reason']
+E             
+E             Drill down into differing attribute reason:
+E               reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.NO_SESSION: 'no_session'>
+E               - no_session
+E               + disconnected
+
+backend/control/tests/test_button_press.py:217: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 - (#1)
+나: 세션 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+_______________ test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[physical] _______________
+
+intent = None
+
+    @pytest.mark.parametrize("intent", [None, CANCEL, RELEASE], ids=["physical", "cancel", "release"])
+    def test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다(intent):
+        b, client = run(Node(ME), SPEAKING, press(intent))
+>       assert cmds(client) == [("floor_release", 5, "self")]
+E       AssertionError: assert [] == [('floor_release', 5, 'self')]
+E         
+E         Right contains one more item: ('floor_release', 5, 'self')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:224: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+________________ test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[cancel] ________________
+
+intent = <ButtonIntent.CANCEL: 'cancel'>
+
+    @pytest.mark.parametrize("intent", [None, CANCEL, RELEASE], ids=["physical", "cancel", "release"])
+    def test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다(intent):
+        b, client = run(Node(ME), SPEAKING, press(intent))
+>       assert cmds(client) == [("floor_release", 5, "self")]
+E       AssertionError: assert [] == [('floor_release', 5, 'self')]
+E         
+E         Right contains one more item: ('floor_release', 5, 'self')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:224: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+_______________ test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[release] ________________
+
+intent = <ButtonIntent.RELEASE: 'release'>
+
+    @pytest.mark.parametrize("intent", [None, CANCEL, RELEASE], ids=["physical", "cancel", "release"])
+    def test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다(intent):
+        b, client = run(Node(ME), SPEAKING, press(intent))
+>       assert cmds(client) == [("floor_release", 5, "self")]
+E       AssertionError: assert [] == [('floor_release', 5, 'self')]
+E         
+E         Right contains one more item: ('floor_release', 5, 'self')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:224: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+_________________________ test_거부와_무시는_표준_오류에_사유를_남긴다 __________________________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x78e4d7622f90>
+
+    def test_거부와_무시는_표준_오류에_사유를_남긴다(capsys):
+        op, physical = ButtonPress(CANCEL), ButtonPress()
+        run(Node(ME), IDLE, (FROM_B, op), (LINK_DOWN, "끊김"), (FROM_B, physical))
+        err = capsys.readouterr().err.splitlines()
+>       assert f"그대로: {op!r} (wrong_state)" in err
+E       assert "그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (wrong_state)" in ['발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)', '나: 대기', "그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)", '끊김: 끊김', '나: 연결 끊김', '그대로: ButtonPress(intent=None, turn=None) (disconnected)']
+
+backend/control/tests/test_button_press.py:250: AssertionError
+____________________ test_진행자_물리_버튼은_발언을_켜고_끄고_결과를_돌려주지_않는다 ____________________
+
+    def test_진행자_물리_버튼은_발언을_켜고_끄고_결과를_돌려주지_않는다():
+        b, client = run(moderator(), (TYPED, "/start"), press(), press())
+>       assert changes(client)[1:] == [("grant", MOD, None, MOD), ("release", MOD, "self", None)]
+E       AssertionError: assert [] == [('grant', 's...'self', None)]
+E         
+E         Right contains 2 more items, first extra item: ('grant', 'ssafy-01', None, 'ssafy-01')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:259: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+______________________ test_진행자_물리_버튼은_참여자가_말하는_중이면_끼어든다 _______________________
+
+    def test_진행자_물리_버튼은_참여자가_말하는_중이면_끼어든다():
+        b, client = run(
+            moderator(), (TYPED, "/start"), cmd_from("floor_request"), (TYPED, f"/grant {ME}"), press()
+        )
+>       assert changes(client)[-1] == ("revoke", ME, "barge_in", MOD)
+               ^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_button_press.py:267: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+________________ test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다[no-session] _________________
+
+before = [], line = '(no_session)'
+capsys = <_pytest.capture.CaptureFixture object at 0x78e4d5f7fb10>
+
+    @pytest.mark.parametrize(
+        "before, line",
+        [
+            pytest.param([], "(no_session)", id="no-session"),
+            pytest.param([(TYPED, "/start"), (LINK_DOWN, "끊김")], "(disconnected)", id="link-down"),
+        ],
+    )
+    def test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다(before, line, capsys):
+        op = ButtonPress()
+        b, client = run(moderator(), *before, (FROM_B, op))
+        assert len(client.sent(FLOOR_STATE)) == len(before[:1])
+        assert b.of(CommandResult) == []
+>       assert f"그대로: {op!r} {line}" in capsys.readouterr().err.splitlines()
+E       AssertionError: assert '그대로: ButtonPress(intent=None, turn=None) (no_session)' in ['그대로: ButtonPress(intent=None, turn=None) (disconnected)']
+E        +  where ['그대로: ButtonPress(intent=None, turn=None) (disconnected)'] = <built-in method splitlines of str object at 0x78e4d5af77b0>()
+E        +    where <built-in method splitlines of str object at 0x78e4d5af77b0> = '그대로: ButtonPress(intent=None, turn=None) (disconnected)\n'.splitlines
+E        +      where '그대로: ButtonPress(intent=None, turn=None) (disconnected)\n' = CaptureResult(out='', err='그대로: ButtonPress(intent=None, turn=None) (disconnected)\n').err
+E        +        where CaptureResult(out='', err='그대로: ButtonPress(intent=None, turn=None) (disconnected)\n') = readouterr()
+E        +          where readouterr = <_pytest.capture.CaptureFixture object at 0x78e4d5f7fb10>.readouterr
+
+backend/control/tests/test_button_press.py:283: AssertionError
+_________________ test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다[link-down] _________________
+
+before = [('typed', '/start'), ('link_down', '끊김')], line = '(disconnected)'
+capsys = <_pytest.capture.CaptureFixture object at 0x78e4d5f7f390>
+
+    @pytest.mark.parametrize(
+        "before, line",
+        [
+            pytest.param([], "(no_session)", id="no-session"),
+            pytest.param([(TYPED, "/start"), (LINK_DOWN, "끊김")], "(disconnected)", id="link-down"),
+        ],
+    )
+    def test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다(before, line, capsys):
+        op = ButtonPress()
+        b, client = run(moderator(), *before, (FROM_B, op))
+>       assert len(client.sent(FLOOR_STATE)) == len(before[:1])
+E       AssertionError: assert 0 == 1
+E        +  where 0 = len([])
+E        +    where [] = sent('e111/v1/floor/state')
+E        +      where sent = <test_button_press.FakeClient object at 0x78e4d5b8e120>.sent
+E        +  and   1 = len([('typed', '/start')])
+
+backend/control/tests/test_button_press.py:281: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+끊김: 끊김
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+_______________ test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-request] _______________
+
+before = [('typed', '/start')], intent = <ButtonIntent.REQUEST: 'request'>
+
+    @pytest.mark.parametrize("intent", list(ButtonIntent), ids=lambda i: i.value)
+    @pytest.mark.parametrize(
+        "before",
+        [
+            pytest.param([], id="no-session"),
+            pytest.param([(TYPED, "/start")], id="idle"),
+            pytest.param([(TYPED, "/start"), (TYPED, "/btn")], id="speaking"),
+        ],
+    )
+    def test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다(before, intent):
+        op = ButtonPress(intent)
+        b, client = run(moderator(), *before, (FROM_B, op))
+>       assert len(client.sent(FLOOR_STATE)) == len(before)  # 아무 상태도 알리지 않았다
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 0 == 1
+E        +  where 0 = len([])
+E        +    where [] = sent('e111/v1/floor/state')
+E        +      where sent = <test_button_press.FakeClient object at 0x78e4d5a5f610>.sent
+E        +  and   1 = len([('typed', '/start')])
+
+backend/control/tests/test_button_press.py:298: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (wrong_state)
+_______________ test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-cancel] ________________
+
+before = [('typed', '/start')], intent = <ButtonIntent.CANCEL: 'cancel'>
+
+    @pytest.mark.parametrize("intent", list(ButtonIntent), ids=lambda i: i.value)
+    @pytest.mark.parametrize(
+        "before",
+        [
+            pytest.param([], id="no-session"),
+            pytest.param([(TYPED, "/start")], id="idle"),
+            pytest.param([(TYPED, "/start"), (TYPED, "/btn")], id="speaking"),
+        ],
+    )
+    def test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다(before, intent):
+        op = ButtonPress(intent)
+        b, client = run(moderator(), *before, (FROM_B, op))
+>       assert len(client.sent(FLOOR_STATE)) == len(before)  # 아무 상태도 알리지 않았다
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 0 == 1
+E        +  where 0 = len([])
+E        +    where [] = sent('e111/v1/floor/state')
+E        +      where sent = <test_button_press.FakeClient object at 0x78e4d5a5f6b0>.sent
+E        +  and   1 = len([('typed', '/start')])
+
+backend/control/tests/test_button_press.py:298: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (wrong_state)
+_______________ test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-release] _______________
+
+before = [('typed', '/start')], intent = <ButtonIntent.RELEASE: 'release'>
+
+    @pytest.mark.parametrize("intent", list(ButtonIntent), ids=lambda i: i.value)
+    @pytest.mark.parametrize(
+        "before",
+        [
+            pytest.param([], id="no-session"),
+            pytest.param([(TYPED, "/start")], id="idle"),
+            pytest.param([(TYPED, "/start"), (TYPED, "/btn")], id="speaking"),
+        ],
+    )
+    def test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다(before, intent):
+        op = ButtonPress(intent)
+        b, client = run(moderator(), *before, (FROM_B, op))
+>       assert len(client.sent(FLOOR_STATE)) == len(before)  # 아무 상태도 알리지 않았다
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 0 == 1
+E        +  where 0 = len([])
+E        +    where [] = sent('e111/v1/floor/state')
+E        +      where sent = <test_button_press.FakeClient object at 0x78e4d5a5f840>.sent
+E        +  and   1 = len([('typed', '/start')])
+
+backend/control/tests/test_button_press.py:298: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (wrong_state)
+_____________ test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-request] _____________
+
+before = [('typed', '/start'), ('typed', '/btn')]
+intent = <ButtonIntent.REQUEST: 'request'>
+
+    @pytest.mark.parametrize("intent", list(ButtonIntent), ids=lambda i: i.value)
+    @pytest.mark.parametrize(
+        "before",
+        [
+            pytest.param([], id="no-session"),
+            pytest.param([(TYPED, "/start")], id="idle"),
+            pytest.param([(TYPED, "/start"), (TYPED, "/btn")], id="speaking"),
+        ],
+    )
+    def test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다(before, intent):
+        op = ButtonPress(intent)
+        b, client = run(moderator(), *before, (FROM_B, op))
+>       assert len(client.sent(FLOOR_STATE)) == len(before)  # 아무 상태도 알리지 않았다
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 0 == 2
+E        +  where 0 = len([])
+E        +    where [] = sent('e111/v1/floor/state')
+E        +      where sent = <test_button_press.FakeClient object at 0x78e4d5a5fa20>.sent
+E        +  and   2 = len([('typed', '/start'), ('typed', '/btn')])
+
+backend/control/tests/test_button_press.py:298: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /btn (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (wrong_state)
+_____________ test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-cancel] ______________
+
+before = [('typed', '/start'), ('typed', '/btn')]
+intent = <ButtonIntent.CANCEL: 'cancel'>
+
+    @pytest.mark.parametrize("intent", list(ButtonIntent), ids=lambda i: i.value)
+    @pytest.mark.parametrize(
+        "before",
+        [
+            pytest.param([], id="no-session"),
+            pytest.param([(TYPED, "/start")], id="idle"),
+            pytest.param([(TYPED, "/start"), (TYPED, "/btn")], id="speaking"),
+        ],
+    )
+    def test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다(before, intent):
+        op = ButtonPress(intent)
+        b, client = run(moderator(), *before, (FROM_B, op))
+>       assert len(client.sent(FLOOR_STATE)) == len(before)  # 아무 상태도 알리지 않았다
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 0 == 2
+E        +  where 0 = len([])
+E        +    where [] = sent('e111/v1/floor/state')
+E        +      where sent = <test_button_press.FakeClient object at 0x78e4d5a76080>.sent
+E        +  and   2 = len([('typed', '/start'), ('typed', '/btn')])
+
+backend/control/tests/test_button_press.py:298: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /btn (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (wrong_state)
+_____________ test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-release] _____________
+
+before = [('typed', '/start'), ('typed', '/btn')]
+intent = <ButtonIntent.RELEASE: 'release'>
+
+    @pytest.mark.parametrize("intent", list(ButtonIntent), ids=lambda i: i.value)
+    @pytest.mark.parametrize(
+        "before",
+        [
+            pytest.param([], id="no-session"),
+            pytest.param([(TYPED, "/start")], id="idle"),
+            pytest.param([(TYPED, "/start"), (TYPED, "/btn")], id="speaking"),
+        ],
+    )
+    def test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다(before, intent):
+        op = ButtonPress(intent)
+        b, client = run(moderator(), *before, (FROM_B, op))
+>       assert len(client.sent(FLOOR_STATE)) == len(before)  # 아무 상태도 알리지 않았다
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 0 == 2
+E        +  where 0 = len([])
+E        +    where [] = sent('e111/v1/floor/state')
+E        +      where sent = <test_button_press.FakeClient object at 0x78e4d5a760d0>.sent
+E        +  and   2 = len([('typed', '/start'), ('typed', '/btn')])
+
+backend/control/tests/test_button_press.py:298: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /btn (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (wrong_state)
+____________ test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다[before-confirm] ____________
+
+confirmed = []
+
+    @pytest.mark.parametrize(
+        "confirmed",
+        [
+            pytest.param([], id="before-confirm"),
+            pytest.param([state(2, kind=Kind.RELEASE, device=ME, reason=EndReason.TIMEOUT)], id="after-confirm"),
+        ],
+    )
+    def test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다(confirmed):
+        b, client = run(Node(ME), SPEAKING, (FROM_B, SilenceReached(5)), *confirmed, press(RELEASE))
+        assert cmds(client) == [("floor_release", 5, "timeout")]
+>       assert results(b) == [(False, WRONG_STATE)]
+E       AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+E         
+E         At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.WRONG_STATE: 'wrong_state'>)
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:315: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+보냄: floor_release timeout
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+____________ test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다[after-confirm] _____________
+
+confirmed = [('state', b'{"v": 1, "type": "floor_state", "msg_id": "cfd38f2e60b74da3b65bde613fe61f2d", "sender": "ssafy-01", "sent..., "speaker": null, "turn": 5, "queue": [], "change": {"kind": "release", "device": "ssafy-02", "reason": "timeout"}}')]
+
+    @pytest.mark.parametrize(
+        "confirmed",
+        [
+            pytest.param([], id="before-confirm"),
+            pytest.param([state(2, kind=Kind.RELEASE, device=ME, reason=EndReason.TIMEOUT)], id="after-confirm"),
+        ],
+    )
+    def test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다(confirmed):
+        b, client = run(Node(ME), SPEAKING, (FROM_B, SilenceReached(5)), *confirmed, press(RELEASE))
+        assert cmds(client) == [("floor_release", 5, "timeout")]
+>       assert results(b) == [(False, WRONG_STATE)]
+E       AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+E         
+E         At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.WRONG_STATE: 'wrong_state'>)
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:315: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+보냄: floor_release timeout
+나: 대기
+발언권: release ssafy-02 timeout · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#2)
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+__________________ test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다[physical] ___________________
+
+intent = None
+
+    @pytest.mark.parametrize("intent", [None, REQUEST], ids=["physical", "request"])
+    def test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다(intent):
+        # B 에는 이미 대기로 알렸다. 화면과 LED 가 보여 준 상태로 판정한다
+        b, client = run(Node(ME), SPEAKING, (FROM_B, SilenceReached(5)), press(intent))
+>       assert cmds(client) == [("floor_release", 5, "timeout"), ("floor_request", None, None)]
+E       AssertionError: assert [('floor_rele...5, 'timeout')] == [('floor_rele..., None, None)]
+E         
+E         Right contains one more item: ('floor_request', None, None)
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:323: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+보냄: floor_release timeout
+나: 대기
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+___________________ test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다[request] ___________________
+
+intent = <ButtonIntent.REQUEST: 'request'>
+
+    @pytest.mark.parametrize("intent", [None, REQUEST], ids=["physical", "request"])
+    def test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다(intent):
+        # B 에는 이미 대기로 알렸다. 화면과 LED 가 보여 준 상태로 판정한다
+        b, client = run(Node(ME), SPEAKING, (FROM_B, SilenceReached(5)), press(intent))
+>       assert cmds(client) == [("floor_release", 5, "timeout"), ("floor_request", None, None)]
+E       AssertionError: assert [('floor_rele...5, 'timeout')] == [('floor_rele..., None, None)]
+E         
+E         Right contains one more item: ('floor_request', None, None)
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:323: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+보냄: floor_release timeout
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+_______________________ test_끼어들기_뒤_온_종료는_거부한다[no-turn] ________________________
+
+turn = None
+
+    @pytest.mark.parametrize("turn", [None, 5], ids=["no-turn", "same-turn"])
+    def test_끼어들기_뒤_온_종료는_거부한다(turn):
+        barge = state(2, speaker=MOD, turn=6, kind=Kind.REVOKE, device=ME, reason=EndReason.BARGE_IN)
+        b, client = run(Node(ME), SPEAKING, barge, press(RELEASE, turn))
+        assert cmds(client) == []
+>       assert results(b) == [(False, WRONG_STATE)]
+E       AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+E         
+E         At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.WRONG_STATE: 'wrong_state'>)
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:333: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+발언권: revoke ssafy-02 barge_in · 발언자 ssafy-01 · 발언 6 · 대기열 - · 세션 s-1 (#2)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+______________________ test_끼어들기_뒤_온_종료는_거부한다[same-turn] _______________________
+
+turn = 5
+
+    @pytest.mark.parametrize("turn", [None, 5], ids=["no-turn", "same-turn"])
+    def test_끼어들기_뒤_온_종료는_거부한다(turn):
+        barge = state(2, speaker=MOD, turn=6, kind=Kind.REVOKE, device=ME, reason=EndReason.BARGE_IN)
+        b, client = run(Node(ME), SPEAKING, barge, press(RELEASE, turn))
+        assert cmds(client) == []
+>       assert results(b) == [(False, WRONG_STATE)]
+E       AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+E         
+E         At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.WRONG_STATE: 'wrong_state'>)
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:333: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+발언권: revoke ssafy-02 barge_in · 발언자 ssafy-01 · 발언 6 · 대기열 - · 세션 s-1 (#2)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=5) (disconnected)
+_______________________ test_버튼_신청_뒤_화면_신청은_취소로_뒤집히지_않는다 _______________________
+
+    def test_버튼_신청_뒤_화면_신청은_취소로_뒤집히지_않는다():
+        b, client = run(Node(ME), IDLE, press(), press(REQUEST))
+>       assert [c[0] for c in cmds(client)] == ["floor_request"]
+E       AssertionError: assert [] == ['floor_request']
+E         
+E         Right contains one more item: 'floor_request'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:339: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+______________________ test_버튼_취소_뒤_화면_취소는_요청으로_뒤집히지_않는다 _______________________
+
+    def test_버튼_취소_뒤_화면_취소는_요청으로_뒤집히지_않는다():
+        b, client = run(Node(ME), REQUESTING, press(), press(CANCEL))
+>       assert [c[0] for c in cmds(client)] == ["floor_cancel"]
+E       AssertionError: assert [] == ['floor_cancel']
+E         
+E         Right contains one more item: 'floor_cancel'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:346: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+________________________ test_승인이_먼저_닿은_뒤_온_화면_취소는_반납이다 ________________________
+
+    def test_승인이_먼저_닿은_뒤_온_화면_취소는_반납이다():
+        # ADR-0004. 화면은 요청 중을 보고 눌렀다. 이 단말은 이미 승인을 받아 마이크를 열었다
+        grant = state(2, speaker=ME, turn=6, kind=Kind.GRANT, device=ME)
+        b, client = run(Node(ME), REQUESTING, grant, press(CANCEL))
+>       assert cmds(client) == [("floor_release", 6, "self")]
+E       AssertionError: assert [] == [('floor_release', 6, 'self')]
+E         
+E         Right contains one more item: ('floor_release', 6, 'self')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:355: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 6 · 대기열 - · 세션 s-1 (#2)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+_________________ test_취소를_보낸_뒤_승인이_닿아도_진행자가_반납으로_끝내면_마이크를_닫는다 _________________
+
+    def test_취소를_보낸_뒤_승인이_닿아도_진행자가_반납으로_끝내면_마이크를_닫는다():
+        grant = state(2, speaker=ME, turn=6, kind=Kind.GRANT, device=ME)
+        released = state(3, turn=6, kind=Kind.RELEASE, device=ME, reason=EndReason.SELF)
+        b, client = run(Node(ME), REQUESTING, press(CANCEL), grant, released)
+>       assert [c[0] for c in cmds(client)] == ["floor_cancel"]
+E       AssertionError: assert [] == ['floor_cancel']
+E         
+E         Right contains one more item: 'floor_cancel'
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:364: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 6 · 대기열 - · 세션 s-1 (#2)
+나: 발언 중
+발언권: release ssafy-02 self · 발언자 - · 발언 6 · 대기열 - · 세션 s-1 (#3)
+나: 대기
+_______________________ test_진행자는_승인_뒤_도착한_취소를_반납으로_끝낸다 ________________________
+
+    def test_진행자는_승인_뒤_도착한_취소를_반납으로_끝낸다():
+        _, client = run(moderator(), (TYPED, "/start"), cmd_from("floor_request"), (TYPED, f"/grant {ME}"), cmd_from("floor_cancel"))
+>       assert changes(client)[-1] == ("release", ME, "self", None)
+               ^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_button_press.py:372: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+__________ test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-old-turn] ___________
+
+intent = <ButtonIntent.RELEASE: 'release'>, turn = 4, sent = None
+reason = <RejectReason.STALE_TURN: 'stale_turn'>
+
+    @pytest.mark.parametrize(
+        "intent, turn, sent, reason",
+        [
+            pytest.param(RELEASE, 4, None, RejectReason.STALE_TURN, id="release-old-turn"),
+            pytest.param(RELEASE, 6, None, RejectReason.STALE_TURN, id="release-new-turn"),
+            pytest.param(RELEASE, 5, ("floor_release", 5, "self"), None, id="release-same-turn"),
+            pytest.param(RELEASE, None, ("floor_release", 5, "self"), None, id="release-no-turn"),
+            pytest.param(CANCEL, 4, ("floor_release", 5, "self"), None, id="cancel-not-checked"),  # 종료에서만 본다
+        ],
+    )
+    def test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다(intent, turn, sent, reason):
+        b, client = run(Node(ME), SPEAKING, press(intent, turn))
+        assert cmds(client) == ([sent] if sent else [])
+>       assert results(b) == [(reason is None, reason)]
+E       AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+E         
+E         At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.STALE_TURN: 'stale_turn'>)
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:388: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=4) (disconnected)
+__________ test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-new-turn] ___________
+
+intent = <ButtonIntent.RELEASE: 'release'>, turn = 6, sent = None
+reason = <RejectReason.STALE_TURN: 'stale_turn'>
+
+    @pytest.mark.parametrize(
+        "intent, turn, sent, reason",
+        [
+            pytest.param(RELEASE, 4, None, RejectReason.STALE_TURN, id="release-old-turn"),
+            pytest.param(RELEASE, 6, None, RejectReason.STALE_TURN, id="release-new-turn"),
+            pytest.param(RELEASE, 5, ("floor_release", 5, "self"), None, id="release-same-turn"),
+            pytest.param(RELEASE, None, ("floor_release", 5, "self"), None, id="release-no-turn"),
+            pytest.param(CANCEL, 4, ("floor_release", 5, "self"), None, id="cancel-not-checked"),  # 종료에서만 본다
+        ],
+    )
+    def test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다(intent, turn, sent, reason):
+        b, client = run(Node(ME), SPEAKING, press(intent, turn))
+        assert cmds(client) == ([sent] if sent else [])
+>       assert results(b) == [(reason is None, reason)]
+E       AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+E         
+E         At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.STALE_TURN: 'stale_turn'>)
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:388: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=6) (disconnected)
+__________ test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-same-turn] __________
+
+intent = <ButtonIntent.RELEASE: 'release'>, turn = 5
+sent = ('floor_release', 5, 'self'), reason = None
+
+    @pytest.mark.parametrize(
+        "intent, turn, sent, reason",
+        [
+            pytest.param(RELEASE, 4, None, RejectReason.STALE_TURN, id="release-old-turn"),
+            pytest.param(RELEASE, 6, None, RejectReason.STALE_TURN, id="release-new-turn"),
+            pytest.param(RELEASE, 5, ("floor_release", 5, "self"), None, id="release-same-turn"),
+            pytest.param(RELEASE, None, ("floor_release", 5, "self"), None, id="release-no-turn"),
+            pytest.param(CANCEL, 4, ("floor_release", 5, "self"), None, id="cancel-not-checked"),  # 종료에서만 본다
+        ],
+    )
+    def test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다(intent, turn, sent, reason):
+        b, client = run(Node(ME), SPEAKING, press(intent, turn))
+>       assert cmds(client) == ([sent] if sent else [])
+E       AssertionError: assert [] == [('floor_release', 5, 'self')]
+E         
+E         Right contains one more item: ('floor_release', 5, 'self')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:387: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=5) (disconnected)
+___________ test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-no-turn] ___________
+
+intent = <ButtonIntent.RELEASE: 'release'>, turn = None
+sent = ('floor_release', 5, 'self'), reason = None
+
+    @pytest.mark.parametrize(
+        "intent, turn, sent, reason",
+        [
+            pytest.param(RELEASE, 4, None, RejectReason.STALE_TURN, id="release-old-turn"),
+            pytest.param(RELEASE, 6, None, RejectReason.STALE_TURN, id="release-new-turn"),
+            pytest.param(RELEASE, 5, ("floor_release", 5, "self"), None, id="release-same-turn"),
+            pytest.param(RELEASE, None, ("floor_release", 5, "self"), None, id="release-no-turn"),
+            pytest.param(CANCEL, 4, ("floor_release", 5, "self"), None, id="cancel-not-checked"),  # 종료에서만 본다
+        ],
+    )
+    def test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다(intent, turn, sent, reason):
+        b, client = run(Node(ME), SPEAKING, press(intent, turn))
+>       assert cmds(client) == ([sent] if sent else [])
+E       AssertionError: assert [] == [('floor_release', 5, 'self')]
+E         
+E         Right contains one more item: ('floor_release', 5, 'self')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:387: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+_________ test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[cancel-not-checked] __________
+
+intent = <ButtonIntent.CANCEL: 'cancel'>, turn = 4
+sent = ('floor_release', 5, 'self'), reason = None
+
+    @pytest.mark.parametrize(
+        "intent, turn, sent, reason",
+        [
+            pytest.param(RELEASE, 4, None, RejectReason.STALE_TURN, id="release-old-turn"),
+            pytest.param(RELEASE, 6, None, RejectReason.STALE_TURN, id="release-new-turn"),
+            pytest.param(RELEASE, 5, ("floor_release", 5, "self"), None, id="release-same-turn"),
+            pytest.param(RELEASE, None, ("floor_release", 5, "self"), None, id="release-no-turn"),
+            pytest.param(CANCEL, 4, ("floor_release", 5, "self"), None, id="cancel-not-checked"),  # 종료에서만 본다
+        ],
+    )
+    def test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다(intent, turn, sent, reason):
+        b, client = run(Node(ME), SPEAKING, press(intent, turn))
+>       assert cmds(client) == ([sent] if sent else [])
+E       AssertionError: assert [] == [('floor_release', 5, 'self')]
+E         
+E         Right contains one more item: ('floor_release', 5, 'self')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:387: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=4) (disconnected)
+_________________________ test_물리_버튼은_실린_발언_번호를_보지_않는다 _________________________
+
+    def test_물리_버튼은_실린_발언_번호를_보지_않는다():
+        b, client = run(Node(ME), SPEAKING, press(None, 4))
+>       assert cmds(client) == [("floor_release", 5, "self")]
+E       AssertionError: assert [] == [('floor_release', 5, 'self')]
+E         
+E         Right contains one more item: ('floor_release', 5, 'self')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:394: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=None, turn=4) (disconnected)
+___________________ test_재승인_뒤_늦은_종료는_번호가_있어야_거른다[with-turn] ___________________
+
+turn = 5, sent = None, reason = <RejectReason.STALE_TURN: 'stale_turn'>
+
+    @pytest.mark.parametrize(
+        "turn, sent, reason",
+        [
+            pytest.param(5, None, RejectReason.STALE_TURN, id="with-turn"),
+            pytest.param(None, ("floor_release", 6, "self"), None, id="no-turn-known-limit"),
+        ],
+    )
+    def test_재승인_뒤_늦은_종료는_번호가_있어야_거른다(turn, sent, reason):
+        # 결정 기록의 「남은 1장면」: 종료가 닿기 전에 반납 · 재요청 · 재승인이 끝났다.
+        # 지금 화면 앱은 번호를 안 싣는다. 그래서 새 발언이 끝난다. 이 줄이 그 한계를 적어 둔다
+        released = state(2, kind=Kind.RELEASE, device=ME, reason=EndReason.TIMEOUT)
+        regrant = state(3, speaker=ME, turn=6, kind=Kind.GRANT, device=ME)
+        b, client = run(Node(ME), SPEAKING, released, regrant, press(RELEASE, turn))
+        assert cmds(client) == ([sent] if sent else [])
+>       assert results(b) == [(reason is None, reason)]
+E       AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+E         
+E         At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.STALE_TURN: 'stale_turn'>)
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:412: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+발언권: release ssafy-02 timeout · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#2)
+나: 대기
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 6 · 대기열 - · 세션 s-1 (#3)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=5) (disconnected)
+______________ test_재승인_뒤_늦은_종료는_번호가_있어야_거른다[no-turn-known-limit] ______________
+
+turn = None, sent = ('floor_release', 6, 'self'), reason = None
+
+    @pytest.mark.parametrize(
+        "turn, sent, reason",
+        [
+            pytest.param(5, None, RejectReason.STALE_TURN, id="with-turn"),
+            pytest.param(None, ("floor_release", 6, "self"), None, id="no-turn-known-limit"),
+        ],
+    )
+    def test_재승인_뒤_늦은_종료는_번호가_있어야_거른다(turn, sent, reason):
+        # 결정 기록의 「남은 1장면」: 종료가 닿기 전에 반납 · 재요청 · 재승인이 끝났다.
+        # 지금 화면 앱은 번호를 안 싣는다. 그래서 새 발언이 끝난다. 이 줄이 그 한계를 적어 둔다
+        released = state(2, kind=Kind.RELEASE, device=ME, reason=EndReason.TIMEOUT)
+        regrant = state(3, speaker=ME, turn=6, kind=Kind.GRANT, device=ME)
+        b, client = run(Node(ME), SPEAKING, released, regrant, press(RELEASE, turn))
+>       assert cmds(client) == ([sent] if sent else [])
+E       AssertionError: assert [] == [('floor_release', 6, 'self')]
+E         
+E         Right contains one more item: ('floor_release', 6, 'self')
+E         Use -v to get more diff
+
+backend/control/tests/test_button_press.py:411: AssertionError
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+발언권: release ssafy-02 timeout · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#2)
+나: 대기
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 6 · 대기열 - · 세션 s-1 (#3)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+____________________ test_진행자_자기_장치_실패는_바로_반납하고_화면에_사유를_넘긴다 ____________________
+
+    def test_진행자_자기_장치_실패는_바로_반납하고_화면에_사유를_넘긴다():
+        b, client = run(moderator(), (TYPED, "/start"), (TYPED, "/btn"), (FROM_B, DeviceFault(FaultKind.MIC_OPEN, 1)))
+>       assert changes(client)[-1] == ("release", MOD, "device_fault", None)
+               ^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_button_press.py:478: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /btn (disconnected)
+장치 실패: mic_open (발언 1). 지금 발언이 아니라 반납하지 않는다
+_____________________ test_참여자_장치_실패_반납은_진행자_화면에_사유로_넘어간다 ______________________
+
+    def test_참여자_장치_실패_반납은_진행자_화면에_사유로_넘어간다():
+        b, client = run(
+            moderator(),
+            (TYPED, "/start"),
+            cmd_from("floor_request"),
+            (TYPED, f"/grant {ME}"),
+            cmd_from("floor_release", turn=1, reason="device_fault"),
+        )
+>       assert changes(client)[-1] == ("release", ME, "device_fault", None)
+               ^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_button_press.py:492: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+_______________________ test_늦은_장치_실패_반납은_다음_발언을_끝내지_않는다 _______________________
+
+    def test_늦은_장치_실패_반납은_다음_발언을_끝내지_않는다():
+        b, client = run(
+            moderator(),
+            (TYPED, "/start"),
+            cmd_from("floor_request"),
+            (TYPED, f"/grant {ME}"),
+            (TYPED, f"/revoke {ME}"),
+            cmd_from("floor_request"),
+            (TYPED, f"/grant {ME}"),
+            cmd_from("floor_release", turn=1, reason="device_fault"),
+        )
+>       assert changes(client)[-1] == ("resync", None, None, ME)
+               ^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_button_press.py:508: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+그대로: /revoke ssafy-02 (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+________________ test_브로커를_다시_켜면_발언권까지_다시_구독하고_그_뒤_발화를_한_번_받는다 _________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ssafy/pytest-83/test_브로커를_다시_켜면_발언권까지_다시_구독하고_0')
+
+    @needs_mosquitto
+    def test_브로커를_다시_켜면_발언권까지_다시_구독하고_그_뒤_발화를_한_번_받는다(tmp_path):
+        # F-12-R10. 참여자는 floor/state, 진행자는 floor/cmd 를 다시 구독해야 요청·승인이 이어진다
+        # ⚠️ mosquitto 는 꺼질 때 Will 을 바로 보낸다. 진행자가 받으면 발언자를 회수한다(#9). 받는지는 정하지 않는다
+>       broker = Broker(tmp_path)
+                 ^^^^^^^^^^^^^^^^
+
+backend/control/tests/test_node_broker.py:419: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/control/tests/test_node_broker.py:64: in __init__
+    for line in E111_CONF.read_text(encoding="utf-8").splitlines()]
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/ssafy/miniforge3/lib/python3.13/pathlib/_local.py:546: in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/ssafy/miniforge3/lib/python3.13/pathlib/_abc.py:632: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-168-floor-settings/6f4615f7-48c4-4392-8302-8e524a6406c4/scratchpad/merged/infra/scripts/mosquitto/e111.conf')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-168-floor-settings/6f4615f7-48c4-4392-8302-8e524a6406c4/scratchpad/merged/infra/scripts/mosquitto/e111.conf'
+
+/home/ssafy/miniforge3/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+_________________ test_공통_설정의_주소와_끊김_값으로_돌고_끊김_종류를_계측_로그에_남긴다 __________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ssafy/pytest-83/test_공통_설정의_주소와_끊김_값으로_돌고_끊김_종0')
+
+    @needs_mosquitto
+    def test_공통_설정의_주소와_끊김_값으로_돌고_끊김_종류를_계측_로그에_남긴다(tmp_path):
+        # -139 F-12-R11·R13. 두 단말 모두 --host 없이 공통 설정으로 붙는다. Keep Alive 3초, Will Delay 1초
+>       broker = Broker(tmp_path)
+                 ^^^^^^^^^^^^^^^^
+
+backend/control/tests/test_node_broker.py:454: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/control/tests/test_node_broker.py:64: in __init__
+    for line in E111_CONF.read_text(encoding="utf-8").splitlines()]
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/ssafy/miniforge3/lib/python3.13/pathlib/_local.py:546: in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/ssafy/miniforge3/lib/python3.13/pathlib/_abc.py:632: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-168-floor-settings/6f4615f7-48c4-4392-8302-8e524a6406c4/scratchpad/merged/infra/scripts/mosquitto/e111.conf')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-168-floor-settings/6f4615f7-48c4-4392-8302-8e524a6406c4/scratchpad/merged/infra/scripts/mosquitto/e111.conf'
+
+/home/ssafy/miniforge3/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+_________________________ test_브로커가_처음부터_없어도_기다렸다가_붙는다 _________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ssafy/pytest-83/test_브로커가_처음부터_없어도_기다렸다가_붙는다0')
+
+    @needs_mosquitto
+    def test_브로커가_처음부터_없어도_기다렸다가_붙는다(tmp_path):
+>       broker = Broker(tmp_path)  # 아직 안 켠다
+                 ^^^^^^^^^^^^^^^^
+
+backend/control/tests/test_node_broker.py:505: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/control/tests/test_node_broker.py:64: in __init__
+    for line in E111_CONF.read_text(encoding="utf-8").splitlines()]
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/ssafy/miniforge3/lib/python3.13/pathlib/_local.py:546: in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/ssafy/miniforge3/lib/python3.13/pathlib/_abc.py:632: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-168-floor-settings/6f4615f7-48c4-4392-8302-8e524a6406c4/scratchpad/merged/infra/scripts/mosquitto/e111.conf')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-168-floor-settings/6f4615f7-48c4-4392-8302-8e524a6406c4/scratchpad/merged/infra/scripts/mosquitto/e111.conf'
+
+/home/ssafy/miniforge3/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+=========================== short test summary info ============================
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-physical]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-physical]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-physical]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-request]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-request]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-request]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[session-wait-request]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-cancel]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-cancel]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-cancel]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[session-wait-cancel]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-release]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-release]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-release]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[session-wait-release]
+FAILED backend/control/tests/test_button_press.py::test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[physical]
+FAILED backend/control/tests/test_button_press.py::test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[cancel]
+FAILED backend/control/tests/test_button_press.py::test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[release]
+FAILED backend/control/tests/test_button_press.py::test_거부와_무시는_표준_오류에_사유를_남긴다
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼은_발언을_켜고_끄고_결과를_돌려주지_않는다
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼은_참여자가_말하는_중이면_끼어든다
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다[no-session]
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다[link-down]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-request]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-cancel]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-release]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-request]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-cancel]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-release]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다[before-confirm]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다[after-confirm]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다[physical]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다[request]
+FAILED backend/control/tests/test_button_press.py::test_끼어들기_뒤_온_종료는_거부한다[no-turn]
+FAILED backend/control/tests/test_button_press.py::test_끼어들기_뒤_온_종료는_거부한다[same-turn]
+FAILED backend/control/tests/test_button_press.py::test_버튼_신청_뒤_화면_신청은_취소로_뒤집히지_않는다
+FAILED backend/control/tests/test_button_press.py::test_버튼_취소_뒤_화면_취소는_요청으로_뒤집히지_않는다
+FAILED backend/control/tests/test_button_press.py::test_승인이_먼저_닿은_뒤_온_화면_취소는_반납이다
+FAILED backend/control/tests/test_button_press.py::test_취소를_보낸_뒤_승인이_닿아도_진행자가_반납으로_끝내면_마이크를_닫는다
+FAILED backend/control/tests/test_button_press.py::test_진행자는_승인_뒤_도착한_취소를_반납으로_끝낸다
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-old-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-new-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-same-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-no-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[cancel-not-checked]
+FAILED backend/control/tests/test_button_press.py::test_물리_버튼은_실린_발언_번호를_보지_않는다
+FAILED backend/control/tests/test_button_press.py::test_재승인_뒤_늦은_종료는_번호가_있어야_거른다[with-turn]
+FAILED backend/control/tests/test_button_press.py::test_재승인_뒤_늦은_종료는_번호가_있어야_거른다[no-turn-known-limit]
+FAILED backend/control/tests/test_button_press.py::test_진행자_자기_장치_실패는_바로_반납하고_화면에_사유를_넘긴다
+FAILED backend/control/tests/test_button_press.py::test_참여자_장치_실패_반납은_진행자_화면에_사유로_넘어간다
+FAILED backend/control/tests/test_button_press.py::test_늦은_장치_실패_반납은_다음_발언을_끝내지_않는다
+FAILED backend/control/tests/test_node_broker.py::test_브로커를_다시_켜면_발언권까지_다시_구독하고_그_뒤_발화를_한_번_받는다
+FAILED backend/control/tests/test_node_broker.py::test_공통_설정의_주소와_끊김_값으로_돌고_끊김_종류를_계측_로그에_남긴다
+FAILED backend/control/tests/test_node_broker.py::test_브로커가_처음부터_없어도_기다렸다가_붙는다
+54 failed, 638 passed in 48.85s

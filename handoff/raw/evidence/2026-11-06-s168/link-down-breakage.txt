@@ -1,0 +1,491 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+........................................................................ [  6%]
+........................................................................ [ 12%]
+.....F......F................F..F....................................... [ 18%]
+........................................................................ [ 25%]
+........................................................................ [ 31%]
+....FFFFFF.FF..FF....................................................... [ 37%]
+........................................................................ [ 43%]
+........................................................................ [ 50%]
+........................................................................ [ 56%]
+........................................................................ [ 62%]
+........................................................................ [ 69%]
+........................................................................ [ 75%]
+........................................................................ [ 81%]
+........................................................................ [ 87%]
+........................................................................ [ 94%]
+..................................................................       [100%]
+=================================== FAILURES ===================================
+________________________ test_진행자_단말은_대기열에_요청이_있으면_알린다 _________________________
+
+    def test_진행자_단말은_대기열에_요청이_있으면_알린다():
+        cmd = json.dumps(cmd_message(ME, "floor_request")).encode()
+        b, _ = run(Node(MOD, role=MODERATOR, epoch=EPOCH), (TYPED, "/start"), (CMD, (CMD_FMT.format(ME), cmd)))
+>       assert b.of(DeviceState)[-1] == DeviceState(DeviceStatus.IDLE, True)
+E       AssertionError: assert DeviceState(s...equests=False) == DeviceState(s...requests=True)
+E         
+E         Differing attributes:
+E         ['status', 'has_requests']
+E         
+E         Drill down into differing attribute status:
+E           status: <DeviceStatus.DISCONNECTED: 'disconnected'> != <DeviceStatus.IDLE: 'idle'>
+E           - idle...
+E         
+E         ...Full output truncated (4 lines hidden), use '-vv' to show
+
+backend/control/tests/test_device_link.py:249: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+________________________ test_진행자_단말도_자기_세션의_시작과_끝을_알린다 ________________________
+
+    def test_진행자_단말도_자기_세션의_시작과_끝을_알린다():
+        b, _ = run(Node(MOD, role=MODERATOR, epoch=EPOCH), (TYPED, "/start"), (TYPED, "/end"), (TYPED, "/start"))
+        first, second = f"s-{EPOCH}-1", f"s-{EPOCH}-2"
+>       assert sessions(b) == [SessionStarted(first), SessionEnded(first), SessionStarted(second)]
+E       AssertionError: assert [] == [SessionStart...-e0000001-2')]
+E         
+E         Right contains 3 more items, first extra item: SessionStarted(session_id='s-e0000001-1')
+E         Use -v to get more diff
+
+backend/control/tests/test_device_link.py:328: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /end (disconnected)
+그대로: /start (disconnected)
+______________________ test_진행자의_무음_신호는_진행자_단말에서_바로_반납한다 _______________________
+
+    def test_진행자의_무음_신호는_진행자_단말에서_바로_반납한다():
+        node = Node(MOD, role=MODERATOR, epoch=EPOCH)
+        b, client = run(node, (TYPED, "/start"), (TYPED, "/btn"), (FROM_B, SilenceReached(1)))
+>       c = client.sent(FLOOR_STATE)[-1]["change"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_device_link.py:479: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /btn (disconnected)
+버림: 늦은 무음 신호 (발언 1)
+____________________ test_화면_조작은_B_입구로_받아_판정하고_결과를_하나_돌려준다 _____________________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7e5189e43460>
+
+    def test_화면_조작은_B_입구로_받아_판정하고_결과를_하나_돌려준다(capsys):
+        op = ScreenGrant(ME)
+        b, client = run(Node(MOD, role=MODERATOR, epoch=EPOCH), from_threads=lambda put, to_control: to_control(op))
+        [result] = b.of(CommandResult)
+>       assert result == CommandResult(op, False, RejectReason.NO_SESSION)
+E       AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing attributes:
+E         ['reason']
+E         
+E         Drill down into differing attribute reason:
+E           reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.NO_SESSION: 'no_session'>
+E           - no_session
+E           + disconnected
+
+backend/control/tests/test_device_link.py:530: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: ScreenGrant(device='ssafy-02') (disconnected)
+_______________________ test_진행자는_명령을_판정해_retained_로_알린다 _______________________
+
+    def test_진행자는_명령을_판정해_retained_로_알린다():
+        def from_threads(put, paho):
+            put((TYPED, "/start"))
+            on_cmd(paho, cmd_bytes("floor_request"))
+            put((TYPED, f"/grant {ME}"))
+            on_cmd(paho, cmd_bytes("floor_release", turn=1, reason="self"))
+            put((STOP, None))
+    
+        client = FakeClient()
+        node = moderator()
+        run_consume(from_threads, node, client)
+    
+>       assert changes(client) == [
+            ("session_start", None, None, None, 0, []),
+            ("request", ME, None, None, 0, [ME]),
+            ("grant", ME, None, ME, 1, []),
+            ("release", ME, "self", None, 1, []),
+        ]
+E       AssertionError: assert [] == [('session_st... None, 1, [])]
+E         
+E         Right contains 4 more items, first extra item: ('session_start', None, None, None, 0, [])
+E         Use -v to get more diff
+
+backend/control/tests/test_node.py:455: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+_______________________ test_진행자_버튼은_끼어들기이고_진행자가_발화를_보낸다 _______________________
+
+    def test_진행자_버튼은_끼어들기이고_진행자가_발화를_보낸다():
+        def from_threads(put, paho):
+            put((TYPED, "/start"))
+            on_cmd(paho, cmd_bytes("floor_request"))
+            put((TYPED, f"/grant {ME}"))
+            put((TYPED, "/btn"))
+            put(said("여기는 진행자입니다", 2))
+            put((STOP, None))
+    
+        client = FakeClient()
+        run_consume(from_threads, moderator(), client)
+    
+>       assert changes(client)[-1] == ("revoke", ME, "barge_in", MOD, 2, [])
+               ^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_node.py:478: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+그대로: /btn (disconnected)
+못 보냄: 발언권 없음 (나: 연결 끊김)
+________________________ test_진행자_거부는_보내지_않고_그대로라고_찍는다 _________________________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7e5189c13dd0>
+
+    def test_진행자_거부는_보내지_않고_그대로라고_찍는다(capsys):
+        client = FakeClient()
+        run_consume(feed((TYPED, "/start"), (TYPED, f"/grant {ME}")), moderator(), client)  # 대기열에 없는 단말
+>       assert len(client.sent(FLOOR_STATE)) == 1
+E       AssertionError: assert 0 == 1
+E        +  where 0 = len([])
+E        +    where [] = sent('e111/v1/floor/state')
+E        +      where sent = <test_node.FakeClient object at 0x7e5189e47ad0>.sent
+
+backend/control/tests/test_node.py:486: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+____________________ test_옛_취소가_QoS_1_로_다시_와도_새_발언을_끝내지_않는다 ____________________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7e5189c7b950>
+
+    def test_옛_취소가_QoS_1_로_다시_와도_새_발언을_끝내지_않는다(capsys):
+        old_cancel = cmd_bytes("floor_cancel")
+    
+        def from_threads(put, paho):
+            put((TYPED, "/start"))
+            on_cmd(paho, cmd_bytes("floor_request"))
+            on_cmd(paho, old_cancel)
+            on_cmd(paho, cmd_bytes("floor_request"))
+            put((TYPED, f"/grant {ME}"))
+            on_cmd(paho, old_cancel)  # 다시 옴
+            put((STOP, None))
+    
+        client = FakeClient()
+        node = moderator()
+        run_consume(from_threads, node, client)
+    
+>       assert changes(client)[-1] == ("grant", ME, None, ME, 1, [])
+               ^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_node.py:506: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+버림: 같은 명령 다시 옴 Cancel ssafy-02
+_________________________ test_진행자는_다른_자리에서_온_명령을_버린다 __________________________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7e5189d66c50>
+
+    def test_진행자는_다른_자리에서_온_명령을_버린다(capsys):
+        def from_threads(put, paho):
+            put((TYPED, "/start"))
+            on_cmd(paho, cmd_bytes("floor_request", sender="ssafy-03"), sender=ME)
+            put((STOP, None))
+    
+        client = FakeClient()
+        run_consume(from_threads, moderator(), client)
+>       assert len(client.sent(FLOOR_STATE)) == 1
+E       AssertionError: assert 0 == 1
+E        +  where 0 = len([])
+E        +    where [] = sent('e111/v1/floor/state')
+E        +      where sent = <test_node.FakeClient object at 0x7e5189c4c5d0>.sent
+
+backend/control/tests/test_node.py:519: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+버림: 명령 토픽과 sender 다름
+_________________ test_진행자는_화면_조작_다섯을_판정해_알리고_조작마다_결과를_하나_돌려준다 _________________
+
+    def test_진행자는_화면_조작_다섯을_판정해_알리고_조작마다_결과를_하나_돌려준다():
+        ops = [ScreenSessionStart(), ScreenGrant(ME), ScreenRevoke(ME)]
+        ops += [ScreenToggle(1), ScreenToggle(2), ScreenSessionEnd()]
+    
+        def from_threads(put, paho):
+            put((FROM_B, ops[0]))
+            on_cmd(paho, cmd_bytes("floor_request"))
+            for op in ops[1:]:
+                put((FROM_B, op))
+            put((STOP, None))
+    
+        client, b = FakeClient(), ResultB()
+        run_consume(from_threads, moderator(), client, b)
+    
+>       assert changes(client) == [
+            ("session_start", None, None, None, 0, []),
+            ("request", ME, None, None, 0, [ME]),
+            ("grant", ME, None, ME, 1, []),
+            ("revoke", ME, "moderator", None, 1, []),
+            ("grant", MOD, None, MOD, 2, []),  # 토글: 진행자 발언 시작
+            ("release", MOD, "self", None, 2, []),  # 토글: 진행자 반납
+            ("session_end", None, None, None, 2, []),
+        ]
+E       AssertionError: assert [] == [('session_st..., 2, []), ...]
+E         
+E         Right contains 7 more items, first extra item: ('session_start', None, None, None, 0, [])
+E         Use -v to get more diff
+
+backend/control/tests/test_node.py:556: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: ScreenSessionStart() (disconnected)
+화면 조작 거부: ScreenSessionStart() disconnected
+그대로: ScreenGrant(device='ssafy-02') (disconnected)
+화면 조작 거부: ScreenGrant(device='ssafy-02') disconnected
+그대로: ScreenRevoke(device='ssafy-02') (disconnected)
+화면 조작 거부: ScreenRevoke(device='ssafy-02') disconnected
+그대로: ScreenToggle(turn=1) (disconnected)
+화면 조작 거부: ScreenToggle(turn=1) disconnected
+그대로: ScreenToggle(turn=2) (disconnected)
+화면 조작 거부: ScreenToggle(turn=2) disconnected
+그대로: ScreenSessionEnd() (disconnected)
+화면 조작 거부: ScreenSessionEnd() disconnected
+__________________ test_회수를_두_번_눌러도_그_사이_승인된_다음_발언자는_회수하지_않는다 __________________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7e5189b5b850>
+
+    def test_회수를_두_번_눌러도_그_사이_승인된_다음_발언자는_회수하지_않는다(capsys):
+        def from_threads(put, paho):
+            put((FROM_B, ScreenSessionStart()))
+            on_cmd(paho, cmd_bytes("floor_request"))
+            on_cmd(paho, cmd_bytes("floor_request", sender=OTHER), sender=OTHER)
+            put((FROM_B, ScreenGrant(ME)))
+            put((FROM_B, ScreenRevoke(ME)))
+            put((FROM_B, ScreenGrant(OTHER)))
+            put((FROM_B, ScreenRevoke(ME)))  # 첫 누름 때 본 발언자를 싣고 한 번 더 왔다
+            put((STOP, None))
+    
+        client, b, node = FakeClient(), ResultB(), moderator()
+        run_consume(from_threads, node, client, b)
+    
+>       assert changes(client)[-1] == ("grant", OTHER, None, OTHER, 2, [])
+               ^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_node.py:593: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: ScreenSessionStart() (disconnected)
+화면 조작 거부: ScreenSessionStart() disconnected
+그대로: ScreenGrant(device='ssafy-02') (disconnected)
+화면 조작 거부: ScreenGrant(device='ssafy-02') disconnected
+그대로: ScreenRevoke(device='ssafy-02') (disconnected)
+화면 조작 거부: ScreenRevoke(device='ssafy-02') disconnected
+그대로: ScreenGrant(device='ssafy-03') (disconnected)
+화면 조작 거부: ScreenGrant(device='ssafy-03') disconnected
+그대로: ScreenRevoke(device='ssafy-02') (disconnected)
+화면 조작 거부: ScreenRevoke(device='ssafy-02') disconnected
+______________ test_같은_발언_번호의_토글은_한_번만_바꾸고_승인_뒤_늦게_온_토글은_끼어들지_않는다 ______________
+
+    def test_같은_발언_번호의_토글은_한_번만_바꾸고_승인_뒤_늦게_온_토글은_끼어들지_않는다():
+        def from_threads(put, paho):
+            put((FROM_B, ScreenSessionStart()))
+            put((FROM_B, ScreenToggle(0)))
+            put((FROM_B, ScreenToggle(0)))  # 같은 누름이 두 번 왔다
+            put((FROM_B, ScreenToggle(1)))
+            on_cmd(paho, cmd_bytes("floor_request"))
+            put((FROM_B, ScreenGrant(ME)))
+            put((FROM_B, ScreenToggle(1)))  # 화면이 승인 전 발언 번호를 보고 눌렀다
+            put((STOP, None))
+    
+        client, b = FakeClient(), ResultB()
+        run_consume(from_threads, moderator(), client, b)
+    
+>       assert changes(client) == [
+            ("session_start", None, None, None, 0, []),
+            ("grant", MOD, None, MOD, 1, []),
+            ("release", MOD, "self", None, 1, []),
+            ("request", ME, None, None, 1, [ME]),
+            ("grant", ME, None, ME, 2, []),
+        ]
+E       AssertionError: assert [] == [('session_st...y-02', 2, [])]
+E         
+E         Right contains 5 more items, first extra item: ('session_start', None, None, None, 0, [])
+E         Use -v to get more diff
+
+backend/control/tests/test_node.py:613: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: ScreenSessionStart() (disconnected)
+화면 조작 거부: ScreenSessionStart() disconnected
+그대로: ScreenToggle(turn=0) (disconnected)
+화면 조작 거부: ScreenToggle(turn=0) disconnected
+그대로: ScreenToggle(turn=0) (disconnected)
+화면 조작 거부: ScreenToggle(turn=0) disconnected
+그대로: ScreenToggle(turn=1) (disconnected)
+화면 조작 거부: ScreenToggle(turn=1) disconnected
+그대로: ScreenGrant(device='ssafy-02') (disconnected)
+화면 조작 거부: ScreenGrant(device='ssafy-02') disconnected
+그대로: ScreenToggle(turn=1) (disconnected)
+화면 조작 거부: ScreenToggle(turn=1) disconnected
+__________________ test_발언자가_offline_이면_회수하고_online_이면_다시_알린다 __________________
+
+    def test_발언자가_offline_이면_회수하고_online_이면_다시_알린다():
+        # 처리표 #9 · #14
+        def from_threads(put, paho):
+            put((TYPED, "/start"))
+            on_cmd(paho, cmd_bytes("floor_request"))
+            put((TYPED, f"/grant {ME}"))
+            for status in ("offline", "online"):
+                paho.on_message(paho, None, fake_message(json.dumps(presence_message(ME, status)).encode(),
+                                                         PRESENCE_FMT.format(ME)))
+            put((STOP, None))
+    
+        client = FakeClient()
+        run_consume(from_threads, moderator(), client)
+>       assert changes(client)[-2:] == [
+            ("revoke", ME, "disconnect", None, 1, []),
+            ("resync", None, None, None, 1, []),
+        ]
+E       AssertionError: assert [('resync', N... None, 0, [])] == [('revoke', '... None, 1, [])]
+E         
+E         At index 0 diff: ('resync', None, None, None, 0, []) != ('revoke', 'ssafy-02', 'disconnect', None, 1, [])
+E         Right contains one more item: ('resync', None, None, None, 1, [])
+E         Use -v to get more diff
+
+backend/control/tests/test_node.py:683: AssertionError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+presence: ssafy-02 offline
+presence: ssafy-02 online
+발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+나: 세션 대기
+_________________________ test_대기열의_단말이_offline_이면_뺀다 __________________________
+
+    def test_대기열의_단말이_offline_이면_뺀다():
+        # 처리표 #10
+        def from_threads(put, paho):
+            put((TYPED, "/start"))
+            on_cmd(paho, cmd_bytes("floor_request"))
+            paho.on_message(paho, None, fake_message(json.dumps(presence_message(ME, "offline")).encode(),
+                                                     PRESENCE_FMT.format(ME)))
+            put((STOP, None))
+    
+        client = FakeClient()
+        run_consume(from_threads, moderator(), client)
+>       assert changes(client)[-1] == ("dequeue", ME, "disconnect", None, 0, [])
+               ^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+backend/control/tests/test_node.py:700: IndexError
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+presence: ssafy-02 offline
+=============================== warnings summary ===============================
+backend/device/tests/test_gpio_led.py::test_점멸_중에_핀이_죽으면_check_가_잡는다
+  /home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-163 (_blink_device)
+  
+  Traceback (most recent call last):
+    File "/home/ssafy/miniforge3/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/home/ssafy/miniforge3/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/gpiozero/output_devices.py", line 1140, in _blink_device
+      l._write(v)
+      ~~~~~~~~^^^
+    File "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/gpiozero/output_devices.py", line 423, in _write
+      super()._write(value)
+      ~~~~~~~~~~~~~~^^^^^^^
+    File "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/gpiozero/output_devices.py", line 87, in _write
+      self.pin.state = self._value_to_state(value)
+      ^^^^^^^^^^^^^^
+    File "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/gpiozero/pins/__init__.py", line 324, in <lambda>
+      lambda self, value: self._set_state(value),
+                          ~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/device/tests/test_gpio_led.py", line 839, in _set_state
+      raise OSError("핀이 사라졌다")
+  OSError: 핀이 사라졌다
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+backend/device/tests/test_screen_ws.py::test_a_command_that_cannot_be_mapped_is_dropped_without_dying[body1]
+  /home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-172 (_blink_device)
+  
+  Traceback (most recent call last):
+    File "/home/ssafy/miniforge3/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/home/ssafy/miniforge3/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/gpiozero/output_devices.py", line 1141, in _blink_device
+      if self._blink_thread.stopping.wait(delay):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  AttributeError: 'NoneType' object has no attribute 'stopping'
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+backend/device/tests/test_screen_ws.py::test_a_command_that_cannot_be_mapped_is_dropped_without_dying[body1]
+  /home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-171 (_blink_device)
+  
+  Traceback (most recent call last):
+    File "/home/ssafy/miniforge3/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/home/ssafy/miniforge3/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/gpiozero/output_devices.py", line 1141, in _blink_device
+      if self._blink_thread.stopping.wait(delay):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  AttributeError: 'NoneType' object has no attribute 'stopping'
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+backend/device/tests/test_screen_ws.py::test_a_command_that_cannot_be_mapped_is_dropped_without_dying[body1]
+  /home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-170 (_blink_device)
+  
+  Traceback (most recent call last):
+    File "/home/ssafy/miniforge3/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/home/ssafy/miniforge3/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/.venv/lib/python3.13/site-packages/gpiozero/output_devices.py", line 1141, in _blink_device
+      if self._blink_thread.stopping.wait(delay):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  AttributeError: 'NoneType' object has no attribute 'stopping'
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/control/tests/test_device_link.py::test_진행자_단말은_대기열에_요청이_있으면_알린다
+FAILED backend/control/tests/test_device_link.py::test_진행자_단말도_자기_세션의_시작과_끝을_알린다
+FAILED backend/control/tests/test_device_link.py::test_진행자의_무음_신호는_진행자_단말에서_바로_반납한다
+FAILED backend/control/tests/test_device_link.py::test_화면_조작은_B_입구로_받아_판정하고_결과를_하나_돌려준다
+FAILED backend/control/tests/test_node.py::test_진행자는_명령을_판정해_retained_로_알린다
+FAILED backend/control/tests/test_node.py::test_진행자_버튼은_끼어들기이고_진행자가_발화를_보낸다
+FAILED backend/control/tests/test_node.py::test_진행자_거부는_보내지_않고_그대로라고_찍는다
+FAILED backend/control/tests/test_node.py::test_옛_취소가_QoS_1_로_다시_와도_새_발언을_끝내지_않는다
+FAILED backend/control/tests/test_node.py::test_진행자는_다른_자리에서_온_명령을_버린다
+FAILED backend/control/tests/test_node.py::test_진행자는_화면_조작_다섯을_판정해_알리고_조작마다_결과를_하나_돌려준다
+FAILED backend/control/tests/test_node.py::test_회수를_두_번_눌러도_그_사이_승인된_다음_발언자는_회수하지_않는다
+FAILED backend/control/tests/test_node.py::test_같은_발언_번호의_토글은_한_번만_바꾸고_승인_뒤_늦게_온_토글은_끼어들지_않는다
+FAILED backend/control/tests/test_node.py::test_발언자가_offline_이면_회수하고_online_이면_다시_알린다
+FAILED backend/control/tests/test_node.py::test_대기열의_단말이_offline_이면_뺀다
+14 failed, 1132 passed, 4 warnings in 83.96s (0:01:23)

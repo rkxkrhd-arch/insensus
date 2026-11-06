@@ -1,0 +1,26 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+FFF....                                                                  [100%]
+=================================== FAILURES ===================================
+_____________________ test_다시_켠_발언자는_발언권을_내놓고_마이크를_열지_않는다 ______________________
+backend/control/tests/test_speaker_return_broker.py:177: in test_다시_켠_발언자는_발언권을_내놓고_마이크를_열지_않는다
+    m.wait_err(room.revoked, timeout=GIVE_BACK_WITHIN)
+backend/control/tests/test_node_broker.py:111: in wait_err
+    raise AssertionError(f"{self.name} 표준 오류에 '{prefix}' 가 {timeout}초 안에 {count}번 안 나옴: {self.err_seen}")
+E   AssertionError: ssafy-m52fc9e 표준 오류에 '발언권: revoke ssafy-a52fc9e disconnect · 발언자 - · 발언 1' 가 3초 안에 1번 안 나옴: ['ssafy-m52fc9e: moderator ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝', '접속: Success', '발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)', '나: 세션 대기', '구독: e111/v1/uttera
+__________________________ test_연결만_끊겼다_돌아온_발언자도_내놓는다 __________________________
+backend/control/tests/test_speaker_return_broker.py:207: in test_연결만_끊겼다_돌아온_발언자도_내놓는다
+    m.wait_err(room.revoked, timeout=GIVE_BACK_WITHIN)
+backend/control/tests/test_node_broker.py:111: in wait_err
+    raise AssertionError(f"{self.name} 표준 오류에 '{prefix}' 가 {timeout}초 안에 {count}번 안 나옴: {self.err_seen}")
+E   AssertionError: ssafy-mc1c516 표준 오류에 '발언권: revoke ssafy-ac1c516 disconnect · 발언자 - · 발언 1' 가 3초 안에 1번 안 나옴: ['ssafy-mc1c516: moderator ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝', '접속: Success', '발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)', '나: 세션 대기', '구독: e111/v1/uttera
+______________________ test_끊기는_순간_보낸_문장은_돌아올_때_한_번_재생된다 _______________________
+backend/control/tests/test_speaker_return_broker.py:238: in test_끊기는_순간_보낸_문장은_돌아올_때_한_번_재생된다
+    room.mod.wait_err(room.revoked, timeout=GIVE_BACK_WITHIN)
+backend/control/tests/test_node_broker.py:111: in wait_err
+    raise AssertionError(f"{self.name} 표준 오류에 '{prefix}' 가 {timeout}초 안에 {count}번 안 나옴: {self.err_seen}")
+E   AssertionError: ssafy-m79b091 표준 오류에 '발언권: revoke ssafy-a79b091 disconnect · 발언자 - · 발언 1' 가 3초 안에 1번 안 나옴: ['ssafy-m79b091: moderator ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝', '접속: Success', '발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)', '나: 세션 대기', '구독: e111/v1/uttera
+=========================== short test summary info ============================
+FAILED backend/control/tests/test_speaker_return_broker.py::test_다시_켠_발언자는_발언권을_내놓고_마이크를_열지_않는다
+FAILED backend/control/tests/test_speaker_return_broker.py::test_연결만_끊겼다_돌아온_발언자도_내놓는다
+FAILED backend/control/tests/test_speaker_return_broker.py::test_끊기는_순간_보낸_문장은_돌아올_때_한_번_재생된다
+3 failed, 4 passed in 20.64s

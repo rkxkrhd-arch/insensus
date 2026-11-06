@@ -1,0 +1,76 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+FFF..FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.FFFFFFFFFFFFFFFFF..FF [ 27%]
+FF...................................................................... [ 55%]
+........................................................................ [ 83%]
+............................................                             [100%]
+=========================== short test summary info ============================
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-physical-floor_request-physical-requesting]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-physical-floor_cancel-physical-idle]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-physical-floor_release-physical-idle]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-request-floor_request-physical-requesting]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-request-physical-wrong_state-requesting]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-request-physical-wrong_state-speaking]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[session-wait-request-physical-no_session-session_wait]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[disconnected-request-physical-disconnected-disconnected]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-cancel-physical-wrong_state-idle]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-cancel-floor_cancel-physical-idle]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-cancel-floor_release-physical-idle]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[session-wait-cancel-physical-no_session-session_wait]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[disconnected-cancel-physical-disconnected-disconnected]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-release-physical-wrong_state-idle]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-release-physical-wrong_state-requesting]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-release-floor_release-physical-idle]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[session-wait-release-physical-no_session-session_wait]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[disconnected-release-physical-disconnected-disconnected]
+FAILED backend/control/tests/test_button_press.py::test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[physical]
+FAILED backend/control/tests/test_button_press.py::test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[cancel]
+FAILED backend/control/tests/test_button_press.py::test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[release]
+FAILED backend/control/tests/test_button_press.py::test_끊긴_단말은_세션과_상관없이_disconnected_로_거부한다[first-state-not-yet]
+FAILED backend/control/tests/test_button_press.py::test_끊긴_단말은_세션과_상관없이_disconnected_로_거부한다[link-down-before-session]
+FAILED backend/control/tests/test_button_press.py::test_끊긴_단말은_세션과_상관없이_disconnected_로_거부한다[moderator-offline]
+FAILED backend/control/tests/test_button_press.py::test_거부와_무시는_표준_오류에_사유를_남긴다
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼은_발언을_켜고_끄고_결과를_돌려주지_않는다
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼은_참여자가_말하는_중이면_끼어든다
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다[no-session]
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다[link-down]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[no-session-request]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[no-session-cancel]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[no-session-release]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-request]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-cancel]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-release]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-request]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-cancel]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-release]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다[before-confirm]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다[after-confirm]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다[physical]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다[request]
+FAILED backend/control/tests/test_button_press.py::test_끼어들기_뒤_온_종료는_거부한다[no-turn]
+FAILED backend/control/tests/test_button_press.py::test_끼어들기_뒤_온_종료는_거부한다[same-turn]
+FAILED backend/control/tests/test_button_press.py::test_버튼_신청_뒤_화면_신청은_취소로_뒤집히지_않는다
+FAILED backend/control/tests/test_button_press.py::test_버튼_취소_뒤_화면_취소는_요청으로_뒤집히지_않는다
+FAILED backend/control/tests/test_button_press.py::test_승인이_먼저_닿은_뒤_온_화면_취소는_반납이다
+FAILED backend/control/tests/test_button_press.py::test_취소를_보낸_뒤_승인이_닿아도_진행자가_반납으로_끝내면_마이크를_닫는다
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-old-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-new-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-same-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-no-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[cancel-not-checked]
+FAILED backend/control/tests/test_button_press.py::test_물리_버튼은_실린_발언_번호를_보지_않는다
+FAILED backend/control/tests/test_button_press.py::test_재승인_뒤_늦은_종료는_번호가_있어야_거른다[with-turn]
+FAILED backend/control/tests/test_button_press.py::test_재승인_뒤_늦은_종료는_번호가_있어야_거른다[no-turn-known-limit]
+FAILED backend/control/tests/test_button_press.py::test_장치_실패면_마이크를_바로_닫고_device_fault_로_반납한다[mic_open]
+FAILED backend/control/tests/test_button_press.py::test_장치_실패면_마이크를_바로_닫고_device_fault_로_반납한다[stt_load]
+FAILED backend/control/tests/test_button_press.py::test_장치_실패_반납은_진행자_확인_전에도_대기로_알린다
+FAILED backend/control/tests/test_button_press.py::test_지금_발언의_것이_아닌_장치_실패는_로그만_남긴다[idle]
+FAILED backend/control/tests/test_button_press.py::test_지금_발언의_것이_아닌_장치_실패는_로그만_남긴다[requesting]
+FAILED backend/control/tests/test_button_press.py::test_지금_발언의_것이_아닌_장치_실패는_로그만_남긴다[session-wait]
+FAILED backend/control/tests/test_button_press.py::test_지금_발언의_것이_아닌_장치_실패는_로그만_남긴다[speaking-late-turn]
+FAILED backend/control/tests/test_button_press.py::test_지금_발언의_것이_아닌_장치_실패는_로그만_남긴다[speaking-no-turn]
+FAILED backend/control/tests/test_button_press.py::test_같은_발언의_장치_실패가_두_번_와도_반납은_한_번이다
+FAILED backend/control/tests/test_button_press.py::test_진행자_자기_장치_실패는_바로_반납하고_화면에_사유를_넘긴다
+FAILED backend/control/tests/test_button_press.py::test_참여자_장치_실패_반납은_진행자_화면에_사유로_넘어간다
+FAILED backend/control/tests/test_button_press.py::test_늦은_장치_실패_반납은_다음_발언을_끝내지_않는다
+FAILED backend/control/tests/test_button_press.py::test_명령_파싱이_장치_실패_반납을_받는다
+69 failed, 191 passed in 0.48s

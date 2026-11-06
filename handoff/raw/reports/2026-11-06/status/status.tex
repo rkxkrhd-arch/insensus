@@ -1,0 +1,259 @@
+% [E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+\documentclass[10pt,a4paper]{article}
+\usepackage[top=22mm,bottom=21mm,left=27mm,right=27mm]{geometry}
+\usepackage{fontspec,xcolor,tikz,booktabs,array,tabularx,titlesec,enumitem,fancyhdr,float,caption,mdframed}
+\setmainfont{NotoSerifCJKkr-Regular.otf}[Path=/home/ssafy/.local/share/fonts/NotoSerifCJKkr/,BoldFont=NotoSerifCJKkr-Bold.otf]
+\setsansfont{NotoSerifCJKkr-Regular.otf}[Path=/home/ssafy/.local/share/fonts/NotoSerifCJKkr/,BoldFont=NotoSerifCJKkr-Bold.otf]
+\setmonofont{JetBrainsMonoHangul-Regular.ttf}[Path=/home/ssafy/.local/share/fonts/JetBrainsMonoHangul/,BoldFont=JetBrainsMonoHangul-Bold.ttf,Scale=0.86,Ligatures=NoCommon,Contextuals=NoAlternate]
+\linespread{1.18}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\definecolor{fBlu}{HTML}{EAF0F7}\definecolor{dBlu}{HTML}{7C93AE}\definecolor{fOra}{HTML}{F7EFE3}\definecolor{dOra}{HTML}{B8955A}
+\definecolor{fGre}{HTML}{EBF2EA}\definecolor{dGre}{HTML}{8AA487}\definecolor{fRed}{HTML}{F6E8E6}\definecolor{dRed}{HTML}{A8443A}
+\definecolor{fGray}{HTML}{F4F4F2}\definecolor{dGray}{HTML}{A5A5A0}\definecolor{cNavy}{HTML}{1B3A5C}\definecolor{cSec}{HTML}{5A5A56}
+\newcommand\cc[1]{\leavevmode{\ttfamily\color{cNavy}#1}}
+\newcommand\til{\textasciitilde}
+\titleformat{\section}{\large\bfseries}{\thesection}{.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{.7em}{}
+\titlespacing*{\section}{0pt}{14pt}{5pt}\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}\setlist{nosep,leftmargin=1.3em,itemsep=2pt}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}
+\captionsetup{font=small,labelfont=bf,labelsep=colon,justification=justified,singlelinecheck=false,skip=5pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newmdenv[topline=false,bottomline=false,rightline=false,linewidth=1.4pt,linecolor=cNavy,leftmargin=0pt,rightmargin=0pt,innerleftmargin=9pt,innerrightmargin=0pt,innertopmargin=2pt,innerbottommargin=2pt,skipabove=6pt,skipbelow=6pt]{key}
+\emergencystretch=3em\sloppy
+\renewcommand\figurename{그림}\renewcommand\tablename{표}
+\begin{document}
+\thispagestyle{fancy}
+\begin{center}
+{\LARGE\bfseries E111 현황 보고\par}\vspace{5pt}
+{\large 오프라인 통역 단말의 통합, 검증, 남은 위험\par}\vspace{9pt}
+{\normalsize 김상해\par}\vspace{1pt}
+{\small\color{cSec} S15P31E111 팀 백엔드 A · 2026-11-06 · develop \cc{66fe017}\par}
+\end{center}
+
+\section{초록}
+\begin{key}
+김상해의 MR 4건이 오늘 develop 에 들어갔고, 기준 커밋 \cc{66fe017} 의 파이프라인 275054 는 success 이다. 그러나 검증은 노트북과 가짜 B 까지다. Pi 3대 발언권 시나리오, 새 구성의 말 끝→첫 소리, 핫스팟 30분 안정성은 아직 재지 않았다. 보안 점검은 오프라인 시연 기준 CRITICAL 1건과 HIGH 4건을 찾았고, 수정은 시작 전이다. Pi 제원·상태 보고는 계획만 있다. 다음 일은 !92 리뷰, 받은 메시지 처리 수정, 로컬 브랜치 5개의 MR 순서이다. 김상해가 정할 일이 5건 남아 있다.
+\end{key}
+
+\section{범위와 기준}
+이 보고서의 값은 develop \cc{66fe017} 과 2026-11-06 16:48 KST 에 다시 읽은 GitLab, Jira, 브랜치 상태이다. 범위는 김상해의 담당(백엔드 A, 11/06부터 인프라)이다. 인프라의 이전 작업 작성자는 손정민이다 [5].
+
+코드 작성, 시험 실행, 독립 리뷰, 보안 점검은 AI 도구가 맡았다. 김상해는 범위 지시, 결정, 결과 확인을 맡았다. 팀원의 MR 과 측정 값에는 이름을 붙였다.
+
+읽는 법은 다음과 같다.
+\begin{itemize}
+\item \cc{!N} 은 GitLab MR, \cc{-N} 은 Jira 스토리 S15P31E111-N, [n] 은 12절의 자료이다. 파일 이름 뒤의 숫자는 \cc{66fe017} 의 줄 번호이다.
+\item 「노트북」은 WSL2 값이고 Pi 값이 아니다. 「가짜 B」는 표준 입력으로 버튼과 발화를 넣는 시험용 B 이다.
+\item (계산), (추정), (의견)은 측정 값이 아니라는 표시이다. 통신 수치는 모두 SSAFY Wi-Fi 값이다.
+\end{itemize}
+
+\section{시스템 구조}
+단말 안에서 A 와 B 는 계약 하나로만 만나고, 단말끼리는 MQTT 브로커로만 만난다.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\footnotesize,
+ b/.style={rounded corners=1.5pt,line width=.5pt,align=center,inner sep=2.5pt,minimum height=13mm},
+ a/.style={{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]},cSec,line width=.6pt},
+ l/.style={font=\scriptsize,color=cSec,align=center}]
+\node[b,draw=dOra,fill=fOra,minimum width=18mm] (s) at (10,0) {화면 앱};
+\node[b,draw=dGre,fill=fGre,minimum width=30mm] (d) at (49,0) {\textbf{B} \cc{backend/device}\\마이크·재생\\화면 서버·버튼};
+\node[b,draw=dBlu,fill=fBlu,minimum width=30mm] (c) at (94,0) {\textbf{A} \cc{backend/control}\\통신·발언권\\끊김·수신 판정};
+\node[b,draw=dGray,fill=fGray,minimum width=25mm] (m) at (141,0) {브로커\\Mosquitto\\(진행자 단말)};
+\node[b,draw=dGray,fill=white,minimum width=25mm,minimum height=9mm] (o) at (141,-17) {다른 단말의 A·B\\번역·합성·재생};
+\draw[a] (s)--node[above,l]{WebSocket}node[below,l]{\cc{/ws}}(d);
+\draw[a] (d)--node[above,l]{사건 계약}node[below,l]{\cc{events.py}}(c);
+\draw[a] (c)--node[above,l]{MQTT v5}node[below,l]{QoS 1}(m);
+\draw[a] (m)--(o);
+\node[draw=dGray,dashed,rounded corners=2pt,inner sep=3pt,fit=(s)(d)(c),label={[l,anchor=north west]south west:단말 \cc{ssafy-NN}. \cc{main.py} 가 A 와 B 를 묶는다}] (f) {};
+\end{tikzpicture}
+\caption{단말 하나의 구성과 단말 사이 경로. 발언권 판정은 진행자 단말의 A 가 맡는다.}
+\end{figure}
+\begin{itemize}
+\item \textbf{A·B 경계:} A 는 김상해, B 는 이정범이 맡는다 [4]. A→B 는 \cc{ToDevice}, B→A 는 \cc{ToControl} 이다(\cc{events.py:714-715}). \cc{control} 과 \cc{device} 는 시험 밖에서 서로 import 하지 않는다. 묶는 곳은 \cc{main.py:42-43} 이다.
+\item \textbf{화면 앱:} 같은 단말의 B 에 WebSocket 으로 붙는다(\cc{screen\_ws.py:139}). 서버는 127.0.0.1 로만 듣는다(\cc{httpd.py:29}).
+\item \textbf{MQTT:} v5(\cc{node.py:228}), 구독 QoS 1(\cc{node.py:212}), Keep Alive 7초(\cc{settings.py:21}), Will Delay 5초(\cc{presence.py:46})이다.
+\item \textbf{판정과 발화:} 발언권은 진행자 단말 하나가 판정한다(\cc{floor.py:162}). 대가는 단일 장애점이다 [4]. 말한 단말은 글자를 보내고, 듣는 단말이 번역과 합성을 한다 [4].
+\item \textbf{지금 빈 곳:} 진짜 B 는 \cc{ButtonPress} 와 \cc{DeviceFault} 를 아직 보내지 않는다(\cc{backend/device} 검색 0건). !92 가 화면 버튼과 장치 실패를 잇는다. 진짜 B 의 물리 버튼은 !92 범위 밖이다 [1].
+\end{itemize}
+
+\section{오늘 통합한 변경}
+김상해의 MR 4건을 develop 에 합쳤고, 마지막 파이프라인 275054 는 success 이다.
+\begin{table}[H]\centering\footnotesize\caption{오늘 merge 한 김상해의 MR. 시각은 KST 이다.}
+\setlength{\tabcolsep}{4pt}\begin{tabularx}{\linewidth}{@{}l l Y l l l@{}}\toprule
+MR & 스토리 & 내용 & merge & 시각 & 승인\\\midrule
+!86 & -167 & 버튼 사건 하나와 화면 버튼 뜻(\cc{intent}), A 판정, 장치 실패 반납 & \cc{250850e} & 13:37 & 김상해(작성자)\\
+!87 & -168 & 무음 한도 20초(잠정), 버튼 반납 뒤 재개방 방지, 접속 전 조작 거부, 늦은 문장 버림, \cc{common.json} 키별 처리 & \cc{0b78394} & 14:07 & 이정범\\
+!89 & -181 & 화면 앱 CI 빌드, 공개 미리보기. 자동 배포는 CI 변수 등록 전 & \cc{4eb008d} & 14:08 & 이정범\\
+!88 & -156 & 발언권 시나리오 S1\til S11 무인 실행·판정 도구(노트북 baseline) & \cc{66fe017} & 14:40 & 이정범\\\bottomrule
+\end{tabularx}\end{table}
+같은 날 권준선과 이정범이 다른 MR 3건을 합쳤다(\cc{d8e1fb5}, \cc{6cc7930}, \cc{5e3e6cd}). 그래서 오늘 develop 의 merge 는 모두 7건이다. 파이프라인 274712 와 274863 은 다음 merge 직후 canceled 가 됐다. 자동 취소로 추정한다. 뒤이은 파이프라인은 success 이다 [1].
+
+!86 은 리뷰어와 승인자가 작성자 김상해이다. 스토리 AC 는 이정범을 리뷰어로 지정하게 되어 있다. 이정범은 !86 에 댓글 1건을 남겼고 승인 기록은 없다 [1]. !88 은 도구만 더했다. Pi 실행은 남았다.
+
+\section{검증 결과}
+지금 develop 과 같은 트리에서 전체 시험은 통과했다. 다만 모두 노트북이나 CI 값이고, 발언권 시나리오의 Pi 값은 없다.
+\begin{table}[H]\centering\footnotesize\caption{검증 값과 조건. 세 값은 최소 / 중앙 / 최대이다. 가운데 네 줄의 망은 SSAFY Wi-Fi 이다.}
+\setlength{\tabcolsep}{4pt}\begin{tabularx}{\linewidth}{@{}l l Y@{}}\toprule
+항목 & 값 & 조건\\\midrule
+전체 시험, !87 rebase 뒤 & 1264 passed, skip 0 & \cc{0a23c53}(트리 = \cc{0b78394}), 노트북, 전용 브로커 [7]\\
+전체 시험, !88 rebase 뒤 & 1284 passed, skip 0 & \cc{dd00a05}(트리 = \cc{66fe017}), 노트북, 전용 브로커 [8]\\
+CI \cc{test-backend} & 1294 passed, 17 skipped & 파이프라인 275054. \cc{eval}, \cc{infra/monitoring} 시험 포함 [1]\\
+시나리오 S1\til S11 & PASS 94, FAIL 0, 관찰 4 & 노트북, 단말 프로세스 3개, 가짜 B, 표준 입력 [8]\\
+무음 반납(S4) & 20.021초 & 같은 실행. 타이머 동작 확인이다. Pi 값이 아니다 [8]\\\midrule
+단말→브로커→단말 왕복 & 중앙값 12.3 ms, 유실 0/200 & 10/19, QoS 1, 300 B, 50 ms 간격, 순차 전송. 부하가 아니다 [5]\\
+강제 종료 감지 & 5.09 / 5.55 / 6.03초 & 10/27, n=20, 시험 도구 [5]\\
+멈춤 감지 & 10.74 / 13.67 / 16.69초 & 10/27, n=20, 시험 도구 [5]\\
+Pi 3대 발화 전달 & 다른 두 대에 1번씩, 자기 0번 & 10/28, 발화 9개. 발언권 시나리오가 아니다 [5]\\\midrule
+핫스팟 사람 발화 & 11회, 재생 끊김 0회 & 11/05, 권준선 진행. 재생 끊김만 셌다 [12]\\
+재생 첫 조각 & 1.15 / 1.82 / 3.80초 & 같은 시험. 말 끝 기준이 아니라서 지연 값으로 쓰지 않는다 [5,12]\\\bottomrule
+\end{tabularx}\end{table}
+\cc{dd00a05} 와 \cc{66fe017} 은 \cc{git diff} 출력이 없다. 그래서 1284 는 지금 develop 의 값이다. 이정범도 !92 본문에 같은 수를 적었다 [1]. CI 는 skip 17건이 있다. 그 사유는 잡 출력에서 확인하지 않았다.
+
+시나리오는 세션 시작(S1), 요청·승인(S2), 발화 전달(S3), 반납·무음(S4), 끼어들기(S5), 강제 종료 회수(S6), 재접속(S7), 진행자 둘(S8), 동시 요청(S9), 진행자 끊김(S10), 멈춤 감지(S11)를 본다.
+\begin{table}[H]\centering\footnotesize\caption{시나리오별 판정 수. \cc{run5-rebase}, 노트북, 가짜 B [8].}\label{tab:scn}
+\setlength{\tabcolsep}{4.2pt}\begin{tabular}{@{}l c c c c c c c c c c c c c@{}}\toprule
+ & S1 & S2 & S3 & S4 & S5 & S6 & S7 & S8 & S9 & S10 & S11 & 공통 & 합계\\\midrule
+PASS & 4 & 5 & 4 & 8 & 11 & 6 & 8 & 3 & 11 & 18 & 4 & 12 & 94\\
+관찰 & & & & & & & & & 2 & & 2 & & 4\\\bottomrule
+\end{tabular}\end{table}
+이 도구는 !86·!87 의 새 동작 넷을 판정하지 않는다. 접속 전 거부, 버튼 반납 뒤 재개방 방지, 장치 실패 반납, \cc{ButtonPress} 경로이다. 이 넷은 단위 시험 통과만 봤다 [8]. 결국 위 값이 보여 주는 범위는 판정 논리와 메시지 흐름이 노트북에서 돈다는 데까지이다.
+
+\section{진행 중인 작업}
+열린 MR 은 2건이고, MR 없는 로컬 브랜치 5개가 develop 보다 10커밋 뒤에 있다.
+
+\textbf{열린 MR.} !92(-187, 작성 이정범)는 화면 버튼과 장치 실패를 발언권에 잇는다. 리뷰어는 김상해이고 승인은 0이다. 본문에는 노트북 1305 passed, \cc{ssafy-03} 1288 passed·17 skipped 가 있다. 이정범의 측정이고 여기서는 대조하지 않았다. 독립 리뷰는 진행 중이고 기준 시각에 결과 파일이 없다. !91(-186, 작성 이승현)의 리뷰어는 권준선이다. 권준선은 번역문을 받는 자리를 고친 뒤 병합하라고 댓글을 남겼고, 이승현이 그 뒤 고침 커밋 \cc{94d5842} 를 올렸다. 승인은 0이다 [1].
+
+\textbf{로컬 브랜치.} 다섯 모두 작업 트리가 깨끗하고 원격 브랜치가 없다. diff 확인은 아직이다.
+\begin{table}[H]\centering\footnotesize\caption{로컬 브랜치 상태. 시험 수는 옛 기준 \cc{6cc7930} 위의 값이다 [11].}
+\setlength{\tabcolsep}{3.5pt}\begin{tabularx}{\linewidth}{@{}l l P{27mm} Y Y@{}}\toprule
+스토리 & 앞/뒤 & develop 충돌 & 결과 & 남은 것\\\midrule
+-62 무선망 & 1 / 10 & 없음 & 시험 111 passed. 컨테이너(veth)에서 NAT 꺼짐 확인 & Pi 필요 AC 2개. 비밀 값 보관 방식 확인\\
+-67 이식성 & 2 / 10 & 없음 & x86\_64 컨테이너 3종 실측. Python 3.11·3.12 는 backend lock 설치 실패 & arm64 실기, 기준 단말 확인\\
+-65 외부 차단 & 3 / 10 & 없음. -62 와 README 한 곳 겹침 & 컨테이너(Pi OS 아님)에서 외부 DNS 40건→0건. 1282 passed & Pi 에서 외부 접속 0건 측정. 개발망 프로필 방침 확인\\
+-184 재접속 & 2 / 10 & \cc{floor.py}, \cc{floor\_link.py} & 재시작 3초 장면의 못 들은 문장 2→0(노트북, 가짜 B, 3회). 1159 passed & 충돌 해결. 실제 Wi-Fi. 연결만 끊긴 경우의 처리 확인\\
+-183 전 구간 로그 & 13 / 10 & \cc{device\_b.py}, \cc{screen\_ws.py}, 시험 2개 & 발화 하나를 같은 키로 잇는 경로 동작. 값은 가짜 엔진이다. 1303 passed & 충돌 해결. Pi 와 진짜 엔진 전부 미측정\\\bottomrule
+\end{tabularx}\end{table}
+\textbf{Jira.} 상태는 사람이 옮긴다. -167, -168, -156, -181 은 merge 뒤에도 In Progress 이다(담당 김상해). -156 은 Pi 3대와 핫스팟 AC, -168 은 Pi 값 AC 가 남았다. -169, -170 은 To Do, 담당 미지정이고 본문에 「담당 예정: 이정범」이 있다. -187(이정범)은 In Progress, -185(이승현)와 -66(김상해)은 To Do 이다 [2]. -169 의 AC 중 화면 변환과 장치 실패는 -187 이 맡았다 [1,2]. -169 는 물리 버튼 범위로 줄이는 것이 맞다(의견).
+
+\section{Pi 제원·상태 보고 계획}
+시험 1회를 단위로 단말에 값을 남기고 노트북이 모아 보고서를 내는 계획이다. 구현은 시작 전이다 [9].
+
+이 일이 필요한 이유는 11/05 오프라인 실기기 시험 기록에 온도, 전압, 메모리 같은 하드웨어 값이 0개이기 때문이다. CI 로는 잴 수 없다. 러너가 EC2 Docker 이고 \cc{pi5} 태그 러너가 없다. 단말은 EC2 로 보내지 않는다. -65 의 오프라인 잠금과 충돌하기 때문이다. 수집기는 표준 라이브러리만 쓰고 네트워크를 쓰지 않는다. 비용은 5초 표본 기준 30분에 324 KB(계산, 자리 채운 값)이고, CPU 는 한 코어의 약 1.4\% 이하(계산, 벽시계 상한)이다. Pi 값은 없다.
+
+\textbf{배터리 잔량은 지금 잴 수 없다.} 11/02 에 하드웨어를 더 받지 않기로 해서 잔량계가 있는 UPS 가 들어오지 않는다(\cc{gpio\_in.py:37-38}, 출처는 이 주석뿐이다). 보고서에는 「측정 장치 없음」으로 적는다. 입력 전압을 잔량처럼 쓰지 않는다.
+\begin{table}[H]\centering\footnotesize\caption{스토리 초안. 포인트는 추천이고, Jira 에는 만들지 않았다 [9].}
+\setlength{\tabcolsep}{4pt}\begin{tabularx}{\linewidth}{@{}l c Y@{}}\toprule
+스토리 & 포인트 & 끝나는 조건 (Pi 필요)\\\midrule
+A. 단말 수집기: 제원 1회와 5초 표본 & 3 & 수집기를 죽여도 제품이 돈다. Pi 한 대에서 켬·끔 비교 표를 남긴다\\
+B. 보고서: 세 대를 모아 판정과 빠진 값을 낸다 & 3 & Pi 세 대 30분 회차 보고서 한 벌이 있다\\
+C. 모델별 메모리 몫 측정 & 2 & 옛 구성의 메모리 값을 지금 구성의 값으로 고친다\\\bottomrule
+\end{tabularx}\end{table}
+단말에 남는 값은 제원 1회(보드, OS, 부트로더, 전원 협상, PMIC 리셋 원인)와 5초 표본(온도, 스로틀 비트, 입력 전압, 코어별 CPU, 메모리, 프로세스별 사용량)이다. 무선 모드, 신호, 브로커 접속 수는 30초마다 본다. 발화별 지연 표는 -183 이 들어온 뒤 합친다. 한계도 있다. USB 전체 전류와 보드 전체 전력은 외부 측정기 없이 못 읽는다. 5초 표본은 순간 전압 강하를 못 본다 [9].
+
+첫 단계는 코드가 아니다. Pi 한 대에서 계획서 9.3절의 읽기 전용 명령을 한 번 돌려 어떤 값이 실제로 읽히는지 본다.
+
+\section{보안 점검 결과}
+오프라인 시연 기준 CRITICAL 1건과 HIGH 4건, 공개 EC2 기준 HIGH 2건이 나왔고, 수정은 시작 전이다.
+
+점검은 develop \cc{66fe017} 의 코드와 노트북 로컬 재현으로 했다. Pi 와 EC2 의 실제 상태는 확인하지 않았다. 전체 23건의 분포는 오프라인 시연 CRITICAL 1, HIGH 4, MEDIUM 7, LOW 9이고, 공개 EC2 HIGH 2, MEDIUM 2, LOW 4이다 [10]. 「오프라인이라 안전하다」는 인터넷 쪽 공격에만 맞다. 위험은 같은 Wi-Fi 안, 단말 자체, 공개 EC2 에 있다. 이 절은 위험과 조치 수준만 적는다.
+\begin{table}[H]\centering\footnotesize\caption{주요 위험. 심각도는 오프라인 시연 / 공개 EC2 순서이다 [10].}
+\setlength{\tabcolsep}{3.5pt}\begin{tabularx}{\linewidth}{@{}P{33mm} l Y Y@{}}\toprule
+위험 & 심각도 & 조치 수준 & 상태\\\midrule
+받은 메시지 처리 실패로 단말 종료 & CRITICAL / - & 받는 쪽 경계 처리. 브로커 크기·접속 상한과 복구 절차 & 수정안을 사본에서만 확인. 스토리를 새로 만들어야 한다\\
+익명 브로커 위조(마이크, 자막, 발언권) & HIGH / - & 단말별 인증과 권한 분리, 또는 시연 조건을 정해 받아들임 & 시연 조건 결정 대기\\
+대화 문장의 로그 전송 & MEDIUM / HIGH & 로그에 문장 대신 글자 수. EC2 원본 보존 기간 설정 & -183 이 단말 쪽 대부분 처리, 머지 전. 보존 기간은 결정 대기\\
+공개 Grafana 앞의 로그인 한 겹 & - / HIGH & 접근 제한과 시도 수 제한 & 접근 방식 결정 대기\\\bottomrule
+\end{tabularx}\end{table}
+시연 전에 꼭 할 일은 네 가지이다. 받은 메시지 경계 처리, 브로커 상한과 복구 절차, 문장 로그와 시연 이미지의 로그 운반 제거, 인증 여부 결정이다. 막혀 있는 것도 확인했다. 화면 앱은 받은 글자를 글자로만 표시한다(로컬 시험). 화면 서버는 같은 Wi-Fi 에서 닿지 않는다. 네트워크 입력이 명령 실행으로 가는 길은 코드 검색에서 나오지 않았다 [10].
+
+\section{남은 위험과 미측정 항목}
+가장 큰 위험은 시연 조건의 값이 없다는 점이고, 그다음은 리뷰 미해결 항목이 develop 에 그대로 있다는 점이다(의견).
+
+독립 리뷰 결과는 !86 C0 H0 M3 L5, !87 C0 H0 M2 L1, !88 C0 H1 M4 L5, !89 C0 H0 M5 L4이다. 이 리뷰 댓글은 MR 에 올리지 않았다 [6]. 아래 항목은 지적한 줄이 \cc{66fe017} 에 그대로 있는 것을 확인했다.
+\begin{table}[H]\centering\footnotesize\caption{미해결 항목.}\label{tab:open}
+\setlength{\tabcolsep}{3.5pt}\begin{tabularx}{\linewidth}{@{}P{31mm} Y P{36mm}@{}}\toprule
+위치 & 내용 & 다음 조치\\\midrule
+\cc{judge.py:60} (!88) & HIGH. 판정 칸에 단말 사이 어긋남 여유가 없다. 모의 지터 0\til 5 ms 에서 FAIL 3건(loopback 중계, 실제 Wi-Fi 아님) & Pi 실행 전에 고친다\\
+\cc{events.py:633} (!86) & MEDIUM. \cc{intent} 기본값 때문에 화면 변환이 값을 빠뜨리면 조용히 물리 버튼이 된다 & !92 리뷰 때 함께 정한다(의견)\\
+\cc{node.py:399} (!86) & MEDIUM. 반납 직후 재접속하면 B 에 알린 상태와 다르게 판정한다 & 리뷰 후속 수정\\
+\cc{floor\_link.py:299} & 무음·장치 실패 반납 뒤 낡은 상태 메시지가 오면 마이크가 다시 열린다. 무음 쪽은 설계로 남겼고, 장치 실패 쪽은 이정범이 !86 에 지적했다 & !92 가 들어오면 진짜 B 에서 이 길이 열린다(의견). 그 전에 정한다\\
+\cc{.gitlab-ci.yml} \cc{:181,185} (!89) & MEDIUM 2건. 반영되지 않는 서버 파일까지 올린다. 변경 필터와 자동 취소가 겹치면 배포가 빠진다(실행 재현은 못 함) & CI 변수 등록 전에 고친다\\
+\cc{strings.ts:63} & 화면 앱 표시는 10초 기준이고 한도는 20초이다(\cc{device\_link.py:24}). 표시만 틀린다 & -185(이승현, To Do)\\
+무음 한도 20초 & 잠정이다. 여유 2.53초, 승인 뒤 3초 늦게 말을 시작하면 말하는 중에 반납(계산, 11/04 Pi 첫 글자 17.47초 기준) [4,6] & Pi 값을 남긴다(-168 AC)\\
+!86 승인 & 작성자 승인으로 merge 했다(4절) & 이정범에게 사후 리뷰 요청(의견)\\\bottomrule
+\end{tabularx}\end{table}
+\begin{table}[H]\centering\footnotesize\caption{미측정 항목. 오른쪽 값을 대신 쓰지 않는다 [4,5].}
+\setlength{\tabcolsep}{4pt}\begin{tabularx}{\linewidth}{@{}l Y@{}}\toprule
+아직 재지 않은 것 & 지금 있는 값과 못 쓰는 이유\\\midrule
+새 구성의 말 끝→첫 소리 & 목표는 P50 2.0초 이하이다. 옛 Gemma 구성의 데모 값 6.18초(n=18)뿐이다. 구성이 달라서 지금 지연이 아니다\\
+핫스팟 30분 안정성 & 11/05 사람 발화 11회뿐이다. 재생 끊김만 셌다\\
+Pi 3대 발언권 시나리오 & 노트북 PASS 94뿐이다. 가짜 B 이고 실물 버튼 경로가 아니다\\
+N대 부하 & 부하 도구가 로컬 브랜치(-140)에 있고 결과 원본이 없다\\
+실제 전원 차단 & 강제 종료와 멈춤 값뿐이다. 전원 차단과 같다는 실측이 없다\\
+Pi 의 무음 20초 & 노트북 20.021초뿐이다. 타이머 동작만 보여 준다\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{결정이 필요한 것과 다음 순서}
+김상해가 정할 일 5건과 직접 할 일 5건이 있고, 다음 순서는 !92 리뷰부터이다.
+\begin{table}[H]\centering\footnotesize\caption{결정 대기. 추천은 근거 문서의 안이다 [9,10].}
+\setlength{\tabcolsep}{4pt}\begin{tabularx}{\linewidth}{@{}l Y Y@{}}\toprule
+결정 & 추천 & 달려 있는 일\\\midrule
+배터리 유무 & 없음으로 확정하고 시연도 어댑터 & -66 AC, 보고서의 전원 칸\\
+「파이프라인」의 뜻 & 시험 1회 + 발화별 표. CI 는 나중에 시작 신호로만 & 제원 스토리 A·B\\
+시연 때 단말을 참석자에게 맡기는가 & 추천 없음. 맡기면 「인증 없음」 안이 빠진다 & 브로커 인증 범위\\
+공개 Grafana 접근 방식 & 터널 전용 또는 허용 주소 제한 & 공개 EC2 축소 스토리\\
+EC2 원본 로그 보존 기간 & 추천 없음. Loki 보존 기간과 맞춘다 & 대화 문장 로그 처리\\\bottomrule
+\end{tabularx}\end{table}
+\textbf{김상해가 할 일.} Jira 상태를 옮긴다. !92 를 리뷰하고 승인 여부를 정한다. -169, -170 의 담당을 정리한다. Pi 한 대에서 계획서 9.3절 명령을 돌린다. !89 의 CI 2건을 고친 뒤 CI 변수 3개를 등록한다.
+
+\textbf{다음 순서(제안).}
+\begin{enumerate}
+\item !92 리뷰.
+\item 받은 메시지 처리 수정. 스토리를 새로 만든다.
+\item -62, -67 의 MR. 충돌이 없다.
+\item -65, -184, -183 의 MR. -184 와 -183 은 충돌을 먼저 푼다. -183 은 !92 와 같은 파일을 고친다.
+\item 리뷰 후속 수정. 표 \ref{tab:open}의 항목이다.
+\end{enumerate}
+\par\noindent\begin{minipage}{\linewidth}\setlength{\parskip}{5pt}
+\textbf{이 단계가 끝나는 조건(의견).}
+\begin{itemize}
+\item 참여자가 진짜 B 에서 화면 버튼과 물리 버튼으로 발언권을 신청한다(!92, -169).
+\item Pi 3대와 핫스팟에서 S1\til S11 판정표가 나온다(-156).
+\item 새 구성의 말 끝→첫 소리와 하드웨어 값이 같은 회차 보고서에 있다(7절 스토리 A·B).
+\item 시연 전 보안 조치 네 가지가 끝났다(8절).
+\end{itemize}
+\end{minipage}
+
+\section{확인하지 않은 것}
+이 보고서는 근거 문서와 읽기 조회를 모은 것이고, 시험을 새로 돌리거나 Pi 와 EC2 를 보지 않았다.
+\begin{itemize}
+\item Pi, EC2, 공개 주소의 지금 상태. Pi 값은 근거 문서에 적힌 것만 옮겼다.
+\item 시험과 시나리오의 재실행. CI 잡 출력과 판정표의 결과 줄만 직접 읽었다.
+\item 로컬 브랜치 5개의 코드. 충돌 유무와 앞뒤 커밋 수만 확인했다. 결과는 각 브랜치의 결과 문서 값이다.
+\item !92 의 코드와 본문 수치, !91 의 코드. !92 의 독립 리뷰 결과는 아직 없다.
+\item 표 \ref{tab:open}의 지적을 지금 트리에서 다시 재현하는 일. 지적한 줄이 남아 있는지만 봤다.
+\item canceled 파이프라인 2건의 취소 사유. API 에 사유 칸이 없어 시각으로 추정했다. CI 의 skip 17건 사유도 보지 않았다.
+\item 백엔드 전체 정리 [4]의 문장 전부를 코드와 대조하는 일. 인용한 줄만 대조했다.
+\item 하드웨어를 더 받지 않기로 한 결정의 회의 기록과 전지의 실제 유무. 출처는 코드 주석뿐이다.
+\item 옛 요구사항과 결정 ID 의 유효성. 저장소에 정본이 없어 이 보고서에 쓰지 않았다.
+\end{itemize}
+
+\section{참고 자료}
+근거는 아래 12건이다. \cc{evidence/} 는 저장소 밖의 개인 작업 기록 폴더이다.
+{\small
+\begin{itemize}[leftmargin=2em,labelwidth=1.6em]
+\item[{[1]}] GitLab API 읽기, 16:48 KST. MR !86\til !89, !91, !92 의 상태, 승인, 댓글, 파이프라인 275054 와 잡 출력.
+\item[{[2]}] Jira 읽기, 같은 시각. -167, -168, -156, -181, -169, -170, -185, -187, -66.
+\item[{[3]}] 저장소 origin/develop \cc{66fe017}. 코드 줄 번호의 기준이다.
+\item[{[4]}] 김상해, 「E111 백엔드 전체 정리」, 2026-11-06, 기준 \cc{250850e}.
+\item[{[5]}] 개인 자산 문서 「정직상한」, 「기술결정」, 2026-11-06, 기준 \cc{6cc7930}. 머지 전 기준이라 머지 여부는 [1]을 따랐다.
+\item[{[6]}] 독립 리뷰, \cc{evidence/2026-11-06-review/mr86.md}\til \cc{mr89.md}.
+\item[{[7]}] !87 rebase 결과, \cc{evidence/2026-11-06-s168/RESULT-rebase.md}.
+\item[{[8]}] !88 rebase 결과와 판정표, \cc{evidence/2026-11-06-s156/RESULT-rebase.md}, \cc{run5-rebase/verdict.md}.
+\item[{[9]}] Pi 제원·상태 보고 계획, \cc{evidence/2026-11-06-pi-telemetry-plan/PLAN.md}.
+\item[{[10]}] 보안 점검 보고서, \cc{evidence/2026-11-06-security-owasp/REPORT.md}.
+\item[{[11]}] 로컬 브랜치 결과, \cc{evidence/2026-11-06-s183}, \cc{s184}, \cc{s62}, \cc{s65}, \cc{s67} 의 \cc{RESULT.md}.
+\item[{[12]}] 권준선, 「2026-11-05 오프라인 실기기 통역 시험 기록」, 코드 \cc{d936e3f}.
+\end{itemize}}
+\end{document}

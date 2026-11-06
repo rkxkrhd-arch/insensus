@@ -1,0 +1,29 @@
+is-system-running: running
+unit file: 0개
+0
+host=ssafy-02
+started=2026-11-06T03:50:29+00:00
+seconds=60
+route=probe
+canary_ip=192.0.2.1
+canary_sent=2
+stopped=2026-11-06T03:51:33+00:00
+# 외부 접속 판정: 통과
+
+- 단말 ssafy-02
+- 외부 DNS 조회 0건 · 외부 접속 0건 · ss 외부 상대 0건 · 저널 의심 0줄
+- 캡처 확인: 확인 신호 2/2 · ss 표본 31개 · 해석 못 한 줄 0개
+2026-11-06 03:50:30.228383 e111probe Out IP 192.0.2.2 > 192.0.2.1: ICMP echo request, id 36816, seq 1, length 
+2026-11-06 03:51:31.236297 e111probe Out IP 192.0.2.2 > 192.0.2.1: ICMP echo request, id 36817, seq 1, length 
+
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+2 packets captured
+2 packets received by filter
+0 packets dropped by kernel
+---- 순서(이 부팅, 저널 첫 시각 기준)
+20:Nov 06 03:50:29.177132 ssafy-02 systemd[1]: Starting e111-offline-capture.service - E111 외부 접속 캡�
+57:Nov 06 03:50:31.231904 ssafy-02 systemd[1]: Started e111-offline-capture.service - E111 외부 접속 캡�
+58:Nov 06 03:50:31.232482 ssafy-02 systemd[1]: Reached target network-pre.target - Preparation for Network.
+59:Nov 06 03:50:31.233203 ssafy-02 systemd[1]: Starting NetworkManager.service - Network Manager...
+96:Nov 06 03:50:31.338126 ssafy-02 systemd[1]: Started NetworkManager.service - Network Manager.
+0

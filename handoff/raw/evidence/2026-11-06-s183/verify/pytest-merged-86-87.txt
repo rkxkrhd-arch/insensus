@@ -1,0 +1,429 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+
+==================================== ERRORS ====================================
+_________ ERROR collecting backend/control/tests/test_button_press.py __________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_button_press.py:33: in <module>
+    from control.device_link import DeviceLink
+backend/control/device_link.py:21: in <module>
+    from control.floor import Kind
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+________ ERROR collecting backend/control/tests/test_contract_reason.py ________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_contract_reason.py:7: in <module>
+    from control.floor import Reason
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+__________ ERROR collecting backend/control/tests/test_device_info.py __________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_device_info.py:10: in <module>
+    from control.device_info import (
+backend/control/device_info.py:11: in <module>
+    from control.floor_link import COMMON, MODERATOR, PARTICIPANT
+backend/control/floor_link.py:12: in <module>
+    from control.floor import Cancel, Change, Floor, FloorState, Kind, Reason, Release, Request, SessionStart, step
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+__________ ERROR collecting backend/control/tests/test_device_link.py __________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_device_link.py:36: in <module>
+    from control.device_info import INFO_FMT, info_message
+backend/control/device_info.py:11: in <module>
+    from control.floor_link import COMMON, MODERATOR, PARTICIPANT
+backend/control/floor_link.py:12: in <module>
+    from control.floor import Cancel, Change, Floor, FloorState, Kind, Reason, Release, Request, SessionStart, step
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+_____________ ERROR collecting backend/control/tests/test_floor.py _____________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_floor.py:15: in <module>
+    from control.floor import (
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+__________ ERROR collecting backend/control/tests/test_floor_link.py ___________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_floor_link.py:8: in <module>
+    from control.floor import Cancel, Change, FloorState, Grant, Kind, Reason, Release, Request, SessionEnd
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+___________ ERROR collecting backend/control/tests/test_mqtt_log.py ____________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_mqtt_log.py:16: in <module>
+    from control.device_link import DeviceLink
+backend/control/device_link.py:21: in <module>
+    from control.floor import Kind
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+_____________ ERROR collecting backend/control/tests/test_node.py ______________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_node.py:19: in <module>
+    import control.node as node_mod
+backend/control/node.py:64: in <module>
+    from control import mqtt_log
+backend/control/mqtt_log.py:25: in <module>
+    from control.receive_filter import Judgement, Reason, Verdict, utterance_key
+backend/control/receive_filter.py:26: in <module>
+    from control.floor import Kind
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+__________ ERROR collecting backend/control/tests/test_node_broker.py __________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_node_broker.py:28: in <module>
+    from control.device_info import INFO_FMT
+backend/control/device_info.py:11: in <module>
+    from control.floor_link import COMMON, MODERATOR, PARTICIPANT
+backend/control/floor_link.py:12: in <module>
+    from control.floor import Cancel, Change, Floor, FloorState, Kind, Reason, Release, Request, SessionStart, step
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+________ ERROR collecting backend/control/tests/test_receive_filter.py _________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_receive_filter.py:12: in <module>
+    from control.floor import (
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+___________ ERROR collecting backend/control/tests/test_settings.py ____________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/control/tests/test_settings.py:13: in <module>
+    from control.node import parse_args
+backend/control/node.py:64: in <module>
+    from control import mqtt_log
+backend/control/mqtt_log.py:25: in <module>
+    from control.receive_filter import Judgement, Reason, Verdict, utterance_key
+backend/control/receive_filter.py:26: in <module>
+    from control.floor import Kind
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+__________ ERROR collecting backend/tests/test_device_b_end_to_end.py __________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/tests/test_device_b_end_to_end.py:25: in <module>
+    from control.device_link import DeviceLink
+backend/control/device_link.py:21: in <module>
+    from control.floor import Kind
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+_________________ ERROR collecting backend/tests/test_httpd.py _________________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/tests/test_httpd.py:18: in <module>
+    from control.settings import COMMON
+backend/control/settings.py:13: in <module>
+    from control.floor_link import MODERATOR, PARTICIPANT
+backend/control/floor_link.py:12: in <module>
+    from control.floor import Cancel, Change, Floor, FloorState, Kind, Reason, Release, Request, SessionStart, step
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+_________________ ERROR collecting backend/tests/test_main.py __________________
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/tests/test_main.py:19: in <module>
+    import main
+backend/main.py:43: in <module>
+    from control import node
+backend/control/node.py:64: in <module>
+    from control import mqtt_log
+backend/control/mqtt_log.py:25: in <module>
+    from control.receive_filter import Judgement, Reason, Verdict, utterance_key
+backend/control/receive_filter.py:26: in <module>
+    from control.floor import Kind
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+_______ ERROR collecting backend/tools/e2e_demo/tests/test_e2e_report.py _______
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/python.py:508: in importtestmodule
+    mod = import_path(
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/pathlib.py:596: in import_path
+    importlib.import_module(module_name)
+/home/ssafy/miniforge3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-183-e2e-logging/.venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+backend/tools/e2e_demo/tests/test_e2e_report.py:18: in <module>
+    from tools.e2e_demo.common import DemoLog
+backend/tools/e2e_demo/common.py:23: in <module>
+    from control.settings import KEEPALIVE
+backend/control/settings.py:13: in <module>
+    from control.floor_link import MODERATOR, PARTICIPANT
+backend/control/floor_link.py:12: in <module>
+    from control.floor import Cancel, Change, Floor, FloorState, Kind, Reason, Release, Request, SessionStart, step
+E     File "/tmp/claude-1000/-home-ssafy-orca-workspaces-S15P31E111-S15P31E111-183-e2e-logging/39e3fee0-698b-46e8-870b-7cdde4cb1e0f/scratchpad/merged-3368019/backend/control/floor.py", line 47
+E       ||||||| 6cc7930
+E               ^
+E   SyntaxError: invalid decimal literal
+=========================== short test summary info ============================
+ERROR backend/control/tests/test_button_press.py
+ERROR backend/control/tests/test_contract_reason.py
+ERROR backend/control/tests/test_device_info.py
+ERROR backend/control/tests/test_device_link.py
+ERROR backend/control/tests/test_floor.py
+ERROR backend/control/tests/test_floor_link.py
+ERROR backend/control/tests/test_mqtt_log.py
+ERROR backend/control/tests/test_node.py
+ERROR backend/control/tests/test_node_broker.py
+ERROR backend/control/tests/test_receive_filter.py
+ERROR backend/control/tests/test_settings.py
+ERROR backend/tests/test_device_b_end_to_end.py
+ERROR backend/tests/test_httpd.py
+ERROR backend/tests/test_main.py
+ERROR backend/tools/e2e_demo/tests/test_e2e_report.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 15 errors during collection !!!!!!!!!!!!!!!!!!!
+15 errors in 1.94s

@@ -1,0 +1,28 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+port=41583 copy=unsub
+  1 ok ssafy-p9de576 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=e5defec2 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=911a0f49
+  2 ok ssafy-p8d3b23 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=2759e919 ; +0.047s offline r=0 sent_at=SIGTERM 뒤 id=8b8a03e2
+  3 ok ssafy-p52ae7d rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=e659ed23 ; +0.043s offline r=0 sent_at=SIGTERM 뒤 id=d4217c07
+  4 ok ssafy-pfe35c1 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=0804c63b ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=c40b63fd
+  5 ok ssafy-pf0634a rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=6a9ea1ae ; +0.048s offline r=0 sent_at=SIGTERM 뒤 id=f6a4def0
+  6 ok ssafy-p2de7dd rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=5032c1b1 ; +0.000s offline r=0 sent_at=SIGTERM 뒤 id=8fe6e491
+  7 ok ssafy-p5986ad rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=4a83c111 ; +0.045s offline r=0 sent_at=SIGTERM 뒤 id=b106591e
+  8 ok ssafy-p883ce3 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=698c03f5 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=791395a7
+  9 ok ssafy-p96acec rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=69846269 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=cfa4c93d
+ 10 ok ssafy-pa281b4 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=3e443b0a ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=6a00d83e
+ 11 ok ssafy-pa19a7b rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=0c450b70 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=cf0879c0
+ 12 ok ssafy-pc54933 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=9c4c2cf9 ; +0.043s offline r=0 sent_at=SIGTERM 뒤 id=0e4697fe
+ 13 ok ssafy-pd134e1 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=d6f4a7ea ; +0.042s offline r=0 sent_at=SIGTERM 뒤 id=fbb708c1
+ 14 ok ssafy-pe1de64 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=d7e7e3fa ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=b0126fbe
+ 15 ok ssafy-p207484 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=03dc71f1 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=2e769933
+ 16 ok ssafy-p59aad7 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=50a5aa64 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=d37eb630
+ 17 ok ssafy-pb689b5 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=af7cb9a4 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=8ee586a7
+ 18 ok ssafy-p5f899b rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=e09e4ac6 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=5db19a6a
+ 19 ok ssafy-p8ff082 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=b266cbec ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=d618d604
+ 20 ok ssafy-pa964aa rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=8c845fb8 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=c71edde4
+ 21 ok ssafy-p070c66 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=683348e1 ; +0.047s offline r=0 sent_at=SIGTERM 뒤 id=37633a69
+ 22 ok ssafy-pd7d449 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=20a70b14 ; +0.043s offline r=0 sent_at=SIGTERM 뒤 id=aab0fc1b
+ 23 ok ssafy-p52c40d rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=cf2ace3a ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=86155b18
+ 24 ok ssafy-pef1f90 rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=cc0d7e21 ; +0.001s offline r=0 sent_at=SIGTERM 뒤 id=8e662bca
+ 25 ok ssafy-p52feef rc=0 err=['끝: offline 보냄'] | -0.000s online r=0 sent_at=SIGTERM 뒤 id=fdeb0c9e ; +0.049s offline r=0 sent_at=SIGTERM 뒤 id=406d0332
+EXTRA 0/25

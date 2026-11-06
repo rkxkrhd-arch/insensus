@@ -1,0 +1,9 @@
+% [E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+\begin{tikzpicture}\begin{axis}[paperplot,xticklabel={\pgfmathprintnumber{\tick}},xbar stacked,width=.9\linewidth,height=38mm,bar width=6mm,y dir=reverse,ytick={0,1},yticklabels={{10/30 측정 (Gemma)},{새 default 추정 (quickmt)}},xmin=0,xmax=7.4,xmajorgrids,ymajorgrids=false,axis y line*=left,xlabel={speech end→first audio (초)},enlarge y limits=.5,legend style={at={(0,1.05)},anchor=south west,legend columns=4,draw=none,fill=none,font=\footnotesize,/tikz/every even column/.append style={column sep=2mm}},legend image code/.code={\fill[#1] (0cm,-.08cm) rectangle (.28cm,.08cm);}]
+\addplot+[xbar,fill=pA,draw=white] coordinates {(.761,0) (.761,1)};\addlegendentry{STT}
+\addplot+[xbar,fill=pB,draw=white] coordinates {(2.347,0) (0,1)};\addlegendentry{MT}
+\addplot+[xbar,fill=pC,draw=white] coordinates {(3.072,0) (0,1)};\addlegendentry{TTS}
+\addplot+[xbar,fill=pD,draw=white] coordinates {(0,0) (2.612,1)};\addlegendentry{수신→first audio}
+\draw[dRed,dashed,line width=.8pt] (axis cs:2,-.45)--(axis cs:2,1.45);\node[font=\scriptsize,text=dRed,anchor=south] at (axis cs:2,-.45) {목표 2초};
+\node[font=\footnotesize,anchor=west] at (axis cs:6.22,0) {6.18초};\node[font=\footnotesize,anchor=west] at (axis cs:3.42,1) {약 3.4초 (추정)};
+\end{axis}\end{tikzpicture}

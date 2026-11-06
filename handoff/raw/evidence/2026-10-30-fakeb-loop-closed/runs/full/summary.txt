@@ -1,0 +1,23 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+# 2026-10-30 10:39:52 n=10 target=backend extra= copies=before after
+before 1 rc=0 warn=0 where=[] | 661 passed in 52.58s | 
+after 1 rc=0 warn=0 where=[] | 661 passed in 53.63s | 
+before 2 rc=0 warn=0 where=[] | 661 passed in 53.81s | 
+after 2 rc=0 warn=0 where=[] | 661 passed in 53.91s | 
+before 3 rc=0 warn=0 where=[] | 661 passed in 53.56s | 
+after 3 rc=0 warn=0 where=[] | 661 passed in 51.83s | 
+before 4 rc=0 warn=0 where=[] | 661 passed in 51.83s | 
+after 4 rc=0 warn=0 where=[] | 661 passed in 51.85s | 
+before 5 rc=0 warn=0 where=[] | 661 passed in 51.76s | 
+after 5 rc=0 warn=0 where=[] | 661 passed in 50.90s | 
+before 6 rc=0 warn=0 where=[] | 661 passed in 51.71s | 
+after 6 rc=0 warn=0 where=[] | 661 passed in 51.91s | 
+before 7 rc=0 warn=0 where=[] | 661 passed in 50.82s | 
+after 7 rc=0 warn=0 where=[] | 661 passed in 52.82s | 
+before 8 rc=0 warn=0 where=[] | 661 passed in 51.88s | 
+after 8 rc=0 warn=0 where=[] | 661 passed in 50.78s | 
+before 9 rc=0 warn=0 where=[] | 661 passed in 51.79s | 
+after 9 rc=0 warn=0 where=[] | 661 passed in 52.87s | 
+before 10 rc=0 warn=0 where=[] | 661 passed in 51.71s | 
+after 10 rc=0 warn=0 where=[] | 661 passed in 50.83s | 
+DONE 2026-10-30 10:57:18

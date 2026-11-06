@@ -1,0 +1,11 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+연결 101
+  0.0s device.info
+  0.0s floor.state.participant
+  0.0s connection.status
+ 20.3s ping #1
+ 41.3s ping #2
+ 62.3s ping #3
+유지 75.1s, ping 3, 메시지 3, 닫힘 None
+상태 변경 200
+쉰 뒤 받은 메시지 device.info

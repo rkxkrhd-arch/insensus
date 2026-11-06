@@ -1,0 +1,572 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+FFF..FFFF.FFFF.FFFF.FFF...FFFFF...FFFFFFFFFFFFFFFFFFFFFFFFF...........FF [ 97%]
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert [] == ['floor_request']
+      
+      Right contains one more item: 'floor_request'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:211: AssertionError: assert [] == ['floor_request']
+E   AssertionError: assert [] == ['floor_cancel']
+      
+      Right contains one more item: 'floor_cancel'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:211: AssertionError: assert [] == ['floor_cancel']
+E   AssertionError: assert [] == ['floor_release']
+      
+      Right contains one more item: 'floor_release'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:211: AssertionError: assert [] == ['floor_release']
+E   AssertionError: assert [] == ['floor_request']
+      
+      Right contains one more item: 'floor_request'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:211: AssertionError: assert [] == ['floor_request']
+E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+      
+      Omitting 2 identical items, use -vv to show
+      Differing attributes:
+      ['reason']
+      
+      Drill down into differing attribute reason:
+        reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+        - wrong_state
+        + disconnected
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:217: AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+      
+      Omitting 2 identical items, use -vv to show
+      Differing attributes:
+      ['reason']
+      
+      Drill down into differing attribute reason:
+        reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+        - wrong_state
+        + disconnected
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:217: AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+      
+      Omitting 2 identical items, use -vv to show
+      Differing attributes:
+      ['reason']
+      
+      Drill down into differing attribute reason:
+        reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.NO_SESSION: 'no_session'>
+        - no_session
+        + disconnected
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 - (#1)
+나: 세션 대기
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:217: AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+      
+      Omitting 2 identical items, use -vv to show
+      Differing attributes:
+      ['reason']
+      
+      Drill down into differing attribute reason:
+        reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+        - wrong_state
+        + disconnected
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:217: AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E   AssertionError: assert [] == ['floor_cancel']
+      
+      Right contains one more item: 'floor_cancel'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:211: AssertionError: assert [] == ['floor_cancel']
+E   AssertionError: assert [] == ['floor_release']
+      
+      Right contains one more item: 'floor_release'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:211: AssertionError: assert [] == ['floor_release']
+E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+      
+      Omitting 2 identical items, use -vv to show
+      Differing attributes:
+      ['reason']
+      
+      Drill down into differing attribute reason:
+        reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.NO_SESSION: 'no_session'>
+        - no_session
+        + disconnected
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 - (#1)
+나: 세션 대기
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:217: AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+      
+      Omitting 2 identical items, use -vv to show
+      Differing attributes:
+      ['reason']
+      
+      Drill down into differing attribute reason:
+        reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+        - wrong_state
+        + disconnected
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:217: AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+      
+      Omitting 2 identical items, use -vv to show
+      Differing attributes:
+      ['reason']
+      
+      Drill down into differing attribute reason:
+        reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.WRONG_STATE: 'wrong_state'>
+        - wrong_state
+        + disconnected
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:217: AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+E   AssertionError: assert [] == ['floor_release']
+      
+      Right contains one more item: 'floor_release'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:211: AssertionError: assert [] == ['floor_release']
+E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+      
+      Omitting 2 identical items, use -vv to show
+      Differing attributes:
+      ['reason']
+      
+      Drill down into differing attribute reason:
+        reason: <RejectReason.DISCONNECTED: 'disconnected'> != <RejectReason.NO_SESSION: 'no_session'>
+        - no_session
+        + disconnected
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 - (#1)
+나: 세션 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:217: AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+E   AssertionError: assert [] == [('floor_release', 5, 'self')]
+      
+      Right contains one more item: ('floor_release', 5, 'self')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:224: AssertionError: assert [] == [('floor_release', 5, 'self')]
+E   AssertionError: assert [] == [('floor_release', 5, 'self')]
+      
+      Right contains one more item: ('floor_release', 5, 'self')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:224: AssertionError: assert [] == [('floor_release', 5, 'self')]
+E   AssertionError: assert [] == [('floor_release', 5, 'self')]
+      
+      Right contains one more item: ('floor_release', 5, 'self')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:224: AssertionError: assert [] == [('floor_release', 5, 'self')]
+E   assert "그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (wrong_state)" in ['발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)', '나: 대기', "그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)", '끊김: 끊김', '나: 연결 끊김', '그대로: ButtonPress(intent=None, turn=None) (disconnected)']
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:250: assert "그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (wrong_state)" in ['발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)', '나: 대기', "그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)", '끊김: 끊김', '나: 연결 끊김', '그대로: ButtonPress(intent=None, turn=None) (disconnected)']
+E   AssertionError: assert [] == [('grant', 's...'self', None)]
+      
+      Right contains 2 more items, first extra item: ('grant', 'ssafy-01', None, 'ssafy-01')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:259: AssertionError: assert [] == [('grant', 's...'self', None)]
+E   IndexError: list index out of range
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:267: IndexError: list index out of range
+E   AssertionError: assert '그대로: ButtonPress(intent=None, turn=None) (no_session)' in ['그대로: ButtonPress(intent=None, turn=None) (disconnected)']
+     +  where ['그대로: ButtonPress(intent=None, turn=None) (disconnected)'] = <built-in method splitlines of str object at 0x7b495eaf37b0>()
+     +    where <built-in method splitlines of str object at 0x7b495eaf37b0> = '그대로: ButtonPress(intent=None, turn=None) (disconnected)\n'.splitlines
+     +      where '그대로: ButtonPress(intent=None, turn=None) (disconnected)\n' = CaptureResult(out='', err='그대로: ButtonPress(intent=None, turn=None) (disconnected)\n').err
+     +        where CaptureResult(out='', err='그대로: ButtonPress(intent=None, turn=None) (disconnected)\n') = readouterr()
+     +          where readouterr = <_pytest.capture.CaptureFixture object at 0x7b495e857750>.readouterr
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:283: AssertionError: assert '그대로: ButtonPress(intent=None, turn=None) (no_session)' in ['그대로: ButtonPress(intent=None, turn=None) (disconnected)']
+E   AssertionError: assert 0 == 1
+     +  where 0 = len([])
+     +    where [] = sent('e111/v1/floor/state')
+     +      where sent = <test_button_press.FakeClient object at 0x7b495e88af80>.sent
+     +  and   1 = len([('typed', '/start')])
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+끊김: 끊김
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:281: AssertionError: assert 0 == 1
+E   AssertionError: assert 0 == 1
+     +  where 0 = len([])
+     +    where [] = sent('e111/v1/floor/state')
+     +      where sent = <test_button_press.FakeClient object at 0x7b495e88be30>.sent
+     +  and   1 = len([('typed', '/start')])
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (wrong_state)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:298: AssertionError: assert 0 == 1
+E   AssertionError: assert 0 == 1
+     +  where 0 = len([])
+     +    where [] = sent('e111/v1/floor/state')
+     +      where sent = <test_button_press.FakeClient object at 0x7b495e88bed0>.sent
+     +  and   1 = len([('typed', '/start')])
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (wrong_state)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:298: AssertionError: assert 0 == 1
+E   AssertionError: assert 0 == 1
+     +  where 0 = len([])
+     +    where [] = sent('e111/v1/floor/state')
+     +      where sent = <test_button_press.FakeClient object at 0x7b495e8d8230>.sent
+     +  and   1 = len([('typed', '/start')])
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (wrong_state)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:298: AssertionError: assert 0 == 1
+E   AssertionError: assert 0 == 2
+     +  where 0 = len([])
+     +    where [] = sent('e111/v1/floor/state')
+     +      where sent = <test_button_press.FakeClient object at 0x7b495e8d8140>.sent
+     +  and   2 = len([('typed', '/start'), ('typed', '/btn')])
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /btn (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (wrong_state)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:298: AssertionError: assert 0 == 2
+E   AssertionError: assert 0 == 2
+     +  where 0 = len([])
+     +    where [] = sent('e111/v1/floor/state')
+     +      where sent = <test_button_press.FakeClient object at 0x7b495e8d8370>.sent
+     +  and   2 = len([('typed', '/start'), ('typed', '/btn')])
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /btn (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (wrong_state)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:298: AssertionError: assert 0 == 2
+E   AssertionError: assert 0 == 2
+     +  where 0 = len([])
+     +    where [] = sent('e111/v1/floor/state')
+     +      where sent = <test_button_press.FakeClient object at 0x7b495e88aee0>.sent
+     +  and   2 = len([('typed', '/start'), ('typed', '/btn')])
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /btn (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (wrong_state)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:298: AssertionError: assert 0 == 2
+E   AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+      
+      At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.WRONG_STATE: 'wrong_state'>)
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+보냄: floor_release timeout
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:315: AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+E   AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+      
+      At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.WRONG_STATE: 'wrong_state'>)
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+보냄: floor_release timeout
+나: 대기
+발언권: release ssafy-02 timeout · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#2)
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:315: AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+E   AssertionError: assert [('floor_rele...5, 'timeout')] == [('floor_rele..., None, None)]
+      
+      Right contains one more item: ('floor_request', None, None)
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+보냄: floor_release timeout
+나: 대기
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:323: AssertionError: assert [('floor_rele...5, 'timeout')] == [('floor_rele..., None, None)]
+E   AssertionError: assert [('floor_rele...5, 'timeout')] == [('floor_rele..., None, None)]
+      
+      Right contains one more item: ('floor_request', None, None)
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+보냄: floor_release timeout
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:323: AssertionError: assert [('floor_rele...5, 'timeout')] == [('floor_rele..., None, None)]
+E   AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+      
+      At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.WRONG_STATE: 'wrong_state'>)
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+발언권: revoke ssafy-02 barge_in · 발언자 ssafy-01 · 발언 6 · 대기열 - · 세션 s-1 (#2)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:333: AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+E   AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+      
+      At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.WRONG_STATE: 'wrong_state'>)
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+발언권: revoke ssafy-02 barge_in · 발언자 ssafy-01 · 발언 6 · 대기열 - · 세션 s-1 (#2)
+나: 대기
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=5) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:333: AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+E   AssertionError: assert [] == ['floor_request']
+      
+      Right contains one more item: 'floor_request'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 대기
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:339: AssertionError: assert [] == ['floor_request']
+E   AssertionError: assert [] == ['floor_cancel']
+      
+      Right contains one more item: 'floor_cancel'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=None, turn=None) (disconnected)
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:346: AssertionError: assert [] == ['floor_cancel']
+E   AssertionError: assert [] == [('floor_release', 6, 'self')]
+      
+      Right contains one more item: ('floor_release', 6, 'self')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 6 · 대기열 - · 세션 s-1 (#2)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:355: AssertionError: assert [] == [('floor_release', 6, 'self')]
+E   AssertionError: assert [] == ['floor_cancel']
+      
+      Right contains one more item: 'floor_cancel'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: request ssafy-02 · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-1 (#1)
+나: 요청 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (disconnected)
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 6 · 대기열 - · 세션 s-1 (#2)
+나: 발언 중
+발언권: release ssafy-02 self · 발언자 - · 발언 6 · 대기열 - · 세션 s-1 (#3)
+나: 대기
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:364: AssertionError: assert [] == ['floor_cancel']
+E   IndexError: list index out of range
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:372: IndexError: list index out of range
+E   AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+      
+      At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.STALE_TURN: 'stale_turn'>)
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=4) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:388: AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+E   AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+      
+      At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.STALE_TURN: 'stale_turn'>)
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=6) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:388: AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+E   AssertionError: assert [] == [('floor_release', 5, 'self')]
+      
+      Right contains one more item: ('floor_release', 5, 'self')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=5) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:387: AssertionError: assert [] == [('floor_release', 5, 'self')]
+E   AssertionError: assert [] == [('floor_release', 5, 'self')]
+      
+      Right contains one more item: ('floor_release', 5, 'self')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:387: AssertionError: assert [] == [('floor_release', 5, 'self')]
+E   AssertionError: assert [] == [('floor_release', 5, 'self')]
+      
+      Right contains one more item: ('floor_release', 5, 'self')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=4) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:387: AssertionError: assert [] == [('floor_release', 5, 'self')]
+E   AssertionError: assert [] == [('floor_release', 5, 'self')]
+      
+      Right contains one more item: ('floor_release', 5, 'self')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+그대로: ButtonPress(intent=None, turn=4) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:394: AssertionError: assert [] == [('floor_release', 5, 'self')]
+E   AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+      
+      At index 0 diff: (False, <RejectReason.DISCONNECTED: 'disconnected'>) != (False, <RejectReason.STALE_TURN: 'stale_turn'>)
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+발언권: release ssafy-02 timeout · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#2)
+나: 대기
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 6 · 대기열 - · 세션 s-1 (#3)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=5) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:412: AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+E   AssertionError: assert [] == [('floor_release', 6, 'self')]
+      
+      Right contains one more item: ('floor_release', 6, 'self')
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-1 (#1)
+나: 발언 중
+발언권: release ssafy-02 timeout · 발언자 - · 발언 5 · 대기열 - · 세션 s-1 (#2)
+나: 대기
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 6 · 대기열 - · 세션 s-1 (#3)
+나: 발언 중
+그대로: ButtonPress(intent=<ButtonIntent.RELEASE: 'release'>, turn=None) (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:411: AssertionError: assert [] == [('floor_release', 6, 'self')]
+E   IndexError: list index out of range
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /btn (disconnected)
+장치 실패: mic_open (발언 1). 지금 발언이 아니라 반납하지 않는다
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:478: IndexError: list index out of range
+E   IndexError: list index out of range
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:492: IndexError: list index out of range
+E   IndexError: list index out of range
+----------------------------- Captured stderr call -----------------------------
+그대로: /start (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+그대로: /revoke ssafy-02 (disconnected)
+그대로: /grant ssafy-02 (disconnected)
+/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings/backend/control/tests/test_button_press.py:508: IndexError: list index out of range
+=========================== short test summary info ============================
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-physical]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-physical]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-physical]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-request]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-request]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-request]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[session-wait-request]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-cancel]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-cancel]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-cancel]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[session-wait-cancel]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[idle-release]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[requesting-release]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[speaking-release]
+FAILED backend/control/tests/test_button_press.py::test_참여자_상태와_입력의_조합[session-wait-release]
+FAILED backend/control/tests/test_button_press.py::test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[physical]
+FAILED backend/control/tests/test_button_press.py::test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[cancel]
+FAILED backend/control/tests/test_button_press.py::test_발언_중_반납은_지금_발언_번호를_싣고_마이크를_바로_닫는다[release]
+FAILED backend/control/tests/test_button_press.py::test_거부와_무시는_표준_오류에_사유를_남긴다
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼은_발언을_켜고_끄고_결과를_돌려주지_않는다
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼은_참여자가_말하는_중이면_끼어든다
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다[no-session]
+FAILED backend/control/tests/test_button_press.py::test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다[link-down]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-request]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-cancel]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[idle-release]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-request]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-cancel]
+FAILED backend/control/tests/test_button_press.py::test_진행자_단말에_온_글자_뜻은_상태와_상관없이_거부한다[speaking-release]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다[before-confirm]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_온_종료는_거부하고_반납을_다시_보내지_않는다[after-confirm]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다[physical]
+FAILED backend/control/tests/test_button_press.py::test_무음_반납_뒤_진행자_확인_전에_누르면_요청이다[request]
+FAILED backend/control/tests/test_button_press.py::test_끼어들기_뒤_온_종료는_거부한다[no-turn]
+FAILED backend/control/tests/test_button_press.py::test_끼어들기_뒤_온_종료는_거부한다[same-turn]
+FAILED backend/control/tests/test_button_press.py::test_버튼_신청_뒤_화면_신청은_취소로_뒤집히지_않는다
+FAILED backend/control/tests/test_button_press.py::test_버튼_취소_뒤_화면_취소는_요청으로_뒤집히지_않는다
+FAILED backend/control/tests/test_button_press.py::test_승인이_먼저_닿은_뒤_온_화면_취소는_반납이다
+FAILED backend/control/tests/test_button_press.py::test_취소를_보낸_뒤_승인이_닿아도_진행자가_반납으로_끝내면_마이크를_닫는다
+FAILED backend/control/tests/test_button_press.py::test_진행자는_승인_뒤_도착한_취소를_반납으로_끝낸다
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-old-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-new-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-same-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[release-no-turn]
+FAILED backend/control/tests/test_button_press.py::test_종료는_실린_발언_번호가_다르면_거부하고_마이크를_닫지_않는다[cancel-not-checked]
+FAILED backend/control/tests/test_button_press.py::test_물리_버튼은_실린_발언_번호를_보지_않는다
+FAILED backend/control/tests/test_button_press.py::test_재승인_뒤_늦은_종료는_번호가_있어야_거른다[with-turn]
+FAILED backend/control/tests/test_button_press.py::test_재승인_뒤_늦은_종료는_번호가_있어야_거른다[no-turn-known-limit]
+FAILED backend/control/tests/test_button_press.py::test_진행자_자기_장치_실패는_바로_반납하고_화면에_사유를_넘긴다
+FAILED backend/control/tests/test_button_press.py::test_참여자_장치_실패_반납은_진행자_화면에_사유로_넘어간다
+FAILED backend/control/tests/test_button_press.py::test_늦은_장치_실패_반납은_다음_발언을_끝내지_않는다
+51 failed, 23 passed in 0.29s

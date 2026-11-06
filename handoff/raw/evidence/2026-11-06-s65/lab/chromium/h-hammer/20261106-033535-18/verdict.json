@@ -1,0 +1,16 @@
+{
+  "verdict": "통과",
+  "exit_code": 0,
+  "formal": true,
+  "host": "bb2c2d9eac8a",
+  "canary_seen": 2,
+  "canary_sent": 2,
+  "samples": 91,
+  "unparsed": 0,
+  "dns_external": {},
+  "packets_external": {},
+  "ss_external": {},
+  "journal_hits": [],
+  "problems": [],
+  "extra_nets": []
+}

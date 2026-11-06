@@ -1,0 +1,38 @@
+{
+ "repo": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-138-contract-session-warnings",
+ "head": "dd0a8ad",
+ "branch": "be-feature/S15P31E111-138-contract-session-warnings",
+ "python": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-138-contract-session-warnings/.venv/bin/python",
+ "entry": "control.node",
+ "port": 34873,
+ "fake_b": true,
+ "nodes": {
+  "ssafy-01": {
+   "role": "moderator",
+   "lang": "ko",
+   "device": "ssafy-01",
+   "wrappers": [
+    2683133
+   ]
+  },
+  "ssafy-02": {
+   "role": "participant",
+   "lang": "ko",
+   "device": "ssafy-02",
+   "wrappers": [
+    2683140
+   ]
+  },
+  "ssafy-03": {
+   "role": "participant",
+   "lang": "en",
+   "device": "ssafy-03",
+   "wrappers": [
+    2683141
+   ]
+  }
+ },
+ "node_args": [],
+ "started": "2026-10-29T15:04:23.479",
+ "broker_pid": 2683125
+}

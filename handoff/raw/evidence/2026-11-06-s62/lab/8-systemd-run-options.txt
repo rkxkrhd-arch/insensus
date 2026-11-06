@@ -1,0 +1,21 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+running
+Running timer as unit: e111-s62-back.timer
+Will run service as unit: e111-s62-back.service
+Running timer as unit: e111-s62-stop.timer
+Will run service as unit: e111-s62-stop.service
+Running as unit: e111-s62-run.service; invocation ID: 9e2c8d25059b4507a4d64b120924e89a
+타이머 유닛이 돌았나: 안돎
+여러 줄 본 실행: H=<scratch>/sr two 
+타이머 멈춤 종료 코드 0
+남은 유닛: 0개 (--collect 면 0)
+Running as unit: e111-s62-run.service; invocation ID: 67d95fe18aa04aed84cab098f7d4e921
+실패 뒤 같은 이름으로 다시: 종료 코드 0
+systemd 255 (255.4-1ubuntu8.17)
+시작 12:43:10
+NextElapseUSecMonotonic=10h 38min 21.021501s
+AccuracyUSec=1min
+AccuracyUSec=1s
+기본 정밀도: 실행 12:43:15
+AccuracySec=1s: 실행 12:43:15
+끝 12:43:16

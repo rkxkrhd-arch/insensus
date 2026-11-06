@@ -1,0 +1,36 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+12:30:25->12:30:32 ?   S15P31E111/1407f68b-9a37-4eec-9875 git fetch                    | b6c38d6 [infra-chore] 핫스팟 동시 접속 실측 스크립트 hotspot_test.sh (S15P31E111-17)
+12:33:59->12:34:16 ok  S15P31E111/1407f68b-9a37-4eec-9875 git fetch                    | !50 merged -feature/S15P31E111-55-event-log 12:29
+12:35:57->12:36:03 ok  S15P31E111/1407f68b-9a37-4eec-9875 git fetch                    | !50 5ca9af2 7e1c1de 12:29 dev.pelikan
+12:38:48->12:38:50 ?   S15P31E111/1407f68b-9a37-4eec-9875 curl -s -H @- -F "file=@/hom | [mqtt_bench.py](/uploads/19b8452996f78c0b300be816c6867dae/mqtt_bench.py)
+12:39:54->12:40:01 ok  S15P31E111/1407f68b-9a37-4eec-9875 glab api                     | !53 댓글 2945997 12:39 5416 자 True
+14:22:35->14:24:44 BG  S15P31E111/1407f68b-9a37-4eec-9875 start-story                  | Command did not complete within its 120s timeout and was moved to the background (ID: b2v4uzkev). Output is be
+14:24:59->14:25:00 BG  S15P31E111/1407f68b-9a37-4eec-9875 start-story                  | Command running in background with ID: bxo83nv30. Output is being written to: /tmp/claude-1000/-mnt-c-Users-SS
+14:27:27->14:27:28 ?   S15P31E111-137-screen-ops/b13b8d7c glab api                     | 55 infra-test/S15P31E111-136-eval-asr | [infra-test] ASR 평가 세트·STT 모델 고정값 반영 — eval/asr, install_stt_models.sh
+14:27:33->14:27:35 ?   S15P31E111-137-screen-ops/b13b8d7c glab api                     | ---- !54
+14:27:49->14:27:53 ok  S15P31E111-138-contract-session-wa glab api                     | !49 단독 파이프라인               test-backend success (cd8056c1)
+14:27:58->14:28:00 ?   S15P31E111-138-contract-session-wa glab api                     | 다만 `leaving` 과 같은 길로 가지 않았으면 합니다
+14:28:05->14:28:08 ok  S15P31E111-138-contract-session-wa git fetch                    | !55 infra-test/S15P31E111-136-eval-asr thswjdals258 | [infra-test] ASR 평가 세트·STT 모델 고정값 반영 — eval/asr, install
+14:28:12->14:28:14 ?   S15P31E111-138-contract-session-wa glab api                     | ---- !54
+14:29:33->14:29:57 ?   S15P31E111-137-screen-ops/4d5a285a git fetch                    | ---
+14:29:52->14:30:49 ?   S15P31E111/1407f68b-9a37-4eec-9875 start-story                  | 브랜치: be-feature/S15P31E111-139-common-config
+14:30:12->14:30:18 ERR S15P31E111-138-contract-session-wa git fetch                    | 27	async def until(check, timeout=2):
+14:30:55->14:31:52 ERR S15P31E111-139-common-config/0149a git branch --show-current && | error: RPC failed; HTTP 500 curl 22 The requested URL returned error: 500
+14:50:54->14:50:57 ?   S15P31E111-139-common-config/0149a git fetch                    | b508864 Merge branch 'infra-feature/S15P31E111-123-grafana-public' into 'develop'
+15:02:20->15:02:26 ?   S15P31E111/1407f68b-9a37-4eec-9875 git -C $W fetch              | 7e18af8 [be-feature] 공통 설정에서 브로커 주소·끊김 값 읽기, 끊김 계측 로그, 보내는 쪽 500자 (S15P31E111-139)
+15:04:57->15:05:16 ok  S15P31E111/1407f68b-9a37-4eec-9875 git -C $W branch --show-curr | * [new branch]      be-feature/S15P31E111-137-screen-ops -> be-feature/S15P31E111-137-screen-ops
+15:05:18->15:05:21 ?   S15P31E111-137-screen-ops/4d5a285a git fetch                    | .claude/skills/e111-workflow/scripts/open-mr.sh
+15:05:22->15:05:25 ?   S15P31E111-139-common-config/0149a git status --short | head; g | 7e18af8 [be-feature] 공통 설정에서 브로커 주소·끊김 값 읽기, 끊김 계측 로그, 보내는 쪽 500자 (S15P31E111-139)
+15:05:34->15:05:43 ok  S15P31E111-138-contract-session-wa git fetch                    | <!-- Jira 스토리의 AC를 그대로 붙인다. 리뷰어가 이 목록으로 확인한다 -->
+15:05:41->15:05:48 ?   S15P31E111-139-common-config/0149a git ls-remote                | ## 컨벤션 문서
+15:05:53->15:05:55 ?   S15P31E111-139-common-config/0149a glab api                     | === !51 [infra-feature] 개발용 Grafana 공개 접속: HTTPS + /grafana 하위 경로 (S15P31E111-123)
+15:05:55->15:05:56 ?   S15P31E111-137-screen-ops/4d5a285a glab api                     | https://lab.ssafy.com/s15-final/S15P31E111.git
+15:05:59->15:06:00 ?   S15P31E111-138-contract-session-wa glab api                     | ---- 51 [infra-feature] 개발용 Grafana 공개 접속: HTTPS + /grafana 하위 경로 (S15P31E111-123)
+15:11:56->15:13:57 BG  S15P31E111/1407f68b-9a37-4eec-9875 git fetch                    | Command did not complete within its 120s timeout and was moved to the background (ID: bpdjrs4ok). Output is be
+15:27:00->15:30:12 ok  S15P31E111/1407f68b-9a37-4eec-9875 glab api                     | !56 be-feature/S15P31E111-138-contract-session-warnings
+15:30:16->15:30:20 ok  S15P31E111/1407f68b-9a37-4eec-9875 glab api                     | !58 be-feature/S15P31E111-139-common-config | [be-feature] 공통 설정에서 브로커 주소·끊김 값 읽기, 끊김 계측 로그, 보내는 쪽 500자 (S15P3
+15:31:29->15:32:28 ?   S15P31E111/1407f68b-9a37-4eec-9875 start-story                  | 스토리 S15P31E111-140
+15:32:36->15:32:41 ?   S15P31E111-140-load-sim/ded4e3a5-0 git branch --show-current && | be-test/S15P31E111-140-load-sim
+15:52:21->15:53:22 BG  S15P31E111/1407f68b-9a37-4eec-9875 git fetch                    | Command did not complete within its 60s timeout and was moved to the background (ID: be1k3arcp). Output is bei
+16:34:02->16:34:17 ERR S15P31E111/1407f68b-9a37-4eec-9875 glab api                     | raise JSONDecodeError("Expecting value", s, err.value) from None
+16:37:01->16:37:47 ?   S15P31E111/1407f68b-9a37-4eec-9875 git fetch                    | True lhost\Ubuntu-24.04\home\ssafy\orca\workspaces\S15P31E111\lab-500-check  None None

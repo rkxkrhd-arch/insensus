@@ -1,0 +1,30 @@
+== 1. 11/05 와 같은 기본 공유 모드가 켜져 있다
+  ip_forward=1 masquerade=1
+  참여자 → 윗망 172.17.0.1: 됨 (밖으로 나감)
+== 2. check 가 진짜 규칙을 잡나 (실패 줄만)
+  [실패] ip_forward 가 0 이 아니다 → sudo bash /root/wifi_profiles.sh apply
+  [실패] nft 에 NAT 규칙이 있다 (masquerade)
+== 3. 켜진 채로 apply
+  03:31:45 기록: /etc/NetworkManager/conf.d/e111-no-nat.conf → NetworkManager 다시 시작 (SSH 가 끊기면 다�
+     (가짜 systemctl restart NetworkManager)
+  03:31:49 기록: /etc/NetworkManager/system-connections/e111-ap.nmconnection
+  03:31:49 기록: /etc/NetworkManager/system-connections/e111-sta.nmconnection
+  03:31:49 ip_forward 1 → 0 (이전 공유 모드가 남긴 값)
+  03:31:49 끝. 프로필을 켜지는 않았다. 확인: sudo bash /root/wifi_profiles.sh check
+  ip_forward=0 masquerade=0
+  참여자 → 윗망 172.17.0.1: 안됨
+== 4. 내렸다 올린다
+Error: 'lab-shared' is not an active connection.
+Error: no active connection provided.
+  ip_forward=0 masquerade=0
+  참여자 → 윗망 172.17.0.1: 안됨
+  게이트웨이 ping: 됨
+  DHCP 서버(dnsmasq): 3개
+== 5. check: NAT 줄
+  [통과] ip_forward = 0
+  [통과] nft 에 NAT 규칙 없음
+  [통과] iptables 에 NAT 규칙 없음
+== 6. remove 뒤 NAT 가 기본값으로 돌아오나 (되돌리기가 진짜 되돌리는지)
+  remove 종료 코드 0
+  ip_forward=1 masquerade=1
+  참여자 → 윗망 172.17.0.1: 됨 (밖으로 나감)

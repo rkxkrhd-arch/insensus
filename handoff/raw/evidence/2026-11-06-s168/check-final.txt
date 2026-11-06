@@ -1,0 +1,28 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+
+## 컨벤션 문서
+       컨벤션 문서는 저장소에 없다 (2026-10-27 뺐다). 라벨 목록은 스크립트 기본값을 쓴다
+       담당: be ai infra fe common / 분야: feature fix refactor test docs chore (출처: 스크립트 기본값 (컨벤션 문서에서 못 읽음))
+
+## 브랜치
+[통과] be-fix/S15P31E111-168-floor-settings
+       분류 be-fix · 이슈 S15P31E111-168 · 설명 floor-settings
+
+## 커밋 (origin/develop..HEAD)
+[통과] HEAD가 origin/develop 위에 있다
+[통과] 14f2fe4 [be-fix] 무음 한도를 10초에서 20초로 늘린다 (S15P31E111-168)
+[통과] 8563685 [be-fix] 본인 반납이 반영되기 전 floor_state 로 마이크가 다시 열리지 않는다 (S15P31E111-168)
+[통과] 2be8945 [be-fix] 진행자 조작을 첫 접속 전에 받지 않는다 (S15P31E111-168)
+[통과] 7bf414f [be-fix] 끊김으로 회수된 발언의 늦은 문장을 버린다 (S15P31E111-168)
+[통과] 724be70 [be-fix] common.json 은 틀린 키만 기본값을 쓴다 (S15P31E111-168)
+
+## MR 제목
+[통과] [be-fix] 발언권·설정 수정: 무음 한도 20초, 반납 후 mic 재개방, 접속 전 조작, 늦은 발화, common.json (S15P31E111-168)
+
+## MR 본문 (/home/ssafy/1557591/job/projects/S15P31E111/evidence/2026-11-06-s168/mr-body.md)
+[통과] Claude attribution 줄 없음
+[통과] Linear ID 없음
+[통과] Jira 이슈 링크 있음
+
+## 결과
+통과 11 · 주의 0 · 실패 0

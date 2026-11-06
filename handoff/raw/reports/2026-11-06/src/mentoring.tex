@@ -1,0 +1,146 @@
+% [E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+\input{preamble}
+\begin{document}
+\typeout{E111-BASELINESKIP \the\baselineskip}
+\thispagestyle{empty}
+\head{E111 멘토링 보고 (상세판)}{현재 상황, 문제와 막힌 부분, 앞으로 할 일, 질문}{S15P31E111 오프라인 한↔영 통역 단말 · 2026-11-06 기준 · origin/develop \cc{3f22348}}
+\abst{컴포넌트 구현은 대부분 merge됐다. 이제 핵심은 단말 통합이다. 통역 경로 각 단계는 Pi 단독 측정까지 진행됐다. 그러나 실제 실행 경로로 Pi 두 대를 이어 실행한 기록은 없다. 참여자 요청 경로와 재생 중단도 비어 있다. 이 공백을 메울 이슈 6건을 만들고 순서를 정했다. 판단이 필요한 다섯 가지를 질문으로 정리했다.}
+
+\section{프로젝트 요약}
+진행자 1명과 참여자 N명이 Raspberry Pi 5 단말을 쓴다. 인터넷 없이 진행자 Pi의 hotspot과 MQTT broker로 통신한다. 발언권을 받은 사람의 말을 STT, MT, TTS로 처리해 다른 사람 이어폰으로 낸다.
+\begin{table}[H]\centering\small\caption{핵심 지표.}
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}\toprule
+항목 & 값 & 설명\\\midrule
+Merged MR & 76건 & develop 대상, 10/19--11/05\\
+코드 & 38,607 LOC & test 16,418, 제품 20,430, 기타 1,759. 데이터·문서 제외\\
+테스트 & 1,181 passed & backend 1,117, ai 64 (11/05 노트북)\\
+CI & 55 / 59 success & develop pipeline\\
+Jira & 120 / 150 Done & 스토리·버그. 11/06 통합 이슈 6건 포함\\
+통합 완성도 & 34 / 75 (45\%) & 15단계 자체 판정(의견). 코어 60\%, 제어·제품 33\%\\
+주 지표 & 6.18초 & speech end→first audio, 10/30, Gemma, n=18. 목표 P50 $\le$2.0초\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{현재 상황}
+\subsection{단계별 상태}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,
+ s/.style={rounded corners=1.5pt,line width=.5pt,minimum height=10mm,minimum width=19mm,align=center,inner sep=2pt},
+ ok/.style={s,draw=dGre,fill=fGre},md/.style={s,draw=dYel,fill=fYel},no/.style={s,draw=dRed,fill=fRed},
+ a/.style={-{Stealth[length=1.6mm]},cSec,line width=.55pt}]
+\node[no] (b) at (0,0) {버튼\\미연결};
+\node[ok,right=3.5mm of b] (f) {발언권\\Pi 단독};
+\node[ok,right=3.5mm of f] (m) {Mic\\Pi 단독};
+\node[ok,right=3.5mm of m] (t) {STT\\Pi 단독};
+\node[ok,right=3.5mm of t] (q) {MQTT\\단말 간};
+\node[md,below=6mm of q] (r) {Filter\\테스트만};
+\node[ok,left=3.5mm of r] (mt) {MT\\Pi 단독};
+\node[ok,left=3.5mm of mt] (tt) {TTS\\Pi 단독};
+\node[ok,left=3.5mm of tt] (e) {이어폰\\Pi 단독};
+\node[no,left=3.5mm of e] (st) {StopPlay\\미구현};
+\node[no,below=6mm of st] (fe) {화면 앱\\브랜치};
+\node[ok,right=3.5mm of fe] (ws) {WS 서버\\Pi 단독};
+\node[no,right=3.5mm of ws] (l) {LED\\미연결};
+\node[no,right=3.5mm of l] (h) {Hotspot\\미측정};
+\node[md,right=3.5mm of h] (u) {systemd\\가짜 B};
+\draw[a,dRed,dashed] (b)--(f);\draw[a] (f)--(m);\draw[a] (m)--(t);\draw[a] (t)--(q);\draw[a] (q)--(r);\draw[a] (r)--(mt);\draw[a] (mt)--(tt);\draw[a] (tt)--(e);\draw[a,dRed,dashed] (st)--(e);\draw[a,dRed,dashed,<->] (fe)--(ws);
+\end{tikzpicture}
+\caption{초록은 Pi 측정 있음, 노랑은 부분 완료, 빨강은 미연결·미구현이다.}\end{figure}
+
+\subsection{영역별 성과와 근거}
+\begin{table}[H]\centering\small\caption{영역별 진행.}
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}\toprule
+영역 & 된 것 & 근거\\\midrule
+발언권·MQTT & state machine, 수신 판정, presence·재접속 & 테스트 함수 298개. 끊김 감지 5.1--16.7초 측정\\
+단말 입출력 & \cc{DeviceB}의 mic, STT, 재생, WS 서버 & 11/04--05 merge. 블록 간격 median 20.0 ms\\
+STT & Silero VAD + SenseVoice & ko CER realtime 4.8\%, en WER 12.0\% (화자 1명)\\
+MT & quickmt B3로 전환 & chrF 70.2 / 53.1, 문장당 0.36--0.55초\\
+TTS & Supertonic 3, threads 2, steps 5 & RTF 0.60, gap 합계 5.4초→0초\\
+화면 앱 & 480×320 화면과 V2 & 빌드 성공. 실제 backend 연결은 미확인\\
+인프라 & systemd, 배포, CI, 모니터링 & 쿨러 장착 시 60--66°C, 전원 합격\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{latency}
+\begin{figure}[H]\centering\input{fig/latency.tex}\caption{10/30 측정의 87\%가 listener의 MT와 TTS였다. 11/02에 Gemma를 quickmt로 바꿨다. 아래 값은 합산 추정이고 실측이 아니다.}\end{figure}
+
+\section{문제와 막힌 부분}
+\begin{finding}\textbf{핵심.} 각 컴포넌트는 동작한다. 통합 경로가 비어 있다. 남은 이슈를 끝내도 실제 경로를 지나지 않아서 전용 E2E 이슈를 새로 만들었다.\end{finding}
+
+\subsection{참여자가 발언을 요청할 수 없다}
+\begin{itemize}
+\item \textbf{증상:} \cc{main --mic --play}에서 버튼이 붙지 않는다. 화면의 요청 명령은 버려진다.
+\item \textbf{원인:} 계약에 버튼과 참여자 화면 사건이 없다 (\cc{events.py:45}, \cc{screen\_ws.py:138}).
+\item \textbf{영향:} 참여자 발언은 지금 가짜 B로만 검증된다.
+\item \textbf{조치:} 버튼과 화면을 함께 연결한다. 판정은 A가 한다 (\cc{-167}, \cc{-169}).
+\end{itemize}
+
+\subsection{실제 경로를 끝까지 실행한 기록이 없다}
+\begin{table}[H]\centering\small\caption{지금까지의 실행과 지나는 범위.}
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}\toprule
+실행 & 지나는 부분 & 빠진 부분\\\midrule
+\cc{!63} 데모 & STT, MQTT, MT, TTS & 실제 mic, 발언권, filter, \cc{DeviceB}\\
+\cc{!80} 재생 확인 & MT, TTS, 이어폰 & \cc{main}, MQTT\\
+\cc{!82} 화면 서버 & WS, 발언권, mic 열기 & 단말 간 전달. Pi 1대\\
+\textbf{\cc{-166} 계획} & \textbf{mic부터 이어폰까지} & 버튼, 화면 앱, 참여자 요청\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{말하는 중에 발언권이 반납된다}
+발언권 자동 반납은 말이 없을 때 회의가 멈추지 않게 하는 기능이다. 그런데 타이머가 실제 소리가 아니라 마지막 STT 결과 시각을 잰다. VAD는 말이 0.5초 쉬거나 최대 15초가 되면 구간을 닫는다. 쉬지 않고 말하면 결과가 늦게 나온다.
+\begin{figure}[H]\centering\input{fig/vad.tex}\caption{11/04 Pi 측정, 쉬지 않은 26.8초 발언. 첫 STT 결과가 17.47초에 나왔다. 10초 한도는 말하는 중에 끝난다. 한도를 20초로 올리기로 했고, 질문 1에서 기준 자체를 묻는다.}\end{figure}
+
+\subsection{반납 후 mic가 잠깐 다시 열린다}
+\begin{figure}[H]\centering\begin{minipage}{.96\linewidth}\input{fig/crossing.tex}\end{minipage}\caption{메시지 race. 발생 구간은 단말 간 전달 시간(약 12 ms) 수준이다. 빈도는 재지 않았다. 입구 작업과 함께 고친다.}\end{figure}
+
+\subsection{그 밖의 문제}
+\begin{table}[H]\centering\small\caption{남은 문제. 심각도는 의견이다.}
+\begin{tabularx}{\linewidth}{@{}l Y Y l@{}}\toprule
+문제 & 내용 & 조치 & 심각도\\\midrule
+화면 앱 미연결 & 세션 시작·반납 코드 없음, 실제 연결 미확인 & 추가 후 연결 (\cc{-165}) & 높음\\
+재생 중단 없음 & 끼어들어도 재생 계속 & StopPlay 구현 (\cc{-170}) & 중간\\
+오프라인 미측정 & 단말 간 측정이 모두 SSAFY Wi-Fi 위 & hotspot 측정 (\cc{-155}) & 높음\\
+latency 미달 & 새 default 미측정 & 재측정 (\cc{-157}) & 높음\\
+늦은 문장 재생 & 끊김 회수 발언의 QoS 1 재전송 & 폐기 (\cc{-168}) & 중간\\
+장치 실패 미통지 & mic·모델 실패가 A에 안 감 & 바로 반납 (\cc{-167}) & 중간\\
+운용 이미지 & 프로필, 역할 전환, 외부 차단, 골든 이미지 & 인프라 일정 조정 & 높음\\
+품질 미측정 & 소음 환경, 다른 화자, 음질 & 측정 계획 필요 & 높음\\
+CI 범위 & ai·frontend 미실행, 일부 job 무의미 & 추가 필요 & 중간\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{앞으로 할 일}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,x=3.1mm,y=1cm]
+\draw[cAxis,line width=1pt] (0,0)--(48,0);\fill[fBlu] (0,-.07) rectangle (24,.07);
+\foreach \x/\n/\d in {3/M0/10-16,17/M1/10-30,22/M2/11-04,28/M3/11-10,31/M4/11-13,48/M5/11-30}{\fill[pA] (\x,0) circle (2pt);\node[anchor=north,font=\scriptsize,text=cSec] at (\x,-.12) {\d};\node[anchor=south,font=\scriptsize\bfseries] at (\x,.12) {\n};}
+\draw[dRed,line width=.9pt] (24,-.34)--(24,.55);\node[anchor=south,font=\scriptsize,text=dRed] at (24,.55) {오늘};
+\end{tikzpicture}
+\caption{M2 2단말 실통역은 데모 도구로만 달성했다. M3 발언권·대기열, M4 버튼·LED·무선망, M5 실환경·최종 점검이 남았다.}\end{figure}
+\begin{table}[H]\centering\small\caption{실행 순서. 일정은 Pi 확보에 따라 조정한다.}
+\begin{tabularx}{\linewidth}{@{}c l Y l@{}}\toprule
+\# & 작업 & 완료 기준 & 이슈\\\midrule
+1 & 시나리오 정리 & 발언권 S1--S11 표, 노트북 baseline & \cc{-156}\\
+2 & 입구 계약·제어 수정 & 사건 정의, 판정, 버그 5건 수정, 테스트 통과 & \cc{-167}, \cc{-168}\\
+3 & 음성 경로 E2E & Pi 2대에서 mic→이어폰, 새 latency 측정 & \cc{-166}, \cc{-157}\\
+4 & Hotspot·시나리오 & Pi 3대 오프라인 통신, S1--S11 & \cc{-155}, \cc{-156}, \cc{-106}\\
+5 & 입구 통합 & 버튼·화면 연결, 재생 중단 & \cc{-169}, \cc{-170}, \cc{-165}\\
+6 & 제품 E2E & 전체 흐름 통과, 부팅 기본값 전환 & \cc{-171}\\
+7 & 실환경 & 운용 이미지, 소음 측정, 시연 준비 & M5\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{멘토께 드릴 질문}
+\begin{table}[H]\centering\small\caption{판단이 필요한 항목과 현재 판단.}
+\begin{tabularx}{\linewidth}{@{}c Y Y@{}}\toprule
+\# & 질문 & 현재 판단과 이유\\\midrule
+1 & 무음 자동 반납을 STT 결과가 아니라 실제 음성 여부로 재야 할까? 현장 소음에서는 어떤 기준이 나을까? & 우선 20초로 올리고 측정한다. 실제 음성 판정은 소음을 말로 오인할 수 있다\\
+2 & 재접속 뒤 온 QoS 1 문장을 어떻게 처리할까? & 끊김으로 회수된 발언은 폐기한다. 늦은 재생보다 손실이 낫다\\
+3 & Mosquitto만 재시작되면 Will이 사라진다. \cc{persistence}를 켜야 할까? & 조건이 좁다. 재시작 전후 약 13초 안에 발언자가 죽어야 한다(계산값). 수동 회수로 둔다\\
+4 & P50 $\le$2.0초를 맞추려면 무엇을 양보할까? 재생 시작 시점과 품질 중 어디를 먼저 봐야 할까? & 재측정 후 구간별로 판단한다. 현재 추정은 약 3.4초이다\\
+5 & 시연까지 필수 범위는 어디까지일까? 범위 이탈 사전 경고와 LED는 필수일까? & 음성 경로와 발언권을 먼저 완성한다. 범위 이탈은 hotspot 측정 후 정한다\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{확인 범위}
+\begin{itemize}
+\item 단말 수치는 MR과 평가 보고서의 값이다. 이번 커밋을 Pi에서 실행하지 않았다.
+\item 소음 환경과 다른 화자 품질은 측정값이 없다.
+\item 15단계 점수와 심각도는 자체 판단이다.
+\item 코드 수정은 아직 시작하지 않았다.
+\end{itemize}
+\end{document}

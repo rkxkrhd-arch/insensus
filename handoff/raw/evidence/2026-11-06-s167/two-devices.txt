@@ -1,0 +1,26 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+[ 0.021] 전용 mosquitto 47745 (공유 1883 안 씀)
+[ 0.029] 통과: 진행자 접속 
+[ 0.035] 통과: 참여자 세션 대기 
+[ 0.040] 통과: 세션 전 화면 신청은 no_session 
+[ 0.077] 통과: 세션 시작, 참여자 대기 
+[ 0.119] 통과: 화면 신청 → 진행자 대기열 
+[ 0.270] 통과: 화면 신청 두 번째는 wrong_state, 대기열 그대로 
+[ 0.276] 통과: 화면 취소 → 대기열 비움 
+[ 0.427] 통과: 취소 두 번째는 wrong_state, 요청으로 뒤집히지 않음 
+[ 0.432] 통과: 물리 버튼 → 진행자 대기열 
+[ 0.432] 통과: 물리 버튼에는 결과 없음 
+[ 0.474] 통과: 승인 → 참여자 마이크 열림 
+[ 0.624] 통과: 번호 다른 종료는 stale_turn, 발언 유지 
+[ 0.775] 통과: 번호 없는 장치 실패는 반납 안 함 
+[ 0.780] 통과: 장치 실패 → 진행자 화면 사유 
+[ 0.780] 통과: 사유 device_fault · 끝난 단말 
+[ 0.780] 통과: 참여자 마이크 닫기 사유 
+[ 0.780] 통과: 화면 봉투 lastEndReason 'device_fault'
+[ 0.785] 통과: 실패 뒤 다시 신청 
+[ 0.828] 통과: 다시 승인 
+[ 0.870] 통과: 발언 중 화면 취소 → 반납 
+[ 0.875] 통과: 진행자 물리 버튼 → 진행자 발언 
+[ 0.875] 통과: 진행자 물리 버튼에는 결과 없음 
+[ 1.026] 통과: 진행자 화면 신청은 wrong_state 
+---- 실패 0건: []

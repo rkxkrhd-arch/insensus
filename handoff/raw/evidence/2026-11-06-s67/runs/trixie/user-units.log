@@ -1,0 +1,42 @@
+== 유닛 파일 → /home/ssafy-99/.config/systemd/user
+  [33m↻[0m e111-backend.service 복사
+  [33m↻[0m 실행 권한 kiosk.sh
+== enable
+  [33m↻[0m e111-backend.service enable
+== linger
+  [32m✔[0m linger 켜짐
+== 백엔드 전제
+  [32m✔[0m venv-backend: paho·sounddevice·gpiozero 있음
+== 시작
+  [33m↻[0m e111-backend 시작
+
+== 유닛 (사용자)
+  e111-backend.service   enabled=enabled  active=active     재시작 0
+  e111-kiosk.service     (미설치)
+== 브로커 (시스템, 진행자만 enable)
+  mosquitto.service      enabled=enabled  active=active
+== 세션·화면
+  linger=yes  세션=  wayland=소켓없음
+  squeekboard 프로세스: 없음   chromium: 없음
+== 설정 파일
+  있음 /home/ssafy-99/.config/e111/device.json
+  없음 /etc/e111/common.json
+  없음 /home/ssafy-99/.config/e111/backend.env
+  없음 /home/ssafy-99/.config/e111/kiosk.env
+  없음 /home/ssafy-99/.config/e111/kiosk.off
+  로그: journalctl --user -u e111-backend -f  /  -u e111-kiosk
+
+바뀐 것 4건. 재부팅 시험: sudo reboot → 사람 손 없이 백엔드·화면 앱이 뜨는지 (infra/systemd/README.md 검증 절차)
+{"ok": true, "bundle": false}
+e111-backend: active
+Nov 06 04:01:10 e111-portability-trixie e111-backend[3117]: 핀을 하나도 못 열었다. 다이얼·버튼 입력이 없는 채로 돈다: 버튼 · 다이�
+Nov 06 04:01:10 e111-portability-trixie e111-backend[3117]: ssafy-99: moderator ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+Nov 06 04:01:10 e111-portability-trixie e111-backend[3117]: 접속: Success
+Nov 06 04:01:10 e111-portability-trixie e111-backend[3117]: 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+Nov 06 04:01:10 e111-portability-trixie e111-backend[3117]: 나: 세션 대기
+Nov 06 04:01:10 e111-portability-trixie e111-backend[3117]: 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/cmd/+, e111/v1/device/+/info (
+Nov 06 04:01:10 e111-portability-trixie e111-backend[3117]: presence: ssafy-a8dc32b offline
+Nov 06 04:01:10 e111-portability-trixie e111-backend[3117]: 입력 끝, 받기는 계속 (Ctrl+C 로 끝)
+  [33m↻[0m 제거 e111-backend.service
+  [32m✔[0m e111-kiosk.service 없음
+linger 는 그대로 둠 (끄려면 loginctl disable-linger ssafy-99)

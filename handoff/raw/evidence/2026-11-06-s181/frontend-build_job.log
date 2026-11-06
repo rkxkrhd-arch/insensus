@@ -1,0 +1,107 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-11-06T02:44:25.055596Z 00O [0KRunning with gitlab-runner 19.5.0 (70f5c12d)[0;m
+2026-11-06T02:44:25.055625Z 00O [0K  on e111-ec2 KFt-V_w2p, system ID: s_a6bc03da2ac4[0;m
+2026-11-06T02:44:25.055627Z 00O [0K  UUID: not supported with this GitLab version[0;m
+2026-11-06T02:44:25.055697Z 00O section_start:1793933065:prepare_executor[0K
+2026-11-06T02:44:25.055701Z 00O+[0K[36;1mPreparing the "docker" executor[0;m[0;m
+2026-11-06T02:44:25.072476Z 00O [0KUsing Docker executor with image node:24.21.0-slim ...[0;m
+2026-11-06T02:44:25.889854Z 00O [0KUsing effective pull policy of [always] for container node:24.21.0-slim[0;m
+2026-11-06T02:44:25.890846Z 00O [0KPulling docker image node:24.21.0-slim ...[0;m
+2026-11-06T02:44:31.072189Z 00O [0KUsing docker image sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 for node:24.21.0-slim with digest node@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 ...[0;m
+2026-11-06T02:44:31.072221Z 00O section_end:1793933071:prepare_executor[0K
+2026-11-06T02:44:31.072458Z 00O+section_start:1793933071:prepare_script[0K
+2026-11-06T02:44:31.072465Z 00O+[0K[36;1mPreparing environment[0;m[0;m
+2026-11-06T02:44:31.083525Z 00O [0KUsing effective pull policy of [always] for container sha256:30173d241c7487caa985373a84864c61e5fffd50a4dbc1f091248ced29f310b1[0;m
+2026-11-06T02:44:32.273644Z 01O Running on runner-kft-vw2p-project-1457102-concurrent-0 via ip-172-26-10-173...
+2026-11-06T02:44:32.282156Z 01O Running on CPU: Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz (avx, avx2, avx512f)
+2026-11-06T02:44:32.377992Z 00O section_end:1793933072:prepare_script[0K
+2026-11-06T02:44:32.378714Z 00O+section_start:1793933072:get_sources[0K
+2026-11-06T02:44:32.378723Z 00O+[0K[36;1mGetting source from Git repository[0;m[0;m
+2026-11-06T02:44:32.613399Z 01O [32;1mGitaly correlation ID: 01M6QBWEG068V2RX26N9B0NHJT[0;m
+2026-11-06T02:44:32.620159Z 01O [32;1mFetching changes with git depth set to 20...[0;m
+2026-11-06T02:44:32.624772Z 01O Reinitialized existing Git repository in /builds/s15-final/S15P31E111/.git/
+2026-11-06T02:44:32.628204Z 01O [32;1mCreated fresh repository.[0;m
+2026-11-06T02:44:33.001462Z 01O [32;1mChecking out 6b274a36 as detached HEAD (ref is refs/merge-requests/89/head)...[0;m
+2026-11-06T02:44:33.010884Z 01O Removing .pytest_cache/
+2026-11-06T02:44:33.010891Z 01O Removing junit-backend.xml
+2026-11-06T02:44:33.063228Z 01O 
+2026-11-06T02:44:33.063237Z 01O [32;1mSkipping Git submodules setup[0;m
+2026-11-06T02:44:33.163129Z 00O section_end:1793933073:get_sources[0K
+2026-11-06T02:44:33.164712Z 00O+section_start:1793933073:step_script[0K
+2026-11-06T02:44:33.164724Z 00O+[0K[36;1mExecuting "step_script" stage of the job script[0;m[0;m
+2026-11-06T02:44:33.164736Z 00O [0KUsing effective pull policy of [always] for container node:24.21.0-slim[0;m
+2026-11-06T02:44:33.197863Z 00O [0KUsing docker image sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 for node:24.21.0-slim with digest node@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 ...[0;m
+2026-11-06T02:44:33.484138Z 01O [32;1m$ cd frontend[0;m
+2026-11-06T02:44:33.484177Z 01O [32;1m$ npm ci --no-audit --no-fund[0;m
+2026-11-06T02:44:35.528832Z 01O 
+2026-11-06T02:44:35.528844Z 01O added 27 packages in 2s
+2026-11-06T02:44:35.578449Z 01O [32;1m$ npm run lint[0;m
+2026-11-06T02:44:35.708035Z 01O 
+2026-11-06T02:44:35.708044Z 01O > frontend@0.0.0 lint
+2026-11-06T02:44:35.708045Z 01O > oxlint
+2026-11-06T02:44:35.708046Z 01O 
+2026-11-06T02:44:35.789507Z 01O 
+2026-11-06T02:44:35.789516Z 01O   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(set-state-in-effect): Calling setState synchronously within an effect can trigger cascading renders[0m
+2026-11-06T02:44:35.789518Z 01O     ╭─[[38;2;92;157;255;1msrc/components/ConnectingOverlay.tsx[0m:15:7]
+2026-11-06T02:44:35.789519Z 01O  [2m12[0m │ 
+2026-11-06T02:44:35.789520Z 01O  [2m13[0m │   useEffect(() => {
+2026-11-06T02:44:35.789521Z 01O     · [38;2;246;87;248m  ────┬────[0m
+2026-11-06T02:44:35.789522Z 01O     ·       [38;2;246;87;248m╰── [38;2;246;87;248mThis is the containing effect[0m[0m
+2026-11-06T02:44:35.789523Z 01O  [2m14[0m │     if (state.wsConnected) {
+2026-11-06T02:44:35.789524Z 01O  [2m15[0m │       setShow(false);
+2026-11-06T02:44:35.789524Z 01O     · [38;2;30;201;212m      ───┬───[0m
+2026-11-06T02:44:35.789525Z 01O     ·          [38;2;30;201;212m╰── [38;2;30;201;212mAvoid calling setState() directly within an effect[0m[0m
+2026-11-06T02:44:35.789526Z 01O  [2m16[0m │       return;
+2026-11-06T02:44:35.789526Z 01O     ╰────
+2026-11-06T02:44:35.789527Z 01O [38;2;106;159;181m  help: [0mEffects should synchronize React with external systems. Calling setState synchronously inside an effect starts another render and is usually unnecessary. Derive the value during render, initialize state directly, or update it from the event that caused the change. Use an effect only when synchronizing with an external system.
+2026-11-06T02:44:35.789585Z 01O [38;2;106;159;181m  note: [0mReact Compiler skipped optimizing this component or hook. Additional guidance: https://react.dev/reference/eslint-plugin-react-hooks/lints/set-state-in-effect
+2026-11-06T02:44:35.789588Z 01O 
+2026-11-06T02:44:35.789589Z 01O   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.[0m
+2026-11-06T02:44:35.789591Z 01O      ╭─[[38;2;92;157;255;1msrc/state/sessionStore.tsx[0m:220:17]
+2026-11-06T02:44:35.789591Z 01O  [2m219[0m │ // "idle인데 로컬로는 요청 중"인 경우만 덧씌우면 된다
+2026-11-06T02:44:35.789593Z 01O  [2m220[0m │ export function effectiveParticipantStatus(state: AppState): ParticipantFloorState["status"] {
+2026-11-06T02:44:35.789593Z 01O      · [38;2;246;87;248m                ──────────────────────────[0m
+2026-11-06T02:44:35.789595Z 01O  [2m221[0m │   if (state.participantFloor.status === "idle" && state.localRequesting) return "requesting";
+2026-11-06T02:44:35.789596Z 01O      ╰────
+2026-11-06T02:44:35.789596Z 01O 
+2026-11-06T02:44:35.789597Z 01O   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.[0m
+2026-11-06T02:44:35.789598Z 01O      ╭─[[38;2;92;157;255;1msrc/state/sessionStore.tsx[0m:225:17]
+2026-11-06T02:44:35.789599Z 01O  [2m224[0m │ 
+2026-11-06T02:44:35.789599Z 01O  [2m225[0m │ export function useSession() {
+2026-11-06T02:44:35.789600Z 01O      · [38;2;246;87;248m                ──────────[0m
+2026-11-06T02:44:35.789601Z 01O  [2m226[0m │   const ctx = useContext(SessionContext);
+2026-11-06T02:44:35.789601Z 01O      ╰────
+2026-11-06T02:44:35.789602Z 01O 
+2026-11-06T02:44:35.789602Z 01O Found 3 warnings and 0 errors.
+2026-11-06T02:44:35.789603Z 01O Finished in 23ms on 33 files with 116 rules using 4 threads.
+2026-11-06T02:44:35.801538Z 01O [32;1m$ npm run build[0;m
+2026-11-06T02:44:35.930961Z 01O 
+2026-11-06T02:44:35.930969Z 01O > frontend@0.0.0 build
+2026-11-06T02:44:35.930971Z 01O > tsc -b && vite build
+2026-11-06T02:44:35.930972Z 01O 
+2026-11-06T02:44:38.693988Z 01O [36mvite v8.3.4 [32mbuilding client environment for production...[36m[39m
+2026-11-06T02:44:38.707600Z 01O transforming...
+2026-11-06T02:44:38.800893Z 01O ✓ 67 modules transformed.
+2026-11-06T02:44:38.835682Z 01O rendering chunks...
+2026-11-06T02:44:38.897360Z 01O computing gzip size...
+2026-11-06T02:44:38.902783Z 01O dist/index.html                             0.65 kB │ gzip:  0.39 kB
+2026-11-06T02:44:38.902793Z 01O dist/v2.html                                0.66 kB │ gzip:  0.41 kB
+2026-11-06T02:44:38.902795Z 01O dist/assets/RejectionBanner-C4B2PoNJ.css    2.13 kB │ gzip:  0.98 kB
+2026-11-06T02:44:38.902797Z 01O dist/assets/v2-BmI6cvZu.css                 6.71 kB │ gzip:  1.65 kB
+2026-11-06T02:44:38.902798Z 01O dist/assets/main-CK5JqeeL.css               9.61 kB │ gzip:  1.91 kB
+2026-11-06T02:44:38.902799Z 01O dist/assets/v2-BneDyFmm.js                 10.87 kB │ gzip:  3.26 kB
+2026-11-06T02:44:38.902801Z 01O dist/assets/main-CNeEA7JW.js               10.96 kB │ gzip:  2.84 kB
+2026-11-06T02:44:38.902802Z 01O dist/assets/RejectionBanner-BU5vA-98.js   228.17 kB │ gzip: 71.99 kB
+2026-11-06T02:44:38.902803Z 01O 
+2026-11-06T02:44:38.903560Z 01O [32m✓ built in 208ms[39m
+2026-11-06T02:44:39.190833Z 00O section_end:1793933079:step_script[0K
+2026-11-06T02:44:39.191969Z 00O+section_start:1793933079:upload_artifacts_on_success[0K
+2026-11-06T02:44:39.192012Z 00O+[0K[36;1mUploading artifacts for successful job[0;m[0;m
+2026-11-06T02:44:39.456587Z 01O [32;1mUploading artifacts...[0;m
+2026-11-06T02:44:39.523593Z 01E frontend/dist/: found 14 matching artifact files and directories[0;m 
+2026-11-06T02:44:39.816981Z 01E Uploading artifacts as "archive" to coordinator... 201 Created[0;m  correlation_id[0;m=01M6QBWX0KVJNAE3H1BYEHPP56 id[0;m=856896 status[0;m=201 token[0;m=eyJraWQiO
+2026-11-06T02:44:39.917793Z 00O section_end:1793933079:upload_artifacts_on_success[0K
+2026-11-06T02:44:39.918395Z 00O+section_start:1793933079:cleanup_file_variables[0K
+2026-11-06T02:44:39.918405Z 00O+[0K[36;1mCleaning up project directory and file based variables[0;m[0;m
+2026-11-06T02:44:40.236879Z 00O section_end:1793933080:cleanup_file_variables[0K
+2026-11-06T02:44:40.296083Z 00O [32;1mJob succeeded[0;m

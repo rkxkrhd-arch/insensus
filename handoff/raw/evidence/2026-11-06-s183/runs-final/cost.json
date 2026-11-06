@@ -1,0 +1,108 @@
+{
+ "event": {
+  "off_ns": {
+   "n": 20000,
+   "p50": 599,
+   "p99": 834,
+   "max": 71017,
+   "mean": 631.5
+  },
+  "on_pipe_us": {
+   "n": 20000,
+   "p50": 19.88,
+   "p99": 38.014,
+   "max": 309.73,
+   "mean": 18.9
+  },
+  "line_bytes": 254
+ },
+ "pull": {
+  "unwatched_ns": {
+   "n": 20000,
+   "p50": 1363,
+   "p99": 2139,
+   "max": 228344,
+   "mean": 1467.6
+  },
+  "watched_ns": {
+   "n": 20000,
+   "p50": 1350,
+   "p99": 3958,
+   "max": 79508,
+   "mean": 1665.2
+  }
+ },
+ "log": {
+  "utterances": 36,
+  "lines": 1397,
+  "lines_per_utterance": 38.81,
+  "bytes_per_utterance": 8988.1,
+  "mean_line_bytes": 231.6,
+  "devices": {
+   "ssafy-01": {
+    "lines_per_utterance": 16.89,
+    "bytes_per_utterance": 3976.6
+   },
+   "ssafy-02": {
+    "lines_per_utterance": 10.53,
+    "bytes_per_utterance": 2417.9
+   },
+   "ssafy-03": {
+    "lines_per_utterance": 11.39,
+    "bytes_per_utterance": 2593.6
+   }
+  },
+  "stages": {
+   "client_state": 388,
+   "floor_recv": 74,
+   "mqtt_recv": 72,
+   "play_cmd": 72,
+   "screen_push": 72,
+   "mt_start": 72,
+   "tts_first_in": 72,
+   "tts_first_audio": 72,
+   "play_start": 72,
+   "play_done": 72,
+   "mt_first_fragment": 48,
+   "mt_done": 48,
+   "floor_pub": 37,
+   "speech_end": 36,
+   "asr_done": 36,
+   "mqtt_pub": 36,
+   "screen_cmd": 27,
+   "screen_result": 27,
+   "client_cmd": 27,
+   "mic_open": 12,
+   "mic_close": 12,
+   "client_ws": 7,
+   "link_up": 3,
+   "link_down": 3
+  }
+ },
+ "daily_by_device": {
+  "ssafy-01": {
+   "per_hour": 360,
+   "hours": 8,
+   "utterances_per_day": 2880,
+   "mb_per_day": 11.452608,
+   "cap_mb": 200,
+   "days_to_cap": 17.463271247911393
+  },
+  "ssafy-02": {
+   "per_hour": 360,
+   "hours": 8,
+   "utterances_per_day": 2880,
+   "mb_per_day": 6.963552,
+   "cap_mb": 200,
+   "days_to_cap": 28.720974583086335
+  },
+  "ssafy-03": {
+   "per_hour": 360,
+   "hours": 8,
+   "utterances_per_day": 2880,
+   "mb_per_day": 7.469568,
+   "cap_mb": 200,
+   "days_to_cap": 26.775310165192955
+  }
+ }
+}

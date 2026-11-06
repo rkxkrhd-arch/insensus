@@ -1,0 +1,166 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-11-06T14:13:49.077 0.005 note| ssafy-03 en 코드 641ed2f82c44 브로커 127.0.0.1:56527
+2026-11-06T14:13:49.078 0.006 start| pid 3757433 control.node --name ssafy-03 --role participant --lang en --host 127.0.0.1 --log --port 56527
+2026-11-06T14:13:49.201 0.129 err| ssafy-03: participant en. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+2026-11-06T14:13:49.201 0.129 err| 접속: Success
+2026-11-06T14:13:49.201 0.129 out| {"v":1,"device":"ssafy-03","stage":"link_up","mono_ns":43734632749354,"wall_ms":1793942029201,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Success"}}
+2026-11-06T14:13:49.202 0.130 err| 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/state (QoS 1, e111/v1/utterance/+ 은 No Local)
+2026-11-06T14:13:49.202 0.130 err| presence: ssafy-01 online
+2026-11-06T14:13:49.202 0.130 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+2026-11-06T14:13:49.203 0.131 err| 나: 세션 대기
+2026-11-06T14:13:49.203 0.131 err| presence: ssafy-02 online
+2026-11-06T14:13:49.249 0.177 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+2026-11-06T14:13:49.249 0.177 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+2026-11-06T14:13:51.204 2.132 err| 발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-c2af4822-1 (#4)
+2026-11-06T14:13:51.204 2.132 err| 세션 로그 시작: s-c2af4822-1
+2026-11-06T14:13:51.204 2.132 err| 나: 대기
+2026-11-06T14:13:51.204 2.132 t0| 단조초 2.132
+2026-11-06T14:13:54.249 5.177 err| 발언권: request ssafy-02 · 발언자 - · 발언 0 · 대기열 ssafy-02 · 세션 s-c2af4822-1 (#5)
+2026-11-06T14:13:56.205 7.133 err| 발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 1 · 대기열 - · 세션 s-c2af4822-1 (#6)
+2026-11-06T14:13:58.205 9.133 out| {"v":1,"device":"ssafy-03","stage":"mqtt_recv","mono_ns":43743637204795,"wall_ms":1793942038205,"utt":"s-c2af4822-1/1/ssafy-02/1","local_id":null,"extra":{"msg_id":"f2a51f49e13a430ea8a2367c86f0809b","translate":true}}
+2026-11-06T14:13:58.205 9.133 out| [ssafy-02] 출구는 어디에 있나요 (번역 ko→en)
+2026-11-06T14:13:59.205 10.133 out| {"v":1,"device":"ssafy-03","stage":"mqtt_recv","mono_ns":43744637178965,"wall_ms":1793942039205,"utt":"s-c2af4822-1/1/ssafy-02/2","local_id":null,"extra":{"msg_id":"652f6890d6f64fd998a28d5d953bf7c8","translate":true}}
+2026-11-06T14:13:59.205 10.134 out| [ssafy-02] 두 번째 문장입니다 (번역 ko→en)
+2026-11-06T14:14:01.207 12.135 err| 발언권: release ssafy-02 self · 발언자 - · 발언 1 · 대기열 - · 세션 s-c2af4822-1 (#7)
+2026-11-06T14:14:03.204 14.132 in| /btn
+2026-11-06T14:14:03.205 14.133 err| 보냄: floor_request
+2026-11-06T14:14:03.205 14.133 err| 나: 요청 중
+2026-11-06T14:14:03.249 14.177 err| 발언권: request ssafy-03 · 발언자 - · 발언 1 · 대기열 ssafy-03 · 세션 s-c2af4822-1 (#8)
+2026-11-06T14:14:05.206 16.135 err| 발언권: grant ssafy-03 · 발언자 ssafy-03 · 발언 2 · 대기열 - · 세션 s-c2af4822-1 (#9)
+2026-11-06T14:14:05.207 16.135 err| 나: 발언 중
+2026-11-06T14:14:07.204 18.132 in| quiet after this
+2026-11-06T14:14:07.206 18.134 out| {"v":1,"device":"ssafy-03","stage":"mqtt_pub","mono_ns":43752637928693,"wall_ms":1793942047206,"utt":"s-c2af4822-1/2/ssafy-03/1","local_id":"4c93f39643dc4dae96feb4e36057818a","extra":{"msg_id":"727929783b1a4b3692d127c4484d2ca8","rc":0}}
+2026-11-06T14:14:07.206 18.134 err| 보냄 #1: quiet after this
+2026-11-06T14:14:27.226 38.155 err| 보냄: floor_release timeout
+2026-11-06T14:14:27.227 38.155 err| 나: 대기
+2026-11-06T14:14:27.273 38.201 err| 발언권: release ssafy-03 timeout · 발언자 - · 발언 2 · 대기열 - · 세션 s-c2af4822-1 (#10)
+2026-11-06T14:14:30.204 41.132 in| after release
+2026-11-06T14:14:30.204 41.133 err| 못 보냄: 마이크 닫힘
+2026-11-06T14:14:32.249 43.177 err| 발언권: request ssafy-02 · 발언자 - · 발언 2 · 대기열 ssafy-02 · 세션 s-c2af4822-1 (#11)
+2026-11-06T14:14:34.205 45.133 err| 발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 3 · 대기열 - · 세션 s-c2af4822-1 (#12)
+2026-11-06T14:14:36.206 47.134 out| {"v":1,"device":"ssafy-03","stage":"mqtt_recv","mono_ns":43781638102877,"wall_ms":1793942076206,"utt":"s-c2af4822-1/3/ssafy-02/1","local_id":null,"extra":{"msg_id":"ece584ea94014a4fa4a99911243ec9a6","translate":true}}
+2026-11-06T14:14:36.206 47.135 out| [ssafy-02] 끼어들기 전 말 (번역 ko→en)
+2026-11-06T14:14:38.205 49.134 err| 발언권: revoke ssafy-02 barge_in · 발언자 ssafy-01 · 발언 4 · 대기열 - · 세션 s-c2af4822-1 (#13)
+2026-11-06T14:14:38.206 49.134 err| 재생 멈춤: ssafy-02
+2026-11-06T14:14:41.205 52.133 out| {"v":1,"device":"ssafy-03","stage":"mqtt_recv","mono_ns":43786636693078,"wall_ms":1793942081205,"utt":"s-c2af4822-1/4/ssafy-01/1","local_id":null,"extra":{"msg_id":"bd71731725e54e8abd8f0573f7a2a746","translate":true}}
+2026-11-06T14:14:41.205 52.133 out| [ssafy-01] 진행자 공지입니다 (번역 ko→en)
+2026-11-06T14:14:43.205 54.133 err| 발언권: release ssafy-01 self · 발언자 - · 발언 4 · 대기열 - · 세션 s-c2af4822-1 (#14)
+2026-11-06T14:14:46.204 57.132 in| /btn
+2026-11-06T14:14:46.205 57.133 err| 보냄: floor_request
+2026-11-06T14:14:46.205 57.133 err| 나: 요청 중
+2026-11-06T14:14:46.249 57.177 err| 발언권: request ssafy-03 · 발언자 - · 발언 4 · 대기열 ssafy-03 · 세션 s-c2af4822-1 (#15)
+2026-11-06T14:14:46.249 57.177 err| 발언권: request ssafy-02 · 발언자 - · 발언 4 · 대기열 ssafy-03,ssafy-02 · 세션 s-c2af4822-1 (#16)
+2026-11-06T14:14:49.205 60.133 err| 발언권: grant ssafy-03 · 발언자 ssafy-03 · 발언 5 · 대기열 ssafy-02 · 세션 s-c2af4822-1 (#17)
+2026-11-06T14:14:49.205 60.133 err| 나: 발언 중
+2026-11-06T14:14:51.204 62.132 in| 동시 요청 뒤 말
+2026-11-06T14:14:51.206 62.134 out| {"v":1,"device":"ssafy-03","stage":"mqtt_pub","mono_ns":43796637709391,"wall_ms":1793942091206,"utt":"s-c2af4822-1/5/ssafy-03/1","local_id":"f76917939dd346778c98479ad38b9c88","extra":{"msg_id":"e6e6680ba54d489c967171a986cdaf67","rc":0}}
+2026-11-06T14:14:51.206 62.134 err| 보냄 #1: 동시 요청 뒤 말
+2026-11-06T14:14:53.204 64.132 in| /btn
+2026-11-06T14:14:53.205 64.133 err| 보냄: floor_release
+2026-11-06T14:14:53.205 64.133 err| 나: 대기
+2026-11-06T14:14:53.206 64.134 err| 발언권: release ssafy-03 self · 발언자 - · 발언 5 · 대기열 ssafy-02 · 세션 s-c2af4822-1 (#18)
+2026-11-06T14:14:55.206 66.135 err| 발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 6 · 대기열 - · 세션 s-c2af4822-1 (#19)
+2026-11-06T14:15:03.017 73.945 err| presence: ssafy-02 offline
+2026-11-06T14:15:03.018 73.946 out| {"v":1,"device":"ssafy-03","stage":"link_down","mono_ns":43808449263533,"wall_ms":1793942103017,"utt":null,"local_id":null,"extra":{"kind":"peer","peer":"ssafy-02"}}
+2026-11-06T14:15:03.065 73.993 err| 발언권: revoke ssafy-02 disconnect · 발언자 - · 발언 6 · 대기열 - · 세션 s-c2af4822-1 (#20)
+2026-11-06T14:15:05.204 76.132 in| /btn
+2026-11-06T14:15:05.205 76.134 err| 보냄: floor_request
+2026-11-06T14:15:05.206 76.134 err| 나: 요청 중
+2026-11-06T14:15:05.249 76.177 err| 발언권: request ssafy-03 · 발언자 - · 발언 6 · 대기열 ssafy-03 · 세션 s-c2af4822-1 (#21)
+2026-11-06T14:15:07.205 78.133 err| 발언권: grant ssafy-03 · 발언자 ssafy-03 · 발언 7 · 대기열 - · 세션 s-c2af4822-1 (#22)
+2026-11-06T14:15:07.205 78.133 err| 나: 발언 중
+2026-11-06T14:15:09.204 80.133 in| 큐시험 하나
+2026-11-06T14:15:09.206 80.134 out| {"v":1,"device":"ssafy-03","stage":"mqtt_pub","mono_ns":43814637636706,"wall_ms":1793942109206,"utt":"s-c2af4822-1/7/ssafy-03/1","local_id":"f31fc2a8d57f409bb728dd3a83405a9d","extra":{"msg_id":"6bc170136a334264a4f07dce02faf53e","rc":0}}
+2026-11-06T14:15:09.206 80.134 err| 보냄 #1: 큐시험 하나
+2026-11-06T14:15:11.204 82.132 in| /btn
+2026-11-06T14:15:11.205 82.133 err| 보냄: floor_release
+2026-11-06T14:15:11.205 82.133 err| 나: 대기
+2026-11-06T14:15:11.249 82.177 err| 발언권: release ssafy-03 self · 발언자 - · 발언 7 · 대기열 - · 세션 s-c2af4822-1 (#23)
+2026-11-06T14:15:14.309 85.237 err| presence: ssafy-02 online
+2026-11-06T14:15:14.309 85.237 out| {"v":1,"device":"ssafy-03","stage":"link_up","mono_ns":43819740588428,"wall_ms":1793942114309,"utt":null,"local_id":null,"extra":{"kind":"peer","peer":"ssafy-02"}}
+2026-11-06T14:15:14.357 85.285 err| 발언권: resync · 발언자 - · 발언 7 · 대기열 - · 세션 s-c2af4822-1 (#24)
+2026-11-06T14:15:18.253 89.181 err| 발언권: request ssafy-02 · 발언자 - · 발언 7 · 대기열 ssafy-02 · 세션 s-c2af4822-1 (#25)
+2026-11-06T14:15:20.205 91.133 err| 발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 8 · 대기열 - · 세션 s-c2af4822-1 (#26)
+2026-11-06T14:15:22.206 93.134 out| {"v":1,"device":"ssafy-03","stage":"mqtt_recv","mono_ns":43827638149045,"wall_ms":1793942122206,"utt":"s-c2af4822-1/8/ssafy-02/1","local_id":null,"extra":{"msg_id":"b51f7e06b0174e71be1df2ef085bb66f","translate":true}}
+2026-11-06T14:15:22.206 93.134 out| [ssafy-02] 다시 켠 뒤 말 (번역 ko→en)
+2026-11-06T14:15:24.207 95.135 err| 발언권: release ssafy-02 self · 발언자 - · 발언 8 · 대기열 - · 세션 s-c2af4822-1 (#27)
+2026-11-06T14:15:27.204 98.132 in| /btn
+2026-11-06T14:15:27.205 98.133 err| 보냄: floor_request
+2026-11-06T14:15:27.205 98.133 err| 나: 요청 중
+2026-11-06T14:15:27.249 98.177 err| 발언권: request ssafy-03 · 발언자 - · 발언 8 · 대기열 ssafy-03 · 세션 s-c2af4822-1 (#28)
+2026-11-06T14:15:29.206 100.134 err| 발언권: grant ssafy-03 · 발언자 ssafy-03 · 발언 9 · 대기열 - · 세션 s-c2af4822-1 (#29)
+2026-11-06T14:15:29.206 100.134 err| 나: 발언 중
+2026-11-06T14:15:31.204 102.132 in| 멈추기 전 말
+2026-11-06T14:15:31.205 102.133 out| {"v":1,"device":"ssafy-03","stage":"mqtt_pub","mono_ns":43836637063125,"wall_ms":1793942131205,"utt":"s-c2af4822-1/9/ssafy-03/1","local_id":"f6279206834047d691c157809c6452b8","extra":{"msg_id":"0e4c6493e4e6428ca421c42e3e932086","rc":0}}
+2026-11-06T14:15:31.205 102.133 err| 보냄 #1: 멈추기 전 말
+2026-11-06T14:15:32.204 103.132 act| !stop pid 3757433
+2026-11-06T14:16:03.204 134.132 act| !cont pid 3757433
+2026-11-06T14:16:03.205 134.133 err| 보냄: floor_release timeout
+2026-11-06T14:16:03.205 134.133 err| 나: 대기
+2026-11-06T14:16:03.205 134.133 err| 끊김: Unspecified error
+2026-11-06T14:16:03.205 134.133 out| {"v":1,"device":"ssafy-03","stage":"link_down","mono_ns":43868636825946,"wall_ms":1793942163205,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Unspecified error"}}
+2026-11-06T14:16:03.205 134.133 err| 나: 연결 끊김
+2026-11-06T14:16:04.206 135.134 err| 접속: Success
+2026-11-06T14:16:04.206 135.134 out| {"v":1,"device":"ssafy-03","stage":"link_up","mono_ns":43869637979754,"wall_ms":1793942164206,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Success"}}
+2026-11-06T14:16:04.207 135.135 err| 발언권: revoke ssafy-03 disconnect · 발언자 - · 발언 9 · 대기열 - · 세션 s-c2af4822-1 (#30)
+2026-11-06T14:16:04.207 135.135 err| 나: 대기
+2026-11-06T14:16:04.207 135.135 err| 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/state (QoS 1, e111/v1/utterance/+ 은 No Local)
+2026-11-06T14:16:04.207 135.135 err| presence: ssafy-01 online
+2026-11-06T14:16:04.208 135.136 err| presence: ssafy-02 online
+2026-11-06T14:16:04.249 135.177 err| 발언권: resync · 발언자 - · 발언 9 · 대기열 - · 세션 s-c2af4822-1 (#31)
+2026-11-06T14:16:04.249 135.177 err| 발언권: resync · 발언자 - · 발언 9 · 대기열 - · 세션 s-c2af4822-1 (#32)
+2026-11-06T14:16:05.249 136.177 err| 발언권: request ssafy-02 · 발언자 - · 발언 9 · 대기열 ssafy-02 · 세션 s-c2af4822-1 (#33)
+2026-11-06T14:16:07.205 138.133 err| 발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 10 · 대기열 - · 세션 s-c2af4822-1 (#34)
+2026-11-06T14:16:11.205 142.133 out| {"v":1,"device":"ssafy-03","stage":"mqtt_recv","mono_ns":43876637182889,"wall_ms":1793942171205,"utt":"s-c2af4822-1/10/ssafy-02/1","local_id":null,"extra":{"msg_id":"3c0be095971d4a5d9433fcf2f1ffcd8e","translate":true}}
+2026-11-06T14:16:11.205 142.133 out| [ssafy-02] 진행자 끊긴 직후 말 (번역 ko→en)
+2026-11-06T14:16:15.013 145.941 err| presence: ssafy-01 offline
+2026-11-06T14:16:15.013 145.941 out| {"v":1,"device":"ssafy-03","stage":"link_down","mono_ns":43880444808103,"wall_ms":1793942175013,"utt":null,"local_id":null,"extra":{"kind":"moderator","peer":"ssafy-01"}}
+2026-11-06T14:16:15.013 145.941 err| 나: 연결 끊김
+2026-11-06T14:16:20.315 151.243 err| presence: ssafy-01 online
+2026-11-06T14:16:20.315 151.243 out| {"v":1,"device":"ssafy-03","stage":"link_up","mono_ns":43885746672610,"wall_ms":1793942180315,"utt":null,"local_id":null,"extra":{"kind":"moderator","peer":"ssafy-01"}}
+2026-11-06T14:16:20.361 151.289 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+2026-11-06T14:16:20.361 151.289 err| 세션 로그 끝: s-c2af4822-1
+2026-11-06T14:16:20.361 151.289 err| 나: 세션 대기
+2026-11-06T14:16:20.361 151.289 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+2026-11-06T14:16:20.361 151.289 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+2026-11-06T14:16:24.205 155.133 err| 발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-f91f9387-1 (#4)
+2026-11-06T14:16:24.205 155.133 err| 세션 로그 시작: s-f91f9387-1
+2026-11-06T14:16:24.205 155.133 err| 나: 대기
+2026-11-06T14:16:27.204 158.132 act| !spawn
+2026-11-06T14:16:27.205 158.133 xstart| pid 3762036 control.node --name ssafy-99 --role moderator --lang ko --host 127.0.0.1 --log --port 56527
+2026-11-06T14:16:27.308 158.237 xerr| ssafy-99: moderator ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+2026-11-06T14:16:27.309 158.237 xerr| 접속: Success
+2026-11-06T14:16:27.309 158.237 xout| {"v":1,"device":"ssafy-99","stage":"link_up","mono_ns":43892740573257,"wall_ms":1793942187309,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Success"}}
+2026-11-06T14:16:27.309 158.238 err| presence: ssafy-99 online
+2026-11-06T14:16:27.310 158.238 xerr| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+2026-11-06T14:16:27.310 158.238 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+2026-11-06T14:16:27.310 158.238 err| 세션 로그 끝: s-f91f9387-1
+2026-11-06T14:16:27.310 158.238 err| 나: 세션 대기
+2026-11-06T14:16:27.310 158.238 xerr| 나: 세션 대기
+2026-11-06T14:16:27.310 158.239 xerr| 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/cmd/+, e111/v1/device/+/info (QoS 1, e111/v1/utterance/+ 은 No Local)
+2026-11-06T14:16:27.311 158.239 xerr| presence: ssafy-01 online
+2026-11-06T14:16:27.311 158.239 xerr| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+2026-11-06T14:16:27.311 158.239 xerr| presence: ssafy-03 online
+2026-11-06T14:16:27.312 158.240 xerr| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+2026-11-06T14:16:27.312 158.240 xerr| presence: ssafy-02 online
+2026-11-06T14:16:27.312 158.240 xerr| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#4)
+2026-11-06T14:16:27.312 158.240 xerr| 경고: 진행자 둘 ssafy-01,ssafy-99
+2026-11-06T14:16:27.357 158.285 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 s-f91f9387-1 (#5)
+2026-11-06T14:16:27.357 158.285 err| 세션 로그 시작: s-f91f9387-1
+2026-11-06T14:16:27.357 158.285 err| 나: 대기
+2026-11-06T14:16:27.357 158.285 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+2026-11-06T14:16:27.357 158.285 err| 세션 로그 끝: s-f91f9387-1
+2026-11-06T14:16:27.357 158.286 err| 나: 세션 대기
+2026-11-06T14:16:27.357 158.286 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+2026-11-06T14:16:27.358 158.286 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#4)
+2026-11-06T14:16:33.204 164.132 act| !unspawn
+2026-11-06T14:16:33.206 164.134 err| presence: ssafy-99 offline
+2026-11-06T14:16:33.206 164.134 out| {"v":1,"device":"ssafy-03","stage":"link_down","mono_ns":43898637728560,"wall_ms":1793942193206,"utt":null,"local_id":null,"extra":{"kind":"moderator","peer":"ssafy-99"}}
+2026-11-06T14:16:33.206 164.134 err| 나: 연결 끊김
+2026-11-06T14:16:33.206 164.135 xerr| 끝
+2026-11-06T14:16:33.222 164.150 xexit| 0
+2026-11-06T14:16:36.205 167.133 err| 발언권: session_end · 발언자 - · 발언 0 · 대기열 - · 세션 - (#6)
+2026-11-06T14:16:36.205 167.133 err| 나: 세션 대기
+2026-11-06T14:16:41.204 172.132 note| 시각표 끝
+2026-11-06T14:16:41.206 172.134 err| 끝
+2026-11-06T14:16:41.230 172.159 exit| 0

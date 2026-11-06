@@ -1,0 +1,91 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-10-30T08:51:01.685872+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:80 reason=6
+2026-10-30T08:51:01.687506+09:00 ssafy-03 NetworkManager[833]: <info>  [1793317861.6875] dhcp4 (wlan0): state changed no lease
+2026-10-30T08:51:17.262034+09:00 ssafy-03 NetworkManager[833]: <info>  [1793317877.2620] dhcp4 (wlan0): state changed no lease
+2026-10-30T08:51:17.337624+09:00 ssafy-03 NetworkManager[833]: <info>  [1793317877.3376] dhcp4 (wlan0): state changed no lease
+2026-10-30T08:51:47.643995+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:80 completed [id=0 id_str=]
+2026-10-30T08:51:49.713409+09:00 ssafy-03 NetworkManager[833]: <info>  [1793317909.7133] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T08:51:49.877542+09:00 ssafy-03 NetworkManager[833]: <info>  [1793317909.8775] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T08:57:51.412820+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:80 reason=5
+2026-10-30T08:57:51.414694+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318271.4146] dhcp4 (wlan0): state changed no lease
+2026-10-30T08:57:51.679410+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:40 completed [id=0 id_str=]
+2026-10-30T08:57:51.697550+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318271.6975] dhcp4 (wlan0): state changed no lease
+2026-10-30T08:57:51.697776+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318271.6977] dhcp4 (wlan0): state changed no lease
+2026-10-30T08:57:51.712316+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318271.7122] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T08:57:51.712503+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318271.7124] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T08:58:42.053977+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:40 reason=6
+2026-10-30T08:58:42.055473+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318322.0554] dhcp4 (wlan0): state changed no lease
+2026-10-30T08:58:43.455050+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:80 completed [id=0 id_str=]
+2026-10-30T08:58:43.477551+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318323.4775] dhcp4 (wlan0): state changed no lease
+2026-10-30T08:58:43.962759+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318323.9627] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T08:58:43.962959+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318323.9629] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:05:01.981992+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:80 reason=6
+2026-10-30T09:05:01.983365+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318701.9833] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:05:03.488160+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:40 completed [id=0 id_str=]
+2026-10-30T09:05:03.509526+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318703.5095] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:05:03.521158+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318703.5211] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:05:03.521294+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318703.5212] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:08:01.799336+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:40 reason=6
+2026-10-30T09:08:01.800499+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318881.8004] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:08:01.869700+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:40 completed [id=0 id_str=]
+2026-10-30T09:08:06.722729+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318886.7227] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:08:06.722859+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318886.7228] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:09:01.696241+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:40 reason=6
+2026-10-30T09:09:01.697428+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318941.6974] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:09:01.768533+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:40 completed [id=0 id_str=]
+2026-10-30T09:09:03.725022+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318943.7250] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:09:03.725208+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318943.7251] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:09:55.780397+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:40 reason=6
+2026-10-30T09:09:55.781513+09:00 ssafy-03 NetworkManager[833]: <info>  [1793318995.7815] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:09:55.984944+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:40 completed [id=0 id_str=]
+2026-10-30T09:10:00.300141+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319000.3001] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:10:00.300340+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319000.3003] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:10:33.282015+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:40 reason=5
+2026-10-30T09:10:33.283611+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319033.2836] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:10:37.885381+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:80 completed [id=0 id_str=]
+2026-10-30T09:10:37.909551+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319037.9095] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:10:38.056146+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319038.0561] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:10:38.056339+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319038.0563] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:17:01.923052+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:80 reason=6
+2026-10-30T09:17:01.924519+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319421.9245] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:17:02.069109+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:80 completed [id=0 id_str=]
+2026-10-30T09:17:06.826943+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319426.8269] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:17:06.827086+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319426.8270] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:24:01.984404+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:80 reason=6
+2026-10-30T09:24:01.985550+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319841.9855] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:24:02.145634+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:80 completed [id=0 id_str=]
+2026-10-30T09:24:04.088922+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319844.0889] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:24:04.089057+09:00 ssafy-03 NetworkManager[833]: <info>  [1793319844.0890] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:41:01.205031+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:80 reason=6
+2026-10-30T09:41:01.206439+09:00 ssafy-03 NetworkManager[833]: <info>  [1793320861.2064] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:41:01.586979+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:80 completed [id=0 id_str=]
+2026-10-30T09:41:06.065611+09:00 ssafy-03 NetworkManager[833]: <info>  [1793320866.0655] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:41:06.065752+09:00 ssafy-03 NetworkManager[833]: <info>  [1793320866.0657] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:46:29.209711+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:80 reason=5
+2026-10-30T09:46:29.211170+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321189.2111] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:46:29.495959+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:40 completed [id=0 id_str=]
+2026-10-30T09:46:29.525555+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321189.5255] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:46:29.536998+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321189.5369] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:46:29.537178+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321189.5371] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:47:39.291056+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:40 reason=5
+2026-10-30T09:47:39.292394+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321259.2923] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:47:39.709618+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:80 completed [id=0 id_str=]
+2026-10-30T09:47:39.725562+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321259.7255] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:47:39.851401+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321259.8513] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:47:39.851594+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321259.8515] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:53:30.331216+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:80 reason=5
+2026-10-30T09:53:30.332529+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321610.3325] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:53:36.498418+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:40 completed [id=0 id_str=]
+2026-10-30T09:53:36.509566+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321616.5095] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:53:36.525256+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321616.5252] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:53:36.525444+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321616.5254] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T09:55:02.076724+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:40 reason=6
+2026-10-30T09:55:02.077301+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321702.0772] dhcp4 (wlan0): state changed no lease
+2026-10-30T09:55:02.211109+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:40 completed [id=0 id_str=]
+2026-10-30T09:55:06.754738+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321706.7547] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T09:55:06.754926+09:00 ssafy-03 NetworkManager[833]: <info>  [1793321706.7549] dhcp4 (wlan0): state changed new lease, address=192.168.30.94
+2026-10-30T10:00:16.205779+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-DISCONNECTED bssid=a8:ca:b9:0f:05:80 reason=3 locally_generated=1
+2026-10-30T10:00:19.136766+09:00 ssafy-03 wpa_supplicant[834]: wlan0: CTRL-EVENT-CONNECTED - Connection to a8:ca:b9:0f:05:40 completed [id=0 id_str=]
+2026-10-30T10:00:19.141751+09:00 ssafy-03 NetworkManager[833]: <info>  [1793322019.1417] dhcp4 (wlan0): state changed no lease
+2026-10-30T10:00:19.154525+09:00 ssafy-03 NetworkManager[833]: <info>  [1793322019.1545] dhcp4 (wlan0): state changed new lease, address=192.168.30.94, acd pending
+2026-10-30T10:00:19.154702+09:00 ssafy-03 NetworkManager[833]: <info>  [1793322019.1546] dhcp4 (wlan0): state changed new lease, address=192.168.30.94

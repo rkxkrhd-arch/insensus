@@ -1,0 +1,28 @@
+# 51 fail 의 원인 분리. 시험 파일은 그대로, Node 의 link_down 초기값만 런타임에 바꾼다. HEAD c977d6b
+## 그대로 (초기값 True)
+51 failed, 23 passed in 0.23s
+## 초기값 False: all
+74 passed in 0.24s
+## 초기값 False: participant
+14 failed, 60 passed in 0.22s
+## 초기값 False: moderator
+37 failed, 37 passed in 0.23s
+## 실패 메시지 분류 (--tb=line, 그대로)
+      7 E   AssertionError: assert [] == [('floor_release', 5, 'self')]
+      5 E   IndexError: list index out of range
+      5 E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...wrong_state'>)
+      4 E   AssertionError: assert [] == ['floor_cancel']
+      4 E   AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...rong_state'>)]
+      4 E   AssertionError: assert 0 == 1
+      3 E   AssertionError: assert [] == ['floor_request']
+      3 E   AssertionError: assert [] == ['floor_release']
+      3 E   AssertionError: assert [(False, <Rej...sconnected'>)] == [(False, <Rej...stale_turn'>)]
+      3 E   AssertionError: assert CommandResult...isconnected'>) == CommandResult...'no_session'>)
+      3 E   AssertionError: assert 0 == 2
+      2 E   AssertionError: assert [] == [('floor_release', 6, 'self')]
+      2 E   AssertionError: assert [('floor_rele...5, 'timeout')] == [('floor_rele..., None, None)]
+      1 E   assert "그대로: ButtonPress(intent=<ButtonIntent.CANCEL: 'cancel'>, turn=None) (wrong_state)" in ['발�
+      1 E   AssertionError: assert [] == [('grant', 's...'self', None)]
+      1 E   AssertionError: assert '그대로: ButtonPress(intent=None, turn=None) (no_session)' in ['그대로: Butto
+## (disconnected) 거부 줄이 찍힌 수
+73

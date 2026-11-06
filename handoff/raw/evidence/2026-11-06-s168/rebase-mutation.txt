@@ -1,0 +1,29 @@
+# 변이 시험. HEAD 0a23c53 사본을 고쳐 돌린다. 워크트리는 그대로다
+## 변이 없음
+214 passed in 1.33s
+## M1 Node 초기값 link_down 을 False 로
+test_node.py::test_진행자는_첫_접속_전에_세션_시작을_거부하고_접속하면_받는다
+1 failed, 213 passed in 1.35s
+## M2 moderate() 의 끊김 거부를 뺀다
+test_button_press.py::test_진행자_물리_버튼이_거부돼도_결과를_돌려주지_않는다[link-down]
+test_node.py::test_진행자는_첫_접속_전에_세션_시작을_거부하고_접속하면_받는다
+test_node.py::test_진행자는_브로커와_끊긴_동안_버튼과_화면_조작을_거부하고_다시_붙으면_받�
+3 failed, 211 passed in 1.39s
+## M3 press_refusal 의 끊김 거부를 통째로 뺀다
+test_button_press.py::test_참여자_상태와_입력의_조합[disconnected-request]
+test_button_press.py::test_참여자_상태와_입력의_조합[disconnected-cancel]
+test_button_press.py::test_참여자_상태와_입력의_조합[disconnected-release]
+test_button_press.py::test_끊긴_단말은_세션과_상관없이_disconnected_로_거부한다[first-state-not-yet]
+test_button_press.py::test_끊긴_단말은_세션과_상관없이_disconnected_로_거부한다[link-down-before-sessio
+test_button_press.py::test_끊긴_단말은_세션과_상관없이_disconnected_로_거부한다[moderator-offline]
+test_button_press.py::test_거부와_무시는_표준_오류에_사유를_남긴다
+7 failed, 207 passed in 1.37s
+## M4 press_refusal 의 link_down 만 뺀다
+214 passed in 1.36s
+## M5 반납 표시를 다음 floor_state 에 지운다 (!87 항목 2 되돌림)
+test_device_link.py::test_본인_반납_뒤_반납_전_floor_state_가_와도_마이크를_다시_열지_않는다
+test_device_link.py::test_본인_반납이_반영된_뒤_다시_승인되면_마이크를_연다
+test_floor_link.py::test_반납이_닿기_전에_낸_floor_state_로_발언_중이_되지_않는다
+test_floor_link.py::test_재접속해_반납_전_retained_를_받아도_발언_중이_되지_않는다
+test_floor_link.py::test_반납을_기다리는_동안_다시_요청한_표시도_남는다
+5 failed, 209 passed in 1.36s

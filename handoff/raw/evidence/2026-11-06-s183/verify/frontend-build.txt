@@ -1,0 +1,18 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+npm notice run frontend@0.0.0 build
+npm notice run tsc -b && vite build
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 68 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                             0.65 kB │ gzip:  0.38 kB
+dist/v2.html                                0.66 kB │ gzip:  0.41 kB
+dist/assets/RejectionBanner-C4B2PoNJ.css    2.13 kB │ gzip:  0.98 kB
+dist/assets/v2-BmI6cvZu.css                 6.71 kB │ gzip:  1.65 kB
+dist/assets/main-CK5JqeeL.css               9.61 kB │ gzip:  1.91 kB
+dist/assets/v2-C1XXK3kn.js                 10.87 kB │ gzip:  3.26 kB
+dist/assets/main-BlLQa4nB.js               10.96 kB │ gzip:  2.84 kB
+dist/assets/RejectionBanner-O2XbxDzd.js   230.02 kB │ gzip: 72.61 kB
+
+✓ built in 245ms

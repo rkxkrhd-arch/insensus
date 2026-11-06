@@ -1,0 +1,20 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+1793935267: mosquitto version 2.0.18 starting
+1793935267: Config loaded from /home/ssafy/1557591/job/projects/S15P31E111/evidence/2026-11-06-s184/matrix/after/modself-cut3/run3/e111-test.conf.
+1793935267: Opening ipv4 listen socket on port 46615.
+1793935267: mosquitto version 2.0.18 running
+1793935267: New connection from 127.0.0.1:39840 on port 46615.
+1793935267: Client <unknown> closed its connection.
+1793935267: New connection from 127.0.0.1:39844 on port 46615.
+1793935267: New client connected from 127.0.0.1:39844 as ssafy-ma44611 (p5, c1, k7).
+1793935267: New connection from 127.0.0.1:38841 on port 46615.
+1793935267: New client connected from 127.0.0.1:38841 as ssafy-aa44611 (p5, c1, k7).
+1793935267: New connection from 127.0.0.1:60333 on port 46615.
+1793935267: New client connected from 127.0.0.1:60333 as ssafy-ba44611 (p5, c1, k7).
+1793935267: Client ssafy-ma44611 closed its connection.
+1793935270: New connection from 127.0.0.1:39856 on port 46615.
+1793935270: New client connected from 127.0.0.1:39856 as ssafy-ma44611 (p5, c0, k7).
+1793935273: Client ssafy-ma44611 disconnected.
+1793935273: Client ssafy-aa44611 disconnected.
+1793935273: Client ssafy-ba44611 disconnected.
+1793935274: mosquitto version 2.0.18 terminating

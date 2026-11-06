@@ -1,0 +1,9 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+# 2026-10-30 10:57:18 n=3 target=backend extra=-W error::pytest.PytestUnhandledThreadExceptionWarning copies=before after
+before 1 rc=0 warn=0 where=[] | 661 passed in 51.86s | 
+after 1 rc=0 warn=0 where=[] | 661 passed in 51.82s | 
+before 2 rc=0 warn=0 where=[] | 661 passed in 50.89s | 
+after 2 rc=1 warn=0 where=[] | 1 failed, 660 passed in 51.71s | FAILED backend/control/tests/test_presence_broker.py::test_정상_종료하면_offline_이_바로_오고_Will_은_안_간다 
+before 3 rc=1 warn=0 where=[] | 1 failed, 660 passed in 51.67s | FAILED backend/control/tests/test_presence_broker.py::test_정상_종료하면_offline_이_바로_오고_Will_은_안_간다 
+after 3 rc=1 warn=0 where=[] | 1 failed, 660 passed in 52.01s | FAILED backend/control/tests/test_presence_broker.py::test_정상_종료하면_offline_이_바로_오고_Will_은_안_간다 
+DONE 2026-10-30 11:02:29

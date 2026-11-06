@@ -1,0 +1,52 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+09:35:09.003 ssafy-03: participant en. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+09:35:09.011 접속: Success
+09:35:09.015 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/state (QoS 1, e111/v1/utterance/+ 은 No Local)
+09:35:09.022 presence: ssafy-01 online
+09:35:09.023 presence: ssafy-02 online
+09:35:09.024 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+09:35:09.025 나: 세션 대기
+09:35:09.066 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+09:39:08.535 발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-294ec29f-1 (#4)
+09:39:08.536 나: 대기
+09:39:11.407 발언권: request ssafy-02 · 발언자 - · 발언 0 · 대기열 ssafy-02 · 세션 s-294ec29f-1 (#5)
+09:39:14.186 발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 1 · 대기열 - · 세션 s-294ec29f-1 (#6)
+09:39:17.026 [ssafy-02] 안녕하세요 반갑습니다 (번역 ko→en)
+09:39:27.093 발언권: release ssafy-02 timeout · 발언자 - · 발언 1 · 대기열 - · 세션 s-294ec29f-1 (#7)
+09:39:36.012 보냄: floor_request
+09:39:36.013 나: 요청 중
+09:39:36.066 발언권: request ssafy-03 · 발언자 - · 발언 1 · 대기열 ssafy-03 · 세션 s-294ec29f-1 (#8)
+09:39:38.845 발언권: grant ssafy-01 · 발언자 ssafy-01 · 발언 2 · 대기열 ssafy-03 · 세션 s-294ec29f-1 (#9)
+09:39:45.040 [ssafy-01] 진행자입니다 잠시만요 (번역 ko→en)
+09:39:48.865 발언권: release ssafy-01 self · 발언자 - · 발언 2 · 대기열 ssafy-03 · 세션 s-294ec29f-1 (#10)
+09:40:11.816 발언권: grant ssafy-03 · 발언자 ssafy-03 · 발언 3 · 대기열 - · 세션 s-294ec29f-1 (#11)
+09:40:11.818 나: 발언 중
+09:40:14.209 보냄 #1: Hello, this is three
+09:40:16.585 발언권: revoke ssafy-03 barge_in · 발언자 ssafy-01 · 발언 4 · 대기열 - · 세션 s-294ec29f-1 (#12)
+09:40:16.587 나: 대기
+09:40:19.472 못 보냄: 마이크 닫힘
+09:40:22.308 발언권: release ssafy-01 self · 발언자 - · 발언 4 · 대기열 - · 세션 s-294ec29f-1 (#13)
+09:40:48.426 발언권: request ssafy-02 · 발언자 - · 발언 4 · 대기열 ssafy-02 · 세션 s-294ec29f-1 (#14)
+09:40:50.779 발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 5 · 대기열 - · 세션 s-294ec29f-1 (#15)
+09:41:00.092 presence: ssafy-02 offline
+09:41:00.131 발언권: revoke ssafy-02 disconnect · 발언자 - · 발언 5 · 대기열 - · 세션 s-294ec29f-1 (#16)
+09:41:39.567 presence: ssafy-02 online
+09:41:39.619 발언권: resync · 발언자 - · 발언 5 · 대기열 - · 세션 s-294ec29f-1 (#17)
+09:41:54.063 presence: ssafy-01 offline
+09:41:54.064 나: 연결 끊김
+09:42:17.605 presence: ssafy-01 online
+09:42:17.636 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+09:42:17.637 나: 세션 대기
+09:42:17.691 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+09:42:17.692 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+09:42:24.025 발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-351f14b4-1 (#4)
+09:42:24.027 나: 대기
+09:42:26.964 보냄: floor_request
+09:42:26.965 나: 요청 중
+09:42:27.023 발언권: request ssafy-03 · 발언자 - · 발언 0 · 대기열 ssafy-03 · 세션 s-351f14b4-1 (#5)
+09:42:29.469 발언권: grant ssafy-03 · 발언자 ssafy-03 · 발언 1 · 대기열 - · 세션 s-351f14b4-1 (#6)
+09:42:29.470 나: 발언 중
+09:42:31.960 보냄 #1: back again after moderator restart
+09:42:41.971 보냄: floor_release timeout
+09:42:42.032 발언권: release ssafy-03 timeout · 발언자 - · 발언 1 · 대기열 - · 세션 s-351f14b4-1 (#7)
+09:42:42.033 나: 대기

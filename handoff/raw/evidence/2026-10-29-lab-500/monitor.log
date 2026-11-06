@@ -1,0 +1,24 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-10-29 16:40:56 KST http=401 t_total=0.108014 X-Runtime: 0.016887
+2026-10-29 16:41:56 KST http=401 t_total=0.106431 X-Runtime: 0.020227
+2026-10-29 16:42:56 KST http=401 t_total=0.116968 X-Runtime: 0.017493
+2026-10-29 16:43:57 KST http=401 t_total=0.126352 X-Runtime: 0.016891
+2026-10-29 16:44:57 KST http=401 t_total=0.272236 X-Runtime: 0.016624
+2026-10-29 16:45:57 KST http=401 t_total=0.166944 X-Runtime: 0.031829
+2026-10-29 16:46:57 KST http=401 t_total=0.112402 X-Runtime: 0.020601
+2026-10-29 16:47:58 KST http=401 t_total=0.147769 X-Runtime: 0.022224
+2026-10-29 16:48:58 KST http=401 t_total=0.133253 X-Runtime: 0.016340
+2026-10-29 16:49:58 KST http=401 t_total=0.131794 X-Runtime: 0.015510
+2026-10-29 16:50:58 KST http=401 t_total=0.135788 X-Runtime: 0.023110
+2026-10-29 16:51:59 KST http=401 t_total=0.134867 X-Runtime: 0.014802
+2026-10-29 16:52:59 KST http=401 t_total=0.085523 X-Runtime: 0.017029
+2026-10-29 16:53:59 KST http=401 t_total=0.114980 X-Runtime: 0.016661
+2026-10-29 16:54:59 KST http=401 t_total=0.150950 X-Runtime: 0.015682
+2026-10-29 16:55:59 KST http=401 t_total=0.138211 X-Runtime: 0.013674
+2026-10-29 16:57:00 KST http=401 t_total=0.183746 X-Runtime: 0.016931
+2026-10-29 16:58:00 KST http=401 t_total=0.138192 X-Runtime: 0.017032
+2026-10-29 16:59:00 KST http=401 t_total=0.132024 X-Runtime: 0.020775
+2026-10-29 17:00:00 KST http=401 t_total=0.142883 X-Runtime: 0.016220
+2026-10-29 17:01:01 KST http=401 t_total=0.121532 X-Runtime: 0.014974
+2026-10-29 17:02:01 KST http=401 t_total=0.153284 X-Runtime: 0.019760
+monitor stopped 2026-10-29 17:03:01 KST after 23 polls

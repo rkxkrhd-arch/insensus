@@ -1,0 +1,40 @@
+{
+ "repo": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-55-event-log",
+ "head": "45d536c",
+ "branch": "be-feature/S15P31E111-55-event-log",
+ "python": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-55-event-log/.venv/bin/python",
+ "entry": "control.node",
+ "port": 48321,
+ "fake_b": true,
+ "nodes": {
+  "ssafy-01": {
+   "role": "moderator",
+   "lang": "ko",
+   "device": "ssafy-01",
+   "wrappers": [
+    2170087
+   ]
+  },
+  "ssafy-02": {
+   "role": "participant",
+   "lang": "ko",
+   "device": "ssafy-02",
+   "wrappers": [
+    2170094
+   ]
+  },
+  "ssafy-03": {
+   "role": "participant",
+   "lang": "en",
+   "device": "ssafy-03",
+   "wrappers": [
+    2170095
+   ]
+  }
+ },
+ "node_args": [
+  "--log"
+ ],
+ "started": "2026-10-29T12:21:45.891",
+ "broker_pid": 2170086
+}

@@ -1,0 +1,149 @@
+% [E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+\input{preamble}
+\begin{document}
+\typeout{E111-BASELINESKIP \the\baselineskip}
+\thispagestyle{empty}
+\head{E111 실행 순서}{Backend A 결정 사항과 단계별 작업}{김상해 · 2026-11-06 · origin/develop \cc{3f22348} · 크기와 순서는 의견}
+\abst{이 문서는 전체 현황을 바탕으로 정한 결정과 실행 순서를 기록한다. 핵심 원칙은 발언권 로직을 더 늘리기 전에 실제 경로를 잇고 Pi에서 실행하는 것이다. 작업은 6단계로 진행한다. 이슈·MR 번호에는 내용을 함께 적었다.}
+
+\section{결정 사항}
+\begin{table}[H]\centering\small\caption{11/05--06 결정. 코드는 아직 수정하지 않았다.}
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}\toprule
+안건 & 결정 & 이슈\\\midrule
+계약 변경 방식 & 김상해가 정하고 MR로 이정범에게 통보, 리뷰어 지정 & \cc{-167}\\
+참여자 입구 & 버튼과 화면을 함께 연결 & \cc{-167}, \cc{-169}\\
+화면 앱 & 신청 버튼 유지, 반납과 세션 시작·종료 버튼 추가 & \cc{-165}\\
+음성 경로 E2E & 입구 연결 전에 실행 & \cc{-166}\\
+제품 E2E & 입구 연결 후 실행, 통과 후 부팅 기본값 전환 & \cc{-171}\\
+Pi 준비 & 김상해가 직접 하고 손정민에게 절차 전달 & \cc{-166}\\
+무음 한도 & 10초 → 20초 & \cc{-168}\\
+반납 후 mic 재개방 & 반납이 반영될 때까지 \cc{\_local} 유지 & \cc{-168}\\
+접속 전 조작 & \cc{link\_down} 초기값 \cc{True} & \cc{-168}\\
+늦은 발화 & 끊김 회수 발언의 QoS 1 문장도 폐기 & \cc{-168}\\
+\cc{common.json} & 틀린 키만 기본값, \cc{device.json}은 유지 & \cc{-168}\\
+mic·모델 실패 & 바로 반납, 진행자 화면에 사유 표시 & \cc{-167}, \cc{-169}\\
+재생 중단 & StopPlay와 재생 큐를 별도 이슈로 구현 & \cc{-170}\\
+Broker 재시작 & 수동 회수로 두고 수정은 뒤로 & \cc{-156}에서 회수 확인\\
+끼어들기 알림 유실 & 보류. \cc{-170} 진행 중 다시 판단 & --\\
+진행자 둘 & 진행자 1명 고정, 경고만 유지 & --\\
+부하 도구 & Pi 시나리오 후 & \cc{-140}\\
+단말별 언어 표시 & 제품 E2E 후 & 이슈 없음\\
+\cc{client.connect} blocking & Pi 실행 후 판단 & 이슈 없음\\
+범위 이탈 A-8 & hotspot 측정 후 판정 방법 결정 & 이슈 없음\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{전체 순서}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,
+ n/.style={rounded corners=1.5pt,line width=.5pt,align=center,inner sep=3pt,minimum height=13mm,text width=33mm},
+ lap/.style={n,draw=dGre,fill=fGre},p2/.style={n,draw=dBlu,fill=fBlu},p3/.style={n,draw=dOra,fill=fOra},tm/.style={n,draw=dPur,fill=fPur},
+ a/.style={-{Stealth[length=1.8mm]},cSec,line width=.6pt}]
+\node[lap] (a) at (0,0) {\textbf{1.} \cc{-145} Done\\\cc{-156} 시나리오 baseline};
+\node[lap,right=7mm of a] (b) {\textbf{2.} \cc{-167} 입구 계약\\\cc{-168} 제어 수정};
+\node[p2,right=7mm of b] (c) {\textbf{3.} \cc{-166} 음성 E2E\\\cc{-157} latency};
+\node[tm,below=8mm of b] (t) {\cc{-169} DeviceB 연결\\\cc{-165} 화면 앱};
+\node[p3,below=8mm of c] (d) {\textbf{4.} \cc{-155} hotspot\\\cc{-156} Pi 3대};
+\node[p3,below=8mm of a] (e) {\textbf{5.} \cc{-171} 제품 E2E\\부팅 기본값 전환};
+\draw[a] (a)--(b);\draw[a] (b)--(c);\draw[a] (b)--(t);\draw[a] (c)--(d);\draw[a] (t)--(e);\draw[a] (d)--(t.east);
+\end{tikzpicture}
+\caption{초록은 노트북, 파랑은 Pi 2대, 주황은 Pi 3대, 보라는 다른 담당자 작업이다. \cc{-166}은 계약 MR을 기다리지 않고 진행할 수 있다.}\end{figure}
+
+\section{단계별 작업}
+\subsection*{1단계: 시나리오와 baseline (노트북)}
+\begin{enumerate}
+\item \cc{-145} flaky 테스트 이슈를 Done으로 옮긴다. \cc{!74}가 11/03에 merge됐다.
+\item \cc{-156}의 S1--S11 표를 완성한다.
+\item 노트북에서 가짜 B로 S1--S8 baseline을 실행한다. broker가 필요하다.
+\end{enumerate}
+\begin{table}[H]\centering\footnotesize\caption{\cc{-156} 시나리오 초안. 기대 동작은 코드 기준이고, 숫자는 기존 측정값이다.}
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}\toprule
+ID & 시나리오 & 기대 동작\\\midrule
+S1 & 세션 시작 & 참여자 상태가 세션 대기에서 대기로 바뀐다\\
+S2 & 요청·승인 & 참여자가 대기열에 들어가고 승인 후 발언 중이 된다\\
+S3 & 발화 1회 & 발화 하나가 다른 단말에서 정확히 1번 재생 대상이 된다\\
+S4 & 반납·무음 & 버튼 반납은 self, 무음 20초는 timeout으로 끝난다\\
+S5 & 끼어들기 & 발언자가 회수되고 진행자가 발언한다. 늦은 문장은 버린다\\
+S6 & 강제 종료 & Will 후 회수된다. 기존 측정 5.1--6.0초\\
+S7 & 재접속 & 1·2·4·8초 간격으로 다시 붙고 상태를 동기화한다\\
+S8 & 진행자 둘 경고 & 경고가 표시된다. 운용은 1명 고정이다\\
+S9 & 동시 요청 & 도착 순서로 대기하고 발언자는 항상 0$\sim$1명이다\\
+S10 & 진행자 끊김 & 참여자 mic가 바로 닫힌다. \cc{-106}과 연결\\
+S11 & 멈춤 감지 & 멈춘 단말이 끊김으로 판정된다. 기존 측정 10.7--16.7초\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection*{2단계: 계약과 제어 수정 (노트북)}
+\begin{itemize}
+\item \cc{-167}: 계약에 \cc{ButtonPress}, 화면 명령 3개, 장치 실패 사건을 추가하고 A 판정을 구현한다.
+\item \cc{-168}: 재현 테스트부터 넣고 무음 한도, mic 재개방, 접속 전 조작, 늦은 발화, \cc{common.json}을 고친다.
+\item 계약 MR에는 이정범을 리뷰어로 지정한다 (\cc{events.py:10}).
+\end{itemize}
+
+\subsection*{3단계: 음성 경로 E2E (Pi 2대)}
+\begin{table}[H]\centering\small\caption{Pi 준비 항목. 현재 Pi 상태는 확인하지 못했다. Pi 쓰기 명령은 김상해가 보는 터미널에서만 보낸다.}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}\toprule
+항목 & 내용\\\midrule
+코드 & \cc{backend}, \cc{ai/src}. \cc{deploy.sh} 기본 경로에는 \cc{ai}가 빠져 있다 (\cc{deploy.sh:22})\\
+venv & backend 의존성과 ai 의존성을 함께 둔다\\
+모델 & SenseVoice, quickmt, Supertonic. quickmt는 수동 복사이다\\
+\cc{common.json} & 모든 단말에 \cc{mqtt.host}를 넣는다. 없으면 \cc{localhost}이다 (\cc{settings.py:30})\\
+\cc{device.json} & 역할과 언어를 넣는다. 또는 실행 인자로 준다\\
+환경 변수 & \cc{INTERP\_PROFILE=pi}, 필요하면 \cc{E2E\_AI\_SRC}\\
+다른 팀원 Pi & 사용 전에 확인한다\\\bottomrule
+\end{tabularx}\end{table}
+\begin{tcolorbox}[colback=fGray,colframe=dGray,boxrule=.4pt,arc=1pt,left=6pt,right=6pt,top=3pt,bottom=3pt]\small\ttfamily
+\# 진행자 Pi (실행 전 초안, 미검증)\\
+INTERP\_PROFILE=pi python -m main --name ssafy-01 --role moderator --lang ko --mic --play\\[3pt]
+\# 참여자 Pi\\
+INTERP\_PROFILE=pi python -m main --name ssafy-02 --role participant --lang en --host <진행자 IP> --mic --play\\[3pt]
+\# 진행자 WS client: /ws 연결 후 순서대로 전송\\
+\{"type":"session.start"\}\\
+\{"type":"floor.moderator\_speak","payload":\{"turn":<현재 turn>\}\}
+\end{tcolorbox}
+\textbf{통과 조건:} 진행자의 한국어 발화가 참여자 이어폰에서 영어로 나온다. 같은 세션에서 \cc{-157} latency 재측정도 진행한다. 목표는 P50 $\le$ 2.0초이다.
+
+\subsection*{4단계: Pi 3대 (hotspot과 발언권)}
+\begin{enumerate}
+\item \cc{-155}: hotspot만으로 MQTT 통신과 30분 안정성을 확인한다.
+\item \cc{-156}: 가짜 B와 실물 버튼으로 S1--S11을 실행한다. 이 시나리오는 화면 앱 연결이 범위 밖이다.
+\item \cc{-106}: 진행자 broker가 사라진 뒤 참여자가 아는 시간을 측정한다.
+\end{enumerate}
+
+\subsection*{5단계: 제품 E2E}
+\cc{-169}와 \cc{-165}가 merge되면 \cc{-171}을 실행한다. 통과하면 손정민과 부팅 기본값을 바꾼다.
+
+\subsection*{6단계: 그다음}
+\cc{-140} 부하 도구, 단말별 언어 표시, 범위 이탈 A-8, \cc{client.connect} blocking, broker 재시작 대응을 측정 결과에 따라 진행한다.
+
+\section{일정 초안}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\footnotesize]
+\def\cw{18.5}\def\lx{42}
+\foreach \i/\d in {0/11-06 금,1/11-09 월,2/11-10 화,3/11-11 수,4/11-12 목,5/11-13 금}{\node[text=cSec] at (\lx+\i*\cw+\cw/2,4) {\d};\draw[cGrid] (\lx+\i*\cw,1)--(\lx+\i*\cw,-39);}
+\draw[cGrid] (\lx+6*\cw,1)--(\lx+6*\cw,-39);
+\foreach \y/\t/\s/\l/\f/\k in {0/1. 시나리오·baseline/0/1/fGre/dGre,-8/2. \texttt{-167}·\texttt{-168}/0/2/fGre/dGre,-16/3. 음성 E2E·\texttt{-157}/1/1/fBlu/dBlu,-24/4. hotspot·\texttt{-156} Pi/2/2/fOra/dOra,-32/5. 제품 E2E/4/2/fPur/dPur}{
+\node[anchor=east] at (\lx-2,\y-3) {\t};\fill[\f,draw=\k,line width=.45pt,rounded corners=1pt] (\lx+\s*\cw+.8,\y-.5) rectangle (\lx+\s*\cw+\l*\cw-.8,\y-5.5);}
+\draw[dRed,dashed,line width=.7pt] (\lx+3*\cw,1)--(\lx+3*\cw,-39) node[pos=1,anchor=north,font=\scriptsize,text=dRed] {M3 11-10};
+\draw[dRed,dashed,line width=.7pt] (\lx+6*\cw,1)--(\lx+6*\cw,-39) node[pos=1,anchor=north east,font=\scriptsize,text=dRed] {M4 11-13};
+\end{tikzpicture}
+\caption{평일 기준 순서. 소요 시간 추정이 아니다. \cc{-156}은 커서 M3 기한을 넘을 수 있다. Pi 확보 일정에 맞춰 조정한다.}\end{figure}
+
+\section{사람별 요청}
+\begin{table}[H]\centering\small\caption{회의와 전달 항목.}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}\toprule
+대상 & 내용\\\midrule
+이정범 & 「백엔드 계획서」 전달. \cc{-169} 입구 연결, \cc{-170} 재생 큐·StopPlay 담당\\
+이승현 & \cc{-165}에 세션 시작·종료, 반납 버튼 추가. 거부 응답 처리, 타이머 복구, MR 생성\\
+손정민 & 수동 설치 절차 전달, \cc{common.json}과 번들 경로 정리, 부팅 기본값 전환 시점\\
+권준선 & Supertonic 구 사이 cancel 동작, VAD와 무음 한도 측정값 공유\\
+멘토 & 끊김 후 늦은 발화 폐기 판단, 범위 이탈 판정 필요 범위 확인\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{위험과 확인할 것}
+\begin{itemize}
+\item \textbf{D-03 확인:} 무음 10초가 고정 요구사항인지 원문 확인이 필요하다.
+\item \textbf{20초 검증:} 측정 사례의 첫 STT 결과는 17.47초로 여유가 2.5초이다. Pi 값을 확인한다.
+\item \textbf{Pi 확보:} 3대 세션이 M3 일정을 정한다. 현재 상태를 확인하지 못했다.
+\item \textbf{계약과 구현 순서:} \cc{-169}는 \cc{-167}의 사건 정의가 먼저 필요하다.
+\item \textbf{미검증:} 실행 명령과 음성 경로는 코드를 읽어 구성했다.
+\end{itemize}
+\end{document}

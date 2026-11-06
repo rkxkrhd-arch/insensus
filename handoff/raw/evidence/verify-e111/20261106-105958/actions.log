@@ -1,0 +1,29 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-11-06T10:59:59.063 up broker:50323 repo:/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-168-floor-settings be-fix/S15P31E111-168-floor-settings@724be70 fake_b:True
+2026-11-06T10:59:59.063 start ssafy-01
+2026-11-06T10:59:59.265 start ssafy-02
+2026-11-06T10:59:59.266 start ssafy-03
+2026-11-06T10:59:59.542 send ssafy-01 <- /start
+2026-11-06T10:59:59.712 send ssafy-02 <- /btn
+2026-11-06T10:59:59.790 send ssafy-01 <- /grant ssafy-02
+2026-11-06T10:59:59.858 send ssafy-02 <- 첫 문장
+2026-11-06T11:00:00.064 send ssafy-02 <- /btn
+2026-11-06T11:00:00.141 send ssafy-02 <- /btn
+2026-11-06T11:00:00.213 send ssafy-01 <- /grant ssafy-02
+2026-11-06T11:00:00.289 send ssafy-02 <- /btn
+2026-11-06T11:00:00.360 send ssafy-03 <- /btn
+2026-11-06T11:00:00.432 send ssafy-01 <- /grant ssafy-03
+2026-11-06T11:00:00.501 send ssafy-03 <- quiet after this
+2026-11-06T11:00:20.724 send ssafy-02 <- /btn
+2026-11-06T11:00:20.792 send ssafy-01 <- /grant ssafy-02
+2026-11-06T11:00:20.960 kill ssafy-02 SIGKILL pid:2143190
+2026-11-06T11:00:26.179 start ssafy-02
+2026-11-06T11:00:48.507 send ssafy-02 <- /btn
+2026-11-06T11:00:48.682 send ssafy-01 <- /grant ssafy-02
+2026-11-06T11:00:48.770 send ssafy-02 <- 말하던 문장 1
+2026-11-06T11:00:48.888 send ssafy-02 <- 늦은 문장 1
+2026-11-06T11:01:17.395 send ssafy-02 <- /btn
+2026-11-06T11:01:17.573 send ssafy-01 <- /grant ssafy-02
+2026-11-06T11:01:17.649 send ssafy-02 <- 말하던 문장 2
+2026-11-06T11:01:17.861 send ssafy-02 <- 늦은 문장 2
+2026-11-06T11:02:07.575 down 강제로 끈 것:[] 남은 것:[]

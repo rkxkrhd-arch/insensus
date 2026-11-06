@@ -1,0 +1,442 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+16:55:34.585 ssafy-03: participant en. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+16:55:34.595 접속: Success
+16:55:34.618 WARNING: Logging before InitGoogle() is written to STDERR
+16:55:34.619 I0000 00:00:1793260534.616422   91962 litert_lm_loader.cc:197] LitertLmLoader::Initialize
+16:55:34.620 I0000 00:00:1793260534.616466   91962 litert_lm_loader.cc:220] mmap_status is ok
+16:55:34.621 I0000 00:00:1793260534.616490   91962 litert_lm_loader.cc:225] status: OK
+16:55:34.622 I0000 00:00:1793260534.616495   91962 litert_lm_loader.cc:226] major_version: 1
+16:55:34.623 I0000 00:00:1793260534.616500   91962 litert_lm_loader.cc:227] minor_version: 5
+16:55:34.624 I0000 00:00:1793260534.616502   91962 litert_lm_loader.cc:228] patch_version: 0
+16:55:34.625 I0000 00:00:1793260534.616510   91962 litert_lm_loader.cc:261] section_index: 0
+16:55:34.626 I0000 00:00:1793260534.616513   91962 litert_lm_loader.cc:262] section_data_type: LlmMetadataProto
+16:55:34.628 I0000 00:00:1793260534.616515   91962 litert_lm_loader.cc:264] section_begin_offset: 16384
+16:55:34.629 I0000 00:00:1793260534.616518   91962 litert_lm_loader.cc:265] section_end_offset: 28576
+16:55:34.631 I0000 00:00:1793260534.616520   91962 litert_lm_loader.cc:261] section_index: 1
+16:55:34.632 I0000 00:00:1793260534.616522   91962 litert_lm_loader.cc:262] section_data_type: SP_Tokenizer
+16:55:34.634 I0000 00:00:1793260534.616523   91962 litert_lm_loader.cc:264] section_begin_offset: 32768
+16:55:34.635 I0000 00:00:1793260534.616525   91962 litert_lm_loader.cc:265] section_end_offset: 4721781
+16:55:34.636 I0000 00:00:1793260534.616527   91962 litert_lm_loader.cc:105] model_type: tf_lite_embedder
+16:55:34.638 I0000 00:00:1793260534.616533   91962 litert_lm_loader.cc:261] section_index: 2
+16:55:34.639 I0000 00:00:1793260534.616536   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.641 I0000 00:00:1793260534.616538   91962 litert_lm_loader.cc:264] section_begin_offset: 4734976
+16:55:34.642 I0000 00:00:1793260534.616539   91962 litert_lm_loader.cc:265] section_end_offset: 108546696
+16:55:34.644 I0000 00:00:1793260534.616541   91962 litert_lm_loader.cc:105] model_type: tf_lite_per_layer_embedder
+16:55:34.645 I0000 00:00:1793260534.616544   91962 litert_lm_loader.cc:261] section_index: 3
+16:55:34.646 I0000 00:00:1793260534.616545   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.648 I0000 00:00:1793260534.616547   91962 litert_lm_loader.cc:264] section_begin_offset: 108560384
+16:55:34.650 I0000 00:00:1793260534.616548   91962 litert_lm_loader.cc:265] section_end_offset: 1393078776
+16:55:34.651 I0000 00:00:1793260534.616551   91962 litert_lm_loader.cc:105] model_type: tf_lite_audio_encoder_hw
+16:55:34.653 I0000 00:00:1793260534.616552   91962 litert_lm_loader.cc:244] section_backend_constraint: cpu
+16:55:34.654 I0000 00:00:1793260534.616554   91962 litert_lm_loader.cc:261] section_index: 4
+16:55:34.656 I0000 00:00:1793260534.616556   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.657 I0000 00:00:1793260534.616557   91962 litert_lm_loader.cc:264] section_begin_offset: 1393082368
+16:55:34.658 I0000 00:00:1793260534.616559   91962 litert_lm_loader.cc:265] section_end_offset: 1487134648
+16:55:34.661 I0000 00:00:1793260534.616560   91962 litert_lm_loader.cc:105] model_type: tf_lite_audio_adapter
+16:55:34.663 I0000 00:00:1793260534.616563   91962 litert_lm_loader.cc:244] section_backend_constraint: cpu
+16:55:34.665 I0000 00:00:1793260534.616565   91962 litert_lm_loader.cc:261] section_index: 5
+16:55:34.666 I0000 00:00:1793260534.616566   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.668 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/state (QoS 1, e111/v1/utterance/+ 은 No Local)I0000 00:00:1793260534.616568   91962 litert_lm_loader.cc:264] section_begin_offset: 1487142912
+16:55:34.669 
+16:55:34.671 I0000 00:00:1793260534.616569   91962 litert_lm_loader.cc:265] section_end_offset: 1496584156
+16:55:34.672 I0000 00:00:1793260534.616571   91962 litert_lm_loader.cc:105] model_type: tf_lite_end_of_audio
+16:55:34.674 I0000 00:00:1793260534.616573   91962 litert_lm_loader.cc:261] section_index: 6
+16:55:34.675 I0000 00:00:1793260534.616575   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.677 I0000 00:00:1793260534.616576   91962 litert_lm_loader.cc:264] section_begin_offset: 1496596480
+16:55:34.678 I0000 00:00:1793260534.616578   91962 litert_lm_loader.cc:265] section_end_offset: 1496603252
+16:55:34.680 I0000 00:00:1793260534.616580   91962 litert_lm_loader.cc:105] model_type: tf_lite_vision_encoder
+16:55:34.682 I0000 00:00:1793260534.616582   91962 litert_lm_loader.cc:248] section_prefer_activation_type: fp16
+16:55:34.683 I0000 00:00:1793260534.616584   91962 litert_lm_loader.cc:261] section_index: 7
+16:55:34.685 I0000 00:00:1793260534.616586   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.687 I0000 00:00:1793260534.616587   91962 litert_lm_loader.cc:264] section_begin_offset: 1496612864
+16:55:34.688 I0000 00:00:1793260534.616589   91962 litert_lm_loader.cc:265] section_end_offset: 1720750800
+16:55:34.690 I0000 00:00:1793260534.616591   91962 litert_lm_loader.cc:105] model_type: tf_lite_vision_adapter
+16:55:34.691 I0000 00:00:1793260534.616592   91962 litert_lm_loader.cc:244] section_backend_constraint: cpu
+16:55:34.693 I0000 00:00:1793260534.616594   91962 litert_lm_loader.cc:261] section_index: 8
+16:55:34.695 I0000 00:00:1793260534.616595   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.696 I0000 00:00:1793260534.616596   91962 litert_lm_loader.cc:264] section_begin_offset: 1720762368
+16:55:34.698 I0000 00:00:1793260534.616598   91962 litert_lm_loader.cc:265] section_end_offset: 1725505296
+16:55:34.699 I0000 00:00:1793260534.616599   91962 litert_lm_loader.cc:105] model_type: tf_lite_end_of_vision
+16:55:34.701 I0000 00:00:1793260534.616601   91962 litert_lm_loader.cc:261] section_index: 9
+16:55:34.702 I0000 00:00:1793260534.616603   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.704 I0000 00:00:1793260534.616604   91962 litert_lm_loader.cc:264] section_begin_offset: 1725513728
+16:55:34.705 I0000 00:00:1793260534.616606   91962 litert_lm_loader.cc:265] section_end_offset: 1725520500
+16:55:34.707 I0000 00:00:1793260534.616607   91962 litert_lm_loader.cc:105] model_type: tf_lite_prefill_decode
+16:55:34.708 I0000 00:00:1793260534.616609   91962 litert_lm_loader.cc:248] section_prefer_activation_type: fp16
+16:55:34.709 I0000 00:00:1793260534.616611   91962 litert_lm_loader.cc:261] section_index: 10
+16:55:34.710 I0000 00:00:1793260534.616613   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.711 I0000 00:00:1793260534.616614   91962 litert_lm_loader.cc:264] section_begin_offset: 1725530112
+16:55:34.712 I0000 00:00:1793260534.616616   91962 litert_lm_loader.cc:265] section_end_offset: 2543805296
+16:55:34.713 I0000 00:00:1793260534.616617   91962 litert_lm_loader.cc:105] model_type: tf_lite_mtp_drafter
+16:55:34.714 I0000 00:00:1793260534.616620   91962 litert_lm_loader.cc:261] section_index: 11
+16:55:34.715 I0000 00:00:1793260534.616622   91962 litert_lm_loader.cc:262] section_data_type: TFLiteModel
+16:55:34.716 I0000 00:00:1793260534.616624   91962 litert_lm_loader.cc:264] section_begin_offset: 2543812608
+16:55:34.717 I0000 00:00:1793260534.616625   91962 litert_lm_loader.cc:265] section_end_offset: 2588138320
+16:55:34.718 I0000 00:00:1793260534.616676   91962 engine_advanced_impl.cc:252] New model files have LlmModelType, loading tokenizer asynchronously
+16:55:34.719 I0000 00:00:1793260534.616764   91962 engine_settings.cc:101] The Main backend constraint is not set.
+16:55:34.720 I0000 00:00:1793260534.616806   91962 engine_settings.cc:443] The validated engine settings: EngineSettings: 
+16:55:34.721   MainExecutorSettings: backend: CPU
+16:55:34.722 backend_config:
+16:55:34.723 kv_increment_size: 16
+16:55:34.724 prefill_chunk_size: -1
+16:55:34.725 number_of_threads: 4
+16:55:34.726 
+16:55:34.727 max_tokens: 4096
+16:55:34.728 activation_data_type: FLOAT16
+16:55:34.729 max_num_images: 0
+16:55:34.729 lora_rank: 0
+16:55:34.730 cache_dir: 
+16:55:34.731 cache_file: Not set
+16:55:34.732 litert_dispatch_lib_dir: Not set
+16:55:34.733 model_assets: model_path: /home/ssafy-03/.litert-lm/models/gemma4-e2b/model.litertlm
+16:55:34.734 fake_weights_mode: FAKE_WEIGHTS_NONE
+16:55:34.735 
+16:55:34.736 advanced_settings: prefill_batch_sizes: []
+16:55:34.737 num_output_candidates: 1
+16:55:34.738 configure_magic_numbers: true
+16:55:34.740 verify_magic_numbers: false
+16:55:34.741 clear_kv_cache_before_prefill: true
+16:55:34.742 num_logits_to_print_after_decode: 0
+16:55:34.743 gpu_madvise_original_shared_tensors: true
+16:55:34.744 is_benchmark: false
+16:55:34.746 preferred_device_substr: 
+16:55:34.747 num_threads_to_upload: -1
+16:55:34.748 num_threads_to_compile: -1
+16:55:34.749 convert_weights_on_gpu: true
+16:55:34.750 wait_for_weights_conversion_complete_in_benchmark: true
+16:55:34.752 optimize_shader_compilation: true
+16:55:34.753 cache_compiled_shaders_only: false
+16:55:34.754 share_constant_tensors: true
+16:55:34.756 sampler_handles_input: true
+16:55:34.758 allow_src_quantized_fc_conv_ops: true
+16:55:34.759 hint_waiting_for_completion: false
+16:55:34.762 gpu_context_low_priority: Not set
+16:55:34.764 enable_speculative_decoding: false
+16:55:34.767 disable_delegate_clustering: true
+16:55:34.769 hint_kernel_batch_size: Not set
+16:55:34.770 
+16:55:34.772   LlmMetadata: go/debugstr  
+16:55:34.773 start_token {
+16:55:34.775   token_ids {
+16:55:34.776     ids: 2
+16:55:34.777   }
+16:55:34.779 }
+16:55:34.780 stop_tokens {
+16:55:34.782   token_ids {
+16:55:34.783     ids: 1
+16:55:34.785   }
+16:55:34.786 }
+16:55:34.788 stop_tokens {
+16:55:34.789   token_ids {
+16:55:34.790     ids: 50
+16:55:34.791   }
+16:55:34.792 }
+16:55:34.793 stop_tokens {
+16:55:34.795   token_ids {
+16:55:34.796     ids: 106
+16:55:34.797   }
+16:55:34.798 }
+16:55:34.799 sampler_params {
+16:55:34.800   type: TOP_P
+16:55:34.801   k: 1
+16:55:34.802   p: 0.95
+16:55:34.803   temperature: 1
+16:55:34.805   seed: 0
+16:55:34.806 }
+16:55:34.807 llm_model_type {
+16:55:34.808   gemma4 {
+16:55:34.809     start_of_image_token {
+16:55:34.810       token_str: "<|image>"
+16:55:34.811     }
+16:55:34.812     end_of_image_token {
+16:55:34.813       token_str: "<image|>"
+16:55:34.814     }
+16:55:34.815     start_of_audio_token {
+16:55:34.817       token_str: "<|audio>"
+16:55:34.818     }
+16:55:34.819     end_of_audio_token {
+16:55:34.820       token_str: "<audio|>"
+16:55:34.821     }
+16:55:34.822     code_fence_start: "<|tool_call>"
+16:55:34.823     code_fence_end: "<tool_call|>"
+16:55:34.824     open_quote: "<|\"|>"
+16:55:34.825     close_quote: "<|\"|>"
+16:55:34.826     function_response_start: "<|tool_response>"
+16:55:34.827     use_template_for_fc_format: true
+16:55:34.828     patch_width: 16
+16:55:34.829     patch_height: 16
+16:55:34.830     max_num_patches: 2520
+16:55:34.831   }
+16:55:34.833 }
+16:55:34.837 jinja_prompt_template: "{%- macro format_parameters(properties, required) -%}\n    {%- set standard_keys = [\'description\', \'type\', \'properties\', \'required\', \'nullable\'] -%}\n    {%- set ns = namespace(found_first=false) -%}\n    {%- for key, value in properties | dictsort -%}\n        {%- set add_comma = false -%}\n        {%- if key not in standard_keys -%}\n            {%- if ns.found_first %},{% endif -%}\n            {%- set ns.found_first = true -%}\n            {{ key }}:{\n            {%- if value[\'description\'] -%}\n                description:<|\"|>{{ value[\'description\'] }}<|\"|>\n                {%- set add_comma = true -%}\n            {%- endif -%}\n            {%- if value[\'nullable\'] %}\n                {%- if add_comma %},{%- else -%} {%- set add_comma = true -%} {% endif -%}\n                nullable:true\n            {%- endif -%}\n            {%- if value[\'type\'] | upper == \'STRING\' -%}\n                {%- if value[\'enum\'] -%}\n                    {%- if add_comma %},{%- else -%} {%- set add_comma = true -%} {% endif -%}\n                    enum:{{ format_argument(value[\'enum\']) }}\n                {%- endif -%}\n            {%- elif value[\'type\'] | upper == \'OBJECT\' -%}\n                ,properties:{\n                {%- if value[\'properties\'] is defined and value[\'properties\'] is mapping -%}\n                    {{- format_parameters(value[\'properties\'], value[\'required\'] | default([])) -}}\n                {%- elif value is mapping -%}\n                    {{- format_parameters(value, value[\'required\'] | default([])) -}}\n                {%- endif -%}\n                }\n                {%- if value[\'required\'] -%}\n                    ,required:[\n                    {%- for item in value[\'required\'] | default([]) -%}\n                        <|\"|>{{- item -}}<|\"|>\n                        {%- if not loop.last %},{% endif -%}\n                    {%- endfor -%}\n                    ]\n                {%- endif -%}\n            {%- elif value[\'type\'] | upper == \'ARRAY\' -%}\n                {%- if value[\'items\'] is mapping and value[\'items\'] -%}\n                    ,items:{\n                    {%- set ns_items = namespace(found_first=false) -%}\n                    {%- for item_key, item_value in value[\'items\'] | dictsort -%}\n                        {%- if item_value is not none -%}\n                            {%- if ns_items.found_first %},{% endif -%}\n                            {%- set ns_items.found_first = true -%}\n                            {%- if item_key == \'properties\' -%}\n                                properties:{\n                                {%- if item_value is mapping -%}\n                                    {{- format_parameters(item_value, value[\'items\'][\'required\'] | default([])) -}}\n                                {%- endif -%}\n                                }\n                            {%- elif item_key == \'required\' -%}\n                                required:[\n                                {%- for req_item in item_value -%}\n                                    <|\"|>{{- req_item -}}<|\"|>\n                                    {%- if not loop.last %},{% endif -%}\n                                {%- endfor -%}\n                                ]\n                            {%- elif item_key == \'type\' -%}\n                                {%- if item_value is string -%}\n                                    type:{{ format_argument(item_value | upper) }}\n                                {%- else -%}\n                                    type:{{ format_argument(item_value | map(\'upper\') | list) }}\n                                {%- endif -%}\n                            {%- else -%}\n                                {{ item_key }}:{{ format_argument(item_value) }}\n                            {%- endif -%}\n                        {%- endif -%}\n                    {%- endfor -%}\n                    }\n                {%- endif -%}\n            {%- endif -%}\n            {%- if add_comma %},{%- else -%} {%- set add_comma = true -%} {% endif -%}\n            type:<|\"|>{{ value[\'type\'] | upper }}<|\"|>}\n        {%- endif -%}\n    {%- endfor -%}\n{%- endmacro -%}\n{%- macro format_function_declaration(tool_data) -%}\n    declaration:{{- tool_data[\'function\'][\'name\'] -}}{description:<|\"|>{{- tool_data[\'function\'][\'description\'] -}}<|\"|>\n    {%- set params = tool_data[\'function\'][\'parameters\'] -%}\n    {%- if params -%}\n        ,parameters:{\n        {%- if params[\'properties\'] -%}\n            properties:{ {{- format_parameters(params[\'properties\'], params[\'required\']) -}} },\n        {%- endif -%}\n        {%- if params[\'required\'] -%}\n            required:[\n            {%- for item in params[\'required\'] -%}\n                <|\"|>{{- item -}}<|\"|>\n                {{- \',\' if not loop.last -}}\n            {%- endfor -%}\n            ],\n        {%- endif -%}\n        {%- if params[\'type\'] -%}\n            type:<|\"|>{{- params[\'type\'] | upper -}}<|\"|>}\n        {%- endif -%}\n    {%- endif -%}\n    {%- if \'response\' in tool_data[\'function\'] -%}\n        {%- set response_declaration = tool_data[\'function\'][\'response\'] -%}\n        ,response:{\n        {%- if response_declaration[\'description\'] -%}\n            description:<|\"|>{{- response_declaration[\'description\'] -}}<|\"|>,\n        {%- endif -%}\n        {%- if response_declaration[\'type\'] | upper == \'OBJECT\' -%}\n            type:<|\"|>{{- response_declaration[\'type\'] | upper -}}<|\"|>}\n        {%- endif -%}\n    {%- endif -%}\n    }\n{%- endmacro -%}\n{%- macro format_argument(argument, escape_keys=True) -%}\n    {%- if argument is string -%}\n        {{- \'<|\"|>\' + argument + \'<|\"|>\' -}}\n    {%- elif argument is boolean -%}\n        {{- \'true\' if argument else \'false\' -}}\n    {%- elif argument is mapping -%}\n        {{- \'{\' -}}\n        {%- set ns = namespace(found_first=false) -%}\n        {%- for key, value in argument | dictsort -%}\n            {%- if ns.found_first %},{% endif -%}\n            {%- set ns.found_first = true -%}\n            {%- if escape_keys -%}\n                {{- \'<|\"|>\' + key + \'<|\"|>\' -}}\n            {%- else -%}\n                {{- key -}}\n            {%- endif -%}\n            :{{- format_argument(value, escape_keys=escape_keys) -}}\n        {%- endfor -%}\n        {{- \'}\' -}}\n    {%- elif argument is sequence -%}\n        {{- \'[\' -}}\n        {%- for item in argument -%}\n            {{- format_argument(item, escape_keys=escape_keys) -}}\n            {%- if not loop.last %},{% endif -%}\n        {%- endfor -%}\n        {{- \']\' -}}\n    {%- else -%}\n        {{- argument -}}\n    {%- endif -%}\n{%- endmacro -%}\n{%- macro strip_thinking(text) -%}\n    {%- set ns = namespace(result=\'\') -%}\n    {%- for part in text.split(\'<channel|>\') -%}\n        {%- if \'<|channel>\' in part -%}\n            {%- set ns.result = ns.result + part.split(\'<|channel>\')[0] -%}\n        {%- else -%}\n            {%- set ns.result = ns.result + part -%}\n        {%- endif -%}\n    {%- endfor -%}\n    {{- ns.result | trim -}}\n{%- endmacro -%}\n\n{%- set ns = namespace(prev_message_type=None) -%}\n{%- set loop_messages = messages -%}\n{{ bos_token }}\n{#- Handle System/Tool Definitions Block -#}\n{%- if (enable_thinking is defined and enable_thinking) or tools or messages[0][\'role\'] in [\'system\', \'developer\'] -%}\n    {{- \'<|turn>system\\n\' -}}\n\n    {#- Inject Thinking token at the very top of the FIRST system turn -#}\n    {%- if enable_thinking is defined and enable_thinking -%}\n        {{- \'<|think|>\' -}}\n    {%- endif -%}\n\n    {%- if messages[0][\'role\'] in [\'system\', \'developer\'] -%}\n        {%- if messages[0][\'content\'] is string -%}\n            {{- messages[0][\'content\'] | trim -}}\n        {%- elif messages[0][\'content\'] is sequence -%}\n            {%- for item in messages[0][\'content\'] -%}\n                {%- if item[\'type\'] == \'text\' -%}\n                    {{- item[\'text\'] | trim -}}\n                {%- endif -%}\n            {%- endfor -%}\n        {%- endif -%}\n        {%- set loop_messages = messages[1:] -%}\n    {%- endif -%}\n\n    {%- if tools -%}\n        {{- \'\\n\\n\' -}}\n        {%- for tool in tools %}\n            {{- \'<|tool>\' -}}\n            {{- format_function_declaration(tool) | trim -}}\n            {{- \'<tool|>\' -}}\n        {%- endfor %}\n    {%- endif -%}\n\n    {{- \'<turn|>\\n\' -}}\n{%- endif %}\n\n{#- Loop through messages -#}\n{%- for message in loop_messages -%}\n    {%- set role = \'model\' if message[\'role\'] == \'assistant\' else message[\'role\'] -%}\n        {%- if role != \'tool\' -%}\n            {{- \'<|turn>\' + role + \'\\n\' }}\n        {%- endif -%}\n\n            {%- if message[\'tool_calls\'] -%}\n                {%- for tool_call in message[\'tool_calls\'] -%}\n                    {%- set function = tool_call[\'function\'] -%}\n                    {{- \'<|tool_call>call:\' + function[\'name\'] + \'{\' -}}\n                    {%- if function[\'arguments\'] is mapping -%}\n                        {%- set ns_args = namespace(found_first=false) -%}\n                        {%- for key, value in function[\'arguments\'] | dictsort -%}\n                            {%- if ns_args.found_first %},{% endif -%}\n                            {%- set ns_args.found_first = true -%}\n                            {{- key -}}:{{- format_argument(value, escape_keys=False) -}}\n                        {%- endfor -%}\n                    {%- elif function[\'arguments\'] is string -%}\n                        {{- function[\'arguments\'] -}}\n                    {%- endif -%}\n                    {{- \'}<tool_call|>\' -}}\n                {%- endfor -%}\n                {%- set ns.prev_message_type = \'tool_call\' -%}\n            {%- endif -%}\n\n            {%- if role == \'tool\' and message[\'content\'] is sequence -%}\n                {#- Tool Response handling -#}\n                {%- for item in message[\'content\'] -%}\n                    {{- \'<|tool_response>\' -}}\n                    {%- if item[\'response\'] is mapping -%}\n                        {{- \'response:\' + item[\'name\'] | default(\'unknown\') + \'{\' -}}\n                        {%- for key, value in item[\'response\'] | dictsort -%}\n                            {{- key -}}:{{- format_argument(value, escape_keys=False) -}}\n                            {%- if not loop.last %},{% endif -%}\n                        {%- endfor -%}\n                        {{- \'}\' -}}\n                    {%- else -%}\n                        {{- \'response:\' + item[\'name\'] | default(\'unknown\') + \'{value:\' + format_argument(item[\'response\'], escape_keys=False) + \'}\' -}}\n                    {%- endif -%}\n                    {{- \'<tool_response|>\' -}}\n                {%- endfor -%}\n                {%- set ns.prev_message_type = \'tool_response\' -%}\n            {%- else -%}\n                {%- if message[\'content\'] is string -%}\n                    {%- if role == \'model\' -%}\n                        {{- strip_thinking(message[\'content\']) -}}\n                    {%- else -%}\n                        {{- message[\'content\'] | trim -}}\n                    {%- endif -%}\n                {%- elif message[\'content\'] is sequence -%}\n                    {%- for item in message[\'content\'] -%}\n                        {%- if item[\'type\'] == \'text\' -%}\n                            {%- if role == \'model\' -%}\n                                {{- strip_thinking(item[\'text\']) -}}\n                            {%- else -%}\n                                {{- item[\'text\'] | trim -}}\n                            {%- endif -%}\n                        {%- elif item[\'type\'] == \'image\' -%}\n                            {{- \'\\n\\n<|image|>\\n\\n\' -}}\n                        {%- elif item[\'type\'] == \'audio\' -%}\n                            {{- \'<|audio|>\' -}}\n                        {%- endif -%}\n                    {%- endfor -%}\n                {%- endif -%}\n                {%- set ns.prev_message_type = None -%} \n            {%- endif -%}\n        {%- if ns.prev_message_type == None -%}\n            {{- \'<turn|>\\n\' -}}\n        {%- endif -%}\n{%- endfor -%}\n\n{%- if add_generation_prompt -%}\n    {%- if ns.prev_message_type != \'tool_response\' -%}\n        {{- \'<|turn>model\\n\' -}}\n    {%- endif -%}\n{%- endif -%}"
+16:55:34.839 channels {
+16:55:34.840   channel_name: "thought"
+16:55:34.841   start: "<|channel>thought\n"
+16:55:34.842   end: "<channel|>"
+16:55:34.843 }
+16:55:34.844   BenchmarkParams: Not set
+16:55:34.845   VisionExecutorSettings: Not set
+16:55:34.846   AudioExecutorSettings: Not set
+16:55:34.847   ParallelFileSectionLoading: true
+16:55:34.848   SingleThreadedExecution: false
+16:55:34.849 I0000 00:00:1793260534.623663   91962 model_resources_litert_lm.cc:67] model_type: TF_LITE_PREFILL_DECODE
+16:55:34.850 I0000 00:00:1793260534.623692   91962 model_resources_litert_lm.cc:68] litert model size: 818275184
+16:55:34.851 presence: ssafy-01 online
+16:55:34.853 presence: ssafy-04 offline
+16:55:34.854 발언권: release ssafy-04 timeout · 발언자 - · 발언 3 · 대기열 - · 세션 s-103acb41-1 (#15)
+16:55:34.855 나: 대기
+16:55:34.856 발언권: resync · 발언자 - · 발언 3 · 대기열 - · 세션 s-103acb41-1 (#16)
+16:55:34.857 INFO: [environment.cc:30] Creating LiteRT environment with options
+16:55:34.858 WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorInvalidArgument.
+16:55:34.859 INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7ffec8057930, name=GPU WebGPU
+16:55:34.860 INFO: [gpu_registry.cc:87] Statically linked GPU accelerator registered.
+16:55:34.861 INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7ffec91cb980, name=CpuAccelerator
+16:55:34.862 INFO: [cpu_registry.cc:42] CPU accelerator registered.
+16:55:34.864 INFO: [magic_number_utils.cc:97] Loaded: num_subgraphs=976, num_signatures=4
+16:55:34.865 INFO: [magic_number_utils.cc:105]   signature=decode, subgraph_index=0, num_tensors=2703, num_inputs=35, num_outputs=32, num_ops=2068
+16:55:34.866 INFO: [magic_number_utils.cc:105]   signature=prefill_1024, subgraph_index=1, num_tensors=1454, num_inputs=35, num_outputs=30, num_ops=1107
+16:55:34.867 INFO: [magic_number_utils.cc:105]   signature=prefill_128, subgraph_index=2, num_tensors=1454, num_inputs=35, num_outputs=30, num_ops=1107
+16:55:34.868 INFO: [magic_number_utils.cc:105]   signature=verify, subgraph_index=3, num_tensors=2887, num_inputs=35, num_outputs=32, num_ops=2243
+16:55:34.869 INFO: [magic_number_utils.cc:109] Magic number configs: num_configs=1
+16:55:34.870 INFO: [magic_number_utils.cc:116]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+16:55:34.871 INFO: [magic_number_utils.cc:425] 439 tensors of signature decode have been updated for magic number  32003 to target number 4096
+16:55:34.872 INFO: [magic_number_utils.cc:425] 271 tensors of signature prefill_1024 have been updated for magic number  32003 to target number 4096
+16:55:34.873 INFO: [magic_number_utils.cc:425] 270 tensors of signature prefill_128 have been updated for magic number  32003 to target number 4096
+16:55:34.874 INFO: [magic_number_utils.cc:425] 444 tensors of signature verify have been updated for magic number  32003 to target number 4096
+16:55:34.875 INFO: [compiled_model.cc:797] Flatbuffer model initialized directly from incoming litert model.
+16:55:34.876 INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+16:55:34.940 INFO: [environment.cc:30] Creating LiteRT environment with options
+16:55:34.942 WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorInvalidArgument.
+16:55:34.945 INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7ffe84927e80, name=GPU WebGPU
+16:55:34.947 INFO: [gpu_registry.cc:87] Statically linked GPU accelerator registered.
+16:55:34.948 INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7ffe85a4cc30, name=CpuAccelerator
+16:55:34.949 INFO: [cpu_registry.cc:42] CPU accelerator registered.
+16:55:34.957 I0000 00:00:1793260534.956520   91962 model_resources_litert_lm.cc:67] model_type: TF_LITE_END_OF_AUDIO
+16:55:34.958 I0000 00:00:1793260534.956537   91962 model_resources_litert_lm.cc:68] litert model size: 6772
+16:55:34.959 I0000 00:00:1793260534.956574   91962 model_resources_litert_lm.cc:67] model_type: TF_LITE_END_OF_VISION
+16:55:34.960 I0000 00:00:1793260534.956577   91962 model_resources_litert_lm.cc:68] litert model size: 6772
+16:55:34.980 I0000 00:00:1793260534.979395   91962 model_resources_litert_lm.cc:67] model_type: TF_LITE_EMBEDDER
+16:55:34.981 I0000 00:00:1793260534.979409   91962 model_resources_litert_lm.cc:68] litert model size: 103811720
+16:55:34.982 INFO: [magic_number_utils.cc:97] Loaded: num_subgraphs=1, num_signatures=1
+16:55:34.983 INFO: [magic_number_utils.cc:105]   signature=embedder, subgraph_index=0, num_tensors=16, num_inputs=1, num_outputs=1, num_ops=8
+16:55:34.984 INFO: [magic_number_utils.cc:109] Magic number configs: num_configs=1
+16:55:34.985 INFO: [magic_number_utils.cc:116]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+16:55:34.986 INFO: [compiled_model.cc:797] Flatbuffer model initialized directly from incoming litert model.
+16:55:34.987 I0000 00:00:1793260534.981348   91962 embedding_lookup_text.cc:303] EmbeddingLookupText::Initialize Creating input buffers
+16:55:34.987 I0000 00:00:1793260534.981404   91962 embedding_lookup_text.cc:342] EmbeddingLookupText initialized: signature=embedder, rank=3, floats_per_token=1536
+16:55:34.988 INFO: [magic_number_utils.cc:97] Loaded: num_subgraphs=1, num_signatures=1
+16:55:34.989 INFO: [magic_number_utils.cc:105]   signature=eoi, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+16:55:34.990 INFO: [magic_number_utils.cc:109] Magic number configs: num_configs=1
+16:55:34.991 INFO: [magic_number_utils.cc:116]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+16:55:34.992 INFO: [compiled_model.cc:797] Flatbuffer model initialized directly from incoming litert model.
+16:55:34.993 INFO: [compiled_model.cc:1625] Tracked constant output tensor eoi_embedding with locked address
+16:55:34.994 INFO: [magic_number_utils.cc:97] Loaded: num_subgraphs=1, num_signatures=1
+16:55:34.994 INFO: [magic_number_utils.cc:105]   signature=eoa, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+16:55:34.995 INFO: [magic_number_utils.cc:109] Magic number configs: num_configs=1
+16:55:34.996 INFO: [magic_number_utils.cc:116]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+16:55:34.997 INFO: [compiled_model.cc:797] Flatbuffer model initialized directly from incoming litert model.
+16:55:34.998 INFO: [compiled_model.cc:1625] Tracked constant output tensor eoa_embedding with locked address
+16:55:35.004 I0000 00:00:1793260535.003158   91962 model_resources_litert_lm.cc:67] model_type: TF_LITE_PER_LAYER_EMBEDDER
+16:55:35.006 I0000 00:00:1793260535.003177   91962 model_resources_litert_lm.cc:68] litert model size: 1284518392
+16:55:35.007 INFO: [magic_number_utils.cc:97] Loaded: num_subgraphs=1, num_signatures=1
+16:55:35.009 INFO: [magic_number_utils.cc:105]   signature=per_layer_embedder, subgraph_index=0, num_tensors=83, num_inputs=1, num_outputs=1, num_ops=42
+16:55:35.011 INFO: [magic_number_utils.cc:109] Magic number configs: num_configs=1
+16:55:35.013 INFO: [magic_number_utils.cc:116]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+16:55:35.015 INFO: [compiled_model.cc:797] Flatbuffer model initialized directly from incoming litert model.
+16:55:35.044 I0000 00:00:1793260535.043711   91962 embedding_lookup_text.cc:303] EmbeddingLookupText::Initialize Creating input buffers
+16:55:35.046 I0000 00:00:1793260535.043779   91962 embedding_lookup_text.cc:342] EmbeddingLookupText initialized: signature=per_layer_embedder, rank=4, floats_per_token=8960
+16:55:35.047 I0000 00:00:1793260535.043967   91962 engine_settings.cc:101] The Main backend constraint is not set.
+16:55:35.048 I0000 00:00:1793260535.043982   91962 engine_settings.cc:443] The validated engine settings: EngineSettings: 
+16:55:35.049   MainExecutorSettings: backend: CPU
+16:55:35.050 backend_config:
+16:55:35.051 kv_increment_size: 16
+16:55:35.052 prefill_chunk_size: -1
+16:55:35.053 number_of_threads: 4
+16:55:35.055 
+16:55:35.056 max_tokens: 4096
+16:55:35.057 activation_data_type: FLOAT16
+16:55:35.058 max_num_images: 0
+16:55:35.060 lora_rank: 0
+16:55:35.061 cache_dir: 
+16:55:35.063 cache_file: Not set
+16:55:35.064 litert_dispatch_lib_dir: Not set
+16:55:35.065 model_assets: model_path: /home/ssafy-03/.litert-lm/models/gemma4-e2b/model.litertlm
+16:55:35.066 fake_weights_mode: FAKE_WEIGHTS_NONE
+16:55:35.067 
+16:55:35.069 advanced_settings: prefill_batch_sizes: []
+16:55:35.070 num_output_candidates: 1
+16:55:35.071 configure_magic_numbers: true
+16:55:35.072 verify_magic_numbers: false
+16:55:35.074 clear_kv_cache_before_prefill: true
+16:55:35.075 num_logits_to_print_after_decode: 0
+16:55:35.076 gpu_madvise_original_shared_tensors: true
+16:55:35.078 is_benchmark: false
+16:55:35.080 preferred_device_substr: 
+16:55:35.083 num_threads_to_upload: -1
+16:55:35.085 num_threads_to_compile: -1
+16:55:35.087 convert_weights_on_gpu: true
+16:55:35.090 wait_for_weights_conversion_complete_in_benchmark: true
+16:55:35.092 optimize_shader_compilation: true
+16:55:35.095 cache_compiled_shaders_only: false
+16:55:35.096 share_constant_tensors: true
+16:55:35.097 sampler_handles_input: true
+16:55:35.100 allow_src_quantized_fc_conv_ops: true
+16:55:35.102 hint_waiting_for_completion: false
+16:55:35.103 gpu_context_low_priority: Not set
+16:55:35.105 enable_speculative_decoding: false
+16:55:35.106 disable_delegate_clustering: true
+16:55:35.108 hint_kernel_batch_size: Not set
+16:55:35.113 
+16:55:35.118   LlmMetadata: go/debugstr  
+16:55:35.124 start_token {
+16:55:35.125   token_ids {
+16:55:35.127     ids: 2
+16:55:35.128   }
+16:55:35.128 }
+16:55:35.129 stop_tokens {
+16:55:35.131   token_ids {
+16:55:35.133     ids: 1
+16:55:35.135   }
+16:55:35.138 }
+16:55:35.141 stop_tokens {
+16:55:35.144   token_ids {
+16:55:35.147     ids: 50
+16:55:35.148   }
+16:55:35.149 }
+16:55:35.150 stop_tokens {
+16:55:35.151   token_ids {
+16:55:35.152     ids: 106
+16:55:35.153   }
+16:55:35.154 }
+16:55:35.155 sampler_params {
+16:55:35.156   type: TOP_P
+16:55:35.157   k: 1
+16:55:35.158   p: 0.95
+16:55:35.159   temperature: 1
+16:55:35.160   seed: 0
+16:55:35.161 }
+16:55:35.163 llm_model_type {
+16:55:35.164   gemma4 {
+16:55:35.165     start_of_image_token {
+16:55:35.166       token_str: "<|image>"
+16:55:35.168     }
+16:55:35.169     end_of_image_token {
+16:55:35.171       token_str: "<image|>"
+16:55:35.176     }
+16:55:35.181     start_of_audio_token {
+16:55:35.184       token_str: "<|audio>"
+16:55:35.187     }
+16:55:35.189     end_of_audio_token {
+16:55:35.190       token_str: "<audio|>"
+16:55:35.193     }
+16:55:35.197     code_fence_start: "<|tool_call>"
+16:55:35.199     code_fence_end: "<tool_call|>"
+16:55:35.200     open_quote: "<|\"|>"
+16:55:35.205     close_quote: "<|\"|>"
+16:55:35.207     function_response_start: "<|tool_response>"
+16:55:35.211     use_template_for_fc_format: true
+16:55:35.214     patch_width: 16
+16:55:35.216     patch_height: 16
+16:55:35.218     max_num_patches: 2520
+16:55:35.220   }
+16:55:35.223 }
+16:55:35.230 jinja_prompt_template: "{%- macro format_parameters(properties, required) -%}\n    {%- set standard_keys = [\'description\', \'type\', \'properties\', \'required\', \'nullable\'] -%}\n    {%- set ns = namespace(found_first=false) -%}\n    {%- for key, value in properties | dictsort -%}\n        {%- set add_comma = false -%}\n        {%- if key not in standard_keys -%}\n            {%- if ns.found_first %},{% endif -%}\n            {%- set ns.found_first = true -%}\n            {{ key }}:{\n            {%- if value[\'description\'] -%}\n                description:<|\"|>{{ value[\'description\'] }}<|\"|>\n                {%- set add_comma = true -%}\n            {%- endif -%}\n            {%- if value[\'nullable\'] %}\n                {%- if add_comma %},{%- else -%} {%- set add_comma = true -%} {% endif -%}\n                nullable:true\n            {%- endif -%}\n            {%- if value[\'type\'] | upper == \'STRING\' -%}\n                {%- if value[\'enum\'] -%}\n                    {%- if add_comma %},{%- else -%} {%- set add_comma = true -%} {% endif -%}\n                    enum:{{ format_argument(value[\'enum\']) }}\n                {%- endif -%}\n            {%- elif value[\'type\'] | upper == \'OBJECT\' -%}\n                ,properties:{\n                {%- if value[\'properties\'] is defined and value[\'properties\'] is mapping -%}\n                    {{- format_parameters(value[\'properties\'], value[\'required\'] | default([])) -}}\n                {%- elif value is mapping -%}\n                    {{- format_parameters(value, value[\'required\'] | default([])) -}}\n                {%- endif -%}\n                }\n                {%- if value[\'required\'] -%}\n                    ,required:[\n                    {%- for item in value[\'required\'] | default([]) -%}\n                        <|\"|>{{- item -}}<|\"|>\n                        {%- if not loop.last %},{% endif -%}\n                    {%- endfor -%}\n                    ]\n                {%- endif -%}\n            {%- elif value[\'type\'] | upper == \'ARRAY\' -%}\n                {%- if value[\'items\'] is mapping and value[\'items\'] -%}\n                    ,items:{\n                    {%- set ns_items = namespace(found_first=false) -%}\n                    {%- for item_key, item_value in value[\'items\'] | dictsort -%}\n                        {%- if item_value is not none -%}\n                            {%- if ns_items.found_first %},{% endif -%}\n                            {%- set ns_items.found_first = true -%}\n                            {%- if item_key == \'properties\' -%}\n                                properties:{\n                                {%- if item_value is mapping -%}\n                                    {{- format_parameters(item_value, value[\'items\'][\'required\'] | default([])) -}}\n                                {%- endif -%}\n                                }\n                            {%- elif item_key == \'required\' -%}\n                                required:[\n                                {%- for req_item in item_value -%}\n                                    <|\"|>{{- req_item -}}<|\"|>\n                                    {%- if not loop.last %},{% endif -%}\n                                {%- endfor -%}\n                                ]\n                            {%- elif item_key == \'type\' -%}\n                                {%- if item_value is string -%}\n                                    type:{{ format_argument(item_value | upper) }}\n                                {%- else -%}\n                                    type:{{ format_argument(item_value | map(\'upper\') | list) }}\n                                {%- endif -%}\n                            {%- else -%}\n                                {{ item_key }}:{{ format_argument(item_value) }}\n                            {%- endif -%}\n                        {%- endif -%}\n                    {%- endfor -%}\n                    }\n                {%- endif -%}\n            {%- endif -%}\n            {%- if add_comma %},{%- else -%} {%- set add_comma = true -%} {% endif -%}\n            type:<|\"|>{{ value[\'type\'] | upper }}<|\"|>}\n        {%- endif -%}\n    {%- endfor -%}\n{%- endmacro -%}\n{%- macro format_function_declaration(tool_data) -%}\n    declaration:{{- tool_data[\'function\'][\'name\'] -}}{description:<|\"|>{{- tool_data[\'function\'][\'description\'] -}}<|\"|>\n    {%- set params = tool_data[\'function\'][\'parameters\'] -%}\n    {%- if params -%}\n        ,parameters:{\n        {%- if params[\'properties\'] -%}\n            properties:{ {{- format_parameters(params[\'properties\'], params[\'required\']) -}} },\n        {%- endif -%}\n        {%- if params[\'required\'] -%}\n            required:[\n            {%- for item in params[\'required\'] -%}\n                <|\"|>{{- item -}}<|\"|>\n                {{- \',\' if not loop.last -}}\n            {%- endfor -%}\n            ],\n        {%- endif -%}\n        {%- if params[\'type\'] -%}\n            type:<|\"|>{{- params[\'type\'] | upper -}}<|\"|>}\n        {%- endif -%}\n    {%- endif -%}\n    {%- if \'response\' in tool_data[\'function\'] -%}\n        {%- set response_declaration = tool_data[\'function\'][\'response\'] -%}\n        ,response:{\n        {%- if response_declaration[\'description\'] -%}\n            description:<|\"|>{{- response_declaration[\'description\'] -}}<|\"|>,\n        {%- endif -%}\n        {%- if response_declaration[\'type\'] | upper == \'OBJECT\' -%}\n            type:<|\"|>{{- response_declaration[\'type\'] | upper -}}<|\"|>}\n        {%- endif -%}\n    {%- endif -%}\n    }\n{%- endmacro -%}\n{%- macro format_argument(argument, escape_keys=True) -%}\n    {%- if argument is string -%}\n        {{- \'<|\"|>\' + argument + \'<|\"|>\' -}}\n    {%- elif argument is boolean -%}\n        {{- \'true\' if argument else \'false\' -}}\n    {%- elif argument is mapping -%}\n        {{- \'{\' -}}\n        {%- set ns = namespace(found_first=false) -%}\n        {%- for key, value in argument | dictsort -%}\n            {%- if ns.found_first %},{% endif -%}\n            {%- set ns.found_first = true -%}\n            {%- if escape_keys -%}\n                {{- \'<|\"|>\' + key + \'<|\"|>\' -}}\n            {%- else -%}\n                {{- key -}}\n            {%- endif -%}\n            :{{- format_argument(value, escape_keys=escape_keys) -}}\n        {%- endfor -%}\n        {{- \'}\' -}}\n    {%- elif argument is sequence -%}\n        {{- \'[\' -}}\n        {%- for item in argument -%}\n            {{- format_argument(item, escape_keys=escape_keys) -}}\n            {%- if not loop.last %},{% endif -%}\n        {%- endfor -%}\n        {{- \']\' -}}\n    {%- else -%}\n        {{- argument -}}\n    {%- endif -%}\n{%- endmacro -%}\n{%- macro strip_thinking(text) -%}\n    {%- set ns = namespace(result=\'\') -%}\n    {%- for part in text.split(\'<channel|>\') -%}\n        {%- if \'<|channel>\' in part -%}\n            {%- set ns.result = ns.result + part.split(\'<|channel>\')[0] -%}\n        {%- else -%}\n            {%- set ns.result = ns.result + part -%}\n        {%- endif -%}\n    {%- endfor -%}\n    {{- ns.result | trim -}}\n{%- endmacro -%}\n\n{%- set ns = namespace(prev_message_type=None) -%}\n{%- set loop_messages = messages -%}\n{{ bos_token }}\n{#- Handle System/Tool Definitions Block -#}\n{%- if (enable_thinking is defined and enable_thinking) or tools or messages[0][\'role\'] in [\'system\', \'developer\'] -%}\n    {{- \'<|turn>system\\n\' -}}\n\n    {#- Inject Thinking token at the very top of the FIRST system turn -#}\n    {%- if enable_thinking is defined and enable_thinking -%}\n        {{- \'<|think|>\' -}}\n    {%- endif -%}\n\n    {%- if messages[0][\'role\'] in [\'system\', \'developer\'] -%}\n        {%- if messages[0][\'content\'] is string -%}\n            {{- messages[0][\'content\'] | trim -}}\n        {%- elif messages[0][\'content\'] is sequence -%}\n            {%- for item in messages[0][\'content\'] -%}\n                {%- if item[\'type\'] == \'text\' -%}\n                    {{- item[\'text\'] | trim -}}\n                {%- endif -%}\n            {%- endfor -%}\n        {%- endif -%}\n        {%- set loop_messages = messages[1:] -%}\n    {%- endif -%}\n\n    {%- if tools -%}\n        {{- \'\\n\\n\' -}}\n        {%- for tool in tools %}\n            {{- \'<|tool>\' -}}\n            {{- format_function_declaration(tool) | trim -}}\n            {{- \'<tool|>\' -}}\n        {%- endfor %}\n    {%- endif -%}\n\n    {{- \'<turn|>\\n\' -}}\n{%- endif %}\n\n{#- Loop through messages -#}\n{%- for message in loop_messages -%}\n    {%- set role = \'model\' if message[\'role\'] == \'assistant\' else message[\'role\'] -%}\n        {%- if role != \'tool\' -%}\n            {{- \'<|turn>\' + role + \'\\n\' }}\n        {%- endif -%}\n\n            {%- if message[\'tool_calls\'] -%}\n                {%- for tool_call in message[\'tool_calls\'] -%}\n                    {%- set function = tool_call[\'function\'] -%}\n                    {{- \'<|tool_call>call:\' + function[\'name\'] + \'{\' -}}\n                    {%- if function[\'arguments\'] is mapping -%}\n                        {%- set ns_args = namespace(found_first=false) -%}\n                        {%- for key, value in function[\'arguments\'] | dictsort -%}\n                            {%- if ns_args.found_first %},{% endif -%}\n                            {%- set ns_args.found_first = true -%}\n                            {{- key -}}:{{- format_argument(value, escape_keys=False) -}}\n                        {%- endfor -%}\n                    {%- elif function[\'arguments\'] is string -%}\n                        {{- function[\'arguments\'] -}}\n                    {%- endif -%}\n                    {{- \'}<tool_call|>\' -}}\n                {%- endfor -%}\n                {%- set ns.prev_message_type = \'tool_call\' -%}\n            {%- endif -%}\n\n            {%- if role == \'tool\' and message[\'content\'] is sequence -%}\n                {#- Tool Response handling -#}\n                {%- for item in message[\'content\'] -%}\n                    {{- \'<|tool_response>\' -}}\n                    {%- if item[\'response\'] is mapping -%}\n                        {{- \'response:\' + item[\'name\'] | default(\'unknown\') + \'{\' -}}\n                        {%- for key, value in item[\'response\'] | dictsort -%}\n                            {{- key -}}:{{- format_argument(value, escape_keys=False) -}}\n                            {%- if not loop.last %},{% endif -%}\n                        {%- endfor -%}\n                        {{- \'}\' -}}\n                    {%- else -%}\n                        {{- \'response:\' + item[\'name\'] | default(\'unknown\') + \'{value:\' + format_argument(item[\'response\'], escape_keys=False) + \'}\' -}}\n                    {%- endif -%}\n                    {{- \'<tool_response|>\' -}}\n                {%- endfor -%}\n                {%- set ns.prev_message_type = \'tool_response\' -%}\n            {%- else -%}\n                {%- if message[\'content\'] is string -%}\n                    {%- if role == \'model\' -%}\n                        {{- strip_thinking(message[\'content\']) -}}\n                    {%- else -%}\n                        {{- message[\'content\'] | trim -}}\n                    {%- endif -%}\n                {%- elif message[\'content\'] is sequence -%}\n                    {%- for item in message[\'content\'] -%}\n                        {%- if item[\'type\'] == \'text\' -%}\n                            {%- if role == \'model\' -%}\n                                {{- strip_thinking(item[\'text\']) -}}\n                            {%- else -%}\n                                {{- item[\'text\'] | trim -}}\n                            {%- endif -%}\n                        {%- elif item[\'type\'] == \'image\' -%}\n                            {{- \'\\n\\n<|image|>\\n\\n\' -}}\n                        {%- elif item[\'type\'] == \'audio\' -%}\n                            {{- \'<|audio|>\' -}}\n                        {%- endif -%}\n                    {%- endfor -%}\n                {%- endif -%}\n                {%- set ns.prev_message_type = None -%} \n            {%- endif -%}\n        {%- if ns.prev_message_type == None -%}\n            {{- \'<turn|>\\n\' -}}\n        {%- endif -%}\n{%- endfor -%}\n\n{%- if add_generation_prompt -%}\n    {%- if ns.prev_message_type != \'tool_response\' -%}\n        {{- \'<|turn>model\\n\' -}}\n    {%- endif -%}\n{%- endif -%}"
+16:55:35.232 channels {
+16:55:35.234   channel_name: "thought"
+16:55:35.237   start: "<|channel>thought\n"
+16:55:35.239   end: "<channel|>"
+16:55:35.240 }
+16:55:35.241   BenchmarkParams: Not set
+16:55:35.243   VisionExecutorSettings: Not set
+16:55:35.250   AudioExecutorSettings: Not set
+16:55:35.254   ParallelFileSectionLoading: true
+16:55:35.256   SingleThreadedExecution: false
+16:55:35.259 I0000 00:00:1793260535.044128   91962 threadpool.cc:41] ThreadPool 'execution_thread_pool': Running up to 1 threads.
+16:55:35.261 I0000 00:00:1793260535.044135   91962 threadpool.cc:41] ThreadPool 'callback_thread_pool': Running up to 1 threads.
+16:55:35.268 I0000 00:00:1793260535.046658   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+16:55:35.270 W0000 00:00:1793260535.046699   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+16:55:35.271 I0000 00:00:1793260535.049943   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+16:55:35.273 W0000 00:00:1793260535.049973   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+16:55:35.274 I0000 00:00:1793260535.051248   91962 threadpool.cc:96] ThreadPool 'execution_thread_pool': Created a worker thread since all 0 worker threads are (supposed to be) busy.
+16:55:36.187 presence: ssafy-04 online
+16:55:36.232 발언권: resync · 발언자 - · 발언 3 · 대기열 - · 세션 s-103acb41-1 (#17)
+16:55:36.458 I0000 00:00:1793260536.455634   92219 threadpool.cc:96] ThreadPool 'callback_thread_pool': Created a worker thread since all 0 worker threads are (supposed to be) busy.
+16:55:40.713 [데모 B] 모델 준비 6.1s (MT·TTS)
+17:01:03.402 presence: ssafy-04 offline
+17:01:07.063 presence: ssafy-04 online
+17:01:07.100 발언권: resync · 발언자 - · 발언 3 · 대기열 - · 세션 s-103acb41-1 (#18)
+17:11:45.751 발언권: request ssafy-04 · 발언자 - · 발언 3 · 대기열 ssafy-04 · 세션 s-103acb41-1 (#19)
+17:11:48.542 발언권: grant ssafy-04 · 발언자 ssafy-04 · 발언 4 · 대기열 - · 세션 s-103acb41-1 (#20)
+17:11:53.398 [ssafy-04] 어느 날 날개를 접을 수 없는 곤충은 잠자리 리 아 파리밖에 없. (번역 ko→en)
+17:11:53.402 I0000 00:00:1793261513.401152   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+17:11:53.404 W0000 00:00:1793261513.401181   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+17:11:53.482 발언권: release ssafy-04 timeout · 발언자 - · 발언 4 · 대기열 - · 세션 s-103acb41-1 (#21)
+17:12:02.136 [데모 B MT  8.74s] One day, the only insect that cannot fold its wings is a dragonfly or a fly.
+17:12:03.531 [데모 B TTS 10.13s] 첫 소리 준비 4.53s · 길이 6.07s → /home/ssafy-03/e111-demo/out/ssafy-04-4-1-en.wav · 이어폰으로 재생 중
+17:26:57.009 presence: ssafy-04 offline
+17:27:23.957 presence: ssafy-04 online
+17:27:24.005 발언권: resync · 발언자 - · 발언 4 · 대기열 - · 세션 s-103acb41-1 (#22)
+17:30:23.348 발언권: request ssafy-04 · 발언자 - · 발언 4 · 대기열 ssafy-04 · 세션 s-103acb41-1 (#23)
+17:30:25.648 발언권: grant ssafy-04 · 발언자 ssafy-04 · 발언 5 · 대기열 - · 세션 s-103acb41-1 (#24)
+17:30:30.499 [ssafy-04] 어느 날 날개를 접을 수 없는 곤충은 잠자리 리 아 파리밖에 없. (번역 ko→en)
+17:30:30.502 I0000 00:00:1793262630.501545   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+17:30:30.505 W0000 00:00:1793262630.501575   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+17:30:31.197 발언권: release ssafy-04 timeout · 발언자 - · 발언 5 · 대기열 - · 세션 s-103acb41-1 (#25)
+17:30:39.041 [데모 B MT  8.54s] One day, the only insect that cannot fold its wings is a dragonfly or a fly.
+17:30:40.413 [데모 B TTS  9.91s] 첫 소리 준비 4.48s · 길이 6.20s → /home/ssafy-03/e111-demo/out/ssafy-04-5-1-en.wav · 이어폰으로 재생 중
+17:30:47.859 발언권: request ssafy-04 · 발언자 - · 발언 5 · 대기열 ssafy-04 · 세션 s-103acb41-1 (#26)
+17:30:50.197 발언권: grant ssafy-04 · 발언자 ssafy-04 · 발언 6 · 대기열 - · 세션 s-103acb41-1 (#27)
+17:30:54.991 [ssafy-04] 하지만 여전히 새해에는 공룡처럼 보이게하는 것들이 많습니다. (번역 ko→en)
+17:30:54.995 I0000 00:00:1793262654.994194   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+17:30:54.997 W0000 00:00:1793262654.994223   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+17:30:55.738 발언권: release ssafy-04 timeout · 발언자 - · 발언 6 · 대기열 - · 세션 s-103acb41-1 (#28)
+17:31:03.554 [데모 B MT  8.56s] However, there are still many things that make people look like dinosaurs in the New Year.
+17:31:05.192 [데모 B TTS 10.20s] 첫 소리 준비 5.11s · 길이 6.24s → /home/ssafy-03/e111-demo/out/ssafy-04-6-1-en.wav · 이어폰으로 재생 중
+17:31:27.549 발언권: request ssafy-04 · 발언자 - · 발언 6 · 대기열 ssafy-04 · 세션 s-103acb41-1 (#29)
+17:31:29.714 발언권: grant ssafy-04 · 발언자 ssafy-04 · 발언 7 · 대기열 - · 세션 s-103acb41-1 (#30)
+17:31:37.704 [ssafy-04] 교전이 발한 직후 영국은 독일에 대한 해상 봉쇄 시작한다. (번역 ko→en)
+17:31:37.707 I0000 00:00:1793262697.706457   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+17:31:37.709 W0000 00:00:1793262697.706487   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+17:31:40.349 발언권: release ssafy-04 timeout · 발언자 - · 발언 7 · 대기열 - · 세션 s-103acb41-1 (#31)
+17:31:41.933 발언권: request ssafy-04 · 발언자 - · 발언 7 · 대기열 ssafy-04 · 세션 s-103acb41-1 (#32)
+17:31:43.543 [데모 B MT  5.84s] Immediately after the skirmish, Britain begins a naval blockade against Germany.
+17:31:44.037 발언권: grant ssafy-04 · 발언자 ssafy-04 · 발언 8 · 대기열 - · 세션 s-103acb41-1 (#33)
+17:31:46.184 [데모 B TTS  8.48s] 첫 소리 준비 5.84s · 길이 5.28s → /home/ssafy-03/e111-demo/out/ssafy-04-7-1-en.wav · 이어폰으로 재생 중
+17:31:51.841 [ssafy-04] 그래도 관계자의 조언을 듣고 모든 표지판을 지키고 안전 경고에 세심한 주의를 기울여야합니다. (번역 ko→en)
+17:31:51.845 I0000 00:00:1793262711.844039   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+17:31:51.847 W0000 00:00:1793262711.844068   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+17:31:51.912 발언권: release ssafy-04 timeout · 발언자 - · 발언 8 · 대기열 - · 세션 s-103acb41-1 (#34)
+17:31:55.501 발언권: request ssafy-04 · 발언자 - · 발언 8 · 대기열 ssafy-04 · 세션 s-103acb41-1 (#35)
+17:31:57.817 발언권: grant ssafy-04 · 발언자 ssafy-04 · 발언 9 · 대기열 - · 세션 s-103acb41-1 (#36)
+17:32:03.056 [데모 B MT 11.21s] However, we must listen to the advice of the officials, follow all signs, and pay close attention to safety warnings.
+17:32:05.029 [ssafy-04] 파리 사람들은 자기 중심 심적이고 무례하고 오만하다는 평판이 있습니다. (번역 ko→en)
+17:32:05.687 [데모 B TTS 13.85s] 첫 소리 준비 4.71s · 길이 8.38s → /home/ssafy-03/e111-demo/out/ssafy-04-8-1-en.wav · 이어폰으로 재생 중
+17:32:06.042 발언권: release ssafy-04 timeout · 발언자 - · 발언 9 · 대기열 - · 세션 s-103acb41-1 (#37)
+17:32:08.630 I0000 00:00:1793262728.628741   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+17:32:08.634 W0000 00:00:1793262728.628777   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+17:32:11.873 발언권: request ssafy-04 · 발언자 - · 발언 9 · 대기열 ssafy-04 · 세션 s-103acb41-1 (#38)
+17:32:13.916 발언권: grant ssafy-04 · 발언자 ssafy-04 · 발언 10 · 대기열 - · 세션 s-103acb41-1 (#39)
+17:32:15.652 [데모 B MT  9.96s] Parisians have a reputation for being self-centered, rude, and arrogant.
+17:32:17.296 [데모 B TTS 11.61s] 첫 소리 준비 9.96s · 길이 5.13s → /home/ssafy-03/e111-demo/out/ssafy-04-9-1-en.wav · 이어폰으로 재생 중
+17:32:18.341 [ssafy-04] 조금만 생각을 하면서 살면 훨씬 편할 거야. (번역 ko→en)
+17:32:19.439 발언권: release ssafy-04 timeout · 발언자 - · 발언 10 · 대기열 - · 세션 s-103acb41-1 (#40)
+17:32:21.004 I0000 00:00:1793262741.002733   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+17:32:21.008 W0000 00:00:1793262741.002771   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+17:32:26.245 [데모 B MT  7.90s] If you think a little, life will be much more comfortable.
+17:32:26.429 발언권: request ssafy-04 · 발언자 - · 발언 10 · 대기열 ssafy-04 · 세션 s-103acb41-1 (#41)
+17:32:28.260 [데모 B TTS  9.92s] 첫 소리 준비 7.90s · 길이 3.90s → /home/ssafy-03/e111-demo/out/ssafy-04-10-1-en.wav · 이어폰으로 재생 중
+17:32:28.493 발언권: grant ssafy-04 · 발언자 ssafy-04 · 발언 11 · 대기열 - · 세션 s-103acb41-1 (#42)
+17:32:33.348 [ssafy-04] 어느 날 날개를 접을 수 없는 곤충은 잠자리 리 아 파리밖에 없. (번역 ko→en)
+17:32:33.351 I0000 00:00:1793262753.350481   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+17:32:33.354 W0000 00:00:1793262753.350510   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+17:32:34.051 발언권: release ssafy-04 timeout · 발언자 - · 발언 11 · 대기열 - · 세션 s-103acb41-1 (#43)
+17:32:41.957 [데모 B MT  8.61s] One day, the only insect that cannot fold its wings is a dragonfly or a fly.
+17:32:43.320 [데모 B TTS  9.97s] 첫 소리 준비 4.50s · 길이 6.15s → /home/ssafy-03/e111-demo/out/ssafy-04-11-1-en.wav · 이어폰으로 재생 중
+17:34:22.551 발언권: request ssafy-04 · 발언자 - · 발언 11 · 대기열 ssafy-04 · 세션 s-103acb41-1 (#44)
+17:34:25.101 발언권: grant ssafy-04 · 발언자 ssafy-04 · 발언 12 · 대기열 - · 세션 s-103acb41-1 (#45)
+17:34:29.902 [ssafy-04] 하지만 여전히 새해에는 공룡처럼 보이게하는 것들이 많습니다. (번역 ko→en)
+17:34:29.906 I0000 00:00:1793262869.904999   91962 model_data_processor_factory.cc:427] Creating Gemma4DataProcessor
+17:34:29.908 W0000 00:00:1793262869.905028   91962 mel_filterbank.cc:137] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+17:34:30.650 발언권: release ssafy-04 timeout · 발언자 - · 발언 12 · 대기열 - · 세션 s-103acb41-1 (#46)
+17:34:38.149 [데모 B MT  8.24s] However, there are still many things that make people look like dinosaurs in the New Year.
+17:34:39.822 [데모 B TTS  9.92s] 첫 소리 준비 4.74s · 길이 6.17s → /home/ssafy-03/e111-demo/out/ssafy-04-12-1-en.wav · 이어폰으로 재생 중

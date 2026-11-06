@@ -1,0 +1,204 @@
+% [E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+\documentclass[10pt,a4paper]{article}
+\usepackage[top=22mm,bottom=21mm,left=27mm,right=27mm]{geometry}
+\usepackage{fontspec,fvextra,xcolor,tikz,booktabs,array,tabularx,titlesec,enumitem,fancyhdr,float,caption,mdframed}
+\setmainfont{NotoSerifCJKkr-Regular.otf}[Path=/home/ssafy/.local/share/fonts/NotoSerifCJKkr/,BoldFont=NotoSerifCJKkr-Bold.otf]
+\setsansfont{NotoSerifCJKkr-Regular.otf}[Path=/home/ssafy/.local/share/fonts/NotoSerifCJKkr/,BoldFont=NotoSerifCJKkr-Bold.otf]
+\setmonofont{JetBrainsMonoHangul-Regular.ttf}[Path=/home/ssafy/.local/share/fonts/JetBrainsMonoHangul/,BoldFont=JetBrainsMonoHangul-Bold.ttf,Scale=0.86,Ligatures=NoCommon,Contextuals=NoAlternate]
+\linespread{1.18}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{fBlu}{HTML}{EAF0F7}\definecolor{dBlu}{HTML}{7C93AE}\definecolor{fOra}{HTML}{F7EFE3}\definecolor{dOra}{HTML}{B8955A}
+\definecolor{fGre}{HTML}{EBF2EA}\definecolor{dGre}{HTML}{8AA487}\definecolor{fRed}{HTML}{F6E8E6}\definecolor{dRed}{HTML}{A8443A}
+\definecolor{fGray}{HTML}{F4F4F2}\definecolor{dGray}{HTML}{A5A5A0}\definecolor{cNavy}{HTML}{1B3A5C}\definecolor{cSec}{HTML}{5A5A56}
+\newcommand\cc[1]{\leavevmode{\ttfamily\color{cNavy}#1}}
+\newcommand\codehead[1]{\par\vspace{5pt}{\ttfamily\footnotesize\color{cSec}#1}\par\nopagebreak\vspace{-4pt}}
+\titleformat{\section}{\large\bfseries}{\thesection}{.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{5pt}\titlespacing*{\subsection}{0pt}{12pt}{3pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}\setlist{nosep,leftmargin=1.3em,itemsep=2pt}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}
+\captionsetup{font=small,labelfont=bf,labelsep=colon,justification=justified,singlelinecheck=false,skip=6pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newmdenv[topline=false,bottomline=false,rightline=false,linewidth=1.4pt,linecolor=cNavy,leftmargin=0pt,rightmargin=0pt,innerleftmargin=9pt,innerrightmargin=0pt,innertopmargin=2pt,innerbottommargin=2pt,skipabove=6pt,skipbelow=6pt]{key}
+\newcommand\bad[1]{{\color{dRed}#1}}
+\emergencystretch=3em\sloppy
+\renewcommand\figurename{그림}\renewcommand\tablename{표}
+\begin{document}
+\thispagestyle{fancy}
+\begin{center}
+{\LARGE\bfseries turn의 의미와 화면 앱 수정 범위\par}\vspace{5pt}
+{\large 물리 버튼과 화면 버튼 연동에서 무엇이 정말 필요한가\par}\vspace{9pt}
+{\normalsize 김상해\par}\vspace{1pt}
+{\small\color{cSec} E111 오프라인 통역 단말 · 백엔드 A · 2026-11-06 · develop \cc{3f22348} · 화면 앱 \cc{e6dd05f}\par}
+\end{center}
+\vspace{4pt}
+\begin{center}\begin{minipage}{.88\linewidth}\small
+\begin{center}\textbf{초록}\end{center}\vspace{-6pt}
+\cc{turn}은 발언 번호이다. 누군가 발언권을 새로 받을 때만 오른다. 화면 누름에 \cc{turn}을 실으면 「내가 본 발언이 아직 그 발언인가」를 확인할 수 있다. 그러나 참여자 화면은 지금 \cc{turn}을 받지도 보내지도 않아서, 실으려면 서버와 화면 앱을 함께 고쳐야 한다. 일곱 가지 장면을 지금 코드로 돌려 보니, 잘못된 동작은 대부분 \cc{turn}이 아니라 글자 뜻(\cc{intent})으로 막혔다. \cc{turn}이 더 막는 장면은 하나뿐이었다. 그래서 이번에는 \textbf{화면 앱을 고치지 않고 \cc{turn}을 선택으로 두기를} 추천한다.
+\end{minipage}\end{center}
+
+\section{결론}
+\begin{key}
+\begin{itemize}[leftmargin=1.1em]
+\item \textbf{핵심 연동:} 물리 버튼과 화면 버튼은 사건 하나로 A에 들어간다. 물리 버튼은 상태로, 화면 버튼은 글자 뜻으로 처리한다.
+\item \textbf{\cc{turn}의 뜻:} 발언 번호. 「누른 사이 다른 발언으로 넘어갔나」만 알려 준다.
+\item \textbf{화면 앱 수정:} 필요 없다. \cc{turn}은 선택 칸으로 두고, 비어 있으면 검사를 건너뛴다.
+\item \textbf{남는 위험:} 재승인 뒤 늦은 「종료」 한 장면. 나기 어렵고, 필요해지면 그때 추가한다(의견).
+\end{itemize}
+\end{key}
+
+\section{turn이란 무엇인가}
+발언권을 새로 받을 때마다 1 오르는 번호이다. 같은 발언 안에서는 그대로이고, 반납해도 오르지 않는다.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\footnotesize,e/.style={rounded corners=1pt,draw=dGray,fill=fGray,inner sep=3pt,minimum width=25mm,align=center},up/.style={e,draw=dBlu,fill=fBlu}]
+\node[up] (a) at (0,0) {승인\\\textbf{turn 5}};
+\node[e] (b) at (36,0) {무음 반납\\turn 5};
+\node[e] (c) at (72,0) {요청·취소\\turn 5};
+\node[up] (d) at (108,0) {승인\\\textbf{turn 6}};
+\node[up] (f) at (144,0) {끼어들기\\\textbf{turn 7}};
+\draw[-{Stealth[length=1.8mm]},cSec] (a)--(b);\draw[-{Stealth[length=1.8mm]},cSec] (b)--(c);\draw[-{Stealth[length=1.8mm]},cSec] (c)--(d);\draw[-{Stealth[length=1.8mm]},cSec] (d)--(f);
+\end{tikzpicture}
+\caption{파란 칸에서만 번호가 오른다. 코드는 \cc{floor.py:231}, \cc{:282}, \cc{:288}이다.}\end{figure}
+\codehead{backend/control/floor.py:231}
+\begin{Verbatim}[numbers=left,firstnumber=231,numbersep=5pt,fontsize=\scriptsize,breaklines,breakanywhere,frame=lines,framerule=.4pt,framesep=4pt,rulecolor=\color{dGray},numberblanklines=true,xleftmargin=18pt,baselinestretch=1.05]
+            floor = replace(floor, speaker=x, turn=floor.turn + 1, queue=_without(floor.queue, x))  # 6
+\end{Verbatim}
+
+\codehead{backend/control/floor.py:288}
+\begin{Verbatim}[numbers=left,firstnumber=288,numbersep=5pt,fontsize=\scriptsize,breaklines,breakanywhere,frame=lines,framerule=.4pt,framesep=4pt,rulecolor=\color{dGray},numberblanklines=true,xleftmargin=18pt,baselinestretch=1.05]
+    floor = replace(floor, speaker=me, turn=floor.turn + 1)
+\end{Verbatim}
+
+반납은 번호를 올리지 않는다. 대신 들어온 번호가 지금 번호와 같을 때만 받아들인다.
+\codehead{backend/control/floor.py:224-228}
+\begin{Verbatim}[numbers=left,firstnumber=224,numbersep=5pt,fontsize=\scriptsize,breaklines,breakanywhere,frame=lines,framerule=.4pt,framesep=4pt,rulecolor=\color{dGray},numberblanklines=true,xleftmargin=18pt,baselinestretch=1.05]
+        case Release(x, turn, reason):
+            if floor.speaker == x and floor.turn == turn:  # 8. 다음 사람에게 넘기지 않는다
+                floor = replace(floor, speaker=None)
+                return floor, _notice(floor, Kind.RELEASE, x, reason)
+            return _resync(floor)  # 13. 늦게 온 반납
+\end{Verbatim}
+
+
+\section{turn이 지금 쓰이는 곳}
+\begin{table}[H]\centering\small\caption{세 자리. 참여자 화면에는 \cc{turn}이 오가지 않는다.}
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}\toprule
+어디 & 무엇을 하나 & \cc{turn} 출처\\\midrule
+참여자 → 진행자 MQTT 반납 & 지난 발언의 늦은 반납을 진행자가 무시한다 & A의 \cc{LocalFloor}\\
+진행자 화면 토글 & 화면이 본 번호와 다르면 \cc{stale\_turn}으로 거부한다 & 서버가 화면에 보냄\\
+\textbf{참여자 화면 버튼} & \textbf{없음} & \textbf{오가지 않음}\\\bottomrule
+\end{tabularx}\end{table}
+\subsection{진행자 화면은 받고 되싣는다}
+\codehead{backend/device/screen\_ws.py:621-623}
+\begin{Verbatim}[numbers=left,firstnumber=621,numbersep=5pt,fontsize=\scriptsize,breaklines,breakanywhere,frame=lines,framerule=.4pt,framesep=4pt,rulecolor=\color{dGray},numberblanklines=true,xleftmargin=18pt,baselinestretch=1.05]
+            "currentSpeaker": speaker,
+            "turn": floor.turn,
+            "queue": self._queue(floor.queue, now),
+\end{Verbatim}
+
+\codehead{frontend/src/screens/ParticipantScreen.tsx:80-81 {\color{dRed}(화면 앱 브랜치 e6dd05f)}}
+\begin{Verbatim}[numbers=left,firstnumber=80,numbersep=5pt,fontsize=\scriptsize,breaklines,breakanywhere,frame=lines,framerule=.4pt,framesep=4pt,rulecolor=\color{dGray},numberblanklines=true,xleftmargin=18pt,baselinestretch=1.05]
+  const press = moderator
+    ? () => sendCommand({ type: "floor.moderator_speak", payload: { turn: state.moderatorFloor.turn } })
+\end{Verbatim}
+
+\subsection{참여자 화면은 받지도 보내지도 않는다}
+서버가 참여자에게 보내는 값에 \cc{turn}이 없다. 화면 앱도 번호 없이 보낸다.
+\codehead{backend/device/screen\_ws.py:591-596}
+\begin{Verbatim}[numbers=left,firstnumber=591,numbersep=5pt,fontsize=\scriptsize,breaklines,breakanywhere,frame=lines,framerule=.4pt,framesep=4pt,rulecolor=\color{dGray},numberblanklines=true,xleftmargin=18pt,baselinestretch=1.05]
+        payload = {
+            "status": _STATUS[self._state.status],
+            # [주의] role · lang 은 **칸째로 뺀다.** 참여자 단말은 남의 역할·언어를 아예 안 받는다
+            "currentSpeaker": {"deviceNo": floor.speaker} if floor.speaker is not None else None,
+        }
+        self._add_mine(payload, self._speaking())
+\end{Verbatim}
+
+\codehead{frontend/src/screens/ParticipantScreen.tsx:146 {\color{dRed}(화면 앱 브랜치 e6dd05f)}}
+\begin{Verbatim}[numbers=left,firstnumber=146,numbersep=5pt,fontsize=\scriptsize,breaklines,breakanywhere,frame=lines,framerule=.4pt,framesep=4pt,rulecolor=\color{dGray},numberblanklines=true,xleftmargin=18pt,baselinestretch=1.05]
+    : () => sendCommand({ type: "floor.release" });
+\end{Verbatim}
+
+\subsection{물리 버튼에는 필요 없다}
+물리 버튼은 화면을 보고 누르는 것이 아니다. 누르는 순간의 상태로 뜻을 정하고, 번호도 A가 그때 채운다.
+\codehead{backend/control/floor\_link.py:288-292}
+\begin{Verbatim}[numbers=left,firstnumber=288,numbersep=5pt,fontsize=\scriptsize,breaklines,breakanywhere,frame=lines,framerule=.4pt,framesep=4pt,rulecolor=\color{dGray},numberblanklines=true,xleftmargin=18pt,baselinestretch=1.05]
+            return CANCEL, None, None
+        if status == DeviceStatus.SPEAKING:
+            self._local = DeviceStatus.IDLE  # 마이크는 진행자 확인 전에 닫는다
+            return RELEASE, self.turn, Reason.SELF.value
+        return None
+\end{Verbatim}
+
+
+\section{연동 구조}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,
+ b/.style={rounded corners=1.5pt,line width=.5pt,align=center,inner sep=3pt,minimum height=11mm,minimum width=26mm},
+ a/.style={-{Stealth[length=1.8mm]},cSec,line width=.6pt}]
+\node[b,draw=dOra,fill=fOra] (s) at (0,1.3) {화면 버튼\\신청·취소·종료};
+\node[b,draw=dGre,fill=fGre] (p) at (0,-1.3) {물리 버튼};
+\node[b,draw=dGre,fill=fGre] (e) at (6.2,0) {B: 사건 하나\\\cc{ButtonPress}};
+\node[b,draw=dBlu,fill=fBlu] (j1) at (12.2,1.3) {글자 뜻과 상태 비교\\맞으면 진행, 아니면 거부};
+\node[b,draw=dBlu,fill=fBlu] (j2) at (12.2,-1.3) {상태로 뜻 결정\\\cc{button()}};
+\draw[a] (s)--node[above,sloped,font=\scriptsize]{intent 있음}(e);\draw[a] (p)--node[below,sloped,font=\scriptsize]{intent 없음}(e);
+\draw[a] (e)--(j1);\draw[a] (e)--(j2);
+\end{tikzpicture}
+\caption{두 입력이 같은 사건으로 들어오고, A에서 \cc{intent}로 갈린다. 판정 뒤로는 지금 코드와 같다.}\end{figure}
+
+\section{turn과 글자 뜻이 각각 무엇을 막나}
+지금 코드의 \cc{LocalFloor}에 상태를 넣고 네 조합을 돌렸다. 빨간 글씨는 사용자의 뜻과 다른 결과이다.
+\begin{table}[H]\centering\footnotesize\caption{일곱 장면 결과. 노트북, 11/06. 절충안 판정은 시험용 스크립트로 흉내 냈다.}
+\setlength{\tabcolsep}{3pt}\begin{tabularx}{\linewidth}{@{}Y l l l l@{}}\toprule
+장면 & 뜻 없음, turn 없음 & 뜻 없음, turn 있음 & 뜻 있음, turn 없음 & 뜻 있음, turn 있음\\
+ & (이정범 안) & & (\textbf{추천}) & \\\midrule
+정상 종료 & 반납 & 반납 & 반납 & 반납\\
+무음 반납 뒤 종료 & \bad{요청} & \bad{요청} & 거부 & 거부\\
+끼어들기 뒤 종료 & \bad{요청} & 거부 & 거부 & 거부\\
+재승인 뒤 늦은 종료 & \bad{새 발언 반납} & 거부 & \bad{새 발언 반납} & 거부\\
+버튼 신청 뒤 화면 신청 & \bad{취소} & \bad{취소} & 거부 & 거부\\
+버튼 취소 뒤 화면 취소 & \bad{요청} & \bad{요청} & 거부 & 거부\\
+승인과 엇갈린 취소 & 반납 & \bad{거부, 마이크 유지} & 반납 & 반납\\\midrule
+\textbf{잘못된 결과} & \textbf{5} & \textbf{4} & \textbf{1} & \textbf{0}\\\bottomrule
+\end{tabularx}\end{table}
+\begin{key}
+\textbf{글자 뜻은 잘못을 5개에서 1개로 줄인다. \cc{turn}을 더하면 남은 1개가 사라진다.} 뜻 없이 \cc{turn}만 실으면 4개가 남는다.
+\end{key}
+남은 한 장면은 「종료」가 A에 닿기 전에 반납, 재요청, 승인이 모두 끝나야 난다. 같은 단말 안에서 이 사이는 아주 짧다(의견, 재지 않음).
+
+\section{화면 앱을 고치면 무엇이 드나}
+\begin{table}[H]\centering\small\caption{참여자 화면에 \cc{turn}을 실을 때 고칠 곳.}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}\toprule
+위치 & 할 일\\\midrule
+\cc{backend/device/screen\_ws.py:591} & 참여자 상태 전송에 \cc{turn} 추가\\
+\cc{frontend/src/types/protocol.ts:23} & 참여자 상태 타입에 \cc{turn} 추가\\
+\cc{frontend/src/types/protocol.ts:116} & \cc{floor.release} 타입에 \cc{turn} 추가\\
+\cc{frontend/src/screens/ParticipantScreen.tsx:146} & 종료 전송에 \cc{turn} 싣기\\
+\cc{frontend/src/v2/screens/SpeakingScreen.tsx:17} & V2 화면도 같은 수정\\
+화면 계약 & 필드 추가 합의, 이승현님 일정 필요\\\bottomrule
+\end{tabularx}\end{table}
+진행자 토글이 쓰는 방식을 따르면 되니 어려운 일은 아니다. 다만 한 장면을 위해 세 사람의 코드를 함께 바꾸게 된다. 그래서 지금은 하지 않기를 추천한다(의견).
+
+\section{제안}
+\begin{enumerate}
+\item 사건은 \cc{ButtonPress(intent=None, turn=None)} 하나로 둔다.
+\item \cc{turn}은 선택으로 둔다. 있으면 「종료」에서만 검사한다.
+\item 이번에는 화면 앱을 고치지 않는다. B가 \cc{floor.request}, \cc{cancel}, \cc{release}를 \cc{intent}로 옮긴다.
+\item 시연이나 Pi 시나리오에서 재승인 장면이 보이면 그때 \cc{turn}을 싣는다.
+\end{enumerate}
+
+\section{확인하지 않은 것}
+\begin{itemize}
+\item 표 2는 \cc{LocalFloor}만 돌렸다. 단말, MQTT, 화면 앱은 쓰지 않았다.
+\item 절충안은 아직 코드에 없다. 표의 결과는 시험 스크립트의 판정이다.
+\item 각 장면이 실제로 얼마나 자주 나는지 재지 않았다.
+\item 화면 앱이 거부 응답을 받았을 때 「요청 중」 표시를 지우는지 확인하지 않았다.
+\end{itemize}
+
+\section*{자료}
+{\small
+\begin{itemize}[leftmargin=2em,labelwidth=1.6em]
+\item[{[1]}] 코드: develop \cc{3f22348}. 화면 앱 브랜치 \cc{fe-feature/S15P31E111-165-ws-client}, 커밋 \cc{e6dd05f}.
+\item[{[2]}] 이정범, 「계약과 A에서 고칠 것: 참여자 버튼 사건 하나」, 2026-11-05.
+\end{itemize}}
+\end{document}

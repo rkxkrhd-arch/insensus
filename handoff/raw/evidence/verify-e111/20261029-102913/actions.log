@@ -1,0 +1,30 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-10-29T10:29:13.378 up broker:33251 repo:/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-55-event-log be-feature/S15P31E111-55-event-log@e37c669 fake_b:False
+2026-10-29T10:29:13.380 start ssafy-01
+2026-10-29T10:29:13.481 start ssafy-02
+2026-10-29T10:29:13.482 start ssafy-03
+2026-10-29T10:29:13.672 send ssafy-01 <- /start
+2026-10-29T10:29:13.753 send ssafy-02 <- 아직 발언권 없음
+2026-10-29T10:29:13.832 send ssafy-02 <- /btn
+2026-10-29T10:29:13.915 send ssafy-01 <- /grant ssafy-02
+2026-10-29T10:29:14.089 send ssafy-02 <- 출구는 어디에 있나요
+2026-10-29T10:29:14.286 send ssafy-01 <- /btn
+2026-10-29T10:29:15.483 send ssafy-02 <- 끼어든 뒤 말
+2026-10-29T10:29:15.592 send ssafy-01 <- /btn
+2026-10-29T10:29:15.663 send ssafy-02 <- /btn
+2026-10-29T10:29:15.739 send ssafy-01 <- /grant ssafy-02
+2026-10-29T10:29:15.816 kill ssafy-02 SIGKILL pid:1525025
+2026-10-29T10:29:21.246 send ssafy-03 <- /btn
+2026-10-29T10:29:21.421 send ssafy-01 <- /grant ssafy-03
+2026-10-29T10:29:21.494 send ssafy-03 <- 큐시험 하나
+2026-10-29T10:29:21.672 start ssafy-02
+2026-10-29T10:29:25.072 send ssafy-03 <- /btn
+2026-10-29T10:29:25.252 send ssafy-02 <- /btn
+2026-10-29T10:29:25.347 send ssafy-01 <- /grant ssafy-02
+2026-10-29T10:29:25.437 send ssafy-02 <- 다시 말함
+2026-10-29T10:29:25.586 send ssafy-02 <- /btn
+2026-10-29T10:29:25.675 kill ssafy-03 SIGINT pid:1525026
+2026-10-29T10:29:25.851 start ssafy-03
+2026-10-29T10:29:26.029 kill ssafy-01 SIGKILL pid:1525017
+2026-10-29T10:29:32.179 start ssafy-01
+2026-10-29T10:29:34.891 down 강제로 끈 것:[] 남은 것:[]

@@ -1,0 +1,19 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+14:49:27->14:49:28 -home-ssafy-orca-workspaces-S15P31E111-S15P31E111-137-screen-ops/4d5a285a-5349-493a-aa12-2
+     CMD: git diff backend/control/tests/test_node.py backend/contract/tests/test_events.py | head -80; git diff --stat
+     | @@ -502,6 +514,132 @@ def test_진행자는_다른_자리에서_온_명령을_버린다(capsys):
+14:30:55->14:31:52 -home-ssafy-orca-workspaces-S15P31E111-S15P31E111-139-common-config/0149ac88-f356-4527-8d9
+     CMD: git branch --show-current && git status --short && git log --oneline -3 && git rev-parse --abbrev-ref @{u} 2>/dev/null; 
+     | error: RPC failed; HTTP 500 curl 22 The requested URL returned error: 500
+     | fatal: expected flush after ref listing
+10:34:59->10:35:02 -mnt-c-Users-SSAFY-orca-S15P31E111/1407f68b-9a37-4eec-9875-2e28ca059b10.jsonl
+     CMD: glab api --hostname lab.ssafy.com "projects/:fullpath/merge_requests/47/notes?per_page=100&sort=asc" 2>/dev/null | pytho
+     | PC    첫 블록까지 502 ms                                    2026-10-26 · 노트북 내장 마이크
+15:53:31->15:55:31 -mnt-c-Users-SSAFY-orca-S15P31E111/1407f68b-9a37-4eec-9875-2e28ca059b10.jsonl
+     CMD: cat /tmp/claude-1000/-mnt-c-Users-SSAFY-orca-S15P31E111/1407f68b-9a37-4eec-9875-2e28ca059b10/tasks/be1k3arcp.output
+     | error: RPC failed; HTTP 500 curl 22 The requested URL returned error: 500
+16:34:45->16:34:54 -mnt-c-Users-SSAFY-orca-S15P31E111/1407f68b-9a37-4eec-9875-2e28ca059b10.jsonl
+     CMD: for u in https://lab.ssafy.com/ "https://lab.ssafy.com/api/v4/version" "https://lab.ssafy.com/-/health"; do curl -s -o /
+     | 502 0.115520s https://lab.ssafy.com/
+     | 502 0.109866s https://lab.ssafy.com/api/v4/version
+     | 502 0.083008s https://lab.ssafy.com/-/health

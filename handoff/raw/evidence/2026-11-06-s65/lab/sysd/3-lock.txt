@@ -1,0 +1,209 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+
+$ bash /repo/infra/scripts/offline_lockdown.sh | tail -32
+== 끄는 항목 (plan)
+  [바꿀 것] 시간 동기(NTP): systemd-timesyncd.service (enabled → masked)
+  [바꿀 것] apt 타이머: apt-daily.timer (enabled → masked)
+  [바꿀 것] apt 타이머: apt-daily-upgrade.timer (enabled → masked)
+  [바꿀 것] apt 타이머: apt-daily.service (static → masked)
+  [바꿀 것] apt 타이머: apt-daily-upgrade.service (static → masked)
+  [바꿀 것] 패널 업데이트 알림(wfplug-updater 가 PackageKit 을 부른다): packagekit.service (not-found → masked)
+  [바꿀 것] 개발용 VNC: wayvnc.service (disabled → masked)
+  [바꿀 것] 개발용 VNC: wayvnc-control.service (disabled → masked)
+  [바꿀 것] Pi Connect: rpi-connect.service (enabled → masked)
+  [바꿀 것] Pi Connect: rpi-connect-wayvnc.service (enabled → masked)
+  [바꿀 것] Pi Connect: rpi-connect-signin.service (static → masked)
+  [바꿀 것] Pi Connect: rpi-connect-signin.path (enabled → masked)
+  [바꿀 것] NM 연결성 검사 끔: /etc/NetworkManager/conf.d/e111-no-connectivity.conf
+  [바꿀 것] 로그 운반기 타이머: e111-logship.timer (enabled → disabled)
+  [바꿀 것] 로그 운반기 설정 치움: /home/ssafy-02/.config/e111/logship.env → .off
+== 개발망 프로필은 건드리지 않음 (골든 이미지 직전에 --profiles)
+
+바꿀 것 15개. 실행: bash /repo/infra/scripts/offline_lockdown.sh apply
+(종료 코드 0)
+
+$ bash /repo/infra/scripts/offline_lockdown.sh status | tail -8
+  [주의] 자동 접속 켜짐: PELIKAN
+  [주의] 자동 접속 켜짐: SSAFY_202
+  [된 것] 우리 프로필: e111-hotspot
+  [주의] 우리 프로필 우선순위가 최상위가 아님: e111-sta (0)
+  [참고] nmcli networking connectivity = unknown
+  [참고] 기본 경로 = 
+
+아직 켜져 있는 것이 있다
+(종료 코드 0)
+
+$ bash /repo/infra/scripts/offline_lockdown.sh apply
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+== 끄는 항목 (apply)
+  [바꿈] 시간 동기(NTP): systemd-timesyncd.service (enabled → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] apt 타이머: apt-daily.timer (enabled → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] apt 타이머: apt-daily-upgrade.timer (enabled → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] apt 타이머: apt-daily.service (static → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] apt 타이머: apt-daily-upgrade.service (static → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] 패널 업데이트 알림(wfplug-updater 가 PackageKit 을 부른다): packagekit.service (not-found → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] 개발용 VNC: wayvnc.service (disabled → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] 개발용 VNC: wayvnc-control.service (disabled → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] Pi Connect: rpi-connect.service (enabled → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] Pi Connect: rpi-connect-wayvnc.service (disabled → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] Pi Connect: rpi-connect-signin.service (static → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] Pi Connect: rpi-connect-signin.path (disabled → masked)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] NM 연결성 검사 끔: /etc/NetworkManager/conf.d/e111-no-connectivity.conf
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] 로그 운반기 타이머: e111-logship.timer (enabled → disabled)
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [바꿈] 로그 운반기 설정 치움: /home/ssafy-02/.config/e111/logship.env → .off
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+== 개발망 프로필은 건드리지 않음 (골든 이미지 직전에 --profiles)
+
+바꾼 것 15개. 확인: bash /repo/infra/scripts/offline_lockdown.sh status · 측정: infra/offline-lockdown.md §4 · 되돌리기: bash /repo/infra/scripts/offline_lockdown.sh revert
+(종료 코드 0)
+
+$ bash /repo/infra/scripts/offline_lockdown.sh status
+== 끄는 항목
+  [된 것] 시간 동기(NTP): systemd-timesyncd.service
+  [된 것] apt 타이머: apt-daily.timer
+  [된 것] apt 타이머: apt-daily-upgrade.timer
+  [된 것] apt 타이머: apt-daily.service
+  [된 것] apt 타이머: apt-daily-upgrade.service
+  [된 것] 패널 업데이트 알림(wfplug-updater 가 PackageKit 을 부른다): packagekit.service
+  [된 것] 개발용 VNC: wayvnc.service
+  [된 것] 개발용 VNC: wayvnc-control.service
+  [된 것] Pi Connect: rpi-connect.service
+  [된 것] Pi Connect: rpi-connect-wayvnc.service
+  [된 것] Pi Connect: rpi-connect-signin.service
+  [된 것] Pi Connect: rpi-connect-signin.path
+  [된 것] NM 연결성 검사 끔: /etc/NetworkManager/conf.d/e111-no-connectivity.conf
+  [된 것] kiosk.sh 플래그: --host-resolver-rules
+  [된 것] kiosk.sh 플래그: --disable-background-networking
+  [된 것] kiosk.sh 플래그: --disable-component-update
+  [된 것] kiosk.sh 플래그: --disable-extensions
+  [된 것] 로그 운반기 타이머: disabled
+  [된 것] 로그 운반기 설정: 없음
+== 개발망 프로필 D-73 (보기만 함. 판정에 넣으려면 --profiles)
+  [주의] 자동 접속 켜짐: PELIKAN
+  [주의] 자동 접속 켜짐: SSAFY_202
+  [된 것] 우리 프로필: e111-hotspot
+  [주의] 우리 프로필 우선순위가 최상위가 아님: e111-sta (0)
+  [참고] nmcli networking connectivity = unknown
+  [참고] 기본 경로 = 
+
+모두 꺼져 있다. 이것은 설정 확인이다. 외부 접속 0건은 offline_capture.sh 로 잰다
+(종료 코드 0)
+
+$ bash /repo/infra/scripts/offline_lockdown.sh apply | tail -3
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+== 개발망 프로필은 건드리지 않음 (골든 이미지 직전에 --profiles)
+
+바뀐 것 없음
+(종료 코드 0)
+
+$ bash /repo/infra/scripts/offline_lockdown.sh plan --profiles | tail -12
+  [된 것] Pi Connect: rpi-connect-signin.service
+  [된 것] Pi Connect: rpi-connect-signin.path
+  [된 것] NM 연결성 검사: /etc/NetworkManager/conf.d/e111-no-connectivity.conf
+  [된 것] 로그 운반기 타이머: e111-logship.timer
+  [된 것] 로그 운반기 설정: 없음
+== 개발망 프로필 D-73 (plan)
+  [바꿀 것] 개발망 프로필 자동 접속 끔: PELIKAN (다음 부팅부터 이 망 경유 SSH 가 끊긴다. 손으로는 sudo nmcli con up "PELIKAN")
+  [바꿀 것] 개발망 프로필 자동 접속 끔: SSAFY_202 (다음 부팅부터 이 망 경유 SSH 가 끊긴다. 손으로는 sudo nmcli con up "SSAFY_202")
+  [된 것] 우리 프로필: e111-hotspot
+  [바꿀 것] 우리 SSID 최상위: e111-sta (autoconnect-priority 0 → 100)
+
+바꿀 것 3개. 실행: bash /repo/infra/scripts/offline_lockdown.sh apply --profiles
+(종료 코드 0)
+
+$ bash /repo/infra/scripts/offline_lockdown.sh apply --profiles | tail -12
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+  [된 것] Pi Connect: rpi-connect-signin.service
+  [된 것] Pi Connect: rpi-connect-signin.path
+  [된 것] NM 연결성 검사: /etc/NetworkManager/conf.d/e111-no-connectivity.conf
+  [된 것] 로그 운반기 타이머: e111-logship.timer
+  [된 것] 로그 운반기 설정: 없음
+== 개발망 프로필 D-73 (apply)
+  [바꿈] 개발망 프로필 자동 접속 끔: PELIKAN (다음 부팅부터 이 망 경유 SSH 가 끊긴다. 손으로는 sudo nmcli con up "PELIKAN")
+  [바꿈] 개발망 프로필 자동 접속 끔: SSAFY_202 (다음 부팅부터 이 망 경유 SSH 가 끊긴다. 손으로는 sudo nmcli con up "SSAFY_202")
+  [된 것] 우리 프로필: e111-hotspot
+  [바꿈] 우리 SSID 최상위: e111-sta (autoconnect-priority 0 → 100)
+
+바꾼 것 3개. 확인: bash /repo/infra/scripts/offline_lockdown.sh status · 측정: infra/offline-lockdown.md §4 · 되돌리기: bash /repo/infra/scripts/offline_lockdown.sh revert
+(종료 코드 0)
+
+$ bash /repo/infra/scripts/offline_lockdown.sh status --profiles | tail -14
+  [된 것] kiosk.sh 플래그: --disable-background-networking
+  [된 것] kiosk.sh 플래그: --disable-component-update
+  [된 것] kiosk.sh 플래그: --disable-extensions
+  [된 것] 로그 운반기 타이머: disabled
+  [된 것] 로그 운반기 설정: 없음
+== 개발망 프로필 D-73 (판정에 넣음)
+  [된 것] 자동 접속 꺼짐: PELIKAN
+  [된 것] 자동 접속 꺼짐: SSAFY_202
+  [된 것] 우리 프로필: e111-hotspot
+  [된 것] 우리 프로필: e111-sta
+  [참고] nmcli networking connectivity = unknown
+  [참고] 기본 경로 = 
+
+모두 꺼져 있다. 이것은 설정 확인이다. 외부 접속 0건은 offline_capture.sh 로 잰다
+(종료 코드 0)
+
+$ bash /repo/infra/scripts/offline_lockdown.sh apply --profiles | tail -2
+sudo: unable to resolve host ssafy-02: Temporary failure in name resolution
+
+바뀐 것 없음
+(종료 코드 0)
+
+---- 상태
+systemd-timesyncd.service        masked     inactive
+apt-daily.timer                  masked     inactive
+apt-daily-upgrade.timer          masked     inactive
+packagekit.service               masked     inactive
+wayvnc.service                   masked     inactive
+global rpi-connect.service       masked
+global rpi-connect-signin.path   masked
+NTP=no
+uri=http://network-test.debian.org/nm
+enabled=false
+ConnectivityCheckEnabled b false
+PELIKAN:no:5
+SSAFY_202:no:0
+e111-hotspot:no:0
+e111-sta:yes:100
+lo:no:0
+
+---- 시작 시도
+Failed to start systemd-timesyncd.service: Unit systemd-timesyncd.service is masked.
+Failed to start apt-daily.service: Unit apt-daily.service is masked.
+Failed to set ntp: NTP not supported

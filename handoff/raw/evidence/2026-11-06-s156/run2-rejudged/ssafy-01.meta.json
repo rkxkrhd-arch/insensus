@@ -1,0 +1,19 @@
+{
+ "device": "ssafy-01",
+ "who": "mod",
+ "cast": {
+  "mod": "ssafy-01",
+  "ko": "ssafy-02",
+  "en": "ssafy-03",
+  "extra": "ssafy-99"
+ },
+ "hostname": "DESKTOP-UB20P0O",
+ "broker": "127.0.0.1:34123",
+ "python": "3.13.13",
+ "code": "db1799f6f1e4",
+ "common": {},
+ "common_problem": null,
+ "started": "2026-11-06T10:51:59.841",
+ "t0": "2026-11-06T10:52:01.947",
+ "ended": "2026-11-06T10:54:42.279"
+}

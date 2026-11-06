@@ -1,0 +1,27 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+  -0.874 err ssafy-md48d89: moderator ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+  -0.874 err 접속: Success
+  -0.874 err 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+  -0.874 err 나: 세션 대기
+  -0.874 err 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/cmd/+, e111/v1/device/+/info (QoS 1, e111/v1/utterance/+ 은 No Local)
+  -0.575 err presence: ssafy-ad48d89 online
+  -0.575 err 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+  -0.464 err presence: ssafy-bd48d89 online
+  -0.464 err 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+  -0.445 err 발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-5e12dd0b-1 (#4)
+  -0.445 err 세션 로그 시작: s-5e12dd0b-1
+  -0.445 err 나: 대기
+  -0.375 err 발언권: request ssafy-ad48d89 · 발언자 - · 발언 0 · 대기열 ssafy-ad48d89 · 세션 s-5e12dd0b-1 (#5)
+  -0.372 err 발언권: grant ssafy-ad48d89 · 발언자 ssafy-ad48d89 · 발언 1 · 대기열 - · 세션 s-5e12dd0b-1 (#6)
+  -0.285 out [ssafy-ad48d89] 끊기기 전 하나
+  -0.285 out [ssafy-ad48d89] 끊기기 전 둘
+   5.811 err presence: ssafy-ad48d89 offline
+   5.811 err 발언권: revoke ssafy-ad48d89 disconnect · 발언자 - · 발언 1 · 대기열 - · 세션 s-5e12dd0b-1 (#7)
+  15.004 err presence: ssafy-ad48d89 online
+  15.005 err 발언권: resync · 발언자 - · 발언 1 · 대기열 - · 세션 s-5e12dd0b-1 (#8)
+  15.005 err 버림: duplicate
+  15.005 out [ssafy-ad48d89] 끊기는 순간 문장
+  18.020 err 발언권: request ssafy-ad48d89 · 발언자 - · 발언 1 · 대기열 ssafy-ad48d89 · 세션 s-5e12dd0b-1 (#9)
+  18.039 err 발언권: grant ssafy-ad48d89 · 발언자 ssafy-ad48d89 · 발언 2 · 대기열 - · 세션 s-5e12dd0b-1 (#10)
+  18.112 out [ssafy-ad48d89] 다시 말한다
+  19.081 err 끝

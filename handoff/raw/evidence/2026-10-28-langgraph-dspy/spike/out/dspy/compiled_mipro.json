@@ -1,0 +1,38 @@
+{
+  "traces": [],
+  "train": [],
+  "demos": [],
+  "signature": {
+    "instructions": "Translate the following {src} text into {tgt}.\nOutput only the translation.",
+    "fields": [
+      {
+        "prefix": "Text:",
+        "description": "${text}"
+      },
+      {
+        "prefix": "Src:",
+        "description": "ko | en"
+      },
+      {
+        "prefix": "Tgt:",
+        "description": "ko | en"
+      },
+      {
+        "prefix": "Terms:",
+        "description": "glossary pairs like \"크레인 -> crane\""
+      },
+      {
+        "prefix": "Translation:",
+        "description": "${translation}"
+      }
+    ]
+  },
+  "lm": null,
+  "metadata": {
+    "dependency_versions": {
+      "python": "3.13",
+      "dspy": "3.4.1",
+      "cloudpickle": "3.1"
+    }
+  }
+}

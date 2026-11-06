@@ -1,0 +1,38 @@
+{
+ "repo": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-137-screen-ops",
+ "head": "b508864",
+ "branch": "be-feature/S15P31E111-137-screen-ops",
+ "python": "/home/ssafy/orca/workspaces/S15P31E111/S15P31E111-137-screen-ops/.venv/bin/python",
+ "entry": "control.node",
+ "port": 33555,
+ "fake_b": true,
+ "nodes": {
+  "ssafy-01": {
+   "role": "moderator",
+   "lang": "ko",
+   "device": "ssafy-01",
+   "wrappers": [
+    2639698
+   ]
+  },
+  "ssafy-02": {
+   "role": "participant",
+   "lang": "ko",
+   "device": "ssafy-02",
+   "wrappers": [
+    2639803
+   ]
+  },
+  "ssafy-03": {
+   "role": "participant",
+   "lang": "en",
+   "device": "ssafy-03",
+   "wrappers": [
+    2639805
+   ]
+  }
+ },
+ "node_args": [],
+ "started": "2026-10-29T14:49:38.384",
+ "broker_pid": 2639675
+}

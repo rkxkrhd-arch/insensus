@@ -1,0 +1,22 @@
+{
+  "verdict": "실패",
+  "exit_code": 1,
+  "formal": true,
+  "host": "42b0809972ed",
+  "canary_seen": 2,
+  "canary_sent": 2,
+  "samples": 91,
+  "unparsed": 0,
+  "dns_external": {
+    "clients2.google.com": 14,
+    "update.googleapis.com": 84,
+    "accounts.google.com": 140
+  },
+  "packets_external": {},
+  "ss_external": {
+    "192.0.2.53:53 ?": 302
+  },
+  "journal_hits": [],
+  "problems": [],
+  "extra_nets": []
+}

@@ -1,0 +1,25 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-10-29T15:04:27.231 start| -m control.node --name ssafy-02 --role participant --lang ko --host 127.0.0.1 --port 42317 --log
+2026-10-29T15:04:27.330 err| ssafy-02: participant ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+2026-10-29T15:04:27.330 err| 접속: Success
+2026-10-29T15:04:27.330 out| {"v":1,"device":"ssafy-02","stage":"link_up","mono_ns":254126046430628,"wall_ms":1793253867330,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Success"}}
+2026-10-29T15:04:27.331 err| 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/state (QoS 1, e111/v1/utterance/+ 은 No Local)
+2026-10-29T15:04:27.331 err| presence: ssafy-01 online
+2026-10-29T15:04:27.331 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+2026-10-29T15:04:27.331 err| 나: 세션 대기
+2026-10-29T15:04:27.332 err| presence: ssafy-03 online
+2026-10-29T15:04:27.332 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+2026-10-29T15:04:27.381 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+2026-10-29T15:04:27.646 exit| -9
+2026-10-29T15:04:33.208 start| -m control.node --name ssafy-02 --role participant --lang ko --host 127.0.0.1 --port 42317 --log
+2026-10-29T15:04:33.296 err| ssafy-02: participant ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+2026-10-29T15:04:33.296 err| 접속: Success
+2026-10-29T15:04:33.296 out| {"v":1,"device":"ssafy-02","stage":"link_up","mono_ns":254132012363984,"wall_ms":1793253873296,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Success"}}
+2026-10-29T15:04:33.297 err| 구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/state (QoS 1, e111/v1/utterance/+ 은 No Local)
+2026-10-29T15:04:33.297 err| presence: ssafy-01 online
+2026-10-29T15:04:33.297 err| presence: ssafy-03 online
+2026-10-29T15:04:33.298 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+2026-10-29T15:04:33.298 err| 나: 세션 대기
+2026-10-29T15:04:33.345 err| 발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#4)
+2026-10-29T15:04:33.550 err| 끝
+2026-10-29T15:04:33.773 exit| 0

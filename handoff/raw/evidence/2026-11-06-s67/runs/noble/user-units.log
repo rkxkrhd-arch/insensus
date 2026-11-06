@@ -1,0 +1,42 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+== 유닛 파일 → /home/ssafy-99/.config/systemd/user
+  [33m↻[0m e111-backend.service 복사
+  [33m↻[0m 실행 권한 kiosk.sh
+== enable
+  [33m↻[0m e111-backend.service enable
+== linger
+  [32m✔[0m linger 켜짐
+== 백엔드 전제
+  [31m![0m venv 에 backend 의존성 부족 → PIP_CONFIG_FILE=/dev/null /home/ssafy-99/e111/venv-backend/bin/python -m pip install --require-hashes -r ~/e111/backend/requirements.lock.txt  (libportaudio2 는 apt, setup_base.sh)
+== 시작
+  [33m↻[0m e111-backend 시작
+
+== 유닛 (사용자)
+  e111-backend.service   enabled=enabled  active=active     재시작 0
+  e111-kiosk.service     (미설치)
+== 브로커 (시스템, 진행자만 enable)
+  mosquitto.service      enabled=enabled  active=active
+== 세션·화면
+  linger=yes  세션=  wayland=소켓없음
+  squeekboard 프로세스: 없음   chromium: 없음
+== 설정 파일
+  있음 /home/ssafy-99/.config/e111/device.json
+  없음 /etc/e111/common.json
+  없음 /home/ssafy-99/.config/e111/backend.env
+  없음 /home/ssafy-99/.config/e111/kiosk.env
+  없음 /home/ssafy-99/.config/e111/kiosk.off
+  로그: journalctl --user -u e111-backend -f  /  -u e111-kiosk
+
+바뀐 것 4건. 재부팅 시험: sudo reboot → 사람 손 없이 백엔드·화면 앱이 뜨는지 (infra/systemd/README.md 검증 절차)
+e111-backend: activating
+Nov 06 04:09:13 e111-portability-noble e111-backend[2972]:     Device.pin_factory = Device._default_pin_factory()
+Nov 06 04:09:13 e111-portability-noble e111-backend[2972]:                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Nov 06 04:09:13 e111-portability-noble e111-backend[2972]:   File "/usr/lib/python3/dist-packages/gpiozero/devices.py", line 302, in _default_pin_factory
+Nov 06 04:09:13 e111-portability-noble e111-backend[2972]:     raise BadPinFactory('Unable to load any default pin factory!')
+Nov 06 04:09:13 e111-portability-noble e111-backend[2972]: gpiozero.exc.BadPinFactory: Unable to load any default pin factory!
+Nov 06 04:09:13 e111-portability-noble e111-backend[2972]: 껐다 · 핀을 잡았나: False
+Nov 06 04:09:13 e111-portability-noble e111-backend[2972]: 핀을 못 잡았다. 다른 프로세스가 쥐고 있거나 gpiozero 가 없다
+Nov 06 04:09:13 e111-portability-noble systemd[2880]: e111-backend.service: Failed with result 'exit-code'.
+  [33m↻[0m 제거 e111-backend.service
+  [32m✔[0m e111-kiosk.service 없음
+linger 는 그대로 둠 (끄려면 loginctl disable-linger ssafy-99)

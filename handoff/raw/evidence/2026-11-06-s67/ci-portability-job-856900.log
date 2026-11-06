@@ -1,0 +1,116 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-11-06T02:45:06.808592Z 00O Running with gitlab-runner 19.5.0 (70f5c12d)
+2026-11-06T02:45:06.808623Z 00O   on e111-ec2 KFt-V_w2p, system ID: s_a6bc03da2ac4
+2026-11-06T02:45:06.808626Z 00O   UUID: not supported with this GitLab version
+2026-11-06T02:45:06.808683Z 00O section_start:1793933106:prepare_executor
+2026-11-06T02:45:06.808687Z 00O+Preparing the "docker" executor
+2026-11-06T02:45:06.832939Z 00O Using Docker executor with image debian:trixie-slim ...
+2026-11-06T02:45:07.841461Z 00O Using effective pull policy of [always] for container debian:trixie-slim
+2026-11-06T02:45:07.930187Z 00O Pulling docker image debian:trixie-slim ...
+2026-11-06T02:45:09.305458Z 00O Using docker image sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 for debian:trixie-slim with digest debian@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 ...
+2026-11-06T02:45:09.305476Z 00O section_end:1793933109:prepare_executor
+2026-11-06T02:45:09.305666Z 00O+section_start:1793933109:prepare_script
+2026-11-06T02:45:09.305674Z 00O+Preparing environment
+2026-11-06T02:45:09.317481Z 00O Using effective pull policy of [always] for container sha256:30173d241c7487caa985373a84864c61e5fffd50a4dbc1f091248ced29f310b1
+2026-11-06T02:45:09.550926Z 01O Running on runner-kft-vw2p-project-1457102-concurrent-0 via ip-172-26-10-173...
+2026-11-06T02:45:09.555648Z 01O Running on CPU: Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz (avx, avx2, avx512f)
+2026-11-06T02:45:09.661161Z 00O section_end:1793933109:prepare_script
+2026-11-06T02:45:09.662381Z 00O+section_start:1793933109:get_sources
+2026-11-06T02:45:09.662397Z 00O+Getting source from Git repository
+2026-11-06T02:45:09.909623Z 01O Gitaly correlation ID: 01M6QBXQ9FW98601DC185J35B1
+2026-11-06T02:45:09.922222Z 01O Fetching changes with git depth set to 20...
+2026-11-06T02:45:09.924592Z 01O Reinitialized existing Git repository in /builds/s15-final/S15P31E111/.git/
+2026-11-06T02:45:09.927980Z 01O Created fresh repository.
+2026-11-06T02:45:10.259777Z 01O Checking out 6b274a36 as detached HEAD (ref is refs/merge-requests/89/head)...
+2026-11-06T02:45:10.270328Z 01O Removing frontend/dist/
+2026-11-06T02:45:10.328936Z 01O 
+2026-11-06T02:45:10.328945Z 01O Skipping Git submodules setup
+2026-11-06T02:45:10.440951Z 00O section_end:1793933110:get_sources
+2026-11-06T02:45:10.442243Z 00O+section_start:1793933110:download_artifacts
+2026-11-06T02:45:10.442257Z 00O+Downloading artifacts
+2026-11-06T02:45:10.724612Z 01O Downloading artifacts for frontend-build (856896)...
+2026-11-06T02:45:10.931899Z 01E Downloading artifacts from coordinator... ok        correlation_id=01M6QBXVH46WBZFZPRVH3MTB21 id=856896 status=200 token=eyJraWQiO
+2026-11-06T02:45:10.939240Z 01O Downloading artifacts for eval-dry (856897)...
+2026-11-06T02:45:11.135625Z 01E Downloading artifacts from coordinator... ok        correlation_id=01M6QBXVRDPCT56M6J0SFKZW35 id=856897 status=200 token=eyJraWQiO
+2026-11-06T02:45:11.267941Z 00O section_end:1793933111:download_artifacts
+2026-11-06T02:45:11.268636Z 00O+section_start:1793933111:step_script
+2026-11-06T02:45:11.268650Z 00O+Executing "step_script" stage of the job script
+2026-11-06T02:45:11.268668Z 00O Using effective pull policy of [always] for container debian:trixie-slim
+2026-11-06T02:45:11.307708Z 00O Using docker image sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 for debian:trixie-slim with digest debian@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 ...
+2026-11-06T02:45:11.611896Z 01O $ apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 iw >/dev/null 2>&1 || true
+2026-11-06T02:45:20.750736Z 01O $ [ -f infra/scripts/pi_check.sh ] || { echo "infra/scripts 없음(-48 병합 전) → 건너뜀"; exit 0; }
+2026-11-06T02:45:20.750748Z 01O $ bash infra/scripts/pi_check.sh --pretty
+2026-11-06T02:45:20.760379Z 01O host               runner-kft-vw2p-project-1457102-concurrent-0
+2026-11-06T02:45:20.765094Z 01O user               root
+2026-11-06T02:45:20.765766Z 01E infra/scripts/pi_check.sh: line 20: /proc/device-tree/model: No such file or directory
+2026-11-06T02:45:20.768920Z 01O model              -
+2026-11-06T02:45:20.772406Z 01O os                 Debian GNU/Linux 13 (trixie)
+2026-11-06T02:45:20.776760Z 01O kernel             7.0.0-1012-aws
+2026-11-06T02:45:20.780813Z 01O arch               x86_64
+2026-11-06T02:45:20.785880Z 01O uptime             
+2026-11-06T02:45:20.790358Z 01O mem_total          15.4G
+2026-11-06T02:45:20.794603Z 01O mem_avail          14.1G
+2026-11-06T02:45:20.799309Z 01O swap_total         0.0G
+2026-11-06T02:45:20.804393Z 01O disk_root          309G total / 300G free (4% used)
+2026-11-06T02:45:20.809141Z 01O temp               -
+2026-11-06T02:45:20.814385Z 01O throttled          - 
+2026-11-06T02:45:20.819929Z 01O volt_core          -
+2026-11-06T02:45:20.827872Z 01O psu_max_mA         
+2026-11-06T02:45:20.833620Z 01O python3            3.13.5
+2026-11-06T02:45:20.838568Z 01O pip3               
+2026-11-06T02:45:20.898213Z 01O venv_mod           no
+2026-11-06T02:45:20.901970Z 01O node               -
+2026-11-06T02:45:20.906673Z 01O npm                -
+2026-11-06T02:45:20.912235Z 01O git                -
+2026-11-06T02:45:20.925497Z 01O mosquitto          pkg=- svc=- clients=-
+2026-11-06T02:45:20.933715Z 01O hostapd            pkg=- svc=-
+2026-11-06T02:45:20.942543Z 01O dnsmasq            pkg=- svc=-
+2026-11-06T02:45:20.953688Z 01O chromium           - / -
+2026-11-06T02:45:20.960161Z 01O netmgr             NetworkManager=- dhcpcd=- wpa_supplicant=-
+2026-11-06T02:45:20.967205Z 01O wifi_ssid          
+2026-11-06T02:45:20.972108Z 01O wifi_signal        
+2026-11-06T02:45:20.979882Z 01O wifi_country       00
+2026-11-06T02:45:20.985939Z 01O ip_wlan0           
+2026-11-06T02:45:20.991185Z 01O ip_eth0            
+2026-11-06T02:45:20.998285Z 01O gpio_group         
+2026-11-06T02:45:21.004250Z 01O audio_out          0 card(s):
+2026-11-06T02:45:21.009501Z 01O audio_in           0 card(s):
+2026-11-06T02:45:21.018611Z 01O display            
+2026-11-06T02:45:21.025838Z 01O logged_in          
+2026-11-06T02:45:21.033829Z 01O home_dirs          
+2026-11-06T02:45:21.044095Z 01O venvs              
+2026-11-06T02:45:21.050383Z 01O apt_recent         apt-get install -y -qq --no-install-recommends python3 iw;
+2026-11-06T02:45:21.056309Z 01O checked_at         2026-11-06 02:45
+2026-11-06T02:45:21.056751Z 01O $ bash infra/scripts/version_check.sh --dump
+2026-11-06T02:45:21.063175Z 01O # runner-kft-vw2p-project-1457102-concurrent-0 2026-11-06
+2026-11-06T02:45:21.063808Z 01O os=Debian GNU/Linux 13 (trixie)
+2026-11-06T02:45:21.066020Z 01O kernel=7.0.0-1012-aws
+2026-11-06T02:45:21.069044Z 01O python=3.13.5
+2026-11-06T02:45:21.072728Z 01O bootloader=
+2026-11-06T02:45:21.078481Z 01O apt:mosquitto=(없음)
+2026-11-06T02:45:21.083040Z 01O apt:mosquitto-clients=(없음)
+2026-11-06T02:45:21.087636Z 01O apt:network-manager=(없음)
+2026-11-06T02:45:21.092015Z 01O apt:dnsmasq-base=(없음)
+2026-11-06T02:45:21.096347Z 01O apt:chromium=(없음)
+2026-11-06T02:45:21.100914Z 01O apt:labwc=(없음)
+2026-11-06T02:45:21.105043Z 01O apt:pipewire=(없음)
+2026-11-06T02:45:21.109323Z 01O apt:wireplumber=(없음)
+2026-11-06T02:45:21.113676Z 01O apt:python3-gpiozero=(없음)
+2026-11-06T02:45:21.117747Z 01O apt:python3-lgpio=(없음)
+2026-11-06T02:45:21.122016Z 01O apt:libportaudio2=(없음)
+2026-11-06T02:45:21.126348Z 01O apt:stress-ng=(없음)
+2026-11-06T02:45:21.131436Z 01O apt:rsync=(없음)
+2026-11-06T02:45:21.134967Z 01O pip:litert-lm=(없음)
+2026-11-06T02:45:21.138154Z 01O pip:litert-lm-api=(없음)
+2026-11-06T02:45:21.141607Z 01O pip:moonshine-voice=(없음)
+2026-11-06T02:45:21.144594Z 01O pip:paho-mqtt=(없음)
+2026-11-06T02:45:21.147525Z 01O pip:numpy=(없음)
+2026-11-06T02:45:21.150248Z 01O pip:sounddevice=(없음)
+2026-11-06T02:45:21.153507Z 01O sha256:/root/.litert-lm/models/gemma4-e2b/model.litertlm=(없음)
+2026-11-06T02:45:21.153957Z 01O $ python3 --version || echo "python3 없음"
+2026-11-06T02:45:21.156976Z 01O Python 3.13.5
+2026-11-06T02:45:21.382028Z 00O section_end:1793933121:step_script
+2026-11-06T02:45:21.383882Z 00O+section_start:1793933121:cleanup_file_variables
+2026-11-06T02:45:21.383896Z 00O+Cleaning up project directory and file based variables
+2026-11-06T02:45:21.733452Z 00O section_end:1793933121:cleanup_file_variables
+2026-11-06T02:45:21.810879Z 00O Job succeeded

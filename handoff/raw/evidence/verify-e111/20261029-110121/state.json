@@ -1,0 +1,40 @@
+{
+ "repo": "/tmp/claude-1000/-mnt-c-Users-SSAFY-orca-S15P31E111/1407f68b-9a37-4eec-9875-2e28ca059b10/scratchpad/integ",
+ "head": "ead706b",
+ "branch": "",
+ "python": "/tmp/claude-1000/-mnt-c-Users-SSAFY-orca-S15P31E111/1407f68b-9a37-4eec-9875-2e28ca059b10/scratchpad/integ/.venv/bin/python",
+ "entry": "control.node",
+ "port": 34155,
+ "fake_b": true,
+ "nodes": {
+  "ssafy-01": {
+   "role": "moderator",
+   "lang": "ko",
+   "device": "ssafy-01",
+   "wrappers": [
+    1777804
+   ]
+  },
+  "ssafy-02": {
+   "role": "participant",
+   "lang": "ko",
+   "device": "ssafy-02",
+   "wrappers": [
+    1777811
+   ]
+  },
+  "ssafy-03": {
+   "role": "participant",
+   "lang": "en",
+   "device": "ssafy-03",
+   "wrappers": [
+    1777812
+   ]
+  }
+ },
+ "node_args": [
+  "--log"
+ ],
+ "started": "2026-10-29T11:01:21.282",
+ "broker_pid": 1777803
+}

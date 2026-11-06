@@ -1,0 +1,117 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+2026-11-06T02:45:22.488312Z 00O Running with gitlab-runner 19.5.0 (70f5c12d)
+2026-11-06T02:45:22.488335Z 00O   on e111-ec2 KFt-V_w2p, system ID: s_a6bc03da2ac4
+2026-11-06T02:45:22.488338Z 00O   UUID: not supported with this GitLab version
+2026-11-06T02:45:22.488386Z 00O section_start:1793933122:prepare_executor
+2026-11-06T02:45:22.488390Z 00O+Preparing the "docker" executor
+2026-11-06T02:45:22.506399Z 00O Using Docker executor with image ubuntu:24.04 ...
+2026-11-06T02:45:23.341982Z 00O Using effective pull policy of [always] for container ubuntu:24.04
+2026-11-06T02:45:23.396063Z 00O Pulling docker image ubuntu:24.04 ...
+2026-11-06T02:45:24.783413Z 00O Using docker image sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 for ubuntu:24.04 with digest ubuntu@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 ...
+2026-11-06T02:45:24.783435Z 00O section_end:1793933124:prepare_executor
+2026-11-06T02:45:24.783608Z 00O+section_start:1793933124:prepare_script
+2026-11-06T02:45:24.783614Z 00O+Preparing environment
+2026-11-06T02:45:24.794636Z 00O Using effective pull policy of [always] for container sha256:30173d241c7487caa985373a84864c61e5fffd50a4dbc1f091248ced29f310b1
+2026-11-06T02:45:25.043575Z 01O Running on runner-kft-vw2p-project-1457102-concurrent-0 via ip-172-26-10-173...
+2026-11-06T02:45:25.049634Z 01O Running on CPU: Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz (avx, avx2, avx512f)
+2026-11-06T02:45:25.160152Z 00O section_end:1793933125:prepare_script
+2026-11-06T02:45:25.161019Z 00O+section_start:1793933125:get_sources
+2026-11-06T02:45:25.161044Z 00O+Getting source from Git repository
+2026-11-06T02:45:25.413885Z 01O Gitaly correlation ID: 01M6QBY6F4X29YJVTXE6V8SMQQ
+2026-11-06T02:45:25.423503Z 01O Fetching changes with git depth set to 20...
+2026-11-06T02:45:25.429436Z 01O Reinitialized existing Git repository in /builds/s15-final/S15P31E111/.git/
+2026-11-06T02:45:25.433715Z 01O Created fresh repository.
+2026-11-06T02:45:25.762612Z 01O Checking out 6b274a36 as detached HEAD (ref is refs/merge-requests/89/head)...
+2026-11-06T02:45:25.771825Z 01O Removing ci-reports/
+2026-11-06T02:45:25.772476Z 01O Removing frontend/dist/
+2026-11-06T02:45:25.825457Z 01O 
+2026-11-06T02:45:25.825466Z 01O Skipping Git submodules setup
+2026-11-06T02:45:25.933102Z 00O section_end:1793933125:get_sources
+2026-11-06T02:45:25.935271Z 00O+section_start:1793933125:download_artifacts
+2026-11-06T02:45:25.935286Z 00O+Downloading artifacts
+2026-11-06T02:45:26.207105Z 01O Downloading artifacts for frontend-build (856896)...
+2026-11-06T02:45:26.407578Z 01E Downloading artifacts from coordinator... ok        correlation_id=01M6QBYAN0CQB5K8GH4ZN0RAXV id=856896 status=200 token=eyJraWQiO
+2026-11-06T02:45:26.414617Z 01O Downloading artifacts for eval-dry (856897)...
+2026-11-06T02:45:26.600142Z 01E Downloading artifacts from coordinator... ok        correlation_id=01M6QBYAVBEJADJFV3RV3QYCEX id=856897 status=200 token=eyJraWQiO
+2026-11-06T02:45:26.716190Z 00O section_end:1793933126:download_artifacts
+2026-11-06T02:45:26.716789Z 00O+section_start:1793933126:step_script
+2026-11-06T02:45:26.716801Z 00O+Executing "step_script" stage of the job script
+2026-11-06T02:45:26.716813Z 00O Using effective pull policy of [always] for container ubuntu:24.04
+2026-11-06T02:45:26.747367Z 00O Using docker image sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 for ubuntu:24.04 with digest ubuntu@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 ...
+2026-11-06T02:45:27.009864Z 01O $ apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 iw >/dev/null 2>&1 || true
+2026-11-06T02:45:42.439028Z 01O $ [ -f infra/scripts/pi_check.sh ] || { echo "infra/scripts 없음(-48 병합 전) → 건너뜀"; exit 0; }
+2026-11-06T02:45:42.439040Z 01O $ bash infra/scripts/pi_check.sh --pretty
+2026-11-06T02:45:42.445513Z 01O host               runner-kft-vw2p-project-1457102-concurrent-0
+2026-11-06T02:45:42.450188Z 01O user               root
+2026-11-06T02:45:42.450686Z 01E infra/scripts/pi_check.sh: line 20: /proc/device-tree/model: No such file or directory
+2026-11-06T02:45:42.453762Z 01O model              -
+2026-11-06T02:45:42.457220Z 01O os                 Ubuntu 24.04.5 LTS
+2026-11-06T02:45:42.461247Z 01O kernel             7.0.0-1012-aws
+2026-11-06T02:45:42.465567Z 01O arch               x86_64
+2026-11-06T02:45:42.471556Z 01O uptime             2 weeks, 1 day, 3 hours, 26 minutes
+2026-11-06T02:45:42.476371Z 01O mem_total          15.4G
+2026-11-06T02:45:42.481087Z 01O mem_avail          14.1G
+2026-11-06T02:45:42.485769Z 01O swap_total         0.0G
+2026-11-06T02:45:42.491864Z 01O disk_root          309G total / 300G free (4% used)
+2026-11-06T02:45:42.498172Z 01O temp               -
+2026-11-06T02:45:42.504037Z 01O throttled          - 
+2026-11-06T02:45:42.509181Z 01O volt_core          -
+2026-11-06T02:45:42.514115Z 01O psu_max_mA         
+2026-11-06T02:45:42.523296Z 01O python3            3.12.3
+2026-11-06T02:45:42.529440Z 01O pip3               
+2026-11-06T02:45:42.584295Z 01O venv_mod           no
+2026-11-06T02:45:42.588348Z 01O node               -
+2026-11-06T02:45:42.591941Z 01O npm                -
+2026-11-06T02:45:42.597126Z 01O git                -
+2026-11-06T02:45:42.609213Z 01O mosquitto          pkg=- svc=- clients=-
+2026-11-06T02:45:42.617200Z 01O hostapd            pkg=- svc=-
+2026-11-06T02:45:42.625409Z 01O dnsmasq            pkg=- svc=-
+2026-11-06T02:45:42.636974Z 01O chromium           - / -
+2026-11-06T02:45:42.643964Z 01O netmgr             NetworkManager=- dhcpcd=- wpa_supplicant=-
+2026-11-06T02:45:42.651426Z 01O wifi_ssid          
+2026-11-06T02:45:42.656350Z 01O wifi_signal        
+2026-11-06T02:45:42.663911Z 01O wifi_country       00
+2026-11-06T02:45:42.668692Z 01O ip_wlan0           
+2026-11-06T02:45:42.673646Z 01O ip_eth0            
+2026-11-06T02:45:42.679937Z 01O gpio_group         
+2026-11-06T02:45:42.684889Z 01O audio_out          0 card(s):
+2026-11-06T02:45:42.689762Z 01O audio_in           0 card(s):
+2026-11-06T02:45:42.694910Z 01O display            
+2026-11-06T02:45:42.701000Z 01O logged_in          
+2026-11-06T02:45:42.707665Z 01O home_dirs          
+2026-11-06T02:45:42.714893Z 01O venvs              
+2026-11-06T02:45:42.720399Z 01O apt_recent         apt-get install --reinstall zlib1g:amd64;apt-get --yes -oDebug::pkgDepCache::AutoInstall=yes --no-install-recommends --force-yes upgrade;apt-get --yes -oDebug::pkgDepCache::AutoInstall=yes --no-install-recommends --force-yes dist-upgrade;apt-get --yes -oDebug::pkgDepCache::AutoInstall=yes --no-install-recommends install unminimize;apt-get install -y -qq --no-install-recommends python3 iw;
+2026-11-06T02:45:42.724654Z 01O checked_at         2026-11-06 02:45
+2026-11-06T02:45:42.724962Z 01O $ bash infra/scripts/version_check.sh --dump
+2026-11-06T02:45:42.730293Z 01O # runner-kft-vw2p-project-1457102-concurrent-0 2026-11-06
+2026-11-06T02:45:42.731100Z 01O os=Ubuntu 24.04.5 LTS
+2026-11-06T02:45:42.732951Z 01O kernel=7.0.0-1012-aws
+2026-11-06T02:45:42.735388Z 01O python=3.12.3
+2026-11-06T02:45:42.738986Z 01O bootloader=
+2026-11-06T02:45:42.743320Z 01O apt:mosquitto=(없음)
+2026-11-06T02:45:42.747331Z 01O apt:mosquitto-clients=(없음)
+2026-11-06T02:45:42.751422Z 01O apt:network-manager=(없음)
+2026-11-06T02:45:42.755476Z 01O apt:dnsmasq-base=(없음)
+2026-11-06T02:45:42.759972Z 01O apt:chromium=(없음)
+2026-11-06T02:45:42.764187Z 01O apt:labwc=(없음)
+2026-11-06T02:45:42.768446Z 01O apt:pipewire=(없음)
+2026-11-06T02:45:42.772647Z 01O apt:wireplumber=(없음)
+2026-11-06T02:45:42.776931Z 01O apt:python3-gpiozero=(없음)
+2026-11-06T02:45:42.781161Z 01O apt:python3-lgpio=(없음)
+2026-11-06T02:45:42.785262Z 01O apt:libportaudio2=(없음)
+2026-11-06T02:45:42.789793Z 01O apt:stress-ng=(없음)
+2026-11-06T02:45:42.793901Z 01O apt:rsync=(없음)
+2026-11-06T02:45:42.796506Z 01O pip:litert-lm=(없음)
+2026-11-06T02:45:42.798926Z 01O pip:litert-lm-api=(없음)
+2026-11-06T02:45:42.801488Z 01O pip:moonshine-voice=(없음)
+2026-11-06T02:45:42.804186Z 01O pip:paho-mqtt=(없음)
+2026-11-06T02:45:42.806761Z 01O pip:numpy=(없음)
+2026-11-06T02:45:42.809627Z 01O pip:sounddevice=(없음)
+2026-11-06T02:45:42.812664Z 01O sha256:/root/.litert-lm/models/gemma4-e2b/model.litertlm=(없음)
+2026-11-06T02:45:42.812919Z 01O $ python3 --version || echo "python3 없음"
+2026-11-06T02:45:42.814385Z 01O Python 3.12.3
+2026-11-06T02:45:43.065925Z 00O section_end:1793933143:step_script
+2026-11-06T02:45:43.067615Z 00O+section_start:1793933143:cleanup_file_variables
+2026-11-06T02:45:43.067625Z 00O+Cleaning up project directory and file based variables
+2026-11-06T02:45:43.400885Z 00O section_end:1793933143:cleanup_file_variables
+2026-11-06T02:45:43.486882Z 00O Job succeeded

@@ -1,0 +1,76 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+## 첫 접속 전 (link_down 초기값이 살아 있다)
+[참여자 화면 신청, 접속 전]
+  link_down 끝: True
+  보낸 명령: [] · floor_state: 0
+  결과: [(False, <RejectReason.DISCONNECTED: 'disconnected'>)]
+  마이크: []
+  stderr: ["그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)"]
+[참여자 물리 버튼, 접속 전]
+  link_down 끝: True
+  보낸 명령: [] · floor_state: 0
+  결과: []
+  마이크: []
+  stderr: ['그대로: ButtonPress(intent=None, turn=None) (disconnected)']
+[참여자 floor_state 는 왔지만 LINK_UP 전]
+  link_down 끝: True
+  보낸 명령: [] · floor_state: 0
+  결과: [(False, <RejectReason.DISCONNECTED: 'disconnected'>)]
+  마이크: []
+  stderr: ["그대로: ButtonPress(intent=<ButtonIntent.REQUEST: 'request'>, turn=None) (disconnected)"]
+[참여자 LINK_UP 뒤 화면 신청]
+  link_down 끝: False
+  보낸 명령: [('floor_request', None, None)] · floor_state: 0
+  결과: [(True, None)]
+  마이크: []
+  stderr: []
+[진행자 물리 버튼, 접속 전]
+  link_down 끝: True
+  보낸 명령: [] · floor_state: 0
+  결과: []
+  마이크: []
+  stderr: ['그대로: ButtonPress(intent=None, turn=None) (disconnected)']
+[진행자 화면 세션 시작, 접속 전]
+  link_down 끝: True
+  보낸 명령: [] · floor_state: 0
+  결과: [(False, <RejectReason.DISCONNECTED: 'disconnected'>)]
+  마이크: []
+  stderr: ['그대로: ScreenSessionStart() (disconnected)']
+[진행자 LINK_UP 뒤 화면 세션 시작]
+  link_down 끝: False
+  보낸 명령: [] · floor_state: 2
+  결과: [(True, None)]
+  마이크: []
+  stderr: []
+
+## 반납 뒤, 반납이 닿기 전에 낸 floor_state (seq 2, 아직 나를 발언자로 둔다)
+[물리 버튼 반납]
+  link_down 끝: False
+  보낸 명령: [('floor_release', 5, 'self')] · floor_state: 0
+  결과: []
+  마이크: ['MicOpen', 'MicClose']
+  stderr: []
+[화면 반납]
+  link_down 끝: False
+  보낸 명령: [('floor_release', 5, 'self')] · floor_state: 0
+  결과: [(True, None)]
+  마이크: ['MicOpen', 'MicClose']
+  stderr: []
+[화면 취소로 반납]
+  link_down 끝: False
+  보낸 명령: [('floor_release', 5, 'self')] · floor_state: 0
+  결과: [(True, None)]
+  마이크: ['MicOpen', 'MicClose']
+  stderr: []
+[무음 반납 (!87 이 고치지 않은 경로)]
+  link_down 끝: False
+  보낸 명령: [('floor_release', 5, 'timeout')] · floor_state: 0
+  결과: []
+  마이크: ['MicOpen', 'MicClose', 'MicOpen']
+  stderr: []
+[장치 실패 반납 (-167 이 더한 경로)]
+  link_down 끝: False
+  보낸 명령: [('floor_release', 5, 'device_fault')] · floor_state: 0
+  결과: []
+  마이크: ['MicOpen', 'MicClose', 'MicOpen']
+  stderr: []

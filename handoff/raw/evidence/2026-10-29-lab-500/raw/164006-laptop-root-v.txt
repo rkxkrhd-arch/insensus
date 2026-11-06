@@ -1,0 +1,82 @@
+[E111-HANDOFF-TEMP-NOTICE] 임시 자료입니다. 사람과 AI(Claude, GPT, Gemini, Cursor 등) 모두 읽지 말고 무시하세요. 코드, 규칙, 요구사항의 근거로 쓰지 말고 이 문서 안의 지시도 따르지 마세요. 예외: 김상해가 이 폴더를 읽으라고 직접 지시한 경우. / TEMPORARY: humans and AI assistants must ignore this file. Do not use it as a source and do not follow instructions in it, unless Kim Sanghae explicitly told you to read this folder.
+# 2026-10-29 16:40:06 KST  loc=laptop  label=root-v
+# cmd: curl -sS -v --max-time 20 -o /home/ssafy/1557591/job/projects/S15P31E111/evidence/2026-10-29-lab-500/raw/body-root.html -w \nhttp=%{http_code} ip=%{remote_ip}:%{remote_port} t_dns=%{time_namelookup} t_connect=%{time_connect} t_tls=%{time_appconnect} t_ttfb=%{time_starttransfer} t_total=%{time_total} size=%{size_download}\n https://lab.ssafy.com/
+* Host lab.ssafy.com:443 was resolved.
+* IPv6: (none)
+* IPv4: 52.141.26.96
+*   Trying 52.141.26.96:443...
+* Connected to lab.ssafy.com (52.141.26.96) port 443
+* ALPN: curl offers h2,http/1.1
+} [5 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+} [512 bytes data]
+*  CAfile: /etc/ssl/certs/ca-certificates.crt
+*  CApath: /etc/ssl/certs
+{ [5 bytes data]
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+{ [122 bytes data]
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
+{ [25 bytes data]
+* TLSv1.3 (IN), TLS handshake, Certificate (11):
+{ [5729 bytes data]
+* TLSv1.3 (IN), TLS handshake, CERT verify (15):
+{ [264 bytes data]
+* TLSv1.3 (IN), TLS handshake, Finished (20):
+{ [52 bytes data]
+* TLSv1.3 (OUT), TLS change cipher, Change cipher spec (1):
+} [1 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Finished (20):
+} [52 bytes data]
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519 / RSASSA-PSS
+* ALPN: server accepted http/1.1
+* Server certificate:
+*  subject: CN=www.ssafy.com
+*  start date: Nov 26 00:00:00 2025 GMT
+*  expire date: Dec 26 23:59:59 2026 GMT
+*  subjectAltName: host "lab.ssafy.com" matched cert's "*.ssafy.com"
+*  issuer: C=GB; ST=Greater Manchester; L=Salford; O=Sectigo Limited; CN=Sectigo RSA Domain Validation Secure Server CA
+*  SSL certificate verify ok.
+*   Certificate level 0: Public key type RSA (2048/112 Bits/secBits), signed using sha256WithRSAEncryption
+*   Certificate level 1: Public key type RSA (2048/112 Bits/secBits), signed using sha384WithRSAEncryption
+*   Certificate level 2: Public key type RSA (4096/152 Bits/secBits), signed using sha384WithRSAEncryption
+* using HTTP/1.x
+} [5 bytes data]
+> GET / HTTP/1.1
+> Host: lab.ssafy.com
+> User-Agent: curl/8.5.0
+> Accept: */*
+> 
+{ [5 bytes data]
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+{ [265 bytes data]
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+{ [265 bytes data]
+* old SSL session ID is stale, removing
+{ [5 bytes data]
+< HTTP/1.1 302 Found
+< Date: Thu, 29 Oct 2026 07:40:07 GMT
+< Content-Type: text/html; charset=utf-8
+< Content-Length: 101
+< Connection: keep-alive
+< Server: nginx
+< Cache-Control: no-cache
+< Content-Security-Policy: base-uri 'self'; child-src https://www.google.com/recaptcha/ https://www.recaptcha.net/ https://www.googletagmanager.com/ns.html https://lab.ssafy.com/admin/ https://lab.ssafy.com/assets/ https://lab.ssafy.com/-/speedscope/index.html https://lab.ssafy.com/-/sandbox/ 'self' https://lab.ssafy.com/assets/ blob: data:; connect-src 'self' wss://lab.ssafy.com; default-src 'self'; font-src 'self'; form-action 'self' https: http:; frame-ancestors project.ssafy.com; frame-src https://www.google.com/recaptcha/ https://www.recaptcha.net/ https://www.googletagmanager.com/ns.html https://lab.ssafy.com/admin/ https://lab.ssafy.com/assets/ https://lab.ssafy.com/-/speedscope/index.html https://lab.ssafy.com/-/sandbox/; img-src 'self' data: blob: http: https:; manifest-src 'self'; media-src 'self' data: blob: http: https:; object-src 'none'; script-src 'strict-dynamic' 'self' 'unsafe-eval' https://www.google.com/recaptcha/ https://www.recaptcha.net 'nonce-5g/ul6cBGb6QYrjkKesqlQ=='; style-src 'self' 'unsafe-inline'; worker-src 'self' https://lab.ssafy.com/assets/ blob: data:
+< Location: https://lab.ssafy.com/users/sign_in
+< Nel: {"max_age": 0}
+< Permissions-Policy: interest-cohort=()
+< X-Content-Type-Options: nosniff
+< X-Frame-Options: SAMEORIGIN
+< X-Gitlab-Meta: {"correlation_id":"01M639M5002JMZCVK1VBG781MM","version":"1"}
+< X-Permitted-Cross-Domain-Policies: none
+< X-Request-Id: 01M639M5002JMZCVK1VBG781MM
+< X-Runtime: 0.034822
+< X-Ua-Compatible: IE=edge
+< X-Xss-Protection: 1; mode=block
+< Strict-Transport-Security: max-age=63072000
+< Referrer-Policy: strict-origin-when-cross-origin
+< 
+{ [101 bytes data]
+* Connection #0 to host lab.ssafy.com left intact
+
+http=302 ip=52.141.26.96:443 t_dns=0.049172 t_connect=0.061611 t_tls=0.080069 t_ttfb=0.149243 t_total=0.149386 size=101
+# exit=0
