@@ -23,7 +23,7 @@ from control.presence import ONLINE, parse_presence
 
 SILENCE_LIMIT_S = 10.0  # D-03. 진행자 발언에도 같다 ⚠️ 잠정값
 
-KEPT = (EndReason.SELF, EndReason.TIMEOUT)  # 마이크를 닫은 뒤 온 문장도 보내는 사유. 회수 넷은 버린다 (D-32, F-04-R4)
+KEPT = (EndReason.SELF, EndReason.TIMEOUT, EndReason.DEVICE_FAULT)  # 마이크를 닫은 뒤 온 문장도 보내는 사유. 회수 넷은 버린다 (D-32, F-04-R4)
 ENDED = (Kind.RELEASE.value, Kind.REVOKE.value, Kind.SESSION_END.value)  # 발언이 끝난 변화
 
 
@@ -55,7 +55,7 @@ class DeviceLink:
         self.silence_limit_s = silence_limit_s
         self.mic = None  # 마이크를 연 (세션, 발언 번호)
         self.closed = None  # 마지막으로 닫은 (세션, 발언 번호, 사유)
-        self.held = None  # 시간 초과로 반납한 때의 floor_state (epoch, seq). 다음 floor_state 까지 대기로 본다
+        self.held = None  # 시간 초과 · 장치 실패로 반납한 때의 floor_state (epoch, seq). 다음 floor_state 까지 대기로 본다
         self.seen = None  # B 에 알린 마지막 floor_state (epoch, seq)
         self.session = None  # B 에 SessionStarted 로 알리고 아직 SessionEnded 를 안 보낸 세션
         self.peers = {}  # 다른 단말 → online·offline
@@ -113,15 +113,23 @@ class DeviceLink:
 
     def timeout(self, silence):
         """B 가 넘긴 무음 신호. 반납할 발언 번호, 지금 열린 마이크의 것이 아니면 None."""
-        if (self.node.session_id, silence.turn) != self.mic:
+        return self._give_up(silence.turn, EndReason.TIMEOUT)
+
+    def fault(self, fault):
+        """B 가 넘긴 장치 실패. 반납할 발언 번호, 지금 열린 마이크의 것이 아니면 None."""
+        return self._give_up(fault.turn, EndReason.DEVICE_FAULT)
+
+    def _give_up(self, turn, reason):
+        if (self.node.session_id, turn) != self.mic:
             return None
         view = self.node.view
         self.held = (view.epoch, view.seq)
-        self._close(EndReason.TIMEOUT)  # 버튼 반납처럼 진행자 확인 전에 닫는다
-        return silence.turn
+        view.gave_up()
+        self._close(reason)  # 버튼 반납처럼 진행자 확인 전에 닫는다
+        return turn
 
     def status(self):
-        """B 에 알리는 단말 상태. 시간 초과로 반납했으면 진행자 확인 전에도 대기다."""
+        """B 에 알리는 단말 상태. 시간 초과 · 장치 실패로 반납했으면 진행자 확인 전에도 대기다."""
         view = self.node.view
         if view.status == DeviceStatus.SPEAKING and self.held == (view.epoch, view.seq):
             return DeviceStatus.IDLE
