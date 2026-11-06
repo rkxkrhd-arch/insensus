@@ -27,10 +27,12 @@ export interface AppState {
   role: Role;
   lang: Lang;
   configured: boolean;
+  // 진행자 단말을 봤는가 = connection.status가 ok인가 (백엔드 회신 2026-11-06, floor_link.py status).
+  // 아직 못 받았거나 화면 연결이 끊기면 false — 참여자는 이 값이 true일 때만 Join 된다
   hostDetected: boolean;
 
-  // 진행자 단말과의 연결(connection.status) — 참여자 화면에서만 의미 있다
-  connection: ConnectionStatus;
+  // 진행자 단말과의 연결(connection.status) — 참여자 화면에서만 의미 있다. null = 아직 못 받음
+  connection: ConnectionStatus | null;
   connectionLostSec: number; // lost가 된 뒤 경과. 서버가 숫자를 안 줘서 클라이언트가 잰다
 
   participantFloor: ParticipantFloorState;
@@ -55,9 +57,9 @@ const initialState: AppState = {
   role: "participant",
   lang: "ko",
   configured: true,
-  hostDetected: true,
+  hostDetected: false,
 
-  connection: "ok",
+  connection: null,
   connectionLostSec: 0,
 
   participantFloor: { status: "idle", currentSpeaker: null },
@@ -90,7 +92,8 @@ function reducer(state: AppState, action: Action): AppState {
     case "WS_OPEN":
       return { ...state, wsConnected: true, reconnectAttempts: 0 };
     case "WS_CLOSE":
-      return { ...state, wsConnected: false, reconnectAttempts: action.attempt };
+      // 화면 연결이 끊기면 진행자가 아직 있는지 모른다 — 다시 붙어 connection.status가 와야 안다
+      return { ...state, wsConnected: false, reconnectAttempts: action.attempt, hostDetected: false };
     case "CLEAR_REJECTION":
       return { ...state, rejection: null };
     case "SET_LOCAL_REQUESTING":
@@ -156,13 +159,20 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
     case "connection.status": {
       const status = event.payload.status;
       const justLost = status === "lost" && state.connection !== "lost";
-      return { ...state, connection: status, connectionLostSec: justLost ? 0 : state.connectionLostSec };
+      return {
+        ...state,
+        connection: status,
+        hostDetected: status === "ok",
+        connectionLostSec: justLost ? 0 : state.connectionLostSec,
+      };
     }
     case "session":
       return { ...state, session: event.payload };
     case "command.rejected":
-      // stale_turn은 사람에게 안 보여도 된다(계약 §7) — 곧 오는 floor.state.moderator가 스스로 바로잡는다
-      if (event.payload.reason === "stale_turn") return state;
+      // stale_turn은 사람에게 안 보여도 된다(계약 §7) — 곧 오는 floor.state.moderator가 스스로 바로잡는다.
+      // session_active도 숨긴다 — 이미 열린 세션에 Join이 session.start를 또 보낸 것뿐이고, 백엔드 상태는
+      // 그대로다 (backend/control/floor.py SessionStart, 백엔드 동의 2026-11-06)
+      if (event.payload.reason === "stale_turn" || event.payload.reason === "session_active") return state;
       return { ...state, rejection: { ...event.payload, receivedAt: Date.now() } };
     default:
       return state;
@@ -184,6 +194,10 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const socketRef = useRef<ScreenSocket | null>(null);
+  // 진행자가 Join했고 아직 session.start를 못 보냈다. 화면 연결이 열리기 전에 보낸 명령은
+  // 버려지므로(screenSocket.ts send) 연결이 열린 뒤 아래 효과에서 한 번 보낸다.
+  // ⚠️ Join 한 번에 한 번이다 — 진행자가 세션을 끝낸 뒤 화면이 저절로 다시 열면 안 된다
+  const sessionStartPending = useRef(false);
 
   useEffect(() => {
     const socket = connectScreenSocket({
@@ -203,6 +217,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, []);
 
+  // 진행자 Join → 세션이 없으면 session.start (백엔드 요청 2026-11-06). 세션이 이미 열려 있으면
+  // 안 보낸다 — 아직 floor.state.moderator를 못 받아 모르고 보냈다면 session_active 거부는 숨긴다
+  useEffect(() => {
+    if (!sessionStartPending.current || !state.wsConnected) return;
+    sessionStartPending.current = false;
+    if (state.moderatorFloor.session === "none") socketRef.current?.send({ type: "session.start" });
+  }, [state.phase, state.wsConnected, state.moderatorFloor.session]);
+
   // 명령 거부 배너는 3초 이상 보인 뒤 스스로 지운다 (계약 §7)
   useEffect(() => {
     if (!state.rejection) return;
@@ -214,7 +236,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     state,
     setRole: (role) => dispatch({ kind: "SET_ROLE", role }),
     setLang: (lang) => dispatch({ kind: "SET_LANG", lang }),
-    join: () => dispatch({ kind: "JOIN" }),
+    join: () => {
+      // 참여자는 진행자 단말이 감지됐을 때만 들어간다. 진행자는 자기가 진행자 단말이라 기다릴 것이 없다
+      if (state.role !== "moderator" && !state.hostDetected) return;
+      if (state.role === "moderator") sessionStartPending.current = true;
+      dispatch({ kind: "JOIN" });
+    },
     sendCommand: (cmd) => socketRef.current?.send(cmd),
     requestFloor: () => {
       socketRef.current?.send({ type: "floor.request" });
