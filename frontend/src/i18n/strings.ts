@@ -41,8 +41,12 @@ const KO = {
   setupTitle: "단말 설정",
   deviceStatus: (id: string) => `${id} · 모델 준비 완료`,
   hostDetected: "진행자 단말 감지됨",
+  hostSearching: "진행자 단말 찾는 중",
   softApWaiting: "SoftAP 연결 대기",
   join: "입장 · Join",
+
+  sessionWaitTitle: "세션 대기 중",
+  sessionWaitDesc: "진행자가 세션을 시작하면 바로 들을 수 있어요.",
 
   receiving: "수신 중",
   speakerLine: (deviceNo: string, speakerRole?: Role) =>
@@ -98,8 +102,12 @@ const EN: typeof KO = {
   setupTitle: "Device Setup",
   deviceStatus: (id) => `${id} · Model Ready`,
   hostDetected: "Host device detected",
+  hostSearching: "Looking for the host device",
   softApWaiting: "Waiting for SoftAP connection",
   join: "Join",
+
+  sessionWaitTitle: "Waiting for session",
+  sessionWaitDesc: "You can listen as soon as the host starts the session.",
 
   receiving: "Receiving",
   speakerLine: (deviceNo, speakerRole) =>

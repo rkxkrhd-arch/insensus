@@ -16,7 +16,7 @@ function formatElapsed(totalSec: number) {
 export function HostScreen({ onRejoin }: { onRejoin?: () => void }) {
   const { state, sendCommand } = useSession();
   const t = useT();
-  const { currentSpeaker, queue, devices, turn, sessionElapsedSec } = state.moderatorFloor;
+  const { session, currentSpeaker, queue, devices, turn, sessionElapsedSec } = state.moderatorFloor;
   // 화면이 "지금 진행자가 말하는 중"인지 아는 법 — currentSpeaker.role이 moderator면 본인 발언이다 (계약 §7)
   const moderatorSpeaking = currentSpeaker?.role === "moderator";
 
@@ -80,7 +80,8 @@ export function HostScreen({ onRejoin }: { onRejoin?: () => void }) {
 
       {/* 진행자 발언(floor.moderator_speak)도 참여자의 대화 신청과 같은 버튼·같은 자리(우측 아래)다 */}
       <FooterBar
-        left={t.sessionElapsed(formatElapsed(sessionElapsedSec ?? 0))}
+        // 경과 시간은 세션이 열려 있을 때만 — 세션이 없는데 「0:00 경과」로 보이면 열린 줄 안다
+        left={session === "running" ? t.sessionElapsed(formatElapsed(sessionElapsedSec ?? 0)) : null}
         right={
           <Button variant="subtle" onClick={() => sendCommand({ type: "floor.moderator_speak", payload: { turn } })}>
             {t.requestFloor}

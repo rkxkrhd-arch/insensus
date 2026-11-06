@@ -11,6 +11,9 @@ export function SetupScreen() {
   const { state, setRole, setLang, join } = useSession();
   const t = useT();
   const [focusedIndex, setFocusedIndex] = useState<RowIndex>(0);
+  // 참여자는 진행자 단말이 감지돼야 들어간다 (join()이 한 번 더 막는다). 진행자는 기다릴 것이 없다
+  const isModerator = state.role === "moderator";
+  const canJoin = isModerator || state.hostDetected;
 
   return (
     <div className="setup-screen">
@@ -41,10 +44,11 @@ export function SetupScreen() {
           }}
         />
         <li
-          className={`setup-screen__row setup-screen__row--action ${focusedIndex === 2 ? "setup-screen__row--focused" : ""}`}
+          className={`setup-screen__row setup-screen__row--action ${focusedIndex === 2 ? "setup-screen__row--focused" : ""} ${canJoin ? "" : "setup-screen__row--disabled"}`}
+          aria-disabled={!canJoin}
           onClick={() => {
             setFocusedIndex(2);
-            if (state.hostDetected) join();
+            join();
           }}
         >
           <span className="setup-screen__row-label">{t.join}</span>
@@ -54,7 +58,7 @@ export function SetupScreen() {
 
       <footer className="setup-screen__footer">
         <div className="setup-screen__footer-text">
-          <div>{t.hostDetected}</div>
+          {!isModerator && <div>{state.hostDetected ? t.hostDetected : t.hostSearching}</div>}
           <div className="setup-screen__footer-sub">{t.softApWaiting}</div>
         </div>
         <div className="setup-screen__dial-hint">▲▼ 이동 · ◀▶ 변경 · 눌러서 확정</div>

@@ -43,10 +43,25 @@ export function ParticipantScreen() {
     <div className="participant-screen">
       <StatusHeader deviceNo={state.deviceNo} role={state.role} lang={state.lang} right={null} />
 
+      {shown === "session_idle" && <SessionWaitBody />}
       {shown === "idle" && <ListeningBody />}
       {shown === "requesting" && <RequestingBody />}
       {shown === "speaking" && <SpeakingBody />}
     </div>
+  );
+}
+
+// 진행자 단말은 보이는데 세션이 아직 안 열렸다 (session_idle, backend/device/screen_ws.py _STATUS)
+function SessionWaitBody() {
+  const t = useT();
+  // 설명을 띠의 부제로 두면 480px에서 제목이 두 줄로 꺾인다 — 아래 빈 본문에 둔다
+  return (
+    <>
+      <StatusBanner tone="idle" title={t.sessionWaitTitle} />
+      <div className="participant-screen__body">
+        <p className="participant-screen__placeholder">{t.sessionWaitDesc}</p>
+      </div>
+    </>
   );
 }
 
