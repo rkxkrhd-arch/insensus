@@ -17,21 +17,21 @@ export function SetupScreen() {
         <Row
           focused={focusedIndex === 0}
           label="ROLE"
-          value={state.role === "host" ? "진행자" : "참여자"}
+          value={state.role === "moderator" ? "진행자" : "참여자"}
           onFocus={() => setFocusedIndex(0)}
           onCycle={() => {
             setFocusedIndex(0);
-            setRole(state.role === "host" ? "participant" : "host");
+            setRole(state.role === "moderator" ? "participant" : "moderator");
           }}
         />
         <Row
           focused={focusedIndex === 1}
           label="LANGUAGE"
-          value={state.lang === "KO" ? "한국어" : "English"}
+          value={state.lang === "ko" ? "한국어" : "English"}
           onFocus={() => setFocusedIndex(1)}
           onCycle={() => {
             setFocusedIndex(1);
-            setLang(state.lang === "KO" ? "EN" : "KO");
+            setLang(state.lang === "ko" ? "en" : "ko");
           }}
         />
         <li
@@ -42,7 +42,7 @@ export function SetupScreen() {
           }}
         >
           <span>{t.join}</span>
-          <span className="v2-setup__join-meta">{t.hostDetected(state.channel)}</span>
+          <span className="v2-setup__join-meta">{t.hostDetected}</span>
         </li>
       </ul>
 

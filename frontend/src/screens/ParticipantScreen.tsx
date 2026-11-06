@@ -3,15 +3,11 @@ import { StatusHeader } from "../components/StatusHeader";
 import { StatusBanner } from "../components/StatusBanner";
 import { FooterBar } from "../components/FooterBar";
 import { Button } from "../components/Button";
-import { useSession } from "../state/sessionStore";
+import { effectiveParticipantStatus, useSession } from "../state/sessionStore";
 import { useT } from "../i18n/useT";
 import { OutOfRangeScreen } from "./OutOfRangeScreen";
 import { ReconnectedScreen } from "./ReconnectedScreen";
 import "./ParticipantScreen.css";
-
-function otherLang(lang: "KO" | "EN") {
-  return lang === "KO" ? "EN" : "KO";
-}
 
 export function ParticipantScreen() {
   const { state } = useSession();
@@ -19,7 +15,7 @@ export function ParticipantScreen() {
   const prevConnection = useRef(state.connection);
 
   useEffect(() => {
-    if (prevConnection.current === "reconnecting" && state.connection === "ok") {
+    if (prevConnection.current === "lost" && state.connection === "ok") {
       setJustReconnected(true);
       const timer = setTimeout(() => setJustReconnected(false), 1000);
       prevConnection.current = state.connection;
@@ -28,7 +24,7 @@ export function ParticipantScreen() {
     prevConnection.current = state.connection;
   }, [state.connection]);
 
-  if (state.connection === "reconnecting") {
+  if (state.connection === "lost") {
     return <OutOfRangeScreen />;
   }
 
@@ -36,44 +32,69 @@ export function ParticipantScreen() {
     return <ReconnectedScreen />;
   }
 
-  const headerRight = (
-    <>
-      <span>{state.peopleCount}명</span>
-      <span>{state.batteryPct}%</span>
-    </>
-  );
+  const status = effectiveParticipantStatus(state);
+  // 누군가(진행자 포함) 말하는 동안은 대기열에 있어도(요청 중) 수신 화면으로 가린다 —
+  // 말하기가 끝나면 currentSpeaker가 다시 null이 되므로 "요청 중" 표시는 저절로 돌아온다
+  const speaker = state.participantFloor.currentSpeaker;
+  const shown = speaker && status !== "speaking" ? "idle" : status;
 
   return (
     <div className="participant-screen">
-      <StatusHeader channel={state.channel} role={state.role} lang={state.lang} right={headerRight} />
+      <StatusHeader deviceNo={state.deviceNo} role={state.role} lang={state.lang} right={null} />
 
-      {state.participantFloor.status === "idle" && <ListeningBody />}
-      {state.participantFloor.status === "requesting" && <RequestingBody />}
-      {state.participantFloor.status === "speaking" && <SpeakingBody />}
+      {shown === "idle" && <ListeningBody />}
+      {shown === "requesting" && <RequestingBody />}
+      {shown === "speaking" && <SpeakingBody />}
+    </div>
+  );
+}
+
+// 진행자도 남이 말하는 동안은 참여자와 같은 수신 화면을 쓴다 (App.tsx)
+export function ReceivingScreen() {
+  const { state } = useSession();
+  return (
+    <div className="participant-screen">
+      <StatusHeader deviceNo={state.deviceNo} role={state.role} lang={state.lang} right={null} />
+      <ListeningBody />
+    </div>
+  );
+}
+
+// 발언 중 화면도 역할에 상관없이 같은 것을 쓴다 (버튼·값만 역할별로 갈린다)
+export function TalkingScreen() {
+  const { state } = useSession();
+  return (
+    <div className="participant-screen">
+      <StatusHeader deviceNo={state.deviceNo} role={state.role} lang={state.lang} right={null} />
+      <SpeakingBody />
     </div>
   );
 }
 
 function ListeningBody() {
-  const { state } = useSession();
+  const { state, requestFloor, sendCommand } = useSession();
   const t = useT();
   const incoming = state.incoming;
+  const moderator = state.role === "moderator";
+  // 진행자는 "대화 신청"이 아니라 비상 발언 토글이다 (HostScreen의 💬와 같은 명령)
+  const press = moderator
+    ? () => sendCommand({ type: "floor.moderator_speak", payload: { turn: state.moderatorFloor.turn } })
+    : requestFloor;
 
   return (
     <>
+      <button type="button" className="participant-screen__request-btn" title={t.requestFloor} onClick={press}>
+        {moderator ? "💬" : "🙋"}
+      </button>
+
       <StatusBanner
         tone="idle"
         title={t.receiving}
-        subtitle={incoming ? t.speakerLine(incoming.fromRole, incoming.lang) : undefined}
+        subtitle={incoming ? t.speakerLine(incoming.fromDeviceNo, incoming.fromRole) : undefined}
       />
       <div className="participant-screen__body">
         {incoming ? (
-          <>
-            <p className="participant-screen__original">{incoming.originalText}</p>
-            {incoming.translatedText && (
-              <p className="participant-screen__translated">{incoming.translatedText}</p>
-            )}
-          </>
+          <p className="participant-screen__original">{incoming.original}</p>
         ) : (
           <p className="participant-screen__placeholder">{t.waitingPlaceholder}</p>
         )}
@@ -84,13 +105,14 @@ function ListeningBody() {
 }
 
 function RequestingBody() {
+  const { cancelFloorRequest } = useSession();
   const t = useT();
 
   return (
     <>
       <StatusBanner tone="requesting" title={t.requesting} subtitle={t.waitingApproval} />
       <div className="participant-screen__requesting-body">
-        {/* 대기열 순번은 참여자 화면에 노출하지 않는다 (floor-control.md S-06) — 진행자 도착순 큐만 내부용 */}
+        {/* 대기열 순번은 참여자 화면에 노출하지 않는다 (계약 §5-2 "참여자는 자기 순번을 모른다") */}
         <div className="participant-screen__queue-circle">
           <span className="participant-screen__queue-pulse" />
         </div>
@@ -99,16 +121,29 @@ function RequestingBody() {
           <p className="participant-screen__waiting-desc">{t.waitingDesc}</p>
         </div>
       </div>
-      <FooterBar left={t.pttCancel} right={<Button variant="subtle">{t.cancelRequest}</Button>} />
+      <FooterBar
+        left={t.pttCancel}
+        right={
+          <Button variant="subtle" onClick={cancelFloorRequest}>
+            {t.cancelRequest}
+          </Button>
+        }
+      />
     </>
   );
 }
 
 function SpeakingBody() {
-  const { state } = useSession();
+  const { state, sendCommand } = useSession();
   const t = useT();
-  const floor = state.participantFloor;
-  const silenceSec = floor.silenceSec ?? 0;
+  const moderator = state.role === "moderator";
+  const recognizedText = moderator ? state.moderatorFloor.recognizedText : state.participantFloor.recognizedText;
+  const silenceSec =
+    (moderator ? state.moderatorFloor.currentSpeaker?.silenceSec : state.participantFloor.silenceSec) ?? 0;
+  // 진행자 발언은 회수가 아니라 토글로 반납한다 (계약 §7) — 참여자는 floor.release
+  const end = moderator
+    ? () => sendCommand({ type: "floor.moderator_speak", payload: { turn: state.moderatorFloor.turn } })
+    : () => sendCommand({ type: "floor.release" });
 
   return (
     <>
@@ -120,16 +155,13 @@ function SpeakingBody() {
         progress={silenceSec / 10}
       />
       <div className="participant-screen__body">
-        {/* 인식 중: 본인이 말한 언어(state.lang) 그대로. 번역 미리보기: 다른 참여자들이 들을 상대 언어 */}
         <div className="participant-screen__section-label">{t.recognizing(state.lang)}</div>
         <p className="participant-screen__original participant-screen__original--live">
-          {floor.recognizedText}
+          {recognizedText}
           <span className="participant-screen__cursor" />
         </p>
-        <div className="participant-screen__section-label">{t.translationPreview(otherLang(state.lang))}</div>
-        <p className="participant-screen__translated-preview">{floor.translationPreview}</p>
       </div>
-      <FooterBar left={t.ledSpeaking} right={<Button variant="subtle">{t.endSpeaking}</Button>} />
+      <FooterBar left={t.ledSpeaking} right={<Button variant="subtle" onClick={end}>{t.endSpeaking}</Button>} />
     </>
   );
 }

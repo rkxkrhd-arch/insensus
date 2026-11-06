@@ -1,66 +1,82 @@
-import { createContext, useContext, useEffect, useReducer, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useReducer, type ReactNode } from "react";
 import type {
-  ConnectionMeta,
+  ClientCommand,
+  CommandRejected,
   ConnectionStatus,
-  HostFloorState,
   IncomingUtterance,
   Lang,
+  ModeratorFloorState,
   ParticipantFloorState,
   Role,
   ServerEvent,
+  SessionEvent,
 } from "../types/protocol";
+import { connectScreenSocket, type ScreenSocket } from "../net/screenSocket";
 
 export type AppPhase = "setup" | "session";
 
 export interface AppState {
   phase: AppPhase;
 
-  // 단말 설정 화면
-  deviceId: string;
-  hostDetected: boolean;
+  // 이 단말 백엔드와의 WebSocket 연결 자체. 서버가 안 알려주는 값이라 클라이언트가 직접 잰다 (계약 §3)
+  wsConnected: boolean;
+  reconnectAttempts: number;
+
+  // device.info(접속 직후 온다). 연결 전에는 로컬 기본값 — SetupScreen 프리뷰용
+  deviceNo: string;
   role: Role;
   lang: Lang;
+  configured: boolean;
+  hostDetected: boolean;
 
-  // 세션 공통
-  channel: string;
-  peopleCount: number;
-  batteryPct: number;
+  // 진행자 단말과의 연결(connection.status) — 참여자 화면에서만 의미 있다
   connection: ConnectionStatus;
-  connectionMeta: ConnectionMeta;
+  connectionLostSec: number; // lost가 된 뒤 경과. 서버가 숫자를 안 줘서 클라이언트가 잰다
 
-  // 참여자 전용
   participantFloor: ParticipantFloorState;
+  moderatorFloor: ModeratorFloorState;
   incoming: IncomingUtterance | null;
+  session: SessionEvent | null;
+  rejection: (CommandRejected & { receivedAt: number }) | null;
 
-  // 진행자 전용
-  host: HostFloorState;
+  // 화면의 "대화 신청" 버튼(계약 §7 참여자 명령)을 눌렀다는 낙관적 표시(계약 §8) — 백엔드가
+  // floor.request/cancel을 아직 안 받아(NOT_YET) 서버 확인이 안 오므로 로컬에서 먼저 보여준다.
+  // 서버가 실제로 requesting/speaking을 보내주면(지원되는 날) 그 값이 이 플래그를 덮는다
+  localRequesting: boolean;
 }
 
 const initialState: AppState = {
   phase: "setup",
 
-  deviceId: "DEV-03",
-  hostDetected: true,
+  wsConnected: false,
+  reconnectAttempts: 0,
+
+  deviceNo: "",
   role: "participant",
-  lang: "KO",
+  lang: "ko",
+  configured: true,
+  hostDetected: true,
 
-  channel: "CH-01",
-  peopleCount: 4,
-  batteryPct: 82,
   connection: "ok",
-  connectionMeta: { reconnectAttempts: 0, lastSeenSecAgo: 0 },
+  connectionLostSec: 0,
 
-  participantFloor: { status: "idle" },
+  participantFloor: { status: "idle", currentSpeaker: null },
+  moderatorFloor: { session: "none", currentSpeaker: null, turn: 0, queue: [], devices: [] },
   incoming: null,
-
-  host: { currentSpeaker: null, queue: [], sessionElapsedSec: 0 },
+  session: null,
+  rejection: null,
+  localRequesting: false,
 };
 
 type Action =
   | { kind: "SET_ROLE"; role: Role }
   | { kind: "SET_LANG"; lang: Lang }
   | { kind: "JOIN" }
+  | { kind: "WS_OPEN" }
+  | { kind: "WS_CLOSE"; attempt: number }
   | { kind: "SERVER_EVENT"; event: ServerEvent }
+  | { kind: "CLEAR_REJECTION" }
+  | { kind: "SET_LOCAL_REQUESTING"; value: boolean }
   | { kind: "TICK" };
 
 function reducer(state: AppState, action: Action): AppState {
@@ -71,6 +87,14 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, lang: action.lang };
     case "JOIN":
       return { ...state, phase: "session" };
+    case "WS_OPEN":
+      return { ...state, wsConnected: true, reconnectAttempts: 0 };
+    case "WS_CLOSE":
+      return { ...state, wsConnected: false, reconnectAttempts: action.attempt };
+    case "CLEAR_REJECTION":
+      return { ...state, rejection: null };
+    case "SET_LOCAL_REQUESTING":
+      return { ...state, localRequesting: action.value };
     case "TICK":
       return tick(state);
     case "SERVER_EVENT":
@@ -81,34 +105,10 @@ function reducer(state: AppState, action: Action): AppState {
 }
 
 function tick(state: AppState): AppState {
-  const next = { ...state };
-
-  if (state.participantFloor.status === "speaking" && (state.participantFloor.silenceSec ?? 0) < 10) {
-    next.participantFloor = {
-      ...state.participantFloor,
-      silenceSec: (state.participantFloor.silenceSec ?? 0) + 1,
-    };
-  }
-
-  if (state.connection === "reconnecting") {
-    next.connectionMeta = {
-      ...state.connectionMeta,
-      lastSeenSecAgo: state.connectionMeta.lastSeenSecAgo + 1,
-    };
-  }
-
-  if (state.role === "host") {
-    next.host = {
-      ...state.host,
-      sessionElapsedSec: state.host.sessionElapsedSec + 1,
-      currentSpeaker: state.host.currentSpeaker
-        ? { ...state.host.currentSpeaker, silenceSec: Math.min(10, state.host.currentSpeaker.silenceSec + 1) }
-        : null,
-      queue: state.host.queue.map((q) => ({ ...q, waitingSec: q.waitingSec + 1 })),
-    };
-  }
-
-  return next;
+  // silenceSec·waitingSec·sessionElapsedSec는 서버가 1초마다 다시 보내준다(계약 §5 "보내는 시점") —
+  // 여기서 더 셀 것은 connection이 lost인 동안 경과한 시간뿐이다(서버가 안 주는 값)
+  if (state.connection !== "lost") return state;
+  return { ...state, connectionLostSec: state.connectionLostSec + 1 };
 }
 
 function applyServerEvent(state: AppState, event: ServerEvent): AppState {
@@ -116,27 +116,39 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
     case "device.info":
       return {
         ...state,
-        channel: event.payload.channel,
+        deviceNo: event.payload.deviceNo,
         role: event.payload.role,
         lang: event.payload.lang,
-        peopleCount: event.payload.peopleCount,
-        batteryPct: event.payload.batteryPct,
+        configured: event.payload.configured,
       };
     case "utterance":
       return { ...state, incoming: event.payload };
-    case "floor.state.participant":
-      return { ...state, participantFloor: event.payload };
-    case "floor.state.host":
-      return { ...state, host: event.payload };
-    case "connection.status":
+    case "floor.state.participant": {
+      // 서버가 idle이 아닌 실제 상태를 보내주면 그 값이 진짜다 — 낙관적 표시는 더 이상 필요 없다.
+      // ⚠️ 누군가(진행자 포함) 말하는 동안엔 status가 "idle" 그대로라도(대기열 자리는 그대로,
+      //    그냥 듣는 입장) currentSpeaker가 채워진다 — 이때는 localRequesting을 끄지 않는다.
+      //    화면(ParticipantScreen)이 currentSpeaker를 직접 보고 그 순간만 수신 화면으로 가리며,
+      //    말하기가 끝나 currentSpeaker가 다시 null이 되면 "요청 중" 표시가 저절로 돌아온다
+      const p = event.payload;
       return {
         ...state,
-        connection: event.payload.status,
-        connectionMeta: {
-          reconnectAttempts: event.payload.reconnectAttempts,
-          lastSeenSecAgo: event.payload.lastSeenSecAgo,
-        },
+        participantFloor: p,
+        localRequesting: p.status === "idle" ? state.localRequesting : false,
       };
+    }
+    case "floor.state.moderator":
+      return { ...state, moderatorFloor: event.payload };
+    case "connection.status": {
+      const status = event.payload.status;
+      const justLost = status === "lost" && state.connection !== "lost";
+      return { ...state, connection: status, connectionLostSec: justLost ? 0 : state.connectionLostSec };
+    }
+    case "session":
+      return { ...state, session: event.payload };
+    case "command.rejected":
+      // stale_turn은 사람에게 안 보여도 된다(계약 §7) — 곧 오는 floor.state.moderator가 스스로 바로잡는다
+      if (event.payload.reason === "stale_turn") return state;
+      return { ...state, rejection: { ...event.payload, receivedAt: Date.now() } };
     default:
       return state;
   }
@@ -147,28 +159,67 @@ interface SessionContextValue {
   setRole: (role: Role) => void;
   setLang: (lang: Lang) => void;
   join: () => void;
-  dispatchServerEvent: (event: ServerEvent) => void;
+  sendCommand: (cmd: ClientCommand) => void;
+  requestFloor: () => void; // "대화 신청" 버튼. 명령을 보내고 낙관적으로 바로 보여준다 (계약 §8)
+  cancelFloorRequest: () => void;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const socketRef = useRef<ScreenSocket | null>(null);
+
+  useEffect(() => {
+    const socket = connectScreenSocket({
+      onEvent: (event) => dispatch({ kind: "SERVER_EVENT", event }),
+      onOpen: () => dispatch({ kind: "WS_OPEN" }),
+      onClose: (attempt) => dispatch({ kind: "WS_CLOSE", attempt }),
+    });
+    socketRef.current = socket;
+    return () => {
+      socketRef.current = null;
+      socket.close();
+    };
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => dispatch({ kind: "TICK" }), 1000);
     return () => clearInterval(id);
   }, []);
 
+  // 명령 거부 배너는 3초 이상 보인 뒤 스스로 지운다 (계약 §7)
+  useEffect(() => {
+    if (!state.rejection) return;
+    const timer = setTimeout(() => dispatch({ kind: "CLEAR_REJECTION" }), 3000);
+    return () => clearTimeout(timer);
+  }, [state.rejection]);
+
   const value: SessionContextValue = {
     state,
     setRole: (role) => dispatch({ kind: "SET_ROLE", role }),
     setLang: (lang) => dispatch({ kind: "SET_LANG", lang }),
     join: () => dispatch({ kind: "JOIN" }),
-    dispatchServerEvent: (event) => dispatch({ kind: "SERVER_EVENT", event }),
+    sendCommand: (cmd) => socketRef.current?.send(cmd),
+    requestFloor: () => {
+      socketRef.current?.send({ type: "floor.request" });
+      dispatch({ kind: "SET_LOCAL_REQUESTING", value: true });
+    },
+    cancelFloorRequest: () => {
+      socketRef.current?.send({ type: "floor.cancel" });
+      dispatch({ kind: "SET_LOCAL_REQUESTING", value: false });
+    },
   };
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+// 화면에 그릴 참여자 상태 — localRequesting(낙관적 표시)을 실제 status 위에 겹친다.
+// 서버가 idle이 아닌 값을 보내는 순간 그 값이 이기므로(위 applyServerEvent), 여기서는
+// "idle인데 로컬로는 요청 중"인 경우만 덧씌우면 된다
+export function effectiveParticipantStatus(state: AppState): ParticipantFloorState["status"] {
+  if (state.participantFloor.status === "idle" && state.localRequesting) return "requesting";
+  return state.participantFloor.status;
 }
 
 export function useSession() {

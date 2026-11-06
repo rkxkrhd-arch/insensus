@@ -3,27 +3,15 @@ import { useV2T } from "../useV2T";
 import { Pill } from "../components/Pill";
 import "./HostScreen.css";
 
-// 진행자 본인 발언은 물리 버튼 전용 원칙(ws-events v2, 2026-10-23)이지만, 버튼 고장 대비
-// 화면 비상 대체 버튼을 두기로 BE와 합의함(열린 질문 #3 답변). 정식 명령은 계약서에 아직 없어
-// 로컬에서 floor.state.host를 직접 구성해 흉내낸다.
-const MODERATOR_SELF_ID = "__self__";
-
 export function HostScreen() {
-  const { state, dispatchServerEvent } = useSession();
+  const { state, sendCommand } = useSession();
   const t = useV2T();
-  const { currentSpeaker, queue } = state.host;
-  const moderatorSpeaking = currentSpeaker?.participantId === MODERATOR_SELF_ID;
+  const { currentSpeaker, queue, turn, devices } = state.moderatorFloor;
+  // 화면이 "지금 진행자가 말하는 중"인지 아는 법 — currentSpeaker.role이 moderator면 본인 발언이다 (계약 §7)
+  const moderatorSpeaking = currentSpeaker?.role === "moderator";
 
   function toggleModeratorFallback() {
-    dispatchServerEvent({
-      type: "floor.state.host",
-      payload: {
-        ...state.host,
-        currentSpeaker: moderatorSpeaking
-          ? null
-          : { participantId: MODERATOR_SELF_ID, label: t.v2ModeratorSelf, lang: state.lang, waitingSec: 0, silenceSec: 0 },
-      },
-    });
+    sendCommand({ type: "floor.moderator_speak", payload: { turn } });
   }
 
   return (
@@ -38,16 +26,21 @@ export function HostScreen() {
       </button>
 
       <div className="v2-host__current">
-        <div className="v2-host__current-label">{t.v2HostLabel(state.channel)}</div>
+        <div className="v2-host__current-label">{t.v2HostLabel(state.deviceNo)}</div>
         {currentSpeaker ? (
           <>
             <div className="v2-host__current-sub">{t.v2NowSpeaking}</div>
-            <div className="v2-host__current-name">{currentSpeaker.label}</div>
-            <div className="v2-host__current-meta">
-              {currentSpeaker.lang} · {t.v2Silence(currentSpeaker.silenceSec)}
-            </div>
+            <div className="v2-host__current-name">{currentSpeaker.deviceNo}</div>
+            <div className="v2-host__current-meta">{t.v2Silence(currentSpeaker.silenceSec ?? 0)}</div>
             {/* 진행자 본인 발언 중엔 회수 명령이 moderator_speaking 사유로 거부된다 — 버튼을 안 보여준다 */}
-            {!moderatorSpeaking && <Pill className="v2-host__revoke">{t.v2Revoke}</Pill>}
+            {!moderatorSpeaking && (
+              <Pill
+                className="v2-host__revoke"
+                onClick={() => sendCommand({ type: "floor.revoke", payload: { deviceNo: currentSpeaker.deviceNo } })}
+              >
+                {t.v2Revoke}
+              </Pill>
+            )}
           </>
         ) : (
           <div className="v2-host__idle">{t.v2HostIdle}</div>
@@ -57,32 +50,31 @@ export function HostScreen() {
       <div className="v2-host__queue">
         <div className="v2-host__queue-header">
           <span className="v2-host__queue-count">{t.v2RequestsCount(queue.length)}</span>
-          <span className="v2-host__queue-meta">
-            {state.peopleCount}명 · {state.batteryPct}%
-          </span>
+          <span className="v2-host__queue-meta">{t.v2DevicesConnected(devices.length)}</span>
         </div>
 
         <ul className="v2-host__queue-list">
-          {/* 발언 중인 사람이 있으면 승인을 막는다 — 먼저 회수해야 승인 가능 (floor-control.md Q4) */}
+          {/* 발언 중인 사람이 있으면 승인을 막는다 — 먼저 회수해야 승인 가능 (계약 §7 speaker_busy) */}
           {queue.map((entry, idx) => {
             const isNext = idx === 0 && !currentSpeaker;
             return (
               <li
-                key={entry.participantId}
+                key={entry.deviceNo}
                 className={`v2-host__queue-item ${isNext ? "v2-host__queue-item--next" : ""}`}
               >
                 <div>
-                  <div className="v2-host__queue-name">{entry.label}</div>
-                  <div className="v2-host__queue-meta2">
-                    {entry.lang} · 0:{entry.waitingSec.toString().padStart(2, "0")}
-                  </div>
+                  <div className="v2-host__queue-name">{entry.deviceNo}</div>
+                  <div className="v2-host__queue-meta2">0:{entry.waitingSec.toString().padStart(2, "0")}</div>
                 </div>
                 {currentSpeaker ? (
                   <span className="v2-host__tap-approve v2-host__tap-approve--blocked">{t.v2ApproveBlocked}</span>
-                ) : isNext ? (
-                  <span className="v2-host__tap-approve">{t.v2TapToApprove}</span>
                 ) : (
-                  <Pill tone="light">{t.v2Approve}</Pill>
+                  <Pill
+                    tone={isNext ? "dark" : "light"}
+                    onClick={() => sendCommand({ type: "floor.grant", payload: { deviceNo: entry.deviceNo } })}
+                  >
+                    {isNext ? t.v2TapToApprove : t.v2Approve}
+                  </Pill>
                 )}
               </li>
             );
