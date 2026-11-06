@@ -91,7 +91,6 @@
 # 여기서 안 하는 것 (각각 다른 스토리다)
 #   재생 큐 · 적체 버리기         한 번에 하나씩이다. 밀린 발화를 오래됐다고 버리는 규칙이 아직 없다
 #   번역문을 세션 로그에          SQLite 쪽 스토리다. 화면에 내리는 데까지가 여기다
-#   참여자가 화면에서 누른 것      계약에 사건이 없다. 누가 판정할지가 정해진 뒤다
 #   빈 결과 거르기              받아 적는 쪽이 이미 한다 (asr_in.py 머리)
 #   모델을 단말에 깔기           지금은 저장소의 ai/src 를 경로에 끼워 쓴다 (asr_in.py 머리)
 #   장치가 빠진 것을 알아채기     마이크는 조용히 죽는다(뽑아도 예외가 발생하지 않는다).
@@ -125,6 +124,7 @@
 #
 # 마지막 둘이 A 에 넘기는 길은 _send() 하나다. to_control 이 loop.call_soon_threadsafe 로
 # 넘긴다 (contract/events.py "스레드", control/device_link.py entry).
+# 작업 스레드도 같은 _send() 로 장치 실패(DeviceFault)를 넘긴다 - 마이크 열기 · 모델 올리기 실패 (-187).
 # **화면 서버도 같은 _send() 를 쓴다** - 화면이 누른 것이 받아 적은 문장과 한 입구로 나간다.
 # 그쪽은 이미 루프 스레드라 call_soon_threadsafe 가 한 바퀴 돌 뿐이다.
 #
@@ -234,7 +234,7 @@ import threading
 import time
 import uuid
 
-from contract.events import MicClose, MicOpen, Play, SilenceReached, Spoken, StopPlay
+from contract.events import DeviceFault, FaultKind, MicClose, MicOpen, Play, SilenceReached, Spoken, StopPlay
 from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
 from device.audio_out import DeviceSink, EarOutput
@@ -366,8 +366,9 @@ class DeviceB:
         self._asr = AsrInput(transcriber) if transcriber is not None else None
         # 무음을 재나. ⚠️ **_asr 로 가르면 안 된다** - _asr 를 비우는 자리가 **둘** 있는데
         #    (start() 가 언어를 못 받았을 때 · 모델을 못 올렸을 때) 그 둘은 마이크가 돌면서
-        #    글자만 안 나오는 회차라 **무음 신호를 보내야** 한다. 안 보내면 A 가 발언권을
-        #    회수할 근거가 없어서, 그 사람이 발언권을 쥔 채 회의가 멈춘다.
+        #    글자만 안 나오는 회차라 **무음 신호를 보내야** 한다. 그 회차는 발언이 열릴 때
+        #    장치 실패(DeviceFault)도 알리지만(_open_mic), 그것이 A 에 못 닿으면 남는 것이
+        #    무음 신호뿐이다. 둘 다 없으면 그 사람이 발언권을 쥔 채 회의가 멈춘다.
         #    여기서 가르는 것은 「애초에 받아 적을 생각이 없는 회차인가」다 - 마이크만 보는
         #    진단 회차(transcriber 를 안 준다)에서는 글자가 날 수 없어, 걸면 한도마다 신호가
         #    나가 말하는 중에 발언권을 뺏는다. -160 도 그 회차에서는 무음 반납을 안 했다.
@@ -378,7 +379,7 @@ class DeviceB:
         self._thread = None
         self._stopping = threading.Event()
         self._doing = None  # 작업 스레드가 지금 하는 일. close() 가 시간 초과 때 적는다
-        # B → A 입구. 받아 적은 문장(Spoken)과 무음 신호(SilenceReached)가 이리로 나간다.
+        # B → A 입구. 받아 적은 문장(Spoken) · 무음 신호(SilenceReached) · 장치 실패(DeviceFault)가 이리로 나간다.
         self._to_control = None
         # --- 아래는 작업 스레드와 소스 스레드만 건드린다 ---
         self._turn = None  # 열려 있는 개방의 발언 번호. 닫혀 있으면 None
@@ -419,8 +420,8 @@ class DeviceB:
             # 받아 적는 쪽에 넘길 언어가 없다. 그대로 두면 발언마다 래퍼가 예외를 일으킨다.
             # ⚠️ 여기서 멈추지는 않는다 - 마이크와 재생은 멀쩡하다. 끄고 한 번 크게 적는다
             _log.error(
-                "언어(lang)를 안 받아서 받아 적기를 끈다. 마이크는 돌지만 글자가 안 나오므로 "
-                "무음 한도마다 발언권이 반납된다 - main.py 가 주는 값이다"
+                "언어(lang)를 안 받아서 받아 적기를 끈다. 글자가 안 나오므로 발언권이 열릴 때마다 "
+                "A 에 장치 실패를 알려 바로 반납된다 - main.py 가 주는 값이다"
             )
             self._asr = None
         self._silence.start()
@@ -589,10 +590,12 @@ class DeviceB:
                 #    마이크 여는 줄보다 **앞**이라 마이크가 영영 안 열린다. 그러면 장치 쪽
                 #    자국(기본 장치로 떨어졌나 · 블록 0개)이 한 줄도 안 남아, 모델 탓인데
                 #    하드웨어부터 의심하게 된다. 언어를 못 받은 회차와 같은 자리로 모은다 -
-                #    _watch_silence 는 그대로라 발언권은 한도마다 풀린다
-                _log.exception("받아 적는 모델을 못 올렸다. 받아 적기를 끈다 - 마이크는 돌고 "
-                               "무음 한도마다 발언권이 반납된다")
+                #    발언이 열리면 _open_mic 이 장치 실패를 알리고, 무음 재기도 그대로 건다
+                _log.exception("받아 적는 모델을 못 올렸다. 받아 적기를 끈다 - 발언권이 열릴 때마다 "
+                               "A 에 장치 실패를 알려 바로 반납된다")
                 self._asr = None
+                # A 로그에도 남긴다. 걸린 발언이 없어 A 는 반납하지 않는다 (contract DeviceFault.turn)
+                self._send(DeviceFault(FaultKind.STT_LOAD, None))
             return
         match command:
             case MicOpen(turn, silence_limit_s):
@@ -621,6 +624,13 @@ class DeviceB:
         #    안 풀린다. 글자가 아직 없으면 이 순간부터 잰다 (contract SilenceReached)
         if self._watch_silence:
             self._silence.open(turn, silence_limit_s)
+            if self._asr is None:
+                # 받아 적을 회차인데 받아 적는 쪽이 꺼졌다 (모델을 못 올렸다 · 언어를 못 받았다).
+                # 글자가 영영 안 나오니 이 발언은 이어 갈 수 없다 - 무음 한도를 기다리지 않고 알린다.
+                # ⚠️ 그래도 **아래로 그대로 간다.** 무음 재기는 위에서 걸어 두었으니, 이 신호가
+                #    A 에 못 닿아도(루프가 닫혔다 등) 발언권은 한도에서 풀린다. A 가 반납하면
+                #    MicClose 가 와서 _stop_mic 이 지금처럼 닫는다
+                self._send(DeviceFault(FaultKind.STT_LOAD, turn))
         # ⚠️ 받아 적는 쪽을 **마이크보다 먼저** 시작한다. 반대로 하면 첫 블록이 start() 전에
         #    도착해 버려진다 (AsrInput.feed)
         if self._asr is not None:
@@ -630,6 +640,11 @@ class DeviceB:
             self._mic.open()  # 실패하면 예외가 올라간다. _work 가 받아 적는다
             self._opened_at = time.monotonic()
             _log.info("마이크 열림 (발언 %d, %.0fms)", turn, (self._opened_at - started) * 1000)
+        except Exception:
+            # A 는 마이크가 열린 줄로 안다. 알리지 않으면 아무도 말 못 하는 채로 무음 한도까지
+            # 발언 중으로 남는다 (contract DeviceFault "왜 필요한가"). 알리고 예외는 그대로 올린다
+            self._send(DeviceFault(FaultKind.MIC_OPEN, turn))
+            raise
         finally:
             # ⚠️ **열다 예외가 발생해도 적는다.** 카드가 빠진 회차에서 파이는 기본 입력 장치가
             #    아예 없어서(-1) 여는 자리에서 예외가 발생한다 — 2026-11-04 교육장 대조군.

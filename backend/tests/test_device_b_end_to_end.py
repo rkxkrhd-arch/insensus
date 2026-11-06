@@ -23,7 +23,7 @@ from contract.events import EndReason
 from control.device_link import DeviceLink
 from control.floor import Change, FloorState, Kind
 from control.floor_link import state_message
-from control.node import RECEIVED, STATE, STOP, Node, consume
+from control.node import FROM_B, RECEIVED, STATE, STOP, Node, consume
 from control.pub import make_utterance
 from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, WavSource
 from device.audio_out import WavSink
@@ -183,6 +183,94 @@ def test_the_mic_never_opens_without_the_floor(tmp_path):
 
     assert source.starts == 0, "승인도 안 받았는데 마이크를 열었다"
     assert source.blocks == 0
+
+
+# --- 장치 실패 → 바로 반납 (S15P31E111-187) -----------------------------------------
+#
+# ⚠️ 무음 한도(LIMIT)가 10초라, 반납이 그 안에 나가면 무음 반납이 아니라 장치 실패 반납이다.
+#    그래도 사유까지 본다 - 시각만 보면 한도를 줄인 시험에서 둘이 섞인다.
+
+
+class DeadMic:
+    """여는 자리에서 예외를 일으키는 마이크. 파이에서 카드를 뽑은 회차와 같다 (device_b.py _open_mic)."""
+
+    def __init__(self):
+        self.starts = 0
+
+    def start(self, on_block):
+        self.starts += 1
+        raise OSError("입력 장치가 없다")
+
+    def stop(self):
+        pass
+
+
+class NoModel:
+    """모델 파일이 없는 받아 적는 쪽."""
+
+    def load(self):
+        raise RuntimeError("모델 파일이 없다")
+
+
+def releases(client):
+    return [(m["turn"], m["reason"]) for _t, m in client.published if m.get("type") == "floor_release"]
+
+
+def granted_then_wait_for_release(b, client, source_started):
+    """참여자 단말로 승인을 받고, 반납 명령이 나갈 때까지(최대 3초) 돌린다."""
+    node = Node(ME)
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        inbox = asyncio.Queue()
+
+        def put(event):
+            loop.call_soon_threadsafe(inbox.put_nowait, event)
+
+        link = DeviceLink(node, b, LIMIT)
+        # ⚠️ main 과 같게 (FROM_B, 사건) 으로 싸서 넣는다 (control/node.py:612). 위 시험들은
+        #    B → A 사건이 안 나서 싸지 않고 넣어도 돌았다 - 여기서는 그 사건이 주인공이다
+        link.start(lambda event: put((FROM_B, event)))
+
+        def outside():
+            put(state(1, kind=Kind.SESSION_START))
+            put(state(2, speaker=ME, turn=1, kind=Kind.GRANT, device=ME))
+            wait_until(lambda: releases(client))
+            put((STOP, None))
+
+        feeder = threading.Thread(target=outside, name="outside")
+        feeder.start()
+        try:
+            await asyncio.wait_for(consume(inbox, node, client, link), timeout=10)
+        finally:
+            feeder.join()
+            link.close()
+
+    started = time.monotonic()
+    asyncio.run(scenario())
+    assert source_started(), "시험이 보려던 자리가 아니다 - 마이크를 열려고도 안 했다"
+    return time.monotonic() - started
+
+
+def test_a_mic_that_will_not_open_gives_the_floor_back_at_once():
+    """마이크를 못 열면 무음 한도를 기다리지 않고 device_fault 로 반납한다."""
+    source = DeadMic()
+    client = FakeClient()
+    took = granted_then_wait_for_release(DeviceB(source), client, lambda: source.starts == 1)
+
+    assert releases(client) == [(1, "device_fault")]
+    assert took < LIMIT / 2, f"{took:.1f}초 걸렸다 - 무음 한도를 기다린 것 같다"
+
+
+def test_a_device_without_a_transcriber_gives_the_floor_back_at_once(tmp_path):
+    """STT 모델을 못 올린 채 뜬 단말. 발언이 열리면 바로 반납한다 - 마이크는 멀쩡해도 글자가 안 난다."""
+    source = CountingWav(write_wav(tmp_path / "ko.wav", BLOCK_FRAMES * 50))
+    client = FakeClient()
+    b = DeviceB(source, transcriber=NoModel(), lang="ko")
+    took = granted_then_wait_for_release(b, client, lambda: source.starts == 1)
+
+    assert releases(client) == [(1, "device_fault")]
+    assert took < LIMIT / 2, f"{took:.1f}초 걸렸다 - 무음 한도를 기다린 것 같다"
 
 
 # --- 받은 발화 → 재생 지시 → 옮기기 → 합성 → 이어폰 (S15P31E111-162) ------------------

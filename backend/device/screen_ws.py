@@ -118,6 +118,8 @@ import time
 from aiohttp import WSMsgType, web
 
 from contract.events import (
+    ButtonIntent,
+    ButtonPress,
     CommandResult,
     DeviceState,
     DeviceStatus,
@@ -166,17 +168,20 @@ _STATUS = {
     DeviceStatus.DISCONNECTED: "disconnected",
 }
 
-# 화면이 보낼 수 있는 참여자 명령 셋. **아직 A 에 받을 자리가 없다** - 참여자 쪽은 버튼
-# 한 번이 A 안에서 요청·취소·반납 중 무엇인지 스스로 정하는데, 그 누름이 계약(contract)에
-# 사건으로 아직 없다. 누가 판정할지가 정해진 뒤에 받는다.
-# ⚠️ 조용히 버리지 않고 **한 줄 적는다.** 모르는 type 과 구별이 안 되면 "화면이 틀린 이름을
-#    보내나"를 먼저 의심하게 된다. 실제로는 이름이 맞고 백엔드가 아직 안 받는 것이다.
-NOT_YET = ("floor.request", "floor.cancel", "floor.release")
+# 참여자 화면 버튼 셋이 싣는 뜻 (S15P31E111-187). 물리 버튼과 **같은 사건(ButtonPress)** 으로
+# 가고, 화면 버튼만 뜻(intent)을 싣는다 - 받을지는 A 가 그 뜻과 지금 상태를 맞춰 본다
+# (contract/events.py ButtonPress "판정", control/node.py on_button).
+_INTENT = {
+    "floor.request": ButtonIntent.REQUEST,
+    "floor.cancel": ButtonIntent.CANCEL,
+    "floor.release": ButtonIntent.RELEASE,
+}
 
-# 지금 받는 명령 다섯. to_event 가 옮기는 것과 **같아야 한다** - 어긋나면 모양이 틀린 명령이
-# 「모르는 명령」으로 적혀, 화면이 이름을 틀리게 보낸 줄 알고 그쪽을 먼저 뒤지게 된다.
-# 둘이 같은지는 device/tests/test_screen_ws.py 가 본다
-COMMANDS = ("floor.grant", "floor.revoke", "session.start", "session.end", "floor.moderator_speak")
+# 지금 받는 명령 여덟 - 진행자 화면 다섯 + 참여자 화면 버튼 셋. to_event 가 옮기는 것과
+# **같아야 한다** - 어긋나면 모양이 틀린 명령이 「모르는 명령」으로 적혀, 화면이 이름을 틀리게
+# 보낸 줄 알고 그쪽을 먼저 뒤지게 된다. 둘이 같은지는 device/tests/test_screen_ws.py 가 본다
+COMMANDS = ("floor.grant", "floor.revoke", "session.start", "session.end", "floor.moderator_speak",
+            *_INTENT)
 
 # 화면 하나에 밀린 채 기다릴 수 있는 메시지 수. 여기까지 차면 **그 화면을 끊는다.**
 #
@@ -207,7 +212,12 @@ def to_event(body):
     payload = body.get("payload")
     if not isinstance(payload, dict):
         payload = {}
-    match body.get("type"):
+    kind = body.get("type")
+    if kind in _INTENT:
+        # turn 은 선택이다 - 지금 화면 앱은 안 싣는다 (contract ButtonPress.turn). 실려 있어도
+        # 모양이 틀리면 **명령을 버리지 않고** 칸만 비운다. 안 실은 것과 같게 읽힌다
+        return ButtonPress(_INTENT[kind], _turn(payload))
+    match kind:
         case "floor.grant":
             return _with_device(ScreenGrant, payload)
         case "floor.revoke":
@@ -217,11 +227,19 @@ def to_event(body):
         case "session.end":
             return ScreenSessionEnd()
         case "floor.moderator_speak":
-            turn = payload.get("turn")
-            # ⚠️ bool 을 먼저 거른다. 파이썬에서 True 는 int 라 isinstance 를 통과하는데,
-            #    그대로 실으면 A 가 발언 번호 1 과 못 가린다
-            return ScreenToggle(turn) if isinstance(turn, int) and not isinstance(turn, bool) else None
+            turn = _turn(payload)
+            return ScreenToggle(turn) if turn is not None else None  # 진행자 토글은 turn 이 필수다
     return None
+
+
+def _turn(payload):
+    """payload 의 발언 번호. 정수가 아니면 None.
+
+    ⚠️ bool 을 먼저 거른다. 파이썬에서 True 는 int 라 isinstance 를 통과하는데,
+       그대로 실으면 A 가 발언 번호 1 과 못 가린다.
+    """
+    turn = payload.get("turn")
+    return turn if isinstance(turn, int) and not isinstance(turn, bool) else None
 
 
 def _with_device(make, payload):
@@ -553,12 +571,10 @@ class ScreenServer:
         if event is None:
             # ⚠️ **모르는 type 은 조용히 버린다** (계약 §4). 양쪽 다 그렇게 하기로 했다.
             #    조용히란 "안 죽는다"는 뜻이고, 로그까지 안 남기는 것은 아니다.
-            #    ⚠️ 그리고 **버리는 까닭 셋을 가려 적는다.** 한 줄로 뭉치면 찾는 자리가 달라진다
+            #    ⚠️ 그리고 **버리는 까닭 둘을 가려 적는다.** 한 줄로 뭉치면 찾는 자리가 달라진다
             if kind in COMMANDS:
                 # 이름은 맞는데 실을 것이 빠졌거나 모양이 틀렸다. 뒤질 자리는 **화면의 payload** 다
                 _log.warning("명령의 모양이 틀렸다 (%s): %s %.200r", screen.name, kind, body.get("payload"))
-            elif kind in NOT_YET:
-                _log.info("참여자 명령은 아직 안 받는다 (%s): %s - 물리 버튼으로 한다", screen.name, kind)
             else:
                 _log.info("모르는 명령이라 버린다 (%s): %.200r", screen.name, kind)
             return
@@ -581,7 +597,7 @@ class ScreenServer:
     def _result(self, result):
         """화면 조작 하나의 결과. **보낸 화면에게만** 돌려준다.
 
-        ⚠️ **맞추는 것은 `is` 다.** 화면 조작 다섯은 frozen dataclass 라 값이 같으면 해시도
+        ⚠️ **맞추는 것은 `is` 다.** 화면에서 온 사건(조작 다섯 · 버튼 누름)은 전부 frozen dataclass 라 값이 같으면 해시도
            같아서, 사전 키로 쓰면 화면 둘이 같은 명령을 보냈을 때 두 사건이 한 칸으로 합쳐진다.
            주소(id)도 못 쓴다 - 앞 명령이 풀리면 다음 명령 객체가 **같은 번호**를 받는다
            (2026-11-04 밤에 실제로 봤다). 살아 있는 참조를 목록으로 들고 하나씩 보는 수밖에 없다.

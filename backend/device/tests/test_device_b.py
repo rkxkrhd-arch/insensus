@@ -17,9 +17,11 @@ from types import SimpleNamespace
 import pytest
 
 from contract.events import (
+    DeviceFault,
     DeviceState,
     DeviceStatus,
     EndReason,
+    FaultKind,
     MicClose,
     MicOpen,
     Play,
@@ -1863,13 +1865,6 @@ def test_a_transcriber_that_fails_to_load_does_not_take_the_mic_down(speaking, c
     하드웨어부터 의심하게 된다. 못 쓰는 받아 적는 쪽은 끄고 마이크는 살려 둔다 -
     언어를 못 받은 회차(lang=None)와 같은 자리로 모은다.
     """
-    class UnloadableAsr(FakeAsr):
-        def load(self):
-            raise RuntimeError("모델 파일이 없다")
-
-        def start(self, lang, on_utterance):
-            raise RuntimeError("load() 먼저")  # 진짜 래퍼는 NotReady 를 일으킨다
-
     b, source, _, control = speaking(UnloadableAsr())
 
     with caplog.at_level(logging.INFO, logger="device.device_b"):
@@ -1881,6 +1876,162 @@ def test_a_transcriber_that_fails_to_load_does_not_take_the_mic_down(speaking, c
     assert wait_until(lambda: source.stops == 1)
     assert [r.getMessage() for r in caplog.records if "블록을 **하나도 못 받았다**" in r.getMessage()], \
         "마이크 쪽 자국이 한 줄도 안 남았다"
+
+
+# ---- 장치 실패를 A 에 알린다 (S15P31E111-187) ----
+#
+# A 는 MicOpen 을 보낸 뒤 마이크가 열린 줄로 안다. 실패를 안 알리면 아무도 말 못 하는 채로
+# 무음 한도(20초)까지 발언 중으로 남는다 (contract DeviceFault "왜 필요한가").
+#
+#   실패한 것           STT 켜짐                 STT 꺼짐(못 올렸다 · 언어 없음)
+#   없음               알릴 것 없음 (대조군)       STT_LOAD(turn)
+#   마이크 열기          MIC_OPEN(turn)          STT_LOAD(turn) → MIC_OPEN(turn)
+#   STT 를 안 받은 회차   마이크만 보는 진단 회차 - 글자가 날 리 없으니 STT_LOAD 를 안 보낸다
+
+
+def faults(control):
+    return [(f.kind, f.turn) for f in control.of(DeviceFault)]
+
+
+class UnloadableAsr(FakeAsr):
+    """모델 파일이 없는 받아 적는 쪽."""
+
+    def load(self):
+        raise RuntimeError("모델 파일이 없다")
+
+    def start(self, lang, on_utterance):
+        raise RuntimeError("load() 먼저")  # 진짜 래퍼는 NotReady 를 일으킨다
+
+
+def test_a_good_opening_tells_no_fault(speaking):
+    """대조군. 열리면 아무것도 안 알린다 - 이게 0 이 아니면 아래 시험들이 무엇을 세는지 모른다."""
+    b, source, _, control = speaking()
+
+    b.handle(MicOpen(1, 10.0))
+    b.handle(MicClose(EndReason.SELF))
+    b.handle(MicOpen(2, 10.0))  # 뒤의 것이 처리되면 앞의 것도 지나갔다
+    assert wait_until(lambda: source.starts == 2)
+
+    assert faults(control) == []
+
+
+def test_a_mic_that_fails_to_open_tells_the_turn_it_was_opened_for(speaking, caplog):
+    """마이크를 못 열면 **그 발언 번호**로 알린다. A 는 지금 발언일 때만 반납한다."""
+    b, source, _, control = speaking(source=MockSource(fail_times=1))
+
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b.handle(MicOpen(5, 10.0))
+        assert wait_until(lambda: control.of(DeviceFault))
+        # 예외는 그대로 올라가 작업 스레드가 적는다 - 기기에서 찾는 줄이 그대로 남는다.
+        # ⚠️ 그 줄은 사건을 보낸 **뒤에** 적힌다. 사건만 기다리고 보면 느린 기계에서 진다
+        #    (2026-11-06 파이 ssafy-03 에서 1회 떨어졌다)
+        assert wait_until(lambda: [r for r in caplog.records if "지시를 처리하다 예외가 발생했다" in r.getMessage()]), \
+            "예외가 작업 스레드의 로그로 안 올라갔다"
+
+    assert faults(control) == [(FaultKind.MIC_OPEN, 5)]
+    assert control.threads[-1] == "device-b", "작업 스레드가 아닌 곳에서 올렸다"
+    assert source.starts == 0, "시험이 보려던 자리가 아니다 - 마이크가 열렸다"
+
+
+def test_after_a_failed_open_the_release_closes_cleanly_and_the_next_turn_opens(speaking, caplog):
+    """A 가 반납하면 MicClose 가 온다. 지금 닫는 길(_stop_mic)이 그대로 돌고, 다음 발언은 열린다."""
+    b, source, _, control = speaking(source=MockSource(fail_times=1))
+
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b.handle(MicOpen(5, 10.0))
+        assert wait_until(lambda: control.of(DeviceFault))
+        b.handle(MicClose(EndReason.DEVICE_FAULT))
+        b.handle(MicOpen(6, 10.0))
+        assert wait_until(lambda: source.running)
+
+    assert faults(control) == [(FaultKind.MIC_OPEN, 5)], "다음 발언에서 또 알렸다"
+    assert b._turn == 6
+
+
+def test_a_transcriber_that_fails_to_load_is_told_once_without_a_turn(speaking, caplog):
+    """켤 때 모델을 못 올렸다. 걸린 발언이 없어 A 는 로그만 남긴다 (contract DeviceFault.turn)."""
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b, source, asr, control = speaking(UnloadableAsr())
+        assert wait_until(lambda: control.of(DeviceFault))
+
+    assert faults(control) == [(FaultKind.STT_LOAD, None)]
+    assert control.threads == ["device-b"]
+
+
+def test_opening_a_turn_without_a_transcriber_tells_a_fault_for_that_turn(speaking, caplog):
+    """STT 가 꺼진 채 발언이 열렸다. 글자가 영영 안 나오니 무음 한도를 기다리지 않고 알린다.
+
+    ⚠️ 마이크는 그래도 연다 - 장치 쪽 자국을 남기는 자리가 그대로 돈다
+       (test_a_transcriber_that_fails_to_load_does_not_take_the_mic_down).
+    """
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b, source, _, control = speaking(UnloadableAsr())
+        b.handle(MicOpen(3, 10.0))
+        assert wait_until(lambda: source.starts == 1)
+
+    assert faults(control) == [(FaultKind.STT_LOAD, None), (FaultKind.STT_LOAD, 3)]
+
+
+def test_a_device_without_a_language_tells_a_fault_when_a_turn_opens(speaking, caplog):
+    """언어를 못 받은 회차도 STT 가 꺼진 회차다 - 같은 자리로 모인다."""
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b, source, _, control = speaking(lang=None)
+        b.handle(MicOpen(4, 10.0))
+        assert wait_until(lambda: source.starts == 1)
+
+    assert faults(control) == [(FaultKind.STT_LOAD, 4)]
+
+
+def test_both_failing_tells_both_for_the_same_turn(speaking, caplog):
+    """STT 도 꺼졌고 마이크도 안 열린다. 둘 다 알린다 - A 는 두 번째를 지난 발언으로 보고 로그만 남긴다."""
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b, source, _, control = speaking(UnloadableAsr(), source=MockSource(fail_times=1))
+        b.handle(MicOpen(7, 10.0))
+        assert wait_until(lambda: len(control.of(DeviceFault)) == 3)
+
+    assert faults(control) == [(FaultKind.STT_LOAD, None), (FaultKind.STT_LOAD, 7), (FaultKind.MIC_OPEN, 7)]
+
+
+def test_silence_is_still_armed_when_the_transcriber_is_off(speaking, caplog):
+    """⚠️ 장치 실패가 A 에 못 닿아도 발언권은 무음 한도에서 풀린다. 안전망을 걷어내지 않는다."""
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b, source, _, control = speaking(UnloadableAsr())
+        b.handle(MicOpen(2, 0.05))
+        assert wait_until(lambda: control.of(SilenceReached)), "실패를 알렸다고 무음 재기를 껐다"
+
+    assert [s.turn for s in control.of(SilenceReached)] == [2]
+
+
+def test_a_mic_only_run_tells_no_transcriber_fault():
+    """마이크만 보는 진단 회차(transcriber 를 안 준다)는 글자가 날 리 없다. STT 실패로 알리면
+    발언마다 반납돼 진단을 못 한다 - 무음 반납을 안 거는 것과 같은 까닭이다."""
+    source = MockSource()
+    control = Control()
+    b = DeviceB(source)
+    b.start(control)
+    try:
+        b.handle(MicOpen(1, 10.0))
+        assert wait_until(lambda: source.starts == 1)
+    finally:
+        b.close()
+
+    assert faults(control) == []
+
+
+def test_a_mic_only_run_still_tells_a_mic_that_fails_to_open(caplog):
+    """진단 회차라도 마이크가 안 열린 것은 장치 실패다."""
+    source = MockSource(fail_times=1)
+    control = Control()
+    b = DeviceB(source)
+    b.start(control)
+    try:
+        with caplog.at_level(logging.ERROR, logger="device.device_b"):
+            b.handle(MicOpen(1, 10.0))
+            assert wait_until(lambda: control.of(DeviceFault))
+    finally:
+        b.close()
+
+    assert faults(control) == [(FaultKind.MIC_OPEN, 1)]
 
 
 # ---- 화면 쪽 예외가 단말을 안 죽인다 (S15P31E111-163) ----
