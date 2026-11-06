@@ -1,4 +1,4 @@
-# test_screen_ws.py: 화면 앱이 붙는 WebSocket 서버 시험 (S15P31E111-163)
+# test_screen_ws.py: 화면 앱이 붙는 WebSocket 서버 시험 (S15P31E111-163 · -178)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/device/tests/test_screen_ws.py -q
@@ -490,8 +490,12 @@ def test_session_start_and_end_reach_the_screen():
 
 
 def test_an_incoming_utterance_reaches_the_screen():
-    """⚠️ **원문만 내린다.** 번역문은 다음 스토리다 - 계약이 「내 언어와 같으면 생략」이라,
-    번역이 늦어 빠진 줄과 원래 같은 언어인 줄이 화면에서 구별되지 않는다."""
+    """원문을 **즉시** 내린다. 번역문은 뒤따라 간다 - 기다리면 원문이 0.77초 늦는다 (-178).
+
+    ⚠️ willTranslate 가 「번역이 올 것인가」다. 이것이 없으면 **번역이 늦어 아직 안 온 줄**과
+       **원래 같은 언어라 영영 안 올 줄**이 화면에서 구별되지 않는다 - -163 이 번역문을 통째로
+       미뤘던 까닭이 그것이다.
+    """
 
     async def scenario(run, session):
         async with await run.open(session) as ws:
@@ -502,7 +506,97 @@ def test_an_incoming_utterance_reaches_the_screen():
     got = serve(server(), scenario)
     assert got[0]["type"] == "utterance"
     assert got[0]["payload"] == {"seq": 1, "fromDeviceNo": OTHER, "fromRole": PARTICIPANT,
-                                 "srcLang": "en", "original": "hello"}
+                                 "srcLang": "en", "original": "hello", "willTranslate": True}
+
+
+def test_an_utterance_in_my_own_language_says_no_translation_is_coming():
+    """같은 언어면 false 로 간다. 화면이 「번역 중」으로 기다리지 않는다."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="ko", text="안녕하세요", translate=False))
+            return await take(ws)
+
+    got = serve(server(), scenario)
+    assert got[0]["payload"]["willTranslate"] is False
+
+
+def test_handle_gives_back_the_seq_it_put_on_the_utterance():
+    """⚠️ B 가 이 값을 쥐고 있다가 번역문에 그대로 싣는다 (device_b.py _Incoming). 발화가 아니면 None 이다."""
+    screen = server()
+    assert screen.handle(Play(sender=OTHER, turn=3, index=0, lang="en", text="one", translate=True)) == 1
+    assert screen.handle(Play(sender=OTHER, turn=3, index=1, lang="en", text="two", translate=True)) == 2
+    assert screen.handle(MicOpen(3, 10.0)) is None
+
+
+def test_the_translation_follows_clause_by_clause_under_the_same_seq():
+    """구가 나올 때마다 한 번씩. **같은 seq** 를 가리키고, 글은 지금까지 옮긴 전부다."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="Hello, everyone.", translate=True))
+            seq = 1
+            run.server.translated(seq, "안녕하세요,", False)
+            run.server.translated(seq, "안녕하세요, 여러분.", False)
+            run.server.translated(seq, "안녕하세요, 여러분.", True)
+            return await take(ws, 4)
+
+    got = serve(server(), scenario)
+    assert [body["type"] for body in got] == ["utterance", "utterance.translated",
+                                              "utterance.translated", "utterance.translated"]
+    assert [body["payload"]["seq"] for body in got] == [1, 1, 1, 1]
+    assert [body["payload"] for body in got[1:]] == [
+        {"seq": 1, "translated": "안녕하세요,", "done": False},
+        {"seq": 1, "translated": "안녕하세요, 여러분.", "done": False},
+        # ⚠️ stopped 는 **닫는 메시지에만** 붙는다. done=false 는 어떻게 끝났나를 물을 자리가 아니다
+        {"seq": 1, "translated": "안녕하세요, 여러분.", "done": True, "stopped": False},
+    ]
+
+
+def test_a_translation_cut_by_a_barge_in_says_so():
+    """구가 하나도 안 끝난 채 잘리면 빈 글로 닫힌다. stopped 가 없으면 화면이 그것을
+    「번역 결과가 빈 글」로 읽는다 (screen_ws.py 머리, 2026-11-06 노트북 회차)."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="Please stop.", translate=True))
+            run.server.translated(1, "", True, stopped=True)
+            return await take(ws, 2)
+
+    got = serve(server(), scenario)
+    assert got[1]["payload"] == {"seq": 1, "translated": "", "done": True, "stopped": True}
+
+
+def test_a_translation_without_a_seq_is_dropped():
+    """원문을 내리다 터진 회차다 (device_b.py handle 의 경계). 그 줄이 화면에 없어 붙을 자리가 없다."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)
+            run.server.translated(None, "어디에도 안 붙는다", True)
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="뒤의 것", translate=False))
+            return await take(ws)
+
+    got = serve(server(), scenario)
+    assert got[0]["type"] == "utterance", "버려야 할 번역문이 먼저 나갔다"
+    assert got[0]["payload"]["original"] == "뒤의 것"
+
+
+def test_the_envelope_carries_the_contract_version():
+    """봉투마다 판 번호가 실린다 - 화면 앱만 먼저 갱신된 회차를 로그로 잡으려고."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="hello", translate=True))
+            run.server.translated(1, "안녕", True)
+            return await take(ws, 2)
+
+    got = serve(server(), scenario)
+    assert [body["v"] for body in got] == [3, 3]
 
 
 def test_a_participant_device_cannot_tell_the_senders_role():
@@ -538,6 +632,24 @@ def test_a_transcribed_sentence_goes_to_both_the_log_and_the_live_text():
     # ⚠️ 글자가 흐르지 않고 **문장이 통째로** 늘어난다
     assert got[1]["payload"]["recognizedText"] == "안녕하세요"
     assert got[3]["payload"]["recognizedText"] == "안녕하세요 반갑습니다"
+
+
+def test_my_own_speech_never_says_a_translation_is_coming():
+    """⚠️ 번역은 **듣는 단말**이 한다. 말하는 사람은 제 번역을 모른다 (계약 v3 §5-2).
+
+    여기에 true 가 실리면 화면이 영영 안 오는 번역을 「번역 중」으로 기다린다.
+    """
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)
+            run.push(MicOpen(4, 10.0))
+            run.server.spoken(4, "ko", "안녕하세요")
+            return await take(ws)
+
+    got = serve(server(role=PARTICIPANT), scenario)
+    assert got[0]["type"] == "utterance"
+    assert got[0]["payload"]["willTranslate"] is False
 
 
 def test_the_live_text_empties_when_the_next_turn_starts():

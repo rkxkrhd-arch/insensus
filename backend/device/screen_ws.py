@@ -51,8 +51,6 @@
 # 그보다 나쁜 거짓말이 없다.
 #
 #   단말별 언어        FloorView 에 칸이 없다. 참여자 단말은 단말 정보를 구독조차 안 한다 → 김상해님 자리
-#   발화 번역문        계약이 「내 언어와 같으면 생략」이라, 번역이 늦어 빠진 줄과 원래 같은 언어인
-#                   줄이 화면에서 구별되지 않는다. **원문부터 내린다** → 다음 스토리
 #   연결 숫자         재시도 횟수 · 마지막 수신 후 경과가 B 에 넘어오는 사건에 없다 → ok · lost 둘만
 #   남의 발언자 무음    무음은 말하는 단말이 제 시계로 잰다. 진행자 단말은 남의 무음 경과를 모른다
 #   남의 발화 역할     진행자 단말에서만 가린다 (아래 _peer_role)
@@ -60,6 +58,44 @@
 # ⚠️ **반대 방향으로 빈 칸이 하나 더 있다** — 값은 오는데 내릴 자리가 없다.
 #    FloorView.warnings(진행자 둘 · 단말 번호 겹침)와 FloorView.leaving(범위 이탈)은
 #    계약 v3 에 칸이 아예 없다. 지금은 **안 내린다.** 칸이 생기면 여기서 실으면 된다.
+#
+# ---- 발화 한 줄은 메시지 **둘 이상**으로 간다 (S15P31E111-178) ----
+#
+# 원문과 번역문이 나는 시각이 다르다. 원문은 발화가 도착한 그 순간 나오고(루프 스레드),
+# 번역문은 번역기가 구를 내놓을 때마다 나온다(재생 스레드, 중앙 0.21초·최악 0.37초).
+# 한 메시지에 같이 실으면 원문이 번역을 기다려 0.77초 늦는다 (티켓 2-2 실측). 그래서 나눈다.
+#
+#   utterance              원문 한 줄. seq 를 **여기서** 매긴다
+#   utterance.translated   그 seq 의 번역문. 구가 나올 때마다 한 번씩
+#
+# ⚠️ **번역문은 지금까지 옮긴 전부를 담는다** - 구 하나가 아니다. 통이 차서 하나가 버려져도
+#    다음 것이 메운다 (아래 OUT_MAX 주석: 자막은 한 번뿐이고 다시 안 보낸다).
+#
+# ⚠️ **마침 신호가 메시지 하나를 더 쓴다.** done=true 를 마지막 구에 얹으려면 「이것이
+#    마지막인가」를 알아야 하는데, 구를 하나 쥐고 다음 구를 기다려야 알 수 있다. 그러면
+#    첫 자막이 0.21초에서 0.4초 안팎으로 밀린다(짐작) - 티켓이 (다)를 고른 까닭이 그 0.21초라 안 쥔다.
+#    그래서 발화 하나가 쓰는 번역 메시지는 **구 수 + 1** 이다 (최악 4+1).
+#
+#   willTranslate=false   번역문이 영영 안 온다 (원래 같은 언어). 화면이 안 기다린다
+#   willTranslate=true    뒤따라 온다. done=true 가 올 때까지 「번역 중」이다
+#
+# ⚠️ **자기 발화에는 번역문이 없다.** 번역은 듣는 단말이 한다 - 말하는 사람은 제 번역을
+#    모른다 (계약 v3 §5-2). 그래서 _spoken 이 내리는 줄은 늘 willTranslate=false 다.
+#
+# ⚠️ **willTranslate=true 로 나간 줄은 반드시 닫힌다.** 그것이 약속이라, 번역을 못 하게 된
+#    길에서도 done=true 가 간다 (device_b.py _close_subtitle). 닫는 메시지 넷을 이렇게 읽는다.
+#
+#   translated     stopped   화면이 읽을 말
+#   차 있다         false     다 왔다
+#   차 있다         true      끼어들기로 **중간에** 잘렸다
+#   비어 있다       true      끼어들기로 **첫 구가 나오기도 전에** 잘렸다
+#   비어 있다       false     번역을 **아예 못 했다** (번역기가 없거나 안 올라간 단말)
+#
+#    stopped 를 따로 둔 까닭은 **빈 글로 닫히는 일이 흔해서**다. 2026-11-06 노트북 회차에서
+#    진행자가 끼어드니 구가 하나도 안 끝난 채 잘려 translated 가 "" 로 갔다. 발화 하나가 보통
+#    구 하나라(실측 중앙 1개) 문장 중간에 끼어들면 **거의 늘 그렇게 된다.** stopped 가 없으면
+#    화면이 그 줄을 「번역 결과가 빈 글」로 읽어, 아래 두 칸이 한 칸으로 뭉개진다.
+#    ⚠️ 계약 v3 에 없는 칸이다. 이승현님과 맞출 자리다 (「중단됨」으로 보일지, 줄째로 지울지).
 #
 # ---- 대기 시간 · 세션 경과는 **B 가 제 시계로 잰다** ----
 #
@@ -349,7 +385,14 @@ class ScreenServer:
     # ---- A → B 사건 (루프 스레드) ----
 
     def handle(self, event):
-        """B 가 A 에게서 받은 사건 하나. **루프 스레드**에서 불린다. 밀고 바로 돌아온다."""
+        """B 가 A 에게서 받은 사건 하나. **루프 스레드**에서 불린다. 밀고 바로 돌아온다.
+
+        발화(Play)면 그 줄에 매긴 seq 를 돌려준다. 그 밖에는 None 이다.
+        ⚠️ **돌려주는 까닭**: 번역문이 뒤따라 갈 때 **같은 seq** 를 가리켜야 하는데(머리 "발화 한
+           줄은 메시지 둘 이상으로 간다"), seq 를 매기는 곳이 여기라서다. B 가 받아 쥐고 있다가
+           재생 스레드에 넘긴다 (device_b.py _Incoming). 사전에 적어 두고 나중에 찾는 길도 있는데,
+           그러면 언제 지우나가 또 하나의 규칙이 된다.
+        """
         match event:
             case DeviceState():
                 self._state = event
@@ -388,10 +431,12 @@ class ScreenServer:
             case CommandResult():
                 self._result(event)
             case Play():
-                # 남이 보낸 발화. **원문만 내린다** - 번역문은 다음 스토리다 (머리 "빈 칸")
-                self._utterance(event.sender, self._peer_role(), event.lang, event.text)
+                # 남이 보낸 발화. 원문을 **즉시** 내린다 - 번역문은 구가 나올 때마다 뒤따라 간다
+                return self._utterance(event.sender, self._peer_role(), event.lang, event.text,
+                                       translate=event.translate)
             case _:
                 pass  # 마이크 지시 · 재생 중단은 화면과 상관없다. 조용히 지나간다
+        return None
 
     def spoken(self, turn, lang, text):
         """받아 적힌 문장 하나. ⚠️ **받아 적는 쪽의 작업 스레드**에서 불린다.
@@ -411,7 +456,9 @@ class ScreenServer:
         # 자기 발화도 화면에 올린다 (계약 §5-4). MQTT 를 돌아오지 않고 이 단말의 인식 결과를 그대로 쓴다 -
         # 그래서 화면에 뜬 자기 발화는 "내가 말한 것"이지 "실제로 나간 것"이 아니다.
         # ⚠️ **늦게 온 문장도 올린다.** 그 말은 실제로 했다
-        self._utterance(self.device_no, self.role, lang, text)
+        # ⚠️ translate 는 **늘 거짓**이다. 번역은 듣는 단말이 하므로 말하는 사람은 제 번역을
+        #    모른다 (머리 "자기 발화에는 번역문이 없다")
+        self._utterance(self.device_no, self.role, lang, text, translate=False)
         if turn != self._said_turn:
             # ⚠️ 마이크를 닫은 뒤에 하던 문장 하나가 더 온다 (D-32, device_b.py _stop_mic).
             #    그 문장은 **지난 발언 것**인데, 루프 스레드는 벌써 다음 발언을 받았을 수 있다.
@@ -424,6 +471,34 @@ class ScreenServer:
             return
         self._said.append(text)
         self._push_floor()  # 받아 적힌 글이 늘었다. 1초를 기다리지 않고 바로 민다
+
+    def translated(self, seq, text, done, stopped=False):
+        """번역문 한 줄. ⚠️ **재생 스레드**에서 불린다 (device_b.py _play).
+
+        seq 는 이 번역이 달릴 원문 줄의 번호다. handle(Play) 가 돌려준 값을 B 가 쥐고 있다가
+        그대로 넘긴다. text 는 **지금까지 옮긴 전부**이고, done 은 더 올 것이 없다는 뜻이다
+        (머리 "발화 한 줄은 메시지 둘 이상으로 간다").
+        stopped 는 **끼어들기로 잘려서** 끝났다는 뜻이다. done 일 때만 싣는다.
+
+        여기서 화면에 바로 쓰면 안 된다 - WebSocket 은 루프 스레드 것이다. spoken() 과 같다.
+        """
+        loop = self._loop
+        if loop is None or seq is None:
+            # seq 가 None 인 회차: 원문을 내리다 터졌다 (device_b.py handle 의 경계). 그 줄이
+            # 화면에 없으므로 번역문만 보내면 어디에도 안 붙는다 - 조용히 버린다
+            return
+        try:
+            loop.call_soon_threadsafe(self._translated, seq, text, done, stopped)
+        except RuntimeError:
+            pass  # 루프가 닫혔다. 끝내는 중에 마지막 구가 오는 자리다 (spoken() 과 같다)
+
+    def _translated(self, seq, text, done, stopped):
+        """위 translated() 가 루프 스레드에서 이어 도는 자리."""
+        payload = {"seq": seq, "translated": text, "done": done}
+        if done:
+            # ⚠️ 닫는 메시지에만 싣는다. done=false 는 「아직 안 끝났다」라 어떻게 끝났나를 물을 자리가 아니다
+            payload["stopped"] = stopped
+        self._send_all(message("utterance.translated", payload))
 
     # ---- 화면 → B (루프 스레드, WebSocket 처리기) ----
 
@@ -661,13 +736,19 @@ class ScreenServer:
         self._queued = {device: self._queued.get(device, now) for device in queue}
         return [{"deviceNo": device, "waitingSec": int(now - at)} for device, at in self._queued.items()]
 
-    def _utterance(self, sender, role, lang, text):
-        """발화 한 줄을 화면에 올린다. ⚠️ **번역문은 안 싣는다** (머리 "빈 칸")."""
+    def _utterance(self, sender, role, lang, text, *, translate):
+        """원문 한 줄을 화면에 올린다. 매긴 seq 를 돌려준다.
+
+        translate 는 **번역문이 뒤따라 오는가**다 (Play.translate 그대로). 번역문 자체는 여기
+        안 싣는다 - 기다리면 원문이 0.77초 늦는다 (머리 "발화 한 줄은 메시지 둘 이상으로 간다").
+        """
         self._seq += 1
-        payload = {"seq": self._seq, "fromDeviceNo": sender, "srcLang": lang, "original": text}
+        payload = {"seq": self._seq, "fromDeviceNo": sender, "srcLang": lang, "original": text,
+                   "willTranslate": translate}
         if role is not None:
             payload["fromRole"] = role
         self._send_all(message("utterance", payload))
+        return self._seq
 
     def _peer_role(self):
         """남이 보낸 발화의 역할. 가릴 수 없으면 None - 칸째로 뺀다.

@@ -1,4 +1,4 @@
-# test_device_b.py: 단말 입출력 객체 (S15P31E111-160, -162)
+# test_device_b.py: 단말 입출력 객체 (S15P31E111-160, -162, -178)
 #
 # 시험 이름은 영어로 쓴다 (2026-11-03 결정). 주석은 한국어다.
 #
@@ -25,6 +25,7 @@ from contract.events import (
     Play,
     SilenceReached,
     Spoken,
+    StopPlay,
 )
 from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, WavSource
 from device.device_b import DeviceB
@@ -539,15 +540,21 @@ class MockSink:
         self.closed += 1
 
 
-def test_models_are_loaded_on_the_play_thread_at_start(started, caplog):
-    """올리는 데 파이에서 수 초가 걸린다. 루프도, 마이크 작업 스레드도 아닌 재생 스레드가 올린다."""
+def test_each_model_is_loaded_on_its_own_thread_at_start(started, caplog):
+    """올리는 데 파이에서 수 초가 걸린다. 루프도, 마이크 작업 스레드도 아닌 제 스레드가 올린다.
+
+    ⚠️ -178 부터 **올리는 스레드가 둘**이다. 번역기는 재생 스레드, 합성기는 이어폰 스레드다 -
+       합성이 번역을 붙잡지 않게 뗐기 때문이다 (device_b.py 머리).
+    """
     mt, tts = MockModel(), BareModel()
     with caplog.at_level(logging.INFO, logger="device.device_b"):
         started(mt=mt, tts=tts)
-        assert wait_until(lambda: "모델 올림" in caplog.text)  # is_ready 는 로그보다 먼저 선다. 로그를 기다린다
+        # is_ready 는 로그보다 먼저 선다. 로그를 기다린다
+        assert wait_until(lambda: "번역 모델 올림" in caplog.text and "합성 모델 올림" in caplog.text)
 
-    assert (mt.loaded_in, tts.loaded_in) == ("device-b-play", "device-b-play")
-    assert "모델 올림 (mock·mock, 24000Hz" in caplog.text
+    assert (mt.loaded_in, tts.loaded_in) == ("device-b-play", "device-b-ear")
+    assert "번역 모델 올림 (mock," in caplog.text
+    assert "합성 모델 올림 (mock, 24000Hz" in caplog.text
 
 
 def test_close_closes_the_models_that_can_be_closed():
@@ -564,17 +571,34 @@ def test_close_closes_the_models_that_can_be_closed():
     assert mt.closed == 1
 
 
-def test_a_model_that_fails_to_load_is_an_error_and_the_mic_still_works(started, caplog):
-    """모델이 없어도 단말은 뜬다. 다만 **조용히** 뜨지 않는다 - 받은 발화가 소리로 안 나는 것을 알려야 한다."""
+def test_a_translator_that_fails_to_load_is_an_error_and_the_mic_still_works(started, caplog):
+    """모델이 없어도 단말은 뜬다. 다만 **조용히** 뜨지 않는다 - 받은 발화가 안 되는 것을 알려야 한다.
+
+    ⚠️ **합성기는 그래도 올라간다** (-178). -162 까지는 한 스레드가 둘을 차례로 올려서 번역기에서
+       멈추면 합성기까지 안 갔다. 지금은 스레드가 갈려 서로 안 기다린다.
+    """
     mt, tts = MockModel(fail=True), BareModel()
     with caplog.at_level(logging.ERROR, logger="device.device_b"):
         b, source = started(mt=mt, tts=tts)
-        assert wait_until(lambda: "못 올렸다" in caplog.text)
+        assert wait_until(lambda: "번역 모델을 못 올렸다" in caplog.text)
         b.handle(MicOpen(1, 10.0))
         assert wait_until(lambda: source.running)
 
-    assert not tts.is_ready  # 번역기에서 멈췄다. 합성기까지 가지 않는다
+    assert wait_until(lambda: tts.is_ready), "합성기는 다른 스레드가 올린다 - 번역기를 안 기다린다"
     assert "모델 파일이 없다" in caplog.text  # 왜 못 올렸는지가 남는다
+
+
+def test_a_synthesizer_that_fails_to_load_still_lets_the_subtitles_through(started, caplog):
+    """⚠️ -178. 소리만 안 난다 - 자막은 그대로 간다. 로그도 그렇게 읽혀야 한다."""
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b, _ = started(lang="ko", mt=MockTranslator(["Hello."]), tts=BareModel(fail=True), split=split)
+        seen = watch_subtitles(b)
+        assert wait_until(lambda: "합성 모델을 못 올렸다" in caplog.text)
+        b.handle(play())
+        assert wait_until(lambda: seen and seen[-1][2])
+
+    assert [text for _, text, done, _ in seen if done] == ["Hello."]
+    assert "자막은 뜬다" in caplog.text
 
 
 def test_without_models_there_is_no_play_thread(started):
@@ -640,10 +664,14 @@ def test_falling_back_to_the_default_output_device_is_a_warning(started, caplog)
     assert "기본 출력 장치로 열렸다: HDMI (ALSA)" in warned[0].getMessage()
 
 
-def test_close_closes_the_ear_before_the_models():
+def test_close_closes_the_ear_before_the_synthesizer():
+    """이어폰이 꺼내 가는 동안 합성 모델을 닫으면 안 된다. 둘은 **한 스레드**라 순서가 선다.
+
+    ⚠️ 번역기는 다른 스레드(재생)가 닫는다. 이어폰과 순서를 다툴 일이 없다 - 통을 같이 안 쓴다.
+    """
     order = []
 
-    class Model(MockModel):
+    class Synthesizer(BareModel):
         def close(self):
             order.append("model")
 
@@ -651,7 +679,8 @@ def test_close_closes_the_ear_before_the_models():
         def close(self):
             order.append("ear")
 
-    b = DeviceB(MockSource(), mt=Model(), tts=BareModel(), sink=lambda rate: Sink(rate))
+    mt = MockModel()
+    b = DeviceB(MockSource(), mt=mt, tts=Synthesizer(), sink=lambda rate: Sink(rate))
     b.start(lambda event: None)
     assert wait_until(lambda: b._ear is not None)
 
@@ -659,13 +688,15 @@ def test_close_closes_the_ear_before_the_models():
 
     assert order == ["ear", "model"]
     assert b._ear is None
+    assert mt.closed == 1, "번역기도 닫힌다 - 닫는 스레드만 다르다"
 
 
-def test_the_ear_is_not_opened_when_the_models_fail(started, caplog):
+def test_the_ear_is_not_opened_when_the_synthesizer_fails(started, caplog):
+    """⚠️ 가르는 것은 **합성기**다. 번역기가 못 올라가도 이어폰은 열린다 - 스레드가 다르다."""
     sinks = []
     with caplog.at_level(logging.ERROR, logger="device.device_b"):
-        started(mt=MockModel(fail=True), tts=BareModel(), sink=lambda rate: sinks.append(rate))
-        assert wait_until(lambda: "못 올렸다" in caplog.text)
+        started(mt=MockModel(), tts=BareModel(fail=True), sink=lambda rate: sinks.append(rate))
+        assert wait_until(lambda: "합성 모델을 못 올렸다" in caplog.text)
 
     assert sinks == []
 
@@ -682,11 +713,11 @@ def split(text):
 class MockTranslator(MockModel):
     """조각을 정해 둔 대로 흘린다. 흘릴 때마다 trace 에 적어 합성과의 순서를 본다."""
 
-    def __init__(self, pieces=(), *, trace=None, fail=False):
-        super().__init__()
+    def __init__(self, pieces=(), *, trace=None, fail=False, fail_load=False):
+        super().__init__(fail=fail_load)
         self.pieces, self.trace, self.calls = list(pieces), trace if trace is not None else [], []
         self.cancelled = False
-        self._broken = fail  # BareModel 의 _fail 은 「못 올린다」다. 이쪽은 「옮기다 터진다」
+        self._broken = fail  # BareModel 의 _fail(fail_load)은 「못 올린다」다. 이쪽은 「옮기다 터진다」
 
     def translate(self, text, src, tgt, glossary=None):
         self.calls.append((text, src, tgt, glossary))
@@ -738,9 +769,24 @@ class PullingSink(MockSink):
         return out
 
 
-def playing(started, *, pieces=(), lang="ko", **models):
-    """재생까지 준비된 DeviceB 와 (번역기, 합성기, 이어폰). trace 하나를 둘이 같이 쓴다."""
-    trace = []
+def watch_subtitles(b):
+    """화면에 민 번역 자막을 (seq, 글, 끝났나) 로 모은다. 모은 목록을 돌려준다.
+
+    ⚠️ **가로채는 까닭**: 화면 서버는 루프가 없으면 미는 쪽이 전부 조용히 지나간다
+       (screen_ws.py start). 이 파일에는 루프가 없으므로 여기서 받아 본다. 메시지 모양 자체는
+       device/tests/test_screen_ws.py 가 진짜 WebSocket 으로 본다.
+    """
+    seen = []
+    b.screen.translated = lambda seq, text, done, stopped=False: seen.append((seq, text, done, stopped))
+    return seen
+
+
+def playing(started, *, pieces=(), lang="ko", trace=None, **models):
+    """재생까지 준비된 DeviceB 와 (번역기, 합성기, 이어폰). trace 하나를 둘이 같이 쓴다.
+
+    번역기·합성기를 직접 주면서 둘의 순서를 보려면 같은 trace 를 여기에도 준다.
+    """
+    trace = [] if trace is None else trace
     mt = models.pop("mt", None) or MockTranslator(pieces, trace=trace)
     tts = models.pop("tts", None) or MockSynthesizer(trace=trace)
     sinks = []
@@ -771,17 +817,36 @@ def test_an_untranslated_play_goes_straight_to_the_synthesizer(started, caplog):
     assert "(ko→ko, 그대로): 구 2개" in caplog.text
 
 
-def test_a_translated_play_speaks_clauses_before_the_translation_ends(started):
-    """⚠️ 다 옮기기를 기다리지 않는다. 구가 둘 이상 되면 앞 구를 바로 합성한다 - 그래서 첫 소리가 빨리 난다."""
-    b, mt, tts, _, trace = playing(started, pieces=["Hello, ", "every", "one. Good ", "morning."], lang="en")
+def test_a_translated_play_is_split_into_clauses_for_the_ear(started):
+    """옮긴 글을 구로 나눠 하나씩 합성한다. 번역기는 발화마다 **한 번** 돈다."""
+    b, mt, tts, _, _ = playing(started, pieces=["Hello, ", "every", "one. Good ", "morning."], lang="en")
     b.handle(play(lang="ko", text="안녕하세요 여러분. 좋은 아침입니다."))
-    assert wait_until(lambda: len(trace) == 7)  # tts.calls 로 기다리면 마지막 trace 가 아직 안 붙었을 수 있다
+    assert wait_until(lambda: len(tts.calls) == 3)
 
-    assert trace == ["mt:Hello, ", "mt:every", "tts:Hello,",  # 둘째 조각이 오자 첫 구가 닫혔다
-                     "mt:one. Good ", "tts:everyone.",
-                     "mt:morning.", "tts:Good morning."]  # 마지막 구는 번역이 끝난 뒤에
     assert mt.calls == [("안녕하세요 여러분. 좋은 아침입니다.", "ko", "en", None)]
+    assert [c[0] for c in tts.calls] == ["Hello,", "everyone.", "Good morning."]
     assert [c[1] for c in tts.calls] == ["en"] * 3
+
+
+def test_the_translation_does_not_wait_for_the_synthesizer(started):
+    """⚠️ **-178 이 하는 일이 이것이다.** 합성이 느려도 번역은 끝까지 간다.
+
+    -162 까지는 한 스레드가 「옮기고 바로 합성」을 되풀이해서, 다음 구를 옮기는 일이 **합성이
+    끝나야** 일어났다. 그러면 자막이 소리를 따라 늦는다 - 2026-11-06 파이 실측에서 한 발화의
+    번역이 다 끝나는 시각이 0.772초 ↔ 5.710초로 갈린 자리다 (device_b.py 머리).
+
+    구 하나를 만드는 데 0.1초를 쓰게 해 둔다. 번역기는 안 쉬므로, 안 떼어 놓았으면 마지막
+    조각이 **둘째 구를 만들기 시작한 뒤에야** 나온다.
+    """
+    trace = []
+    b, _, tts, _, _ = playing(started, lang="en", trace=trace,
+                              mt=MockTranslator(["Hello, ", "every", "one. Good ", "morning."], trace=trace),
+                              tts=MockSynthesizer(trace=trace, delay=0.1))
+    b.handle(play(lang="ko", text="안녕하세요 여러분. 좋은 아침입니다."))
+    assert wait_until(lambda: len(tts.calls) == 3)
+
+    assert trace.index("mt:morning.") < trace.index("tts:everyone."), \
+        f"번역이 합성을 기다렸다: {trace}"
 
 
 def test_the_target_language_is_mine_not_the_senders(started):
@@ -801,22 +866,25 @@ def test_the_glossary_is_handed_to_the_translator(started):
     assert mt.calls[0][3] == "용어집"
 
 
-def test_a_play_without_an_open_ear_is_dropped_with_a_warning(started, caplog):
+def test_a_play_without_an_open_ear_still_shows_the_subtitle(started, caplog):
+    """⚠️ -178. 이어폰이 안 열려도 **소리만** 안 난다. 버리는 것은 발화가 아니라 소리다."""
     with caplog.at_level(logging.WARNING, logger="device.device_b"):
         b, _ = started(lang="ko", mt=MockTranslator(["x."]), tts=MockSynthesizer(), split=split,
                        sink=lambda rate: MockSink(rate, fail=True))
+        seen = watch_subtitles(b)
         assert wait_until(lambda: "이어폰을 못 열었다" in caplog.text)
         b.handle(play(text="안 들린다"))
-        assert wait_until(lambda: "재생 지시를 버린다" in caplog.text)
+        assert wait_until(lambda: "소리를 못 낸다" in caplog.text)
 
     assert "[ssafy-03] 안 들린다" in caplog.text
+    assert [text for _, text, done, _ in seen if done] == ["x."], "소리는 못 내도 자막은 갔어야 한다"
 
 
 def test_a_failing_translation_does_not_kill_the_play_thread(started, caplog):
     b, mt, tts, sink, _ = playing(started, mt=MockTranslator(fail=True))
     with caplog.at_level(logging.ERROR, logger="device.device_b"):
         b.handle(play(text="터진다"))
-        assert wait_until(lambda: "재생하다 예외가 발생했다" in caplog.text)
+        assert wait_until(lambda: "옮기다 예외가 발생했다" in caplog.text)
     b.handle(play(lang="ko", text="다음.", translate=False))
     assert wait_until(lambda: tts.calls)
 
@@ -885,6 +953,354 @@ def test_close_during_a_play_stops_at_the_next_clause_even_if_the_synthesizer_ig
 
     assert time.monotonic() - started_at < 1.0
     assert len(tts.calls) <= 2, f"끝내라는데 구를 {len(tts.calls)}개나 만들었다"
+# --- 번역 자막 (S15P31E111-178) ------------------------------------------------
+#
+# ⚠️ 여기서 보는 것은 **B 가 화면에 무엇을 몇 번 미나**다. 메시지 모양(봉투·칸 이름)은
+#    device/tests/test_screen_ws.py 가 진짜 WebSocket 으로 본다.
+
+
+class SteppedTranslator(MockTranslator):
+    """앞쪽 조각을 내고 **신호를 기다렸다가** 나머지를 낸다.
+
+    끼어들기를 **구 사이에** 끼워 넣으려고 둔다. 안 그러면 조각이 한꺼번에 나가 버려서
+    「멈춘 뒤 더 안 흐르나」를 볼 자리가 없다.
+    """
+
+    def __init__(self, pieces, *, hold_after, **kw):
+        super().__init__(pieces, **kw)
+        self.hold_after = hold_after
+        self.go = threading.Event()
+
+    def translate(self, text, src, tgt, glossary=None):
+        self.calls.append((text, src, tgt, glossary))
+        for i, piece in enumerate(self.pieces):
+            if i == self.hold_after:
+                assert self.go.wait(WAIT_S), "신호를 못 받았다"
+            if self.cancelled:
+                return
+            self.trace.append(f"mt:{piece}")
+            yield piece
+
+
+def held(trace=None):
+    """구 하나를 내고 멈춰 서는 번역기. 조각 넷이 구 셋이 된다 (Hello, / everyone. / Good morning.)."""
+    return SteppedTranslator(["Hello, ", "every", "one. Good ", "morning."], hold_after=2, trace=trace)
+
+
+def test_the_translated_subtitle_grows_clause_by_clause_under_the_same_seq(started):
+    """구가 나올 때마다 한 번씩, **같은 seq 를 가리켜** 간다. 글은 지금까지 옮긴 전부다."""
+    b, _, _, _, _ = playing(started, pieces=["Hello, ", "every", "one. Good ", "morning."], lang="en")
+    seen = watch_subtitles(b)
+    b.handle(play(lang="ko", text="안녕하세요 여러분. 좋은 아침입니다."))
+    assert wait_until(lambda: seen and seen[-1][2])
+
+    assert seen == [
+        (1, "Hello,", False, False),
+        (1, "Hello, everyone.", False, False),
+        (1, "Hello, everyone. Good morning.", False, False),
+        (1, "Hello, everyone. Good morning.", True, False),  # 마침 신호. 잘린 것이 아니다
+    ]
+
+
+def test_one_utterance_costs_one_subtitle_message_per_clause_plus_one(started):
+    """티켓 2-2: 구 단위면 발화 하나에 최악 4개다. 조각 단위로 바꾸면 긴 문장 하나에 30개가 된다.
+
+    ⚠️ 마침 신호가 **하나 더** 든다. done 을 마지막 구에 얹으려면 구를 하나 쥐고 다음 구를
+       기다려야 알 수 있는데, 그러면 첫 자막이 0.21초에서 0.4초 안팎으로 밀린다(짐작) (screen_ws.py 머리).
+    """
+    b, _, _, _, _ = playing(started, pieces=["Hello, ", "every", "one. Good ", "morning."], lang="en")
+    seen = watch_subtitles(b)
+    b.handle(play(lang="ko", text="안녕하세요 여러분. 좋은 아침입니다."))
+    assert wait_until(lambda: seen and seen[-1][2])
+
+    assert [done for _, _, done, _ in seen] == [False, False, False, True]  # 구 3 + 마침 1
+
+
+def test_a_play_in_my_own_language_sends_no_subtitle(started):
+    """⚠️ 원문 줄이 「번역이 안 온다」를 이미 싣고 갔다 (screen_ws willTranslate). 더 보낼 것이 없다."""
+    b, _, tts, _, _ = playing(started)
+    seen = watch_subtitles(b)
+    b.handle(play(lang="ko", text="안녕하세요.", translate=False))
+    b.handle(play(lang="ko", text="다음.", translate=False))  # 뒤의 것이 처리되면 앞의 것도 지나갔다
+    assert wait_until(lambda: len(tts.calls) == 2)
+
+    assert seen == []
+
+
+def test_the_subtitle_flows_without_a_synthesizer(started):
+    """**이어폰을 빼고도 화면에 번역이 흐르면 끝난 것이다** (티켓 완료 조건).
+
+    --play 를 안 준 단말이 이 회차다. 합성기가 없으니 이어폰 스레드도 안 선다.
+    """
+    b, _ = started(lang="ko", mt=MockTranslator(["안녕하세요, ", "여러", "분."]), split=split)
+    seen = watch_subtitles(b)
+    b.handle(play(lang="en", text="Hello, everyone."))
+    assert wait_until(lambda: seen and seen[-1][2])
+
+    assert b._ear_thread is None and b._ear is None
+    assert seen == [(1, "안녕하세요,", False, False),
+                    (1, "안녕하세요, 여러분.", False, False),
+                    (1, "안녕하세요, 여러분.", True, False)]
+
+
+def test_a_play_without_a_translator_is_dropped_with_a_warning(started, caplog):
+    """⚠️ 조합표 ② 의 마지막 칸. -162 까지는 꺼낼 쪽이 없는데 큐에 쌓였다."""
+    b, _ = started()  # 번역기도 합성기도 없다
+    seen = watch_subtitles(b)
+    with caplog.at_level(logging.WARNING, logger="device.device_b"):
+        b.handle(play(text="아무도 안 꺼낸다"))
+
+    assert "번역기가 없어 받은 발화를 버린다" in caplog.text
+    assert "[ssafy-03] 아무도 안 꺼낸다" in caplog.text
+    assert len(b._plays) == 0, "꺼낼 쪽이 없는데 줄에 쌓였다"
+    # ⚠️ 원문 줄은 willTranslate=true 로 이미 나갔다. 안 닫으면 회의 내내 「번역 중」이다
+    assert seen == [(1, "", True, False)], "버린 발화의 자막을 안 닫았다"
+
+
+def test_a_translator_that_never_loaded_still_closes_every_subtitle(started, caplog):
+    """⚠️ **모델이 없는 단말에서는 받은 발화가 전부 이 길로 온다.** 안 닫으면 화면이 통째로
+    「번역 중」이 된다 - 단말은 멀쩡히 뜨는데 화면만 거짓말을 한다."""
+    with caplog.at_level(logging.WARNING, logger="device.device_b"):
+        b, _ = started(lang="ko", mt=MockTranslator(["x."], fail_load=True), split=split)
+        seen = watch_subtitles(b)
+        assert wait_until(lambda: "번역 모델을 못 올렸다" in caplog.text)
+        b.handle(play(index=1, text="첫째"))
+        b.handle(play(index=2, text="둘째"))
+        assert wait_until(lambda: len(seen) == 2)
+
+    assert seen == [(1, "", True, False), (2, "", True, False)]
+    assert "번역기가 안 올라가 옮길 발화를 버린다" in caplog.text
+
+
+def test_a_play_without_my_language_still_closes_the_subtitle(started, caplog):
+    """lang 을 안 받은 회차(main.py 가 안 줬다). 옮길 수 없지만 자막 줄은 닫아 줘야 한다."""
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b, _ = started(mt=MockTranslator(["x."]), split=split)  # lang 없음
+        seen = watch_subtitles(b)
+        b.handle(play())
+        assert wait_until(lambda: seen)
+
+    assert seen == [(1, "", True, False)]
+    assert "내 언어를 모른다" in caplog.text
+
+
+# --- 끼어들기 (StopPlay, S15P31E111-178. device_b.py 머리 조합표 ③) ----------------
+
+
+def test_a_barge_in_stops_the_translation_and_the_subtitle_stops_growing(started):
+    """소리만 멈추고 자막이 계속 흐르면 화면과 귀가 어긋난다. 멈춘 뒤 **한 줄도 더 안 간다.**"""
+    mt = held()
+    b, _, _, _, _ = playing(started, mt=mt, lang="en")
+    seen = watch_subtitles(b)
+    b.handle(play(sender="ssafy-03", lang="ko", text="안녕하세요 여러분. 좋은 아침입니다."))
+    assert wait_until(lambda: seen), "첫 구가 아직 안 나갔다"
+
+    b.handle(StopPlay("ssafy-03"))
+    mt.go.set()  # 번역기를 풀어 준다. 그래도 더 나가면 안 된다
+    assert wait_until(lambda: seen[-1][2])
+
+    assert mt.cancelled
+    assert seen == [(1, "Hello,", False, False),
+                    (1, "Hello,", True, True)], "멈춘 뒤에 자막이 더 흘렀다"
+
+
+def test_a_barge_in_before_any_clause_closes_the_subtitle_as_stopped(started):
+    """⚠️ **빈 글로 닫히는 일이 흔하다.** 2026-11-06 노트북 회차에서 본 자리다.
+
+    발화 하나가 보통 구 하나라(실측 중앙 1개), 문장 중간에 끼어들면 구가 **하나도** 안 끝난
+    채 잘린다. 그때 translated 가 "" 인데, stopped 가 없으면 화면이 그것을 「번역 결과가 빈
+    글」로 읽는다 - 잘린 것과 구별이 안 된다.
+    """
+    mt = SteppedTranslator(["Hello, ", "every"], hold_after=1)  # 구 하나가 닫히기 전에 멈춰 선다
+    b, _, _, _, _ = playing(started, mt=mt, lang="en")
+    seen = watch_subtitles(b)
+    b.handle(play(sender="ssafy-03", lang="ko", text="안녕하세요 여러분."))
+    assert wait_until(lambda: mt.calls), "번역이 아직 시작도 안 했다"
+
+    b.handle(StopPlay("ssafy-03"))
+    mt.go.set()
+    assert wait_until(lambda: seen)
+
+    assert seen == [(1, "", True, True)], "빈 글이 「다 왔다」로 닫혔다"
+
+
+def test_a_barge_in_drops_the_waiting_plays_from_that_sender(started, caplog):
+    """표만 세우고 두면 **소리는 안 나도 자막은 끝까지 흐른다.** 대기 중인 것도 같이 버린다."""
+    mt = held()
+    b, _, _, _, _ = playing(started, mt=mt, lang="en")
+    seen = watch_subtitles(b)
+    b.handle(play(sender="ssafy-03", index=1, lang="ko", text="첫째."))
+    assert wait_until(lambda: seen)
+    b.handle(play(sender="ssafy-03", index=2, lang="ko", text="둘째."))  # 큐에서 기다린다
+    b.handle(play(sender="ssafy-03", index=3, lang="ko", text="셋째."))
+
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b.handle(StopPlay("ssafy-03"))
+    mt.go.set()
+    # 다른 단말 것을 뒤에 보내, 그것이 처리된 것을 보고 앞의 둘도 지나갔다고 읽는다 (FIFO)
+    b.handle(play(sender="ssafy-04", index=1, lang="ko", text="다음."))
+    assert wait_until(lambda: len(mt.calls) == 2)
+
+    assert [c[0] for c in mt.calls] == ["첫째.", "다음."], "버려야 할 대기 발화를 옮겼다"
+    assert "버린 대기 발화 2개" in caplog.text
+    # ⚠️ 버린 둘도 원문은 willTranslate=true 로 나갔다. _play 를 한 번도 안 지나므로
+    #    닫아 줄 자리가 _stop_play 밖에 없다 - 안 닫으면 그 두 줄이 회의 내내 「번역 중」이다
+    closed = [(seq, text, stopped) for seq, text, done, stopped in seen if done]
+    assert (2, "", True) in closed and (3, "", True) in closed, f"버린 대기 발화의 자막이 안 닫혔다: {seen}"
+
+
+def test_a_barge_in_leaves_another_senders_play_alone(started):
+    """⚠️ 걸리지도 않은 쪽에 cancel 을 걸면 **엉뚱한 사람의 발화가 끊긴다** (조합표 ③)."""
+    mt = held()
+    b, _, _, _, _ = playing(started, mt=mt, lang="en")
+    seen = watch_subtitles(b)
+    b.handle(play(sender="ssafy-03", lang="ko", text="안녕하세요 여러분. 좋은 아침입니다."))
+    assert wait_until(lambda: seen)
+
+    b.handle(StopPlay("ssafy-09"))  # 상관없는 단말이다
+    mt.go.set()
+    assert wait_until(lambda: seen[-1][2])
+
+    assert not mt.cancelled
+    assert seen[-1] == (1, "Hello, everyone. Good morning.", True, False), "남의 끼어들기에 끊겼다"
+
+
+def test_a_barge_in_does_not_let_the_next_sender_start_before_the_cancel_lands(started):
+    """⚠️ 멈추라는 말을 **락을 놓고 나서** 전하면 늦는다.
+
+    그 틈에 재생 스레드가 멈춘 발화를 끝내고 **다음 사람 발화**를 꺼내 번역에 들어갈 수 있다.
+    그때 닿는 mt.cancel() 이 엉뚱한 사람의 번역을 자르는데, 그 발화에는 멈춤 표가 없어
+    자막이 **「다 왔다」로 닫힌다** - 잘린 줄을 화면이 멀쩡한 번역으로 읽는다.
+
+    틈을 손으로 벌려 본다. cancel() 을 붙잡아 두고, 그 동안 멈춘 발화를 끝나게 한 뒤
+    **다음 사람 발화가 시작됐는가**를 본다. 락 안에서 전하면 재생 스레드가 _done 에서
+    기다리므로 시작될 수 없다.
+    """
+
+    class HeldCancel(SteppedTranslator):
+        """cancel() 이 신호를 받을 때까지 돌아오지 않는다."""
+
+        def __init__(self, pieces, **kw):
+            super().__init__(pieces, **kw)
+            self.in_cancel = threading.Event()
+            self.let_cancel_finish = threading.Event()
+
+        def cancel(self):
+            self.in_cancel.set()
+            assert self.let_cancel_finish.wait(WAIT_S), "신호를 못 받았다"
+            super().cancel()
+
+    mt = HeldCancel(["Hello, ", "every", "one. Good ", "morning."], hold_after=2)
+    b, _, _, _, _ = playing(started, mt=mt, lang="en")
+    b.handle(play(sender="ssafy-03", lang="ko", text="안녕하세요 여러분."))
+    assert wait_until(lambda: mt.calls), "번역이 아직 시작도 안 했다"
+    b.handle(play(sender="ssafy-04", lang="ko", text="다음 사람."))  # 줄에서 기다린다. 안 버려진다
+
+    threading.Thread(target=lambda: b.handle(StopPlay("ssafy-03")), name="barge-in", daemon=True).start()
+    assert mt.in_cancel.wait(WAIT_S), "멈추라는 말이 안 왔다"
+    mt.go.set()  # 멈춘 발화를 풀어 준다 - 멈춤 표를 보고 바로 끝난다
+    time.sleep(0.2)  # 재생 스레드가 다음 것으로 넘어갈 만한 시간
+
+    assert len(mt.calls) == 1, f"멈추라는 말이 닿기 전에 다음 사람 발화가 시작됐다: {mt.calls}"
+    mt.let_cancel_finish.set()
+    assert wait_until(lambda: len(mt.calls) == 2), "끼어들기가 끝났는데 다음 사람 발화가 안 간다"
+
+
+def test_a_translator_that_raises_immediately_does_not_wedge_the_ear_thread(started, caplog):
+    """⚠️ 래퍼 계약(mt/base.py)이 약속한 것은 Iterator 뿐이다. 제너레이터가 아니라 **부르는 그
+    자리에서** 터지는 래퍼가 오면, try 밖에서 부를 때 이어폰 스레드가 끝 표를 못 받아 영영 기다린다.
+    그러면 _now_speaking 이 영영 차 있어 **그 뒤 발화가 하나도 소리로 안 난다.**
+    """
+
+    class EagerlyBroken(MockTranslator):
+        def translate(self, text, src, tgt, glossary=None):
+            self.calls.append((text, src, tgt, glossary))
+            raise RuntimeError("부르자마자 터졌다")  # yield 가 없다 - 제너레이터가 아니다
+
+    b, _, tts, _, _ = playing(started, mt=EagerlyBroken(["x."]))
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b.handle(play(index=1, text="터진다"))
+        assert wait_until(lambda: "옮기다 예외가 발생했다" in caplog.text)
+
+    b.handle(play(index=2, lang="ko", text="다음.", translate=False))
+    assert wait_until(lambda: tts.calls), "이어폰 스레드가 걸렸다 - 끝 표를 못 받았다"
+    assert [c[0] for c in tts.calls] == ["다음."]
+
+
+def test_a_screen_that_throws_while_closing_a_subtitle_does_not_kill_the_loop(started, caplog):
+    """⚠️ handle 은 **A 의 루프 스레드**다. 여기서 예외가 올라가면 루프가 끝나고 MQTT·마이크·
+    발언권이 같이 죽는다. 화면이 안 그려지는 것과 단말이 꺼지는 것은 다르다.
+
+    자막을 닫는 길은 handle 의 screen.handle 경계 **밖**이라 따로 막아야 한다.
+    """
+    b, _ = started()  # 번역기가 없다 - handle 이 바로 자막을 닫는 길이다
+
+    def boom(*args, **kw):
+        raise RuntimeError("화면이 터졌다")
+
+    b.screen.translated = boom
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b.handle(play(text="화면이 터진다"))  # 올라오면 여기서 시험이 깨진다
+        b.handle(MicOpen(1, 10.0))  # 뒤의 것이 처리되면 앞의 것도 지나갔다
+
+    assert "화면에 번역 자막을 닫다 예외가 발생했다" in caplog.text
+
+
+def test_a_barge_in_that_throws_does_not_kill_the_loop(started, caplog):
+    """끼어들기 한 번 때문에 단말이 꺼지면 안 된다. 이어폰·래퍼를 건드리는 길이라 경계가 필요하다."""
+    tts = MockSynthesizer(chunks=50, delay=0.02)  # 구 하나 1초. 그동안 이어폰 쪽이 「쥔 것」이 된다
+    b, _, tts, _, _ = playing(started, pieces=["Hello."], tts=tts, lang="en")
+    b.handle(play(sender="ssafy-03", lang="ko", text="안녕하세요."))
+    assert wait_until(lambda: tts.calls), "합성이 아직 시작도 안 했다"
+
+    def boom():
+        raise RuntimeError("이어폰이 터졌다")
+
+    original, b._ear.stop = b._ear.stop, boom
+    try:
+        with caplog.at_level(logging.ERROR, logger="device.device_b"):
+            b.handle(StopPlay("ssafy-03"))  # 올라오면 여기서 시험이 깨진다
+            b.handle(MicOpen(1, 10.0))  # 뒤의 것이 처리되면 앞의 것도 지나갔다
+    finally:
+        b._ear.stop = original  # 끝낼 때 또 터지지 않게 되돌린다
+
+    assert "멈추라는 말을 못 전했다: 이어폰" in caplog.text
+    assert "이어폰이 터졌다" in caplog.text
+
+
+def test_a_barge_in_waits_for_the_thread_that_is_taking_a_play(started):
+    """⚠️ 꺼내기와 「내가 쥐었다」를 적기는 **한 자리**여야 한다.
+
+    갈라져 있으면 그 사이에 든 끼어들기가 **큐에도 없고 쥔 것도 아닌** 발화를 못 보고 지나간다 -
+    창이 마이크로초라 눈에 안 띄는데, 그때 나는 것이 하필 「멈춘 뒤에도 자막이 흐른다」다.
+    그 자리를 잡고 있는 동안 끼어들기가 못 들어오는 것으로 본다 (device_b.py __init__ 의 락 주석).
+    """
+    b, _, _, _, _ = playing(started, pieces=["Hello."], lang="en")
+    done = threading.Event()
+
+    def barge_in():
+        b.handle(StopPlay("ssafy-03"))
+        done.set()
+
+    with b._play_lock:
+        threading.Thread(target=barge_in, name="barge-in", daemon=True).start()
+        assert not done.wait(0.2), "끼어들기가 꺼내는 자리를 지나쳐 들어왔다"
+
+    assert done.wait(WAIT_S), "락을 놓았는데도 끼어들기가 안 끝났다"
+
+
+def test_a_barge_in_does_not_block_that_senders_next_play(started):
+    """끼어들기는 발언권이 옮겨간 것이지 그 사람을 끊은 것이 아니다. 다음 발화는 그대로 간다."""
+    b, _, _, _, _ = playing(started, pieces=["Hello."], lang="en")
+    b.handle(StopPlay("ssafy-03"))  # 쥔 것도 대기도 없다
+    seen = watch_subtitles(b)
+
+    b.handle(play(sender="ssafy-03"))
+    assert wait_until(lambda: seen and seen[-1][2])
+
+    assert seen[-1][1] == "Hello."
+
+
 # --- 받아 적기와 무음 한도 (S15P31E111-161) ----------------------------------
 #
 # ⚠️ 여기서 보는 축이 하나 더 는다 — **어느 스레드에서 올라갔나.** 문장은 받아 적는 쪽의
@@ -1386,7 +1802,7 @@ def test_the_two_workers_load_on_their_own_threads(started):
     b, _ = started(transcriber=asr, lang="ko", mt=MockModel(), tts=tts)
 
     assert wait_until(lambda: tts.is_ready and asr.steps[:1] == ["load"])
-    assert tts.loaded_in == "device-b-play", f"재생 모델을 올린 스레드: {tts.loaded_in}"
+    assert tts.loaded_in == "device-b-ear", f"합성 모델을 올린 스레드: {tts.loaded_in}"
 
 
 def test_a_play_arriving_while_stopping_is_not_spoken(started):
