@@ -1,6 +1,7 @@
 import { useSession } from "../../state/sessionStore";
 import { useV2T } from "../useV2T";
 import { Pill } from "../components/Pill";
+import { strings } from "../../i18n/strings";
 import "./HostScreen.css";
 
 export function HostScreen() {
@@ -10,20 +11,12 @@ export function HostScreen() {
   // 화면이 "지금 진행자가 말하는 중"인지 아는 법 — currentSpeaker.role이 moderator면 본인 발언이다 (계약 §7)
   const moderatorSpeaking = currentSpeaker?.role === "moderator";
 
-  function toggleModeratorFallback() {
-    sendCommand({ type: "floor.moderator_speak", payload: { turn } });
-  }
-
   return (
     <div className="v2-host">
-      <button
-        type="button"
-        className={`v2-host__fallback ${moderatorSpeaking ? "v2-host__fallback--active" : ""}`}
-        title={t.v2ModeratorFallback}
-        onClick={toggleModeratorFallback}
-      >
-        💬
-      </button>
+      {/* 진행자 발언(floor.moderator_speak)도 참여자의 대화 신청과 같은 Pill·같은 자리(우측 아래)다 */}
+      <Pill className="v2-host__speak" onClick={() => sendCommand({ type: "floor.moderator_speak", payload: { turn } })}>
+        {strings[state.lang].requestFloor}
+      </Pill>
 
       <div className="v2-host__current">
         <div className="v2-host__current-label">{t.v2HostLabel(state.deviceNo)}</div>

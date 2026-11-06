@@ -49,7 +49,6 @@ const KO = {
     speakerRole ? `발화자 · ${roleLabel(speakerRole, "ko")}` : `발화자 · ${deviceNo}`,
   waitingPlaceholder: "대기 중입니다.",
   pttRequest: "PTT 눌러서 발언 요청",
-  ledIdleTts: "LED ○ 소등 · TTS 재생 중",
   requestFloor: "대화 신청",
 
   requesting: "발언 요청 중",
@@ -84,9 +83,7 @@ const KO = {
   waitTime: (sec: number) => `대기 0:${pad(sec)}`,
   approve: "승인",
   approveBlocked: "먼저 회수",
-  hostPriority: "PTT 진행자 우선 발언",
   moderatorSelfLabel: "진행자(나)",
-  moderatorFallback: "버튼 고장 시 발언 전환",
   sessionElapsed: (time: string) => `세션 ${time} 경과`,
 
   rejectReason: (reason: RejectReason) => REJECT_REASON_KO[reason],
@@ -104,7 +101,6 @@ const EN: typeof KO = {
     speakerRole ? `Speaker · ${roleLabel(speakerRole, "en")}` : `Speaker · ${deviceNo}`,
   waitingPlaceholder: "Waiting.",
   pttRequest: "Press PTT to request to speak",
-  ledIdleTts: "LED ○ off · Playing TTS",
   requestFloor: "Request to speak",
 
   requesting: "Requesting to speak",
@@ -139,9 +135,7 @@ const EN: typeof KO = {
   waitTime: (sec) => `waiting ${pad(sec)}s`,
   approve: "Approve",
   approveBlocked: "Revoke first",
-  hostPriority: "PTT: host priority speak",
   moderatorSelfLabel: "Host (me)",
-  moderatorFallback: "Emergency floor toggle (button failure)",
   sessionElapsed: (time) => `Session ${time} elapsed`,
 
   rejectReason: (reason) => REJECT_REASON_EN[reason],
