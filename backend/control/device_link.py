@@ -21,7 +21,7 @@ from contract.events import (
 from control.floor import Kind
 from control.presence import ONLINE, parse_presence
 
-SILENCE_LIMIT_S = 10.0  # D-03. 진행자 발언에도 같다 ⚠️ 잠정값
+SILENCE_LIMIT_S = 20.0  # 10초에서 늘렸다 (S15P31E111-168). 진행자 발언에도 같다 (D-03) ⚠️ 잠정값
 
 KEPT = (EndReason.SELF, EndReason.TIMEOUT, EndReason.DEVICE_FAULT)  # 마이크를 닫은 뒤 온 문장도 보내는 사유. 회수 넷은 버린다 (D-32, F-04-R4)
 ENDED = (Kind.RELEASE.value, Kind.REVOKE.value, Kind.SESSION_END.value)  # 발언이 끝난 변화

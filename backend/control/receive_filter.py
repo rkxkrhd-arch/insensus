@@ -8,6 +8,8 @@
 #   #4 sender 가 그 turn 의 발언자였나              → 아니면 DROP (not_speaker)       D-08
 #                                                     그 turn 을 모르면 DROP (unknown_turn)
 #   #5 그 turn 이 끼어들기로 끝났나                 → 그렇면 DROP (barge_in)         F-06-R8, F-07-R13
+#      그 turn 이 끊김 회수로 끝났나                → 그렇면 DROP (disconnect)       S15P31E111-168
+#      본인 반납·시간 초과·진행자 회수로 끝났으면 통과한다
 #   #6 sender 가 나인가                             → 나면 SELF, 재생 안 함          F-05-R1·R2
 #   통과                                            → PLAY
 #   #7 lang 이 내 언어와 다른가                     → PLAY 에 translate 를 붙인다    F-02, F-04-R7
@@ -63,6 +65,7 @@ class Reason(str, Enum):
     NOT_SPEAKER = "not_speaker"  # #4
     UNKNOWN_TURN = "unknown_turn"  # #4. 그 발언의 floor_state 를 못 받았다 (재접속, 오래됨)
     BARGE_IN = "barge_in"  # #5. 화면 원문은 남긴다(mqtt-protocol §6)
+    DISCONNECT = "disconnect"  # #5. 끊겨 회수된 발언의 문장. 다시 붙을 때 QoS 1 로 온다
     SELF = "self"  # #6
 
 
@@ -250,8 +253,10 @@ def judge(data, *, my_device, session_id, deduper, turns, my_lang=None):
             note = f"발언 {data['turn']} 이 발언권 상태보다 먼저 옴"
         elif known[0] != data["sender"]:
             return Judgement(Verdict.DROP, Reason.NOT_SPEAKER, f"발언자 {known[0]}")
-        elif known[1] == EndReason.BARGE_IN:  # 끼어들기만 버린다 (F-07-R13)
+        elif known[1] == EndReason.BARGE_IN:  # F-07-R13
             return Judgement(Verdict.DROP, Reason.BARGE_IN)
+        elif known[1] == EndReason.DISCONNECT:  # 재접속 뒤에 온 지난 말이다 (S15P31E111-168)
+            return Judgement(Verdict.DROP, Reason.DISCONNECT)
 
     if data["sender"] == my_device:
         return Judgement(Verdict.SELF, Reason.SELF)

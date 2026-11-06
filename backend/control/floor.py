@@ -5,7 +5,7 @@
 #   두 문서는 저장소에서 뺐다(S15P31E111-89). 원본은 git ee2224e 의 docs/04-architecture/ 에 있다.
 # 10/26 결정이 문서보다 먼저다.
 #   - 끼어들기 확정: 진행자 버튼 → 지금 참여자 즉시 회수(barge_in) → 진행자 발언 (ADR-0002)
-#   - 진행자 발언에도 무음 10초 시간 초과를 적용한다 (D-03). 그래서 진행자의 Release(timeout)도 받는다
+#   - 진행자 발언에도 무음 한도 시간 초과를 적용한다 (D-03). 그래서 진행자의 Release(timeout)도 받는다
 #   - 회수 때 재생 중인 소리를 끊을지는 수신 단말 몫이다. 여기서는 회수 사유만 정확히 알린다
 #
 # 쓰는 법: 이벤트 하나마다 step() 을 부른다.
@@ -41,7 +41,7 @@ class Reason(str, Enum):
     """반납 사유 3개 + 회수 사유 4개 (mqtt-protocol §4.4, SRS F-07-R17). device_fault 는 -167 에서 더했다."""
 
     SELF = "self"  # 본인 반납
-    TIMEOUT = "timeout"  # 시간 초과 (무음 10초)
+    TIMEOUT = "timeout"  # 시간 초과 (무음 한도)
     DEVICE_FAULT = "device_fault"  # 장치 실패 (contract DeviceFault)
     MODERATOR = "moderator"  # 진행자 회수
     BARGE_IN = "barge_in"  # 진행자 끼어들기

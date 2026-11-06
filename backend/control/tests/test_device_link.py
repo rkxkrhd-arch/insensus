@@ -106,6 +106,13 @@ def speaking(name=ME, turn=1, lang="ko"):
     return node
 
 
+def moderator():
+    """브로커에 붙은 진행자 단말. 접속 전 거부는 test_node.py 가 본다."""
+    node = Node(MOD, role=MODERATOR, epoch=EPOCH)
+    node.link_down = False
+    return node
+
+
 def said(text, turn, lang="ko"):
     return FROM_B, Spoken(turn, lang, text, "l-1")
 
@@ -150,6 +157,13 @@ def statuses(b):
 
 
 # ---- A → B: 발언권이 바뀌면 ----
+
+
+def test_무음_한도_기본값은_20초다():
+    # 쉬지 않는 긴 발언은 글자가 늦게 나온다. 한도가 짧으면 말하는 중에 반납된다 (S15P31E111-168)
+    b = RecordingB()
+    DeviceLink(speaking(turn=1), b).start(lambda event: None)
+    assert b.of(MicOpen) == [MicOpen(1, 20.0)]
 
 
 def test_승인되면_마이크를_열고_반납이_확인되면_닫는다():
@@ -238,7 +252,7 @@ def test_화면용_정보에_접속_현황과_끝난_발언을_싣는다():
 
 def test_진행자_단말은_대기열에_요청이_있으면_알린다():
     cmd = json.dumps(cmd_message(ME, "floor_request")).encode()
-    b, _ = run(Node(MOD, role=MODERATOR, epoch=EPOCH), (TYPED, "/start"), (CMD, (CMD_FMT.format(ME), cmd)))
+    b, _ = run(moderator(), (TYPED, "/start"), (CMD, (CMD_FMT.format(ME), cmd)))
     assert b.of(DeviceState)[-1] == DeviceState(DeviceStatus.IDLE, True)
 
 
@@ -316,7 +330,7 @@ def test_켜질_때_이미_세션_중이면_시작을_한_번_알린다():
 
 
 def test_진행자_단말도_자기_세션의_시작과_끝을_알린다():
-    b, _ = run(Node(MOD, role=MODERATOR, epoch=EPOCH), (TYPED, "/start"), (TYPED, "/end"), (TYPED, "/start"))
+    b, _ = run(moderator(), (TYPED, "/start"), (TYPED, "/end"), (TYPED, "/start"))
     first, second = f"s-{EPOCH}-1", f"s-{EPOCH}-2"
     assert sessions(b) == [SessionStarted(first), SessionEnded(first), SessionStarted(second)]
 
@@ -349,6 +363,22 @@ def test_받은_발화는_B에_재생_지시로_넘기고_언어가_다르면_�
     node.take_state(json.loads(state(1, speaker=MOD, turn=1)[1]))
     b, _ = run(node, utterance(MOD, "en", 1), utterance(MOD, "ko", 2), utterance(ME, "ko", 1))
     assert b.of(Play) == [Play(MOD, 1, 1, "en", "x", True), Play(MOD, 1, 2, "ko", "x", False)]  # 자기 발화는 없다
+
+
+def test_끊김으로_회수된_발언의_문장이_재접속_뒤에_와도_재생하지_않는다(capsys):
+    def utterance(index):
+        return RECEIVED, json.dumps(make_utterance(OTHER, SESSION, 1, index, "ko", "x")).encode()
+
+    b, _ = run(
+        Node(ME),
+        state(1, speaker=OTHER, turn=1, kind=Kind.GRANT, device=OTHER),
+        utterance(1),
+        state(2, turn=1, kind=Kind.REVOKE, device=OTHER, reason=EndReason.DISCONNECT),
+        state(3, turn=1),  # 그 단말이 다시 붙어 진행자가 상태를 다시 알렸다
+        utterance(2),
+    )
+    assert b.of(Play) == [Play(OTHER, 1, 1, "ko", "x", False)]
+    assert "버림: disconnect" in capsys.readouterr().err.splitlines()
 
 
 # ---- B → A: 보낼 발화 ----
@@ -437,14 +467,37 @@ def test_늦은_무음_신호는_버린다(capsys):
     assert err.count("버림: 늦은 무음 신호 (발언 4)") == 1  # 둘째 신호. 마이크는 이미 닫혔다
 
 
+def test_본인_반납_뒤_반납_전_floor_state_가_와도_마이크를_다시_열지_않는다():
+    # 진행자가 내 반납보다 먼저 받은 요청을 알렸다. 그 뒤 반납이 반영된다 (S15P31E111-168)
+    b, _ = run(
+        speaking(turn=4),
+        (TYPED, "/btn"),
+        state(2, speaker=ME, turn=4, queue=(OTHER,), kind=Kind.REQUEST, device=OTHER),
+        state(3, turn=4, queue=(OTHER,), kind=Kind.RELEASE, device=ME, reason=EndReason.SELF),
+    )
+    assert b.of(MicOpen, MicClose) == [MicOpen(4, LIMIT), MicClose(EndReason.SELF)]
+    assert statuses(b) == [DeviceStatus.SPEAKING, DeviceStatus.IDLE]
+    assert b.of(FloorView)[-1].queue == (OTHER,)  # 화면에는 새 대기열이 간다
+
+
+def test_본인_반납이_반영된_뒤_다시_승인되면_마이크를_연다():
+    b, _ = run(
+        speaking(turn=4),
+        (TYPED, "/btn"),
+        state(2, speaker=ME, turn=4),
+        state(3, turn=4, kind=Kind.RELEASE, device=ME, reason=EndReason.SELF),
+        state(4, speaker=ME, turn=5, kind=Kind.GRANT, device=ME),
+    )
+    assert b.of(MicOpen, MicClose) == [MicOpen(4, LIMIT), MicClose(EndReason.SELF), MicOpen(5, LIMIT)]
+
+
 def test_시간_초과_반납_뒤에도_진행자가_발언자로_두면_마이크를_다시_연다():
     b, _ = run(speaking(turn=4), (FROM_B, SilenceReached(4)), state(2, speaker=ME, turn=4))
     assert b.of(MicOpen, MicClose)[-2:] == [MicClose(EndReason.TIMEOUT), MicOpen(4, LIMIT)]
 
 
 def test_진행자의_무음_신호는_진행자_단말에서_바로_반납한다():
-    node = Node(MOD, role=MODERATOR, epoch=EPOCH)
-    b, client = run(node, (TYPED, "/start"), (TYPED, "/btn"), (FROM_B, SilenceReached(1)))
+    b, client = run(moderator(), (TYPED, "/start"), (TYPED, "/btn"), (FROM_B, SilenceReached(1)))
     c = client.sent(FLOOR_STATE)[-1]["change"]
     assert (c["kind"], c["device"], c["reason"]) == ("release", MOD, "timeout")
     assert b.of(MicOpen, MicClose) == [MicOpen(1, LIMIT), MicClose(EndReason.TIMEOUT)]
@@ -494,7 +547,7 @@ def test_B_입구에_A_로_가는_사건이_아니면_그_자리에서_터진다
 
 def test_화면_조작은_B_입구로_받아_판정하고_결과를_하나_돌려준다(capsys):
     op = ScreenGrant(ME)
-    b, client = run(Node(MOD, role=MODERATOR, epoch=EPOCH), from_threads=lambda put, to_control: to_control(op))
+    b, client = run(moderator(), from_threads=lambda put, to_control: to_control(op))
     [result] = b.of(CommandResult)
     assert result == CommandResult(op, False, RejectReason.NO_SESSION)
     assert result.command is op  # B 는 넘긴 사건과 is 로 맞춰 제 cmd_id 를 찾는다

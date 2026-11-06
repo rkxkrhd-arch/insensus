@@ -85,7 +85,8 @@
 - 값은 **전부 잠정** ⚠️. 핀 번호·LED 색·RSSI·큐 한도는 담당자(이정범·김상해·권준선)가 채움. 인프라는 `network`·`mqtt`·`paths`·`backend.port`만 책임
 - 브로커 주소와 끊김 값은 백엔드가 읽음 (`backend/control/settings.py`, S15P31E111-139). 읽는 키: `mqtt.host`·`port`·`keepalive_s`, `link.will_delay_s`·`session_expiry_s`·`reconnect_min_s`·`reconnect_max_s`
   - 우선순위: 명령 인자(`--host`·`--port`) > 이 파일 > 코드 기본값(위 예시와 같은 값). 경로는 `--common`으로 바꿈
-  - 파일이 없으면 기본값으로 돔(노트북). 깨졌거나 값이 틀리면 경고 한 줄 남기고 파일을 통째로 무시
+  - 파일이 없으면 기본값으로 돔(노트북). 깨졌으면(JSON 오류, 객체 아님, `schema`가 1이 아님) 경고 한 줄 남기고 파일을 통째로 무시
+  - 값이 틀린 키는 그 키만 기본값을 쓰고 키마다 경고 한 줄 남김. 나머지 키는 파일 값을 씀. `mqtt`·`link`·`backend`가 객체가 아니면 그 묶음만 기본값
   - `keepalive_s` 7 · `will_delay_s` 5 는 -100 실측값(T-NET-03, D-17): 멈춤은 10.7~16.7초 뒤 끊김, 강제 종료는 5.1~6.0초 뒤 offline. `keepalive_s`는 브로커 `max_keepalive 10` 이하여야 함
   - `session_expiry_s`는 `will_delay_s` 이상이어야 Will Delay가 의미 있음. `reconnect_*`는 재접속 간격(1초부터 두 배씩, F-12-R9)
   - `link.rssi_warn_dbm`·`lost_after_s`는 아직 안 읽음

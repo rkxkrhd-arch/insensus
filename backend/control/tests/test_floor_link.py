@@ -263,6 +263,57 @@ def test_다음_floor_state_가_오면_버튼_표시를_덮어쓴다():
     assert view.status == DeviceStatus.REQUESTING
 
 
+def released(turn=5):
+    """발언 중에 버튼으로 반납한 단말. 진행자는 아직 그 반납을 모른다."""
+    view = LocalFloor(A)
+    view.apply(state(speaker=A, turn=turn, seq=1))
+    assert view.button() == ("floor_release", turn, "self")
+    return view
+
+
+def test_반납이_닿기_전에_낸_floor_state_로_발언_중이_되지_않는다():
+    # 진행자가 내 반납보다 먼저 받은 요청을 알렸다 (S15P31E111-168)
+    view = released()
+    assert view.apply(state(speaker=A, turn=5, queue=("ssafy-03",), seq=2))
+    assert view.queue == ("ssafy-03",)  # 받아들이기는 한다
+    assert view.status == DeviceStatus.IDLE
+    assert not view.can_speak()
+
+
+def test_재접속해_반납_전_retained_를_받아도_발언_중이_되지_않는다():
+    view = released()
+    view.link_lost()
+    assert view.apply(state(speaker=A, turn=5, seq=1))
+    assert view.status == DeviceStatus.IDLE
+    assert not view.can_speak()
+
+
+def test_반납을_기다리는_동안_다시_요청한_표시도_남는다():
+    view = released()
+    assert view.button() == ("floor_request", None, None)
+    view.apply(state(speaker=A, turn=5, seq=2))
+    assert view.status == DeviceStatus.REQUESTING
+
+
+@pytest.mark.parametrize(
+    "moved, status",
+    [
+        pytest.param({"turn": 5}, DeviceStatus.IDLE, id="release"),
+        pytest.param({"turn": 5, "queue": (A,)}, DeviceStatus.REQUESTING, id="queued"),
+        pytest.param({"speaker": MOD, "turn": 6}, DeviceStatus.IDLE, id="barge-in"),
+        pytest.param({"speaker": A, "turn": 6}, DeviceStatus.SPEAKING, id="next-turn"),
+        pytest.param({"speaker": A, "turn": 5, "session_id": "s-2"}, DeviceStatus.SPEAKING, id="next-session"),
+    ],
+)
+def test_상태가_다음으로_넘어가면_버튼_표시를_푼다(moved, status):
+    view = released()
+    view.apply(state(seq=2, **moved))
+    assert view.status == status
+    # 푼 뒤에는 표시가 남지 않는다. 같은 값의 floor_state 가 다시 와도 그대로다
+    view.apply(state(seq=3, **moved))
+    assert view.status == status
+
+
 def test_세션_전_버튼은_무시한다():
     view = LocalFloor(A)
     view.apply(state(session_id=None))

@@ -228,7 +228,8 @@ class LocalFloor:
         self.change = None
         self.synced = False  # 지금 링크로 floor_state 를 받았나
         self.offline = set()
-        self._local = None  # 버튼으로 바꾼 표시. 다음 floor_state 가 지운다
+        self._local = None  # 버튼으로 바꾼 표시. 다음 floor_state 가 지운다. 반납했으면 그 발언이 끝날 때까지 남는다
+        self._released = None  # 버튼으로 반납한 (세션, 발언 번호). 진행자가 아직 모르는 동안 마이크를 다시 열지 않는다
 
     def apply(self, data):
         """parse_state 를 통과한 floor_state 를 받는다. 받아들였으면 True."""
@@ -244,7 +245,10 @@ class LocalFloor:
         self.queue = tuple(data["queue"])
         self.change = data["change"]
         self.synced = True
-        self._local = None
+        # 반납이 닿기 전에 낸 floor_state 는 아직 나를 발언자로 둔다. 이것으로 표시를 지우면 마이크가 다시 열린다 (-168)
+        if self.speaker != self.me or (self.session_id, self.turn) != self._released:
+            self._local = None
+            self._released = None
         return True
 
     def link_lost(self):
@@ -288,6 +292,7 @@ class LocalFloor:
             return CANCEL, None, None
         if status == DeviceStatus.SPEAKING:
             self._local = DeviceStatus.IDLE  # 마이크는 진행자 확인 전에 닫는다
+            self._released = (self.session_id, self.turn)
             return RELEASE, self.turn, Reason.SELF.value
         return None
 
