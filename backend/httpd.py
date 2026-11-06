@@ -181,8 +181,10 @@ async def start(bundle=BUNDLE, port=PORT, healthz=HEALTHZ, host=HOST, device_id=
         return web.Response(text=not_ready_page(device_id, bundle, healthz), content_type="text/html")
 
     app.router.add_get(healthz, health)
-    # 맨 위는 index.html(V1), 나머지는 번들 폴더 그대로. 없는 주소는 404 다.
-    # 두 장(index.html·v2.html)이라 없는 주소를 어느 쪽으로 돌릴지 답이 없어 돌리지 않는다
+    # 맨 위는 index.html, 나머지는 번들 폴더 그대로. 없는 주소는 404 다 - index.html 로 안 돌린다.
+    # 없는 주소를 index.html 로 돌리는 것(SPA fallback)은 화면 앱이 그 주소를 받아 제 안에서
+    # 화면을 고를 때만 쓸모가 있다. 화면 앱은 라우터·pushState·location.pathname 을 안 써서
+    # 돌려 받아도 할 일이 없고, 틀린 주소가 맞는 화면처럼 보이게만 된다
     app.router.add_get("/", index)
     if ws is not None:
         # ⚠️ **아래 정적 라우트보다 뒤에 달아도 된다.** aiohttp 3.10 부터 주소를 뒤에서부터

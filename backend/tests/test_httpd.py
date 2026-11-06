@@ -25,13 +25,12 @@ SVG = '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n'
 
 
 def make_bundle(root, index=True):
-    """진짜 빌드 결과와 같은 모양으로 만든다 (2026-11-03 frontend 빌드 확인):
-    맨 위에 index.html·v2.html·favicon.svg, 그 밑에 assets/ 가 있다."""
+    """진짜 빌드 결과에서 서버가 기대는 모양만 만든다 (2026-11-03 frontend 빌드 확인):
+    맨 위에 index.html·favicon.svg, 그 밑에 assets/."""
     dist = root / "dist"
     (dist / "assets").mkdir(parents=True)
     if index:
         (dist / "index.html").write_text('<!doctype html><div id="root"></div>', encoding="utf-8")
-    (dist / "v2.html").write_text("<!doctype html>V2", encoding="utf-8")
     (dist / "favicon.svg").write_text(SVG, encoding="utf-8")
     (dist / "assets" / "main.js").write_text(JS, encoding="utf-8")
     (dist / "assets" / "main.css").write_text(CSS, encoding="utf-8")
@@ -172,13 +171,13 @@ def test_번들_폴더_밖은_안_나간다(bundle):
 
 
 def test_없는_주소는_404_다_index_로_안_돌린다(bundle):
-    # 화면이 두 장(index.html·v2.html)이라 어느 쪽으로 돌릴지 답이 없다 (-158 4-2절)
+    # 화면 앱이 라우터·pushState·location.pathname 을 안 써서 index.html 로 돌려 받아도 할 일이 없다.
+    # 번들 폴더에 있는 파일이 그대로 나가는 것은 test_js_와_css_가_제_타입으로_나간다 가 본다
     async def scenario(get):
-        return await get("/없는/주소"), await get("/v2.html")
+        return await get("/없는/주소")
 
-    (missing, v2), _ = serve(bundle, scenario)
+    missing, _ = serve(bundle, scenario)
     assert missing[0] == 404
-    assert (v2[0], v2[2]) == (200, "<!doctype html>V2")  # 번들 폴더에 있는 것은 그대로 나간다
 
 
 def test_healthz_경로를_설정에서_받는다(bundle):
