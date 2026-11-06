@@ -9,7 +9,7 @@ export function OutOfRangeScreen() {
 
   return (
     <FloodScreen tone="danger">
-      <FloodTopRow left={<span className="v2-oor__icon">⚠</span>} right={`${state.channel} · ${t.v2NoSignal}`} />
+      <FloodTopRow left={<span className="v2-oor__icon">⚠</span>} right={`${state.deviceNo} · ${t.v2NoSignal}`} />
 
       <div className="v2-oor__body">
         <div className="v2-oor__title">범위 이탈</div>
@@ -17,10 +17,7 @@ export function OutOfRangeScreen() {
         <div className="v2-oor__desc">진행자 쪽으로 이동하세요 · Move closer to the host</div>
       </div>
 
-      <FloodBottomBar
-        left={t.v2Reconnecting(state.connectionMeta.reconnectAttempts)}
-        right={t.v2LastSeen(state.connectionMeta.lastSeenSecAgo)}
-      />
+      <FloodBottomBar left={t.v2RangeLostSec(state.connectionLostSec)} />
     </FloodScreen>
   );
 }

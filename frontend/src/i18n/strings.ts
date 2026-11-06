@@ -1,26 +1,56 @@
-import type { Lang, Role } from "../types/protocol";
+import type { Lang, RejectReason, Role } from "../types/protocol";
 
 function pad(n: number) {
   return n.toString().padStart(2, "0");
 }
 
 function roleLabel(role: Role, lang: Lang) {
-  if (lang === "EN") return role === "host" ? "Host" : "Participant";
-  return role === "host" ? "진행자" : "참여자";
+  if (lang === "en") return role === "moderator" ? "Moderator" : "Participant";
+  return role === "moderator" ? "진행자" : "참여자";
 }
+
+const REJECT_REASON_KO: Record<RejectReason, string> = {
+  not_moderator: "진행자 단말이 아닙니다",
+  no_session: "세션이 없습니다",
+  session_active: "이미 세션 중입니다",
+  speaker_busy: "누군가 발언 중입니다",
+  device_disconnected: "대상의 연결이 끊겼습니다",
+  not_in_queue: "대기열에 없는 단말입니다",
+  no_speaker: "발언자가 없습니다",
+  moderator_speaking: "진행자 본인이 발언 중입니다",
+  not_speaker: "지금 발언자가 아닙니다",
+  disconnected: "진행자 단말과 연결이 끊겼습니다",
+  stale_turn: "",
+};
+
+const REJECT_REASON_EN: Record<RejectReason, string> = {
+  not_moderator: "Not the moderator device",
+  no_session: "No session",
+  session_active: "Session already active",
+  speaker_busy: "Someone is already speaking",
+  device_disconnected: "Target device is disconnected",
+  not_in_queue: "Not in the queue",
+  no_speaker: "No one is speaking",
+  moderator_speaking: "Moderator is speaking",
+  not_speaker: "Not the current speaker",
+  disconnected: "Disconnected from the moderator device",
+  stale_turn: "",
+};
 
 const KO = {
   setupTitle: "단말 설정",
   deviceStatus: (id: string) => `${id} · 모델 준비 완료`,
-  hostDetected: (channel: string) => `진행자 단말 ${channel} 감지됨`,
+  hostDetected: "진행자 단말 감지됨",
   softApWaiting: "SoftAP 연결 대기",
   join: "입장 · Join",
 
   receiving: "수신 중",
-  speakerLine: (speakerRole: Role, speakerLang: Lang) => `발화자 · ${roleLabel(speakerRole, "KO")} (${speakerLang})`,
+  speakerLine: (deviceNo: string, speakerRole?: Role) =>
+    speakerRole ? `발화자 · ${roleLabel(speakerRole, "ko")}` : `발화자 · ${deviceNo}`,
   waitingPlaceholder: "대기 중입니다.",
   pttRequest: "PTT 눌러서 발언 요청",
   ledIdleTts: "LED ○ 소등 · TTS 재생 중",
+  requestFloor: "대화 신청",
 
   requesting: "발언 요청 중",
   waitingApproval: "진행자 승인 대기",
@@ -33,21 +63,22 @@ const KO = {
   micOpen: "마이크 열림",
   silence: (sec: number) => `침묵 ${sec}/10초`,
   recognizing: (lang: string) => `인식 중 · ${lang}`,
-  translationPreview: (lang: string) => `번역 미리보기 · ${lang}`,
   ledSpeaking: "LED ● 초록 점등",
   endSpeaking: "발언 종료",
 
   outOfRangeBadge: "약함",
+  rangeLostSec: (sec: number) => `범위 이탈 ${sec}초째`,
+  connecting: "연결 중…",
   reconnecting: (n: number) => `재연결 시도 중 · ${n}회`,
-  lastSeen: (sec: number) => `마지막 수신 ${sec}초 전`,
 
   reconnectedDesc: "진행자 단말과 다시 연결되었습니다. 이전 화면으로 돌아갑니다.",
-  connectedBadge: (channel: string) => `${channel} 연결됨`,
-  signalGood: (pct: number) => `신호 양호 · ${pct}%`,
+  connectedBadge: (deviceNo: string) => `${deviceNo} 연결됨`,
+  signalGood: "신호 양호",
 
   hostIdleTitle: "대기 중",
   hostIdleSubtitle: "발언 중인 참여자가 없습니다",
-  hostSpeakingLine: (label: string, lang: string, sec: number) => `${label} · ${lang} 침묵 ${sec}/10초`,
+  devicesConnected: (n: number) => `참여 단말 ${n}대`,
+  hostSpeakingLine: (deviceNo: string, sec: number) => `${deviceNo} · 침묵 ${sec}/10초`,
   revokeFloor: "발언권 회수",
   queueCount: (n: number) => `발언 요청 대기열 ${n}건`,
   waitTime: (sec: number) => `대기 0:${pad(sec)}`,
@@ -57,20 +88,24 @@ const KO = {
   moderatorSelfLabel: "진행자(나)",
   moderatorFallback: "버튼 고장 시 발언 전환",
   sessionElapsed: (time: string) => `세션 ${time} 경과`,
+
+  rejectReason: (reason: RejectReason) => REJECT_REASON_KO[reason],
 };
 
 const EN: typeof KO = {
   setupTitle: "Device Setup",
   deviceStatus: (id) => `${id} · Model Ready`,
-  hostDetected: (channel) => `Host device ${channel} detected`,
+  hostDetected: "Host device detected",
   softApWaiting: "Waiting for SoftAP connection",
   join: "Join",
 
   receiving: "Receiving",
-  speakerLine: (speakerRole, speakerLang) => `Speaker · ${roleLabel(speakerRole, "EN")} (${speakerLang})`,
+  speakerLine: (deviceNo, speakerRole) =>
+    speakerRole ? `Speaker · ${roleLabel(speakerRole, "en")}` : `Speaker · ${deviceNo}`,
   waitingPlaceholder: "Waiting.",
   pttRequest: "Press PTT to request to speak",
   ledIdleTts: "LED ○ off · Playing TTS",
+  requestFloor: "Request to speak",
 
   requesting: "Requesting to speak",
   waitingApproval: "Waiting for host approval",
@@ -83,21 +118,22 @@ const EN: typeof KO = {
   micOpen: "Mic open",
   silence: (sec) => `Silence ${sec}/10s`,
   recognizing: (lang) => `Recognizing · ${lang}`,
-  translationPreview: (lang) => `Translation preview · ${lang}`,
   ledSpeaking: "LED ● green",
   endSpeaking: "End speaking",
 
   outOfRangeBadge: "Weak",
+  rangeLostSec: (sec) => `Out of range for ${sec}s`,
+  connecting: "Connecting…",
   reconnecting: (n) => `Reconnecting · x${n}`,
-  lastSeen: (sec) => `Last seen ${sec}s ago`,
 
   reconnectedDesc: "Reconnected to the host device. Returning to the previous screen.",
-  connectedBadge: (channel) => `${channel} connected`,
-  signalGood: (pct) => `Signal good · ${pct}%`,
+  connectedBadge: (deviceNo) => `${deviceNo} connected`,
+  signalGood: "Signal good",
 
   hostIdleTitle: "Idle",
   hostIdleSubtitle: "No participant is currently speaking",
-  hostSpeakingLine: (label, lang, sec) => `${label} · ${lang} silence ${sec}/10s`,
+  devicesConnected: (n) => `${n} device${n === 1 ? "" : "s"} connected`,
+  hostSpeakingLine: (deviceNo, sec) => `${deviceNo} · silence ${sec}/10s`,
   revokeFloor: "Revoke floor",
   queueCount: (n) => `${n} pending request${n === 1 ? "" : "s"}`,
   waitTime: (sec) => `waiting ${pad(sec)}s`,
@@ -107,9 +143,11 @@ const EN: typeof KO = {
   moderatorSelfLabel: "Host (me)",
   moderatorFallback: "Emergency floor toggle (button failure)",
   sessionElapsed: (time) => `Session ${time} elapsed`,
+
+  rejectReason: (reason) => REJECT_REASON_EN[reason],
 };
 
-export const strings: Record<Lang, typeof KO> = { KO, EN };
+export const strings: Record<Lang, typeof KO> = { ko: KO, en: EN };
 
 export function roleText(role: Role, lang: Lang) {
   return roleLabel(role, lang);

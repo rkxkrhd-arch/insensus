@@ -9,7 +9,7 @@ export function OutOfRangeScreen() {
 
   return (
     <div className="out-of-range">
-      <StatusHeader channel={state.channel} role={state.role} lang={state.lang} right={<span>{t.outOfRangeBadge}</span>} />
+      <StatusHeader deviceNo={state.deviceNo} role={state.role} lang={state.lang} right={<span>{t.outOfRangeBadge}</span>} />
 
       <div className="out-of-range__body">
         <span className="out-of-range__icon">!</span>
@@ -22,8 +22,7 @@ export function OutOfRangeScreen() {
       </div>
 
       <footer className="out-of-range__footer">
-        <span>{t.reconnecting(state.connectionMeta.reconnectAttempts)}</span>
-        <span className="out-of-range__footer-right">{t.lastSeen(state.connectionMeta.lastSeenSecAgo)}</span>
+        <span>{t.rangeLostSec(state.connectionLostSec)}</span>
       </footer>
     </div>
   );

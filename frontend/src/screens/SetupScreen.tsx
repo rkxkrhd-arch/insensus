@@ -16,28 +16,28 @@ export function SetupScreen() {
     <div className="setup-screen">
       <header className="setup-screen__header">
         <span className="setup-screen__title">{t.setupTitle}</span>
-        <span className="setup-screen__device">{t.deviceStatus(state.deviceId)}</span>
+        <span className="setup-screen__device">{t.deviceStatus(state.deviceNo || "—")}</span>
       </header>
 
       <ul className="setup-screen__list">
         <SetupRow
           focused={focusedIndex === 0}
           label="역할 · ROLE"
-          value={state.role === "host" ? "진행자" : "참여자"}
+          value={state.role === "moderator" ? "진행자" : "참여자"}
           onFocus={() => setFocusedIndex(0)}
           onCycle={() => {
             setFocusedIndex(0);
-            setRole(state.role === "host" ? "participant" : "host");
+            setRole(state.role === "moderator" ? "participant" : "moderator");
           }}
         />
         <SetupRow
           focused={focusedIndex === 1}
           label="언어 · LANGUAGE"
-          value={state.lang === "KO" ? "한국어" : "English"}
+          value={state.lang === "ko" ? "한국어" : "English"}
           onFocus={() => setFocusedIndex(1)}
           onCycle={() => {
             setFocusedIndex(1);
-            setLang(state.lang === "KO" ? "EN" : "KO");
+            setLang(state.lang === "ko" ? "en" : "ko");
           }}
         />
         <li
@@ -54,7 +54,7 @@ export function SetupScreen() {
 
       <footer className="setup-screen__footer">
         <div className="setup-screen__footer-text">
-          <div>{t.hostDetected(state.channel)}</div>
+          <div>{t.hostDetected}</div>
           <div className="setup-screen__footer-sub">{t.softApWaiting}</div>
         </div>
         <div className="setup-screen__dial-hint">▲▼ 이동 · ◀▶ 변경 · 눌러서 확정</div>

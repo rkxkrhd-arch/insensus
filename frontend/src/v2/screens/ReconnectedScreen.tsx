@@ -10,7 +10,7 @@ export function ReconnectedScreen() {
 
   return (
     <FloodScreen tone="speaking">
-      <FloodTopRow left={<span className="v2-rc__check">✓</span>} right={`${state.channel} · ${state.peopleCount}명 · ${state.batteryPct}%`} />
+      <FloodTopRow left={<span className="v2-rc__check">✓</span>} right={state.deviceNo} />
 
       <div className="v2-rc__body">
         <div className="v2-rc__title">통신 범위 내 진입</div>

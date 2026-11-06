@@ -16,11 +16,11 @@ export function FloodTopRow({ left, right }: { left: ReactNode; right: ReactNode
   );
 }
 
-export function FloodBottomBar({ left, right }: { left: ReactNode; right: ReactNode }) {
+export function FloodBottomBar({ left, right }: { left: ReactNode; right?: ReactNode }) {
   return (
     <div className="flood-bottom-bar">
       <span className="flood-bottom-bar__left">{left}</span>
-      <span className="flood-bottom-bar__right">{right}</span>
+      {right && <span className="flood-bottom-bar__right">{right}</span>}
     </div>
   );
 }

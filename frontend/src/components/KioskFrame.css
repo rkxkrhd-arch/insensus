@@ -11,6 +11,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  position: relative; /* ConnectingOverlay·RejectionBanner가 이 틀 안에 고정되도록 */
 }
 
 .kiosk-frame__screen--full {
