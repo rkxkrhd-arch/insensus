@@ -17,7 +17,9 @@
 #      경로에 끼워 쓴다 (device/asr_in.py 머리). 못 들이면 **단말이 뜨기 전에** 멈춘다
 #   모델 프로필은 --play 와 **같은** INTERP_PROFILE 을 본다. 깃발로 따로 가르지 않는다 -
 #      가르면 받아 적기만 진짜 모델이고 번역·합성은 목인 회차가 조용히 생긴다
-# --play: 받은 발화를 번역·합성해 이어폰으로 낸다 (device_b.py 재생, S15P31E111-162). --mic 과 같이 준다. 기본은 꺼짐
+# --play: 받은 발화를 **소리로도** 낸다 (device_b.py 이어폰 스레드, S15P31E111-162). --mic 과 같이 준다. 기본은 꺼짐
+#   ⚠️ **번역은 이 깃발과 상관없이 돈다** (S15P31E111-178). 받은 발화의 번역 자막은 화면으로 내려가고,
+#      이 깃발은 그 번역을 **이어폰으로도 들려줄지**만 가른다. 그래서 번역기는 --mic 회차면 늘 올라간다
 #   모델 프로필은 INTERP_PROFILE 로 고른다 (단말: pi). 없으면 ai/config/default.yaml 대로 전부 목 엔진이다
 #   ⚠️ 모델 라이브러리(interp)는 단말 설치 목록(requirements.txt)에 없다. ai 의존성이 든 가상환경에서
 #      띄운다. 못 들여오면 띄우는 자리에서 멈춘다 (S15P31E111-162 5절)
@@ -59,7 +61,7 @@ def parse_args(argv=None):
     extra.add_argument(
         "--play",
         action="store_true",
-        help="--mic 과 같이 준다. 받은 발화를 번역·합성해 이어폰으로 낸다. 기본은 꺼짐 - 재생 지시를 버린다",
+        help="--mic 과 같이 준다. 받은 발화를 이어폰으로도 낸다. 기본은 꺼짐 - 번역 자막만 화면에 뜬다",
     )
     extra.add_argument(
         "--play-wav",
@@ -91,7 +93,7 @@ def _device(args):
     if not args.mic:
         return None
     if args.play_wav is not None and not args.play_wav.parent.is_dir():
-        # WavSink 는 재생 스레드가 이어폰을 열 때(모델을 올린 뒤) 파일을 연다. 그때 터지면 모델 올린
+        # WavSink 는 이어폰 스레드가 이어폰을 열 때(모델을 올린 뒤) 파일을 연다. 그때 터지면 모델 올린
         # 수 초가 지난 뒤라 「왜 소리가 안 나나」를 모델부터 의심하게 된다. --mic-wav 와 같은 자리에서 막는다
         raise SystemExit(f"--play-wav 로 준 파일의 폴더가 없다: {args.play_wav.parent}")
     if args.mic_wav is not None and not args.mic_wav.is_file():
@@ -104,8 +106,9 @@ def _device(args):
         # 얹는 것은 다른 스토리다. 조용히 안 붙으면 "눌러도 안 먹는다"를 핀부터 의심하게 된다
         node.err("주의: --mic 과 --gpio 를 같이 줬다. 버튼은 가짜 B 에만 붙는다 - 이번 회차에서는 버튼이 안 붙는다")
     if not args.play:
-        # 조용히 버리면 「왜 소리가 안 나나」를 이어폰·카드부터 의심하게 된다
-        node.err("주의: --play 가 없다. 받은 발화는 소리로 안 난다 - 재생 지시를 버린다")
+        # 조용히 지나가면 「왜 소리가 안 나나」를 이어폰·카드부터 의심하게 된다.
+        # ⚠️ 「버린다」가 아니다 (S15P31E111-178). 번역은 그대로 돌고 자막은 화면에 뜬다
+        node.err("주의: --play 가 없다. 받은 발화는 소리로 안 난다 - 번역 자막은 화면에 그대로 뜬다")
 
     # ⚠️ node.run 이 곧 「한 줄 = 발화 하나, / 로 시작하면 명령」을 찍는데, 그것은 가짜 B 가
     #    표준 입력을 읽을 때 이야기다. 이 회차에서는 읽는 쪽이 없어 **쳐도 아무 일이 없다.**
@@ -142,7 +145,8 @@ def _device(args):
         ) from exc
 
     source = WavSource(args.mic_wav, realtime=True) if args.mic_wav is not None else DeviceSource()
-    mt, tts, glossary, split = _models() if args.play else (None, None, None, None)
+    # ⚠️ 번역기는 **늘** 만든다. --play 는 이어폰만 가른다 (머리 --play). 합성기는 그때만 만든다
+    mt, tts, glossary, split = _models(play=args.play)
     # 표본율은 합성 모델을 올린 뒤에야 알아서, 이어폰은 만드는 함수로 넘긴다 (device_b.py)
     sink = None
     if args.play_wav is not None:
@@ -156,13 +160,19 @@ def _device(args):
                    device_no=args.name, role=args.role)
 
 
-def _models():
-    """번역기·합성기·용어집·구 나누기를 만든다. 아직 load() 전이다 - 올리는 것은 DeviceB 의 재생 스레드다.
+def _models(*, play):
+    """번역기·합성기·용어집·구 나누기를 만든다. 아직 load() 전이다 - 올리는 것은 DeviceB 의 스레드들이다.
+
+    ⚠️ **번역기는 늘 만들고 합성기는 play 일 때만 만든다** (S15P31E111-178). 받은 발화의 번역 자막은
+       이어폰이 없어도 화면에 떠야 한다. 번역기를 여기서 안 만들면 DeviceB 의 재생 스레드가 아예 안 서서,
+       --play 를 안 준 단말에서 번역이 **하나도** 안 만들어진다 (티켓 2-1 실측: 재생 없음 0건 ↔ 있음 14건).
+    ⚠️ 그래서 이 함수가 **--mic 회차마다** 불린다. 번역 모델을 안 올리던 단말도 이제 올린다 - 그 값은
+       티켓 4-3 에서 쟀다. interp 자체는 전부터 늘 들여왔다 (바로 위 make_transcriber).
 
     ⚠️ interp(ai/src)는 단말 설치 목록에 없다 (S15P31E111-162 5절). 경로를 넣는 일은 받아 적는 쪽과
        **같은 함수**로 한다 (device/asr_in.py use_interp, 환경변수 E2E_AI_SRC). 합치기 전에는 두 자리가
        각자 넣었는데, 환경변수 이름이 서로 달라 하나만 설정하면 다른 쪽이 조용히 저장소 기본값을 썼다.
-       못 들여오면 **여기서 멈춘다.** 서버가 뜬 뒤 재생 스레드에서 죽으면 「왜 소리가 안 나나」를
+       못 들여오면 **여기서 멈춘다.** 서버가 뜬 뒤 그 스레드에서 죽으면 「왜 소리가 안 나나」를
        이어폰부터 의심하게 된다. _device 가 서버보다 먼저 불리므로 --mic-wav 와 같은 자리에서 걸린다
     """
     from device.asr_in import use_interp
@@ -172,11 +182,13 @@ def _models():
         from interp import Glossary, create_synthesizer, create_translator, load_config
         from interp.tts import split_clauses
     except ImportError as e:
-        raise SystemExit(f"--play: 번역·합성 모델(interp)을 못 들여왔다 ({e}). "
+        raise SystemExit(f"--mic: 번역·합성 모델(interp)을 못 들여왔다 ({e}). "
                          "ai 의존성이 든 가상환경에서 띄운다 (ai/requirements/pi.txt)") from e
     config = load_config()  # 프로필은 INTERP_PROFILE 로 온다. 없으면 전부 목 엔진 - 소리가 나도 모델이 낸 것이 아니다
-    mt, tts = create_translator(config), create_synthesizer(config)
-    node.err(f"모델: 번역 {mt.name} · 합성 {tts.name} (INTERP_PROFILE={os.environ.get('INTERP_PROFILE') or '없음, 전부 목'})")
+    mt = create_translator(config)
+    tts = create_synthesizer(config) if play else None
+    node.err(f"모델: 번역 {mt.name} · 합성 {tts.name if tts is not None else '없음(--play 가 없다)'} "
+             f"(INTERP_PROFILE={os.environ.get('INTERP_PROFILE') or '없음, 전부 목'})")
     return mt, tts, Glossary.load(config.path("mt.glossary")), split_clauses
 
 

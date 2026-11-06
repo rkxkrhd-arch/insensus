@@ -312,7 +312,7 @@ def test_printed_lines_carry_no_warning_emoji(tmp_path, capsys, monkeypatch):
     assert "⚠️" not in 적은줄, f"찍는 글에 ⚠️ 가 들어갔다: {적은줄}"
 
 
-# 재생: --play 가 번역기·합성기를 만들어 단말 객체에 넘긴다 (S15P31E111-162)
+# 재생: 번역기는 늘, 합성기는 --play 일 때만 만들어 단말 객체에 넘긴다 (S15P31E111-162 · -178)
 
 def fake_interp(monkeypatch):
     """interp 를 흉내 내는 모듈. 백엔드 가상환경에는 ai 의존성(numpy 등)이 없어 진짜를 못 들여온다.
@@ -374,17 +374,24 @@ def test_play_hands_the_models_to_device_b(monkeypatch, capsys):
     assert device._glossary == "용어집:경로:mt.glossary"
     assert device._split("한 구") == ["한 구"]
     assert device._lang == "ko"  # 옮길 때 도착 언어. 설정 파일·--lang 에서 온다
-    assert not device._mt.is_ready  # 여기서 올리지 않는다. 올리는 것은 재생 스레드다
+    assert not device._mt.is_ready  # 여기서 올리지 않는다. 올리는 것은 각 스레드다
     assert "모델: 번역 fake · 합성 fake" in capsys.readouterr().err
 
 
-def test_mic_without_play_says_received_speech_will_not_sound(capsys, monkeypatch):
+def test_the_translator_is_made_even_without_play(capsys, monkeypatch):
+    """⚠️ -178. 이어폰이 없어도 **번역 자막은 떠야 한다.** 여기서 번역기를 안 만들면 재생
+    스레드가 아예 안 서서 번역이 하나도 안 만들어진다 (티켓 2-1 실측: 0건 ↔ 14건)."""
     fake_interp(monkeypatch)
 
     device = main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
 
-    assert device._mt is None and device._play_thread is None
-    assert "받은 발화는 소리로 안 난다" in capsys.readouterr().err
+    assert device._mt.name == "fake", "--play 가 없어도 번역기는 있어야 한다"
+    assert device._tts is None, "--play 가 없으면 합성기는 안 만든다"
+    assert device._glossary == "용어집:경로:mt.glossary" and device._split("한 구") == ["한 구"]
+    적은줄 = capsys.readouterr().err
+    assert "받은 발화는 소리로 안 난다" in 적은줄
+    assert "번역 자막은 화면에 그대로 뜬다" in 적은줄, "「버린다」로 읽히면 안 된다"
+    assert "모델: 번역 fake · 합성 없음(--play 가 없다)" in 적은줄
 
 
 def test_play_without_the_flag_says_so(capsys):
@@ -392,14 +399,18 @@ def test_play_without_the_flag_says_so(capsys):
     assert "--play 는 --mic 과 같이 줘야" in capsys.readouterr().err
 
 
-def test_play_without_interp_stops_at_startup(monkeypatch):
-    """⚠️ 서버가 뜬 뒤 재생 스레드에서 죽으면 「왜 소리가 안 나나」를 이어폰부터 의심하게 된다. 띄우는 자리에서 막는다."""
+@pytest.mark.parametrize("flags", [["--mic", "--play"], ["--mic"]])
+def test_models_without_interp_stop_at_startup(monkeypatch, flags):
+    """⚠️ 서버가 뜬 뒤 그 스레드에서 죽으면 「왜 소리가 안 나나」를 이어폰부터 의심하게 된다. 띄우는 자리에서 막는다.
+
+    ⚠️ -178 부터 **--play 가 없어도** 걸린다. 번역기를 늘 만들기 때문이다.
+    """
     import sys
 
     monkeypatch.setitem(sys.modules, "interp", None)  # None 이면 import 가 ImportError 를 낸다
 
     with pytest.raises(SystemExit) as e:
-        main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--play"]))
+        main._device(main.parse_args(["--name", "ssafy-02", *flags]))
 
     assert "interp" in str(e.value) and "가상환경" in str(e.value)
 

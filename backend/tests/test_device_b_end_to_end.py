@@ -1,4 +1,5 @@
-# test_device_b_end_to_end.py: 진짜 발언권 흐름이 진짜 마이크 객체를 여는가 · 받은 발화가 이어폰까지 가는가 (S15P31E111-160, -162)
+# test_device_b_end_to_end.py: 진짜 발언권 흐름이 진짜 마이크 객체를 여는가 · 받은 발화가 이어폰과 화면까지 가는가
+# (S15P31E111-160, -162, -178)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/tests/test_device_b_end_to_end.py -q
@@ -280,3 +281,68 @@ def test_a_received_utterance_is_spoken_through_the_ear(tmp_path):
         assert w.getframerate() == tts.samplerate  # 합성기가 알려 준 값으로 열렸다
         frames = w.readframes(w.getnframes())
     assert b"\x10\x00" * 100 in frames, "이어폰 파일에 합성한 소리가 없다"
+
+
+def watch_screen(b):
+    """화면에 내려간 봉투를 모은다. 붙은 화면이 없어도 **만들어 보내는 자리**까지는 지나간다.
+
+    ⚠️ 이 이음매는 -178 에서 새로 생겼다 - 번역 자막은 **재생 스레드**가 만들어 루프로 넘긴다
+       (call_soon_threadsafe). 양쪽 단위 시험이 다 통과하면서 가운데가 안 맞을 수 있는 자리다.
+    """
+    sent = []
+    send_all = b.screen._send_all
+
+    def spy(body):
+        sent.append(body)
+        send_all(body)
+
+    b.screen._send_all = spy
+    return sent
+
+
+def test_a_received_utterance_reaches_the_screen_as_original_then_translation(tmp_path):
+    """원문이 **먼저** 가고 번역문이 구마다 뒤따라 간다. 둘이 같은 seq 를 가리킨다 (S15P31E111-178)."""
+    mt, tts = FakeTranslator(["안녕하세요, ", "여러분."]), FakeSynthesizer()
+    b = DeviceB(WavSource(write_wav(tmp_path / "mic.wav", BLOCK_FRAMES)), lang="ko", mt=mt, tts=tts, split=split,
+                sink=lambda rate: WavSink(tmp_path / "ear.wav", rate))
+    sent = watch_screen(b)
+    node = Node(ME, lang="ko")
+    client = FakeClient()
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        inbox = asyncio.Queue()
+
+        def put(event):
+            loop.call_soon_threadsafe(inbox.put_nowait, event)
+
+        link = DeviceLink(node, b, LIMIT)
+        link.start(lambda event: put(event))
+
+        def outside():
+            put(state(1, kind=Kind.SESSION_START))
+            put(state(2, speaker="ssafy-03", turn=1, kind=Kind.GRANT, device="ssafy-03"))
+            put(utterance("ssafy-03", 1, 1, "en", "Hello everyone."))
+            assert wait_until(lambda: any(b["type"] == "utterance.translated" and b["payload"]["done"]
+                                          for b in sent), 5.0), "번역 자막이 안 닫혔다"
+            put((STOP, None))
+
+        feeder = threading.Thread(target=outside, name="outside")
+        feeder.start()
+        try:
+            await asyncio.wait_for(consume(inbox, node, client, link), timeout=10)
+        finally:
+            feeder.join()
+            link.close()
+
+    asyncio.run(scenario())
+
+    lines = [body for body in sent if body["type"].startswith("utterance")]
+    assert [body["type"] for body in lines] == [
+        "utterance", "utterance.translated", "utterance.translated", "utterance.translated"]
+    assert {body["payload"]["seq"] for body in lines} == {1}, "번역문이 원문과 다른 줄을 가리킨다"
+    assert lines[0]["payload"]["original"] == "Hello everyone."
+    assert lines[0]["payload"]["willTranslate"] is True
+    assert [body["payload"]["translated"] for body in lines[1:]] == [
+        "안녕하세요,", "안녕하세요, 여러분.", "안녕하세요, 여러분."]
+    assert [body["payload"]["done"] for body in lines[1:]] == [False, False, True]
