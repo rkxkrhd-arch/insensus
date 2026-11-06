@@ -19,21 +19,8 @@ export function HostScreen() {
   // 화면이 "지금 진행자가 말하는 중"인지 아는 법 — currentSpeaker.role이 moderator면 본인 발언이다 (계약 §7)
   const moderatorSpeaking = currentSpeaker?.role === "moderator";
 
-  function toggleModeratorFallback() {
-    sendCommand({ type: "floor.moderator_speak", payload: { turn } });
-  }
-
   return (
     <div className="host-screen">
-      <button
-        type="button"
-        className={`host-screen__fallback ${moderatorSpeaking ? "host-screen__fallback--active" : ""}`}
-        title={t.moderatorFallback}
-        onClick={toggleModeratorFallback}
-      >
-        💬
-      </button>
-
       <StatusHeader
         deviceNo={state.deviceNo}
         role={state.role}
@@ -84,7 +71,15 @@ export function HostScreen() {
         </ul>
       </div>
 
-      <FooterBar left={t.hostPriority} right={t.sessionElapsed(formatElapsed(sessionElapsedSec ?? 0))} />
+      {/* 진행자 발언(floor.moderator_speak)도 참여자의 대화 신청과 같은 버튼·같은 자리(우측 아래)다 */}
+      <FooterBar
+        left={t.sessionElapsed(formatElapsed(sessionElapsedSec ?? 0))}
+        right={
+          <Button variant="subtle" onClick={() => sendCommand({ type: "floor.moderator_speak", payload: { turn } })}>
+            {t.requestFloor}
+          </Button>
+        }
+      />
     </div>
   );
 }

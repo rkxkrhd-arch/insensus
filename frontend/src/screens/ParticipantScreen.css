@@ -5,26 +5,6 @@
   position: relative;
 }
 
-/* 화면 터치로 발언 요청(계약 §7) — 물리 버튼이 기본, 화면은 보조. 진행자 비상 발언 버튼과 같은 자리(좌측 아래) */
-.participant-screen__request-btn {
-  position: absolute;
-  left: 8px;
-  bottom: 42px;
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  border: 1px solid var(--color-requesting);
-  background: var(--color-surface);
-  color: var(--color-requesting);
-  font-size: 40px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 5;
-  cursor: pointer;
-}
-
 .participant-screen__body {
   flex: 1;
   padding: 22px 26px;

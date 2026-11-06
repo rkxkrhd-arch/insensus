@@ -45,9 +45,9 @@
 }
 
 .setup-screen__row--focused {
-  border-color: var(--color-idle);
+  border-color: var(--color-focus);
   background: var(--color-idle-bg);
-  box-shadow: 0 0 0 1px var(--color-idle);
+  box-shadow: 0 0 0 2px var(--color-focus);
 }
 
 .setup-screen__row-label {

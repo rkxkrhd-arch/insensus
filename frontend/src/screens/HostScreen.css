@@ -5,30 +5,6 @@
   position: relative;
 }
 
-/* 물리 버튼 고장 대비 비상 발언 전환 — 좌측 아래 고정 (2026-10-23 BE 합의) */
-.host-screen__fallback {
-  position: absolute;
-  left: 8px;
-  bottom: 42px;
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  border: 1px solid var(--color-requesting);
-  background: var(--color-surface);
-  color: var(--color-requesting);
-  font-size: 44px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 5;
-}
-
-.host-screen__fallback--active {
-  background: var(--color-requesting);
-  color: #1a0f00;
-}
-
 .host-screen__queue {
   flex: 1;
   padding: 19px 26px;

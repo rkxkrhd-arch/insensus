@@ -19,6 +19,9 @@
   --color-danger: #ff5c5c;
   --color-danger-bg: #2a0e0e;
 
+  /* "지금 선택된 버튼" 표시. 요청 중 색(#ffb300)과 헷갈리지 않게 더 붉은 주황을 쓴다 */
+  --color-focus: #ff6d00;
+
   --font-ui: "Noto Sans KR", system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", "Droid Sans Fallback", sans-serif;
   --font-mono: "Consolas", "SFMono-Regular", Menlo, monospace;
 }
@@ -63,4 +66,12 @@ body {
 button {
   font-family: inherit;
   cursor: pointer;
+}
+
+/* 지금 선택된(누른) 버튼에 주황 테두리. 안쪽 1px 어두운 선은 요청 중·발언 중처럼 배경이
+   밝은 화면에서도 주황 테두리가 배경에 묻히지 않게 하는 구분선이다 */
+button:focus {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
 }

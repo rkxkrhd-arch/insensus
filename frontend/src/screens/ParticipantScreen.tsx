@@ -75,17 +75,14 @@ function ListeningBody() {
   const { state, requestFloor, sendCommand } = useSession();
   const t = useT();
   const incoming = state.incoming;
-  const moderator = state.role === "moderator";
-  // 진행자는 "대화 신청"이 아니라 비상 발언 토글이다 (HostScreen의 💬와 같은 명령)
-  const press = moderator
-    ? () => sendCommand({ type: "floor.moderator_speak", payload: { turn: state.moderatorFloor.turn } })
-    : requestFloor;
+  // 진행자는 승인 없이 바로 말하는 토글(floor.moderator_speak)이지만 화면에선 참여자의 대화 신청과 같은 버튼이다
+  const press =
+    state.role === "moderator"
+      ? () => sendCommand({ type: "floor.moderator_speak", payload: { turn: state.moderatorFloor.turn } })
+      : requestFloor;
 
   return (
     <>
-      <button type="button" className="participant-screen__request-btn" title={t.requestFloor} onClick={press}>
-        {moderator ? "💬" : "🙋"}
-      </button>
 
       <StatusBanner
         tone="idle"
@@ -99,7 +96,15 @@ function ListeningBody() {
           <p className="participant-screen__placeholder">{t.waitingPlaceholder}</p>
         )}
       </div>
-      <FooterBar left={t.pttRequest} right={t.ledIdleTts} />
+      {/* 대화 신청은 요청 취소·발언 종료와 같은 자리(우측 아래)에 둔다 */}
+      <FooterBar
+        left={t.pttRequest}
+        right={
+          <Button variant="subtle" onClick={press}>
+            {t.requestFloor}
+          </Button>
+        }
+      />
     </>
   );
 }

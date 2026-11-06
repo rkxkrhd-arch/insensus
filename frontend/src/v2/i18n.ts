@@ -26,7 +26,6 @@ const KO = {
   v2ApproveBlocked: "먼저 회수하세요",
   v2HostIdle: "발언 중인 참여자 없음",
   v2ModeratorSelf: "진행자(나)",
-  v2ModeratorFallback: "버튼 고장 시 발언 전환",
 
   v2NoSignal: "신호 없음",
   v2RangeLostSec: (sec: number) => `범위 이탈 ${sec}초째`,
@@ -66,7 +65,6 @@ const EN: typeof KO = {
   v2ApproveBlocked: "Revoke first",
   v2HostIdle: "No one is speaking",
   v2ModeratorSelf: "Host (me)",
-  v2ModeratorFallback: "Emergency floor toggle (button failure)",
 
   v2NoSignal: "No signal",
   v2RangeLostSec: (sec) => `Out of range for ${sec}s`,

@@ -4,28 +4,12 @@
   position: relative;
 }
 
-/* 물리 버튼 고장 대비 비상 발언 전환 — 좌측 아래 고정 (2026-10-23 BE 합의) */
-.v2-host__fallback {
+/* 진행자 발언 — 수신 화면의 대화 신청·FloodBottomBar 오른쪽 Pill과 같은 자리 */
+.v2-host__speak {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.3);
-  background: rgba(255, 255, 255, 0.25);
-  color: #1a0f00;
-  font-size: 44px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  right: 29px;
+  bottom: 19px;
   z-index: 5;
-}
-
-.v2-host__fallback--active {
-  background: #fff;
-  border-color: #fff;
 }
 
 .v2-host__current {
@@ -79,7 +63,7 @@
 .v2-host__queue {
   flex: 1;
   background: var(--color-bg);
-  padding: 19px 22px;
+  padding: 19px 22px 96px; /* 아래 96px는 v2-host__speak Pill이 마지막 대기열 항목을 가리지 않게 비운 자리 */
   overflow: auto;
 }
 
