@@ -139,7 +139,7 @@ def test_07_끊김_표시된_단말의_요청은_넣지_않고_다시_알린다(
     assert notice.change == Change(Kind.RESYNC)
 
 
-@pytest.mark.parametrize("reason", [Reason.SELF, Reason.TIMEOUT], ids=["self", "timeout"])
+@pytest.mark.parametrize("reason", [Reason.SELF, Reason.TIMEOUT, Reason.DEVICE_FAULT], ids=["self", "timeout", "device-fault"])
 def test_08_반납하면_발언자_없음이고_다음_사람에게_넘기지_않는다(a_speaking, reason):
     floor, notice = step(a_speaking, Release(A, 1, reason))
     assert floor.speaker is None

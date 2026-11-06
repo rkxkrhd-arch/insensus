@@ -23,7 +23,7 @@ REQUEST = "floor_request"
 CANCEL = "floor_cancel"
 RELEASE = "floor_release"
 CMD_TYPES = (REQUEST, CANCEL, RELEASE)
-RELEASE_REASONS = (Reason.SELF.value, Reason.TIMEOUT.value)
+RELEASE_REASONS = (Reason.SELF.value, Reason.TIMEOUT.value, Reason.DEVICE_FAULT.value)
 
 DEDUP_SIZE = 256  # ⚠️ 우리가 정한 값
 
@@ -290,6 +290,13 @@ class LocalFloor:
             self._local = DeviceStatus.IDLE  # 마이크는 진행자 확인 전에 닫는다
             return RELEASE, self.turn, Reason.SELF.value
         return None
+
+    def gave_up(self):
+        """무음 · 장치 실패로 스스로 반납했다. 버튼 반납처럼 진행자 확인 전에 대기로 본다.
+
+        B 에는 이미 대기로 알렸다. 그 사이 온 누름도 화면이 본 것과 같은 상태로 판정한다 (node.py on_button).
+        """
+        self._local = DeviceStatus.IDLE
 
     def can_speak(self):
         """발화를 보내도 되나 (F-04-R4)."""

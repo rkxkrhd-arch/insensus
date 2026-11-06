@@ -21,7 +21,7 @@
 # 출발점은 분담안(backend-split.md) 5절 "A와 B 사이의 계약" 열한 줄이다.
 # docs 는 저장소에서 뺐다. `git show 80e99d8:docs/04-architecture/backend-split.md` 로 읽는다.
 #
-# ---- 들어 있는 아홉 줄 ----
+# ---- 들어 있는 열한 줄 ----
 #
 #   방향     5절의 줄              여기 이름
 #   A → B   마이크 지시            MicOpen · MicClose
@@ -32,7 +32,9 @@
 #   A → B   세션 시작·종료          SessionStarted · SessionEnded
 #   B → A   발화 텍스트(보낼 발화)  Spoken
 #   B → A   무음 신호              SilenceReached
+#   B → A   장치 실패(5절에 없음)   DeviceFault
 #   B → A   화면 조작              ScreenGrant · ScreenRevoke · ScreenSessionStart · ScreenSessionEnd · ScreenToggle
+#   B → A   버튼 Event             ButtonPress
 #
 # 여덟 줄은 !41 에서 넣었다.
 # 셋은 -99 에 원래 있던 줄이다(보낼 발화, 중단 지시, 무음 한도 도달).
@@ -40,9 +42,9 @@
 # (재생 지시, 단말 상태, 화면용 발언권 정보, 화면 조작).
 # 마이크 지시는 -99 안건 ⑤ 에서 같이 다뤘다. 보낼 발화와 무음 신호의 turn 이 여기서 나온다.
 # 세션 시작·종료는 -138 에서 넣었다. !41 에서 뺀 셋 가운데 하나였다(B-10).
+# 버튼 Event 와 장치 실패는 -167 에서 넣었다. 버튼 사건 하나로 받는 안은 이정범이 11/05 에 냈다.
 #
-# 남은 둘은 다음 MR 이다. 이정범도 "지금 막고 있지 않다" 고 했다(10/28).
-#   B → A   버튼 Event      B 는 지금 GPIO 콜백으로 두고 짜고 있다
+# 남은 하나는 다음 MR 이다. 이정범도 "지금 막고 있지 않다" 고 했다(10/28).
 #   B → A   설정            단말 번호 · 역할 · 언어 (D-33 설정 파일)
 #
 # ---- 스레드 ----
@@ -62,6 +64,7 @@
 # frozen dataclass 와 Enum 뿐이다. 로직도 값 검사도 없다. 검사는 만드는 쪽 몫이다.
 # frozen: 루프 스레드와 B 의 스레드가 같은 사건을 볼 수 있다. 바꿀 수 없으면 락이 필요 없다.
 # 필드에 기본값을 두지 않는다. 기본값이 있으면 만드는 쪽이 빠뜨려도 조용히 지나간다.
+#   예외는 ButtonPress 하나다. 칸이 비어 있는 것이 뜻이다(intent 가 없으면 물리 버튼).
 # 표준 라이브러리만 쓴다. 그래야 A 도 B 도 의존성을 더 들이지 않고 import 한다.
 #
 # ---- 패키지 배치와 실행 (안건 ⑥) ----
@@ -76,7 +79,7 @@ from enum import Enum
 
 
 class EndReason(str, Enum):
-    """발언이 끝난 사유. 반납 2개 + 회수 4개.
+    """발언이 끝난 사유. 반납 3개 + 회수 4개.
 
     MicClose 와 FloorView 가 쓴다. 값은 control/floor.py 의 Reason 과 같은 글자다.
     A 는 값으로 옮긴다: EndReason(reason.value).
@@ -86,6 +89,7 @@ class EndReason(str, Enum):
 
     SELF = "self"  # 본인 반납
     TIMEOUT = "timeout"  # 시간 초과 (무음 한도)
+    DEVICE_FAULT = "device_fault"  # 장치 실패 (마이크 · 받아 적는 모델)
     MODERATOR = "moderator"  # 진행자 회수
     BARGE_IN = "barge_in"  # 진행자 끼어들기
     DISCONNECT = "disconnect"  # 연결 끊김
@@ -423,7 +427,7 @@ class Spoken:
     # 발언 번호. MicOpen 에서 받은 값을 그대로 싣는다.
     # 마이크를 닫은 뒤에 늦게 온 문장에 새 발언 번호가 붙지 않게 한다(안건 ①).
     # A 는 이 값과 닫은 사유로 이 문장을 보낼지 가린다.
-    # 반납(본인 · 시간 초과)이면 보내고, 회수 네 가지면 버린다(D-32, F-04-R4).
+    # 반납(본인 · 시간 초과 · 장치 실패)이면 보내고, 회수 네 가지면 버린다(D-32, F-04-R4).
     # 버린 대안: A 가 보낼 때 지금 발언 번호를 붙인다 → asr.stop() 이 작업 스레드를 기다리는 동안
     #   A 가 다음 발언 상태를 받으면, 앞 발언의 마지막 문장에 다음 발언의 번호가 붙는다.
     # SRS IF-C03 원안에는 없던 필드다. 안건 ① 을 따라 더했다.
@@ -470,6 +474,39 @@ class SilenceReached:
     # 지금 내 발언 번호가 아니면 A 는 버린다. 다음 발언이 시작된 뒤에 늦게 온 신호다.
     # floor.py 의 Release 도 turn 이 다르면 상태를 다시 알리기만 한다.
     turn: int
+
+
+class FaultKind(str, Enum):
+    """무엇이 실패했나. DeviceFault 가 쓴다. A 는 로그에만 적고 이 값으로 규칙을 정하지 않는다."""
+
+    MIC_OPEN = "mic_open"  # 마이크를 못 열었다
+    STT_LOAD = "stt_load"  # 받아 적는 모델을 못 올렸다
+
+
+@dataclass(frozen=True)
+class DeviceFault:
+    """마이크나 받아 적는 모델이 실패했다. B → A. (S15P31E111-167)
+
+    누가    B 가 보내고 A 가 받는다. 지금 발언의 실패면 A 는 floor.Release(나, turn, DEVICE_FAULT) 를 만든다.
+    스레드  B 는 작업 스레드에서 만든다. to_control 이 루프로 넘긴다. A 는 루프 스레드에서 받는다.
+    언제    마이크를 열다 실패했을 때, 받아 적는 모델을 올리다 실패했을 때.
+
+    왜 필요한가
+      실패해도 A 는 마이크가 열린 줄로 안다. 아무도 말하지 못하는데 무음 한도까지 발언 중으로 남는다.
+      실패는 B 만 알고, "실패하면 반납" 은 규칙이라 A 에 있다. SilenceReached 와 같은 나눔이다.
+      사유를 진행자 화면에 내려 보내면 진행자가 그 단말을 살필 수 있다 (FloorView.reason).
+
+    버린 대안
+      SilenceReached 로 대신 알린다 → 따로 둔다. 진행자 화면에서 말이 없는 것과 장치가 죽은 것을 못 가른다.
+      A 가 kind 로 반납할지 정한다 → turn 으로만 정한다. 어느 장치든 그 발언은 이어 갈 수 없다.
+    """
+
+    kind: FaultKind
+
+    # 그 실패가 걸린 발언 번호. MicOpen 에서 받은 값을 그대로 싣는다.
+    # A 는 지금 열린 마이크의 번호일 때만 반납한다. 그 밖에는 로그만 남긴다.
+    # None 은 걸린 발언이 없다는 뜻이다(켤 때 모델을 올리다 실패했다). A 는 반납하지 않는다.
+    turn: int | None
 
 
 # =====================================================================
@@ -544,14 +581,73 @@ class ScreenToggle:
     turn: int
 
 
+# =====================================================================
+# B → A: 버튼 Event (S15P31E111-167, 이정범 제안 11/05)
+# =====================================================================
+
+
+class ButtonIntent(str, Enum):
+    """화면 버튼에 적힌 뜻. ButtonPress.intent 가 쓴다. 물리 버튼에는 없다."""
+
+    REQUEST = "request"  # 신청
+    CANCEL = "cancel"  # 취소
+    RELEASE = "release"  # 종료
+
+
+@dataclass(frozen=True)
+class ButtonPress:
+    """버튼을 한 번 눌렀다. 물리 버튼과 참여자 화면 버튼이 같이 쓴다. B → A.
+
+    누가    B 가 보내고 A 가 받는다. 거르지 않는다. 받을지는 A 가 판정한다(control/node.py on_button).
+    스레드  물리 버튼은 gpiozero 스레드, 화면 버튼은 루프 스레드에서 만든다. to_control 이 루프로 넘긴다.
+            A 는 루프 스레드에서 받는다.
+    언제    누를 때마다 하나.
+
+    왜 필요한가
+      물리 버튼 한 번의 뜻(요청 · 취소 · 반납)은 발언권 상태로 정해진다. 그 상태는 A 에 있다.
+      화면 버튼은 글자를 보고 누른다. 상태만으로 뜻을 정하면, 취소를 눌렀는데 이미 대기일 때 요청으로 뒤집힌다.
+      그래서 화면 버튼은 적힌 뜻을 싣고, A 는 지금 상태와 맞을 때만 받는다.
+
+    판정 (참여자 단말)
+      끊겼으면 disconnected, 세션 전이면 no_session 이다. 물리 버튼도 여기서 멈춘다.
+      intent 없음   대기 → 요청, 요청 중 → 취소, 발언 중 → 반납 (floor_link.LocalFloor.button)
+      REQUEST      대기일 때만
+      CANCEL       요청 중이면 취소, 발언 중이면 반납 (ADR-0004)
+      RELEASE      발언 중일 때만
+      상태가 안 맞으면 wrong_state 다. RELEASE 는 turn 이 있고 지금과 다르면 stale_turn 이다.
+
+    판정 (진행자 단말)
+      intent 없음은 floor.ModeratorButton 이다. intent 가 있으면 wrong_state 다.
+      진행자 화면은 이 사건을 쓰지 않는다. 진행자 발언은 ScreenToggle 이다.
+
+    결과
+      intent 가 있을 때만 CommandResult 를 하나 돌려준다. 물리 버튼에는 돌려주지 않는다.
+      돌려줄 화면이 없다. 거부된 물리 버튼은 A 의 로그에만 남는다.
+
+    버린 대안
+      사건 넷(물리 하나 + 화면 셋) → 하나로 한다. 계약과 B 코드가 늘고, turn 때문에 화면 앱도 고쳐야 한다.
+      사건 하나에 뜻 없음 → 화면 버튼은 뜻을 싣는다. 엇갈리면 뜻이 뒤집힌다.
+    """
+
+    # 화면 버튼에 적힌 뜻. None 이면 물리 버튼이다.
+    intent: ButtonIntent | None = None
+
+    # 화면이 누를 때 본 FloorView.turn. 선택이다. 지금 화면 앱은 안 싣는다.
+    # RELEASE 에서만 본다. 신청과 취소 사이에는 발언 번호가 바뀌지 않아 걸러 낼 것이 없다.
+    # ⚠️ 안 실으면 종료가 닿기 전에 반납 · 재요청 · 재승인이 끝난 경우를 못 거른다. 그 종료는 새 발언을 끝낸다.
+    turn: int | None = None
+
+
 class RejectReason(str, Enum):
     """화면 조작을 받지 않은 사유. CommandResult 가 쓴다. (SRS IF-W07 사유 코드, -137)
 
-    A 가 판정에서 정한다(control/floor.py refusal). B 는 화면 문구로 바꿔 보인다(F-09-R5).
+    A 가 판정에서 정한다(control/floor.py refusal, control/node.py press_refusal). B 는 화면 문구로 바꿔 보인다(F-09-R5).
     not_speaker · stale_turn 은 IF-W07 에 없다. 화면 조작이 대상과 발언 번호를 싣기 때문에 생긴 사유다.
+    wrong_state 는 -167 에서 더했다. 화면 버튼이 뜻을 싣기 때문에 생긴 사유다.
     """
 
-    NOT_MODERATOR = "not_moderator"  # 참여자 단말에 왔다
+    NOT_MODERATOR = "not_moderator"  # 진행자 조작(Screen* 다섯)이 참여자 단말에 왔다. ButtonPress 에는 쓰지 않는다
+    WRONG_STATE = "wrong_state"  # 화면 버튼의 뜻이 지금 상태와 안 맞는다 (ButtonPress)
     DISCONNECTED = "disconnected"  # 이 단말이 자기 브로커와 끊긴 동안이다 (D-91)
     NO_SESSION = "no_session"  # 세션 전이다
     SESSION_ACTIVE = "session_active"  # 이미 세션 중이다
@@ -571,7 +667,9 @@ class CommandResult:
     누가    A 가 보내고 B(WebSocket 서버 B-8)가 받는다. 거부면 B 가 화면에 사유를 보인다(IF-W07, F-09-R5).
     스레드  A 가 루프 스레드에서 보낸다. B 는 바로 돌아온다.
     언제    화면 조작을 하나 받을 때마다 하나. A 가 받은 순서대로. 받아들였어도 거부했어도 보낸다.
-            참여자 단말에 온 화면 조작도 not_moderator 로 돌려준다.
+            참여자 단말에 온 진행자 조작(Screen* 다섯)은 not_moderator 로 돌려준다.
+            참여자 화면 버튼(intent 가 있는 ButtonPress)은 참여자 단말이 판정해 돌려준다.
+            물리 버튼(intent 가 없는 ButtonPress)에는 돌려주지 않는다.
 
     왜 필요한가
       거부는 A 가 판정한다. 화면 앱이 버튼을 막아도 A 가 다시 검사한다(F-09-R4).
@@ -583,11 +681,11 @@ class CommandResult:
       화면 조작 다섯에 cmd_id 를 더한다 → command 에 받은 사건을 그대로 싣는다. 같은 프로세스라서
         B 는 넘긴 사건과 `is` 로 맞춰 제 cmd_id 를 찾는다. 다섯의 모양은 MR !41 합의 그대로다.
         ⚠️ 사건을 사전 키로 쓰지 않는다. 다섯은 frozen dataclass 라 값이 같으면 해시도 같다.
-        같은 단말에 승인을 두 번 누르면 두 사건이 한 키가 되어 첫 cmd_id 가 남는다.
+        같은 단말에 승인을 두 번 누르면 두 사건이 한 키가 되어 첫 cmd_id 가 남는다. ButtonPress 도 같다.
     """
 
     # 받은 화면 조작. B 가 넘긴 객체 그대로다.
-    command: ScreenGrant | ScreenRevoke | ScreenSessionStart | ScreenSessionEnd | ScreenToggle
+    command: ScreenGrant | ScreenRevoke | ScreenSessionStart | ScreenSessionEnd | ScreenToggle | ButtonPress
 
     # 받아들였나. True 면 발언권 상태가 바뀌었다. 바뀐 값은 FloorView 로 따로 온다.
     accepted: bool
@@ -617,9 +715,11 @@ ToDevice = MicOpen | MicClose | Play | StopPlay | DeviceState | FloorView | Comm
 ToControl = (  # B → A
     Spoken
     | SilenceReached
+    | DeviceFault
     | ScreenGrant
     | ScreenRevoke
     | ScreenSessionStart
     | ScreenSessionEnd
     | ScreenToggle
+    | ButtonPress
 )

@@ -38,10 +38,11 @@ class Kind(str, Enum):
 
 
 class Reason(str, Enum):
-    """반납 사유 2개 + 회수 사유 4개 (mqtt-protocol §4.4, SRS F-07-R17)."""
+    """반납 사유 3개 + 회수 사유 4개 (mqtt-protocol §4.4, SRS F-07-R17). device_fault 는 -167 에서 더했다."""
 
     SELF = "self"  # 본인 반납
     TIMEOUT = "timeout"  # 시간 초과 (무음 10초)
+    DEVICE_FAULT = "device_fault"  # 장치 실패 (contract DeviceFault)
     MODERATOR = "moderator"  # 진행자 회수
     BARGE_IN = "barge_in"  # 진행자 끼어들기
     DISCONNECT = "disconnect"  # 연결 끊김
@@ -106,7 +107,7 @@ class Cancel:
 class Release:
     device: str
     turn: int  # 반납하는 발언 번호. 지금 발언 번호와 다르면 늦게 온 반납이다 (mqtt-protocol §4.5)
-    reason: Reason  # SELF 또는 TIMEOUT
+    reason: Reason  # SELF · TIMEOUT · DEVICE_FAULT
 
 
 @dataclass(frozen=True)

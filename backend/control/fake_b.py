@@ -2,7 +2,7 @@
 # 진짜 B(device/)가 붙기 전에 노트북·Pi 에서 손으로 시험할 때 쓴다. node.py 가 기본으로 붙인다.
 #
 #   표준 입력 한 줄  마이크가 열려 있으면 Spoken 하나, 닫혀 있으면 버린다(진짜 마이크와 같다)
-#                  / 로 시작하면 명령. 버튼 사건이 계약에 들어올 때까지 command 로 A 에 그대로 넘긴다
+#                  / 로 시작하면 명령. command 로 A 에 그대로 넘긴다. 진짜 B 의 버튼은 contract ButtonPress 로 넘어간다 (-167)
 #   /screen …      화면 앱 흉내. 화면 조작 사건(Screen*)을 만들어 B → A 입구로 넘긴다 (-137)
 #                  start · end · grant <단말> · revoke <단말> · toggle. toggle 은 마지막 FloorView.turn 을 싣는다
 #   CommandResult  거부면 표준 오류에 한 줄 (진짜 B 는 화면에 사유를 보인다, IF-W07)
@@ -10,7 +10,7 @@
 #   Play           표준 출력에 [보낸 단말] 원문. 번역해야 하면 끝에 (번역 ko→en)
 #   StopPlay       표준 오류에 한 줄
 #   SessionStarted · SessionEnded  표준 오류에 한 줄 (세션 로그 B-10 자리)
-#   버튼           buttons 가 있으면(main.py --gpio) 누름을 친 /btn 과 같은 길로 넘긴다. 버튼 사건은 계약에 아직 없다(계약 "남은 둘")
+#   버튼           buttons 가 있으면(main.py --gpio) 누름을 친 /btn 과 같은 길로 넘긴다
 #   DeviceState    상태가 바뀌면 buttons.state_changed(). 바뀐 직후 누름을 안 받는다 (F-08-R8)
 #
 # 표준 입력은 따로 스레드에서 읽고 줄을 루프에 넘기기만 한다. 나머지는 루프 스레드에서 돈다.

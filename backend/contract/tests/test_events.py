@@ -10,17 +10,22 @@
 import ast
 import dataclasses
 import sys
+import typing
 from pathlib import Path
 
 import pytest
 
 from contract import events
 from contract.events import (
+    ButtonIntent,
+    ButtonPress,
     CommandResult,
+    DeviceFault,
     DeviceState,
     DeviceStatus,
     DeviceWarning,
     EndReason,
+    FaultKind,
     FloorView,
     MicClose,
     MicOpen,
@@ -73,6 +78,8 @@ SAMPLES = {
     SessionEnded: {"session_id": "s-e0000001-1"},
     Spoken: {"turn": 3, "lang": "ko", "text": "출구는 어디에 있나요?", "local_id": "a1b2"},
     SilenceReached: {"turn": 3},
+    DeviceFault: {"kind": FaultKind.MIC_OPEN, "turn": 3},
+    ButtonPress: {"intent": ButtonIntent.CANCEL, "turn": 3},
     ScreenGrant: {"device": "ssafy-03"},
     ScreenRevoke: {"device": "ssafy-01"},
     ScreenSessionStart: {},
@@ -88,6 +95,7 @@ VALUES = {
 
 SHAPES = {**SAMPLES, **VALUES}
 WITH_FIELDS = [cls for cls in SHAPES if dataclasses.fields(cls)]
+REQUIRED_FIELDS = [cls for cls in WITH_FIELDS if cls is not ButtonPress]  # 칸이 비어 있는 것이 뜻이다 (ButtonPress 주석)
 
 
 def all_dataclasses():
@@ -120,7 +128,7 @@ def test_frozen(cls):
         setattr(event, name, SHAPES[cls][name])
 
 
-@pytest.mark.parametrize("cls", WITH_FIELDS, ids=lambda c: c.__name__)
+@pytest.mark.parametrize("cls", REQUIRED_FIELDS, ids=lambda c: c.__name__)
 def test_every_field_is_required(cls):
     # 기본값이 있으면 만드는 쪽이 빠뜨려도 조용히 지나간다. 계약에는 기본값을 두지 않는다
     for f in dataclasses.fields(cls):
@@ -128,7 +136,7 @@ def test_every_field_is_required(cls):
         assert f.default_factory is dataclasses.MISSING, f.name
 
 
-@pytest.mark.parametrize("cls", WITH_FIELDS, ids=lambda c: c.__name__)
+@pytest.mark.parametrize("cls", REQUIRED_FIELDS, ids=lambda c: c.__name__)
 def test_missing_field_fails(cls):
     for name in SHAPES[cls]:
         partial = {k: v for k, v in SHAPES[cls].items() if k != name}
@@ -158,6 +166,23 @@ def test_screen_events_go_to_control():
             assert isinstance(cls(**SAMPLES[cls]), ToControl), cls.__name__
 
 
+def test_button_press_without_values_is_the_physical_button():
+    assert ButtonPress() == ButtonPress(None, None)
+    assert ButtonPress().intent is None and ButtonPress().turn is None
+
+
+def test_button_press_and_fault_go_to_control():
+    for cls in (ButtonPress, DeviceFault):
+        assert isinstance(cls(**SAMPLES[cls]), ToControl), cls.__name__
+
+
+def test_command_result_can_carry_button_press():
+    # 화면 버튼의 결과도 넘긴 사건을 그대로 싣는다. 장치 실패는 화면 조작이 아니다
+    carried = typing.get_args(typing.get_type_hints(CommandResult)["command"])
+    assert ButtonPress in carried
+    assert DeviceFault not in carried
+
+
 def test_session_events_go_to_device():
     # 세션 시작 · 종료는 A 가 floor_state 에서 읽어 B 에 알린다. 화면의 ScreenSession* 과 방향이 반대다
     for cls in (SessionStarted, SessionEnded):
@@ -171,7 +196,7 @@ def test_warning_values_are_not_events():
 
 def test_enum_values_are_their_own_names():
     # 로그·화면에 글자로 나간다. 이름과 값이 어긋나면 읽는 사람이 헷갈린다
-    for enum in (EndReason, DeviceStatus, RejectReason, WarningKind):
+    for enum in (EndReason, DeviceStatus, RejectReason, WarningKind, ButtonIntent, FaultKind):
         for member in enum:
             assert member.value == member.name.lower()
 

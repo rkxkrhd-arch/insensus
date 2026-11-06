@@ -15,6 +15,7 @@
 #   화면 앱 흉내는 /screen start · end · grant <단말> · revoke <단말> · toggle. 가짜 B 가 화면 조작 사건으로
 #   넘긴다(진짜 화면 앱과 같은 길, on_screen). 조작마다 결과(CommandResult)를 B 에 하나 돌려준다 (-137)
 #   진행자 단말이 브로커와 끊긴 동안에는 버튼·화면 조작을 받지 않는다 (D-91)
+#   진짜 B 는 버튼을 ButtonPress 사건으로 넘긴다(on_button). 판정 표는 contract ButtonPress 주석에 있다 (-167)
 #
 # 표준 출력에는 재생할 발화([보낸 단말] 원문)만 찍는다(가짜 B 의 Play). 접속·발언권·보냄·버림은 표준 오류로 간다.
 # 그래서 `... 2>/dev/null` 로 돌리면 "찍힌 발화"만 남아 횟수를 셀 수 있다.
@@ -44,7 +45,10 @@ from paho.mqtt.subscribeoptions import SubscribeOptions
 
 from contract.eventlog import EventLog
 from contract.events import (
+    ButtonIntent,
+    ButtonPress,
     CommandResult,
+    DeviceFault,
     DeviceStatus,
     Play,
     RejectReason,
@@ -115,6 +119,13 @@ LINK_DOWN = "link_down"  # paho: 끊겼다. 값 = reason code 글자
 STOP = "stop"  # 신호: Ctrl+C·SIGTERM. 값 = None. consume 이 돌아온다
 
 SCREEN = (ScreenGrant, ScreenRevoke, ScreenSessionStart, ScreenSessionEnd, ScreenToggle)  # contract 화면 조작 절
+
+# 화면 버튼의 뜻을 받는 상태. 받은 뒤 무엇을 보낼지는 LocalFloor.button 이 상태로 정한다
+INTENT_STATUS = {
+    ButtonIntent.REQUEST: (DeviceStatus.IDLE,),
+    ButtonIntent.CANCEL: (DeviceStatus.REQUESTING, DeviceStatus.SPEAKING),  # 발언 중이면 반납이다 (ADR-0004)
+    ButtonIntent.RELEASE: (DeviceStatus.SPEAKING,),
+}
 
 
 def parse_args(argv=None, parents=()):
@@ -303,6 +314,19 @@ def send_utterance(node, client, msg, local_id=None):
         err(f"못 보냄 #{msg['index']}: {mqtt.error_string(info.rc)}")
 
 
+def send_button(node, client):
+    """참여자 버튼 한 번을 발언권 명령으로 보낸다. 뜻은 LocalFloor.button 이 상태로 정한다."""
+    cmd = node.view.button()
+    if cmd is None:
+        err(f"버튼 무시 (나: {STATUS_KO[node.view.status]})")
+        return
+    type_, turn, reason = cmd
+    msg = cmd_message(node.name, type_, turn, reason)
+    # QoS 1, retained 아님 (§2)
+    client.publish(CMD_FMT.format(node.name), json.dumps(msg, ensure_ascii=False), qos=1)
+    err(f"보냄: {type_}")
+
+
 def run_command(node, client, line):
     """/ 로 시작하는 입력 한 줄. 진행자는 판정 사건으로, 참여자는 발언권 명령으로 바꾼다."""
     word, _, arg = line[1:].partition(" ")
@@ -313,15 +337,7 @@ def run_command(node, client, line):
         if word != "btn":
             err(f"모르는 명령: {line} (참여자는 /btn)")
             return
-        cmd = node.view.button()
-        if cmd is None:
-            err(f"버튼 무시 (나: {STATUS_KO[node.view.status]})")
-            return
-        type_, turn, reason = cmd
-        msg = cmd_message(node.name, type_, turn, reason)
-        # QoS 1, retained 아님 (§2)
-        client.publish(CMD_FMT.format(node.name), json.dumps(msg, ensure_ascii=False), qos=1)
-        err(f"보냄: {type_}")
+        send_button(node, client)
         return
 
     if word == "btn":
@@ -377,6 +393,50 @@ def on_screen(node, client, link, event):
     link.send(CommandResult(event, reason is None, reason))
 
 
+def press_refusal(node, press):
+    """참여자 단말이 이 누름을 받지 않는 사유. 받으면 None. 진행자 조작의 floor.refusal 과 같은 자리다."""
+    view = node.view
+    status = view.status
+    if node.link_down or status == DeviceStatus.DISCONNECTED:
+        return RejectReason.DISCONNECTED
+    if status == DeviceStatus.SESSION_WAIT:
+        return RejectReason.NO_SESSION
+    if press.intent is None:
+        return None  # 물리 버튼. 뜻은 상태로 정한다
+    if status not in INTENT_STATUS[press.intent]:
+        return RejectReason.WRONG_STATE  # 화면이 본 상태와 다르다. 다른 뜻으로 뒤집지 않는다
+    if press.intent == ButtonIntent.RELEASE and press.turn not in (None, view.turn):
+        return RejectReason.STALE_TURN
+    return None
+
+
+def on_button(node, client, link, press):
+    """B 가 넘긴 버튼 누름 하나 (contract ButtonPress). 화면 버튼에만 결과를 하나 돌려준다 (IF-C12)."""
+    if node.moderator and press.intent is None:
+        reason = moderate(node, client, ModeratorButton(), repr(press))
+    else:
+        # 진행자 화면은 이 사건을 쓰지 않는다. 진행자 발언은 ScreenToggle 이다
+        reason = RejectReason.WRONG_STATE if node.moderator else press_refusal(node, press)
+        if reason:
+            err(f"그대로: {press!r} ({reason.value})")
+        else:
+            send_button(node, client)
+    if press.intent is not None:
+        link.send(CommandResult(press, reason is None, reason))
+
+
+def release_floor(node, client, turn, reason):
+    """이 단말이 스스로 반납한다 (무음 · 장치 실패). 진행자 단말은 바로 판정하고 참여자 단말은 명령을 보낸다."""
+    if node.moderator:
+        msg = node.moderator.handle(Release(node.name, turn, reason))  # D-03
+        if msg is not None:
+            publish_state(node, client, msg)
+    else:
+        msg = cmd_message(node.name, RELEASE, turn, reason.value)
+        client.publish(CMD_FMT.format(node.name), json.dumps(msg, ensure_ascii=False), qos=1)
+        err(f"보냄: floor_release {reason.value}")
+
+
 def on_cmd(node, client, topic, payload):
     """진행자: 참여자가 보낸 발언권 명령 하나를 판정한다."""
     mod = node.moderator
@@ -430,14 +490,17 @@ def on_device(node, client, link, event):
         turn = link.timeout(event)
         if turn is None:
             err(f"버림: 늦은 무음 신호 (발언 {event.turn})")
-        elif node.moderator:
-            msg = node.moderator.handle(Release(node.name, turn, Reason.TIMEOUT))  # D-03
-            if msg is not None:
-                publish_state(node, client, msg)
         else:
-            msg = cmd_message(node.name, RELEASE, turn, Reason.TIMEOUT.value)
-            client.publish(CMD_FMT.format(node.name), json.dumps(msg, ensure_ascii=False), qos=1)
-            err("보냄: floor_release timeout")
+            release_floor(node, client, turn, Reason.TIMEOUT)
+    elif isinstance(event, DeviceFault):
+        turn = link.fault(event)
+        if turn is None:
+            err(f"장치 실패: {event.kind.value} (발언 {event.turn}). 지금 발언이 아니라 반납하지 않는다")
+        else:
+            err(f"장치 실패: {event.kind.value} (발언 {turn})")
+            release_floor(node, client, turn, Reason.DEVICE_FAULT)
+    elif isinstance(event, ButtonPress):
+        on_button(node, client, link, event)
     elif isinstance(event, SCREEN):
         on_screen(node, client, link, event)
     else:
