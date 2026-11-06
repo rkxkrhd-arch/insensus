@@ -21,6 +21,8 @@ from aiohttp import ClientSession, web
 
 import httpd
 from contract.events import (
+    ButtonIntent,
+    ButtonPress,
     CommandResult,
     DeviceState,
     DeviceStatus,
@@ -293,6 +295,16 @@ def test_the_moderators_own_speech_carries_the_silence_so_far():
     ({"type": "session.start"}, ScreenSessionStart()),
     ({"type": "session.end"}, ScreenSessionEnd()),
     ({"type": "floor.moderator_speak", "payload": {"turn": 7}}, ScreenToggle(7)),
+    # 참여자 화면 버튼 셋 (S15P31E111-187). 물리 버튼과 같은 사건에 뜻을 싣는다
+    ({"type": "floor.request"}, ButtonPress(ButtonIntent.REQUEST, None)),
+    ({"type": "floor.cancel"}, ButtonPress(ButtonIntent.CANCEL, None)),
+    ({"type": "floor.release"}, ButtonPress(ButtonIntent.RELEASE, None)),  # 지금 화면 앱이 보내는 모양
+    ({"type": "floor.release", "payload": {"turn": 4}}, ButtonPress(ButtonIntent.RELEASE, 4)),
+    ({"type": "floor.request", "payload": {"turn": 4}}, ButtonPress(ButtonIntent.REQUEST, 4)),
+    # turn 은 선택이라 모양이 틀려도 명령은 간다 - 칸만 비운다
+    ({"type": "floor.release", "payload": {"turn": True}}, ButtonPress(ButtonIntent.RELEASE, None)),  # ⚠️ bool 은 int 다
+    ({"type": "floor.release", "payload": {"turn": "4"}}, ButtonPress(ButtonIntent.RELEASE, None)),
+    ({"type": "floor.release", "payload": "4"}, ButtonPress(ButtonIntent.RELEASE, None)),  # payload 가 객체가 아니다
 ])
 def test_a_press_on_the_screen_reaches_control_unchanged(body, expected):
     """⚠️ 여기서 받을지 말지를 가리지 않는다. 판정은 A 가 한다."""
@@ -315,9 +327,6 @@ def test_a_press_on_the_screen_reaches_control_unchanged(body, expected):
     {"type": "floor.grant", "payload": {"deviceNo": ""}},
     {"type": "floor.moderator_speak", "payload": {"turn": "7"}},  # 숫자가 아니다
     {"type": "floor.moderator_speak", "payload": {"turn": True}},  # ⚠️ bool 은 int 다
-    {"type": "floor.request"},  # 참여자 명령 - 아직 A 에 받을 자리가 없다
-    {"type": "floor.cancel"},
-    {"type": "floor.release"},
     {"type": "screen.explode"},  # 모르는 type
     {"v": V},  # type 이 없다
 ])
@@ -435,6 +444,46 @@ def test_two_screens_sending_the_same_command_get_their_own_results():
     for_one, for_two = serve(server(), scenario)
     assert for_one["payload"] == {"cmd_id": "c-A", "reason": "speaker_busy", "deviceNo": OTHER}
     assert for_two["payload"] == {"cmd_id": "c-B", "reason": "not_in_queue", "deviceNo": OTHER}
+
+
+@pytest.mark.parametrize("kind, reason", [
+    ("floor.request", RejectReason.WRONG_STATE),  # 이미 요청 중인데 또 눌렀다
+    ("floor.cancel", RejectReason.WRONG_STATE),  # 이미 대기로 돌아왔는데 취소를 눌렀다
+    ("floor.release", RejectReason.STALE_TURN),  # 누를 때 본 발언이 이미 끝났다
+])
+def test_a_refused_screen_button_goes_back_to_that_screen_only(kind, reason):
+    """⚠️ 화면 버튼은 A 가 결과를 하나 돌려준다 (control/node.py on_button). 진행자 조작과
+    **같은 길**(_pending · _result)로 돌아가야 한다 - 누른 적 없는 화면에 거부가 뜨면 안 된다.
+    버튼 누름에는 대상 단말이 없으니 deviceNo 칸도 없다."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as one, await run.open(session) as two:
+            await take(one)
+            await take(two)
+            event = await send_and_get_event(run, one, {"type": kind, "v": V, "cmd_id": "c-9"})
+            assert isinstance(event, ButtonPress)
+            run.server.handle(CommandResult(event, False, reason))
+            got = await take(one)
+            await nothing_more(two, 0.2)
+            return got, len(run.server._pending)
+
+    got, waiting = serve(server(role=PARTICIPANT), scenario)
+    assert got == [{"type": "command.rejected", "v": V, "payload": {"cmd_id": "c-9", "reason": reason.value}}]
+    assert waiting == 0
+
+
+def test_an_accepted_screen_button_gets_nothing_back():
+    """받아들인 누름도 기다리는 목록에서 빠져야 한다. 안 빠지면 누를 때마다 PENDING_MAX 를 민다."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)
+            event = await send_and_get_event(run, ws, {"type": "floor.request", "v": V, "cmd_id": "c-1"})
+            run.server.handle(CommandResult(event, True, None))
+            await nothing_more(ws, 0.2)
+            return len(run.server._pending)
+
+    assert serve(server(role=PARTICIPANT), scenario) == 0
 
 
 def test_a_screen_leaving_before_its_result_breaks_nothing():
@@ -1245,7 +1294,8 @@ def test_the_command_names_match_what_the_server_can_map():
     from device.screen_ws import COMMANDS
 
     good = {"floor.grant": {"deviceNo": OTHER}, "floor.revoke": {"deviceNo": OTHER},
-            "session.start": {}, "session.end": {}, "floor.moderator_speak": {"turn": 1}}
+            "session.start": {}, "session.end": {}, "floor.moderator_speak": {"turn": 1},
+            "floor.request": {}, "floor.cancel": {}, "floor.release": {}}
     assert set(COMMANDS) == set(good)
     for kind, payload in good.items():
         assert to_event({"type": kind, "payload": payload}) is not None, kind
