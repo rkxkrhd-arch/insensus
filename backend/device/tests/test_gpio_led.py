@@ -70,7 +70,7 @@ def factory():
 
 
 def state_of(s: DeviceStatus, q: bool = False) -> DeviceState:
-    return DeviceState(status=s, has_requests=q)
+    return DeviceState(status=s, has_requests=q, moderator=None)
 
 
 def pin_values(factory, pins: LedPins) -> tuple[float, float, float]:
@@ -677,7 +677,7 @@ def test_표에_없는_상태가_와도_예외가_안_난다(factory, caplog):
 
     LED 가 색을 못 고른 것 때문에 오디오와 MQTT 까지 죽는 것이 이 파일의 전제와 어긋난다.
     """
-    sixth = DeviceState(status="sixth", has_requests=False)  # type: ignore[arg-type]
+    sixth = DeviceState(status="sixth", has_requests=False, moderator=None)  # type: ignore[arg-type]
     with StatusLed(pin_factory=factory) as led:
         led.show(state_of(DeviceStatus.SPEAKING))
         assert led.pattern == Pattern(Color.GREEN, blink=False)
@@ -1402,7 +1402,7 @@ def test_설정_오류_중에_온_모르는_상태도_센다(factory, caplog):
     설정 오류는 흔한 운용 상태다(infra/device-config.md 4번). 계약에 상태가 늘어도
     그동안은 아무도 모르게 된다 — 못 세는 쪽으로 조용히 틀린다.
     """
-    sixth = DeviceState(status="sixth", has_requests=False)  # type: ignore[arg-type]
+    sixth = DeviceState(status="sixth", has_requests=False, moderator=None)  # type: ignore[arg-type]
     with StatusLed(pin_factory=factory) as led:
         led.show_local(Local.CONFIG_ERROR)
         with caplog.at_level(logging.ERROR):
@@ -1413,7 +1413,7 @@ def test_설정_오류_중에_온_모르는_상태도_센다(factory, caplog):
 
 def test_모르는_상태는_도착할_때만_센다(factory):
     """다시 그릴 때마다 또 세면 그 수는 도착 횟수도 전이 횟수도 아니게 된다."""
-    sixth = DeviceState(status="sixth", has_requests=False)  # type: ignore[arg-type]
+    sixth = DeviceState(status="sixth", has_requests=False, moderator=None)  # type: ignore[arg-type]
     with StatusLed(pin_factory=factory) as led:
         led.show(sixth)
         assert led.unknown_status == 1

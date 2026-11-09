@@ -102,7 +102,7 @@ class DeviceLink:
             self.mic = want
             self.send(MicOpen(view.turn, self.silence_limit_s))
 
-        self._send_changed(DeviceState(status, self.node.moderator is not None and bool(view.queue)))
+        self._send_changed(DeviceState(status, self.node.moderator is not None and bool(view.queue), view.moderator))
         self._send_changed(self._floor_view())
 
     def utterance(self, spoken):

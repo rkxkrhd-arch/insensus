@@ -181,7 +181,7 @@ def test_승인되면_마이크를_열고_반납이_확인되면_닫는다():
 def test_한_사건에서는_마이크_단말_상태_화면_순서로_보낸다():
     b, _ = run(Node(ME), state(1, kind=Kind.SESSION_START), state(2, speaker=ME, turn=1, kind=Kind.GRANT, device=ME))
     i = b.got.index(MicOpen(1, LIMIT))
-    assert b.got[i + 1] == DeviceState(DeviceStatus.SPEAKING, False)
+    assert b.got[i + 1] == DeviceState(DeviceStatus.SPEAKING, False, MOD)
     assert isinstance(b.got[i + 2], FloorView) and b.got[i + 2].speaker == ME
     assert len(b.got) == i + 3
 
@@ -253,7 +253,38 @@ def test_화면용_정보에_접속_현황과_끝난_발언을_싣는다():
 def test_진행자_단말은_대기열에_요청이_있으면_알린다():
     cmd = json.dumps(cmd_message(ME, "floor_request")).encode()
     b, _ = run(moderator(), (TYPED, "/start"), (CMD, (CMD_FMT.format(ME), cmd)))
-    assert b.of(DeviceState)[-1] == DeviceState(DeviceStatus.IDLE, True)
+    assert b.of(DeviceState)[-1] == DeviceState(DeviceStatus.IDLE, True, MOD)
+
+
+# ---- A → B: 진행자 단말 번호 (S15P31E111-198) ----
+
+
+def test_참여자_단말은_floor_state_를_받기_전엔_진행자를_모르고_받으면_보낸_단말을_싣는다():
+    b, _ = run(Node(ME), state(1, kind=Kind.SESSION_START))
+    assert b.of(DeviceState) == [
+        DeviceState(DeviceStatus.DISCONNECTED, False, None),
+        DeviceState(DeviceStatus.IDLE, False, MOD),
+    ]
+
+
+def test_진행자_단말은_제_번호를_싣는다():
+    b, _ = run(moderator(), (TYPED, "/start"))
+    assert [d.moderator for d in b.of(DeviceState)] == [None, MOD]
+
+
+def test_진행자가_바뀌면_상태가_같아도_단말_상태를_다시_보낸다():
+    notice = FloorState(SESSION, None, 0, (), Change(Kind.RESYNC))
+    other_mod = STATE, json.dumps(state_message("ssafy-05", "e0000002", 1, notice)).encode()
+    b, _ = run(Node(ME), state(1, kind=Kind.SESSION_START), other_mod)
+    assert b.of(DeviceState)[-2:] == [
+        DeviceState(DeviceStatus.IDLE, False, MOD),
+        DeviceState(DeviceStatus.IDLE, False, "ssafy-05"),
+    ]
+
+
+def test_연결이_끊겨도_마지막_진행자_번호는_그대로_싣는다():
+    b, _ = run(Node(ME), state(1, kind=Kind.SESSION_START), (LINK_DOWN, "끊김"))
+    assert b.of(DeviceState)[-1] == DeviceState(DeviceStatus.DISCONNECTED, False, MOD)
 
 
 # ---- A → B: 화면용 경고 ----

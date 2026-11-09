@@ -346,7 +346,7 @@ class StatusLed:
         self.timing = timing
         self._pin_factory = pin_factory
         self._led = None  # gpiozero.RGBLED. 못 열었으면 None
-        self._state = DeviceState(status=DeviceStatus.SESSION_WAIT, has_requests=False)
+        self._state = DeviceState(status=DeviceStatus.SESSION_WAIT, has_requests=False, moderator=None)
         self._local = Local.NORMAL
         self._pattern = OFF  # 지금 보여 주는 것
         # 로그를 누르는 LogGate (device/log_gate.py). 「누계」와 「이번 장애에서 몇 번째냐」를

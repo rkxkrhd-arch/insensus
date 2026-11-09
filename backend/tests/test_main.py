@@ -59,7 +59,7 @@ def test_핀_버튼_누름은_루프_스레드에서_btn_으로_오고_상태가
         await asyncio.to_thread(dial.press, pins.button)  # mock 핀은 민 스레드에서 콜백을 부른다
         await until(lambda: commands)
         clock[0] += 0.31  # 앞 누름이 연 창은 지났다
-        b.handle(DeviceState(DeviceStatus.REQUESTING, False))
+        b.handle(DeviceState(DeviceStatus.REQUESTING, False, None))
         clock[0] += 0.1
         await asyncio.to_thread(dial.press, pins.button)  # 상태가 바뀐 지 0.1초 — 막힌다 (F-08-R8)
         await asyncio.sleep(0.05)

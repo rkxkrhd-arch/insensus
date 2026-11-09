@@ -61,7 +61,7 @@ SAMPLES = {
         "translate": True,
     },
     StopPlay: {"sender": "ssafy-02"},
-    DeviceState: {"status": DeviceStatus.REQUESTING, "has_requests": False},
+    DeviceState: {"status": DeviceStatus.REQUESTING, "has_requests": False, "moderator": "ssafy-01"},
     FloorView: {
         "session_id": "s-1",
         "speaker": "ssafy-01",

@@ -395,7 +395,7 @@ def test_other_events_are_ignored(started):
     b, source = started()
 
     b.handle(Play("ssafy-01", 1, 0, "ko", "안녕하세요", True))
-    b.handle(DeviceState(DeviceStatus.IDLE, False))
+    b.handle(DeviceState(DeviceStatus.IDLE, False, None))
     b.handle(MicOpen(1, 10.0))  # 뒤의 것이 처리되면 앞의 것도 지나갔다
 
     assert wait_until(lambda: source.starts == 1)
@@ -2392,7 +2392,7 @@ def test_a_broken_screen_does_not_take_the_device_down(caplog):
     b.screen = BrokenScreen()
 
     with caplog.at_level(logging.INFO, logger="device.device_b"):
-        b.handle(DeviceState(DeviceStatus.IDLE, False))  # 예외가 여기서 멈춰야 한다
+        b.handle(DeviceState(DeviceStatus.IDLE, False, None))  # 예외가 여기서 멈춰야 한다
         b.handle(MicOpen(1, 0.05))  # ⚠️ 대조군 - 뒤에 오는 마이크 지시가 그대로 큐에 서나
 
     assert b.screen.seen == 2, "화면에 넘기는 일 자체가 안 일어났다"
