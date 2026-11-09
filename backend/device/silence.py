@@ -1,8 +1,23 @@
-# silence.py: 무음이 한도에 닿았는지 재는 자리 (S15P31E111-161)
+# silence.py: 무음이 한도에 닿았는지 재는 자리 (S15P31E111-161 · -197)
 #
-# 무음 = 지금 − 마지막으로 글자가 나온 시각 (2026-10-25 결정, AI 트랙 확인 10/26).
-# 글자가 아직 없으면 마이크를 연 시각부터 잰다 (contract/events.py SilenceReached).
+# 무음 = 지금 − 마지막으로 **들은** 시각. 들은 시각은 둘 중 늦은 것이다.
+#   글자     마지막으로 문장이 나온 시각 (2026-10-25 결정, AI 트랙 확인 10/26). 없으면 마이크를 연 시각
+#   말소리   VAD 가 말로 보고 1초 크기가 문턱 이상인 마지막 시각 (-197). 부르는 쪽이 voice_at 으로 준다
 # 한도 값은 MicOpen.silence_limit_s 가 준다. 여기에 10 을 박지 않는다 (D-30).
+#
+# ---- 말소리로도 다시 세는 이유 (-197) ----
+#
+# 글자는 쉬어야 나오고 걸러지기도 한다. 11/09 발언 16 에서 마지막 문장 뒤 20초 동안 문장이 없어
+# 말하는 중에 반납됐다. 노트북 재현(진짜 SenseVoice, 실시간): 쉬지 않는 말의 첫 문장이 18.5초,
+# 5초 쉬고 이어 말하면 23.2초에 나왔다. 작은 말(-53 dBFS)은 VAD 가 말로 보는데 low_energy 로 버려져
+# 문장이 끝까지 안 나왔다.
+#
+# ---- ⚠️ 말소리만으로 늘리는 한계 (VOICE_GRACE_S) ----
+#
+# 옆 단말 스피커 소리(메아리, 11/09 발언 1 #4)와 근처 사람 말도 VAD 에는 말소리다. 그래서 말소리만으로는
+# **마지막 글자(없으면 연 때) + 한도 + 20초**를 넘겨 늘리지 않는다. 20초 = VAD 최대 구간 15초
+# (ai/config/default.yaml vad_max_speech_s) + 확정 2.5초 + 여유 2.5초. 쉬지 않고 말해도 그 안에 문장이
+# 하나는 나온다 (말소리가 한도 안에 시작했다면). 그 안에 문장이 없으면 걸러지는 소리로 보고 반납한다.
 #
 # ---- ⚠️ 왜 **소리 콜백 밖**에서 재나 ----
 #
@@ -31,28 +46,40 @@
 # 스레드는 **남은 시간만큼** 기다린다. 깨우는 것은 open · mark · close · stop 뿐이다.
 # 0.1초마다 깨서 보는 식으로 짜면 발언 하나에 백 번 넘게 깨는데, 그 백 번이 보는 것은
 # 이 객체의 필드 둘뿐이다.
+# 말소리(-197)는 깨우지 않는다. 시한에 깨어 말소리 시각을 읽고, 시한이 밀렸으면 그만큼 다시 잔다.
+# 말소리는 시한을 **늦추기만** 하므로 미리 깰 까닭이 없다.
 #
-# ---- ⚠️ 규칙과 현실이 부딪히는 자리 (이 모듈이 못 푸는 것) ----
+# ---- 말소리를 모르는 회차 ----
 #
-# 안 쉬고 10초 넘게 말하면 **말하는 중에 반납된다.** 글자는 쉬어야 나오는데(2026-11-04
-# 실측: 쉬지 않는 26.8초 발언에서 첫 글자가 17.47초, 그다음이 +10.50초), 무음은 그 글자
-# 시각으로 재기 때문이다.
-#
-# ⚠️ **쉬면서 말해도 생각만큼 여유롭지 않다.** 같은 날 교육장 파이에서 1초씩 쉬며 25.2초를
-#    말했더니 글자 사이 간격이 **3.16 ~ 5.28초**였다 (여섯 문장). 한도 10초의 절반이 넘는다.
-#    한도를 8초로 주면 신호가 안 가고 3초로 주면 첫 글자(3.31초) 전에 간다 - 대조군 둘 다 섰다.
-#
-# ⚠️ **코드 결함이 아니라** D-03(한도 10초)과 VAD 끊는 길이(15초)가 부딪히는 자리다.
-#    고치는 길 넷 중 둘은 내 바깥이다. 정해지면 이 주석도 같이 고친다.
+# voice_at 을 안 주거나 None 을 돌려주면 글자만 본다 (고치기 전과 같다). VAD 를 안 돌리는 엔진(mock),
+# 받아 적는 쪽이 꺼진 회차가 그렇다. 그 회차에는 2026-11-04 실측대로 안 쉬고 길게 말하면 말하는 중에
+# 반납된다 (쉬지 않는 26.8초 발언에서 첫 글자 17.47초).
 
 import logging
 import threading
 import time
 
+from device.log_gate import LogGate
+
 _log = logging.getLogger(__name__)
 
 # 재는 스레드가 끝나기를 기다리는 시간. 이 스레드는 늘 Event 앞에 서 있어서 바로 끝난다.
 _JOIN_S = 1.0
+
+# 말소리만으로 늘리는 한계: 마지막 글자(없으면 연 때) + 한도 + 이 값 (머리 「말소리만으로 늘리는 한계」)
+VOICE_GRACE_S = 20.0
+
+
+def deadline(heard_at, limit_s, voice_at=None, grace_s=VOICE_GRACE_S):
+    """무음 시한. heard_at 은 연 시각과 마지막 글자 시각 중 늦은 것이다.
+
+    voice_at(말소리 마지막 시각)이 heard_at 뒤면 voice_at + limit_s 까지 늘린다. 단
+    heard_at + limit_s + grace_s 를 넘기지 않는다. heard_at 이전의 말소리(지난 발언에서 남은 값)는 안 본다.
+    """
+    end = heard_at + limit_s
+    if voice_at is not None and voice_at > heard_at:
+        end = max(end, min(voice_at + limit_s, heard_at + limit_s + grace_s))
+    return end
 
 
 class SilenceWatch:
@@ -71,10 +98,17 @@ class SilenceWatch:
 
     open · mark · close 는 어느 스레드에서 불러도 된다. mark() 는 받아 적는 쪽의 작업
     스레드에서, open · close 는 device_b 의 작업 스레드에서 온다.
+
+    voice_at 은 「말소리 마지막 시각(time.monotonic)」을 돌려주는 함수다. 모르면 None 을 돌려준다.
+    ⚠️ 말소리로는 **깨우지 않는다.** 시한에 깨어났을 때 읽어서 늘어났으면 다시 잔다. 말하는 동안에도
+       깨는 횟수는 한도마다 한 번쯤이다 (아래 「깨어나는 자리를 세어 둔다」).
     """
 
-    def __init__(self, on_reached):
+    def __init__(self, on_reached, voice_at=None, voice_grace_s=VOICE_GRACE_S):
         self._on_reached = on_reached
+        self._voice_at = voice_at
+        self._grace_s = float(voice_grace_s)
+        self._voice_gate = LogGate()  # 「말소리를 읽다 예외가 발생했다」를 누른다. 시한마다 쌓이지 않게
         self._lock = threading.Lock()
         self._wake = threading.Event()  # 재는 스레드를 깨운다. 기다릴 시간이 바뀌었다는 뜻
         self._stopping = threading.Event()
@@ -82,7 +116,23 @@ class SilenceWatch:
         # --- 아래 셋은 _lock 안에서만 만진다 ---
         self._turn = None  # 재고 있는 개방의 발언 번호. 안 재고 있으면 None
         self._limit_s = 0.0
-        self._deadline = 0.0  # time.monotonic() 기준
+        self._heard_at = 0.0  # 연 시각 또는 마지막 글자 시각. time.monotonic() 기준
+
+    def _voice(self):
+        """말소리 마지막 시각. 모르거나 읽다 예외가 발생하면 None - 그때는 글자만 본다."""
+        if self._voice_at is None:
+            return None
+        try:
+            return self._voice_at()
+        except Exception:
+            # 여기서 올려 보내면 재는 스레드가 죽어 **반납이 영영 안 간다.** 말소리를 못 읽는 것은
+            # 고치기 전으로 돌아가는 것뿐이다
+            if self._voice_gate.fail():
+                _log.exception("말소리 시각을 읽다 예외가 발생했다. 글자만 보고 잰다")
+            return None
+
+    def _deadline_locked(self):
+        return deadline(self._heard_at, self._limit_s, self._voice(), self._grace_s)
 
     @property
     def is_watching(self):
@@ -100,11 +150,13 @@ class SilenceWatch:
         ⚠️ 한도에 닿아 신호를 보낸 뒤에는 None 이다. 개방 한 번에 한 번만 알리느라 그때
            _turn 을 비우기 때문이다 (위 "개방 한 번에 한 번만 알린다"). 그 직후 A 가 마이크를
            닫으므로 화면도 곧 발언 중이 아니게 된다 - 둘 사이의 짧은 구간에서는 칸이 빈다.
+        ℹ️ 반납과 **같은 시한**에서 잰다 (-197). 말하는 동안에는 0 근처에 머물고, 말소리만으로 늘리는
+           한계에 가까워지면 다시 오른다.
         """
         with self._lock:
             if self._turn is None:
                 return None
-            return max(0.0, self._limit_s - (self._deadline - time.monotonic()))
+            return max(0.0, self._limit_s - (self._deadline_locked() - time.monotonic()))
 
     def start(self):
         if self._thread is not None:
@@ -117,7 +169,7 @@ class SilenceWatch:
         with self._lock:
             self._turn = turn
             self._limit_s = float(limit_s)
-            self._deadline = time.monotonic() + self._limit_s
+            self._heard_at = time.monotonic()
         self._wake.set()
 
     def mark(self):
@@ -125,7 +177,7 @@ class SilenceWatch:
         with self._lock:
             if self._turn is None:
                 return
-            self._deadline = time.monotonic() + self._limit_s
+            self._heard_at = time.monotonic()
         self._wake.set()
 
     def close(self):
@@ -163,17 +215,18 @@ class SilenceWatch:
             if self._stopping.is_set():
                 return
             with self._lock:
-                turn, deadline = self._turn, self._deadline
+                turn = self._turn
+                end = self._deadline_locked() if turn is not None else 0.0
             if turn is None:
                 self._wake.wait()  # 열릴 때까지. stop() 도 이 자리를 깨운다
                 continue
-            left = deadline - time.monotonic()
+            left = end - time.monotonic()
             if left > 0:
                 self._wake.wait(left)
                 continue
             with self._lock:
-                # 기다리는 사이에 글자가 나왔거나(deadline 이 밀렸다) 닫혔으면 안 보낸다
-                if self._turn != turn or time.monotonic() < self._deadline:
+                # 기다리는 사이에 글자나 말소리가 있었거나(시한이 밀렸다) 닫혔으면 안 보낸다
+                if self._turn != turn or time.monotonic() < self._deadline_locked():
                     continue
                 self._turn = None  # 개방 한 번에 한 번. 다음 open() 까지 안 보낸다
             try:

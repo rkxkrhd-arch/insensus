@@ -59,3 +59,14 @@ def test_sensevoice_object_without_models(mock_config):
     assert asr.name == "sensevoice" and asr.is_ready is False
     with pytest.raises(NotReady):
         asr.start("ko", print)
+
+
+def test_voice_at_is_an_optional_field_that_stays_none_without_vad(mock_config):
+    # 계약 v2 밖의 선택 칸 (S15P31E111-197). VAD 를 안 돌리는 목 엔진은 None 그대로다
+    asr = create_transcriber(mock_config)
+    asr.load()
+    asr.start("ko", lambda u: None)
+    asr.feed(ONE_SECOND)
+    asr.stop()
+
+    assert asr.voice_at is None

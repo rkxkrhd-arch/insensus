@@ -23,6 +23,9 @@ OnUtterance = Callable[[Utterance], None]
 
 class Transcriber(ABC):
     name = "base"
+    # 선택 칸: VAD 가 마지막으로 말소리를 본 시각 (time.monotonic). VAD 를 돌리는 엔진만 갱신한다.
+    # 백엔드가 무음 시계를 다시 세는 데 읽기만 한다 (S15P31E111-197). 계약 v2 의 네 메서드는 그대로다.
+    voice_at: float | None = None
 
     def __init__(self, config: Config):
         """config 는 설정의 asr 섹션이다. 엔진별 값은 config.get(f"{name}.키") 로 읽는다."""

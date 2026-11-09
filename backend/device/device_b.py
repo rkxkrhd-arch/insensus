@@ -31,6 +31,8 @@
 #   마이크 닫기 지시를 받으면 닫는다.
 #
 #   받아 적는 쪽은 device/asr_in.py, 무음을 재는 자리는 device/silence.py 다.
+#   무음 시계는 문장과 **말소리**(VAD + 1초 크기 문턱)로 다시 센다 (-197, _heard_voice_at).
+#   크기는 device/mic_meter.py 가 1초 단위로 세고, 마이크를 닫을 때 「소리 요약」 한 줄을 남긴다.
 #
 # ---- -162 · -178 이 하는 것: 번역과 재생 ----
 #
@@ -114,7 +116,7 @@
 #   작업 스레드        device-b. 받아 적는 모델 올리기 · 마이크 여닫기 · 받아 적는 쪽 start/stop
 #   재생 스레드        device-b-play. 번역 모델 올리기 · 받은 발화를 옮겨 자막과 구를 낸다 (-162 · -178)
 #   이어폰 스레드       device-b-ear. 합성 모델 올리기 · 이어폰 · 넘어온 구를 합성해 넣는다 (-178)
-#   소스 스레드        _deliver - 블록 하나를 세고 받아 적는 쪽에 먹인다
+#   소스 스레드        _deliver - 블록 하나를 세고 크기를 재고(-197) 받아 적는 쪽에 먹인다
 #   받아 적는 쪽 스레드   _on_text - 문장 하나. 여기서 A 를 바로 부르면 안 된다
 #   무음 재는 스레드     _on_silence - 한도에 닿았다 (device/silence.py)
 #
@@ -282,6 +284,7 @@ from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
 from device.audio_out import CHANNELS, SAMPLE_WIDTH, DeviceSink, EarOutput
 from device.log_gate import LogGate
+from device.mic_meter import MicMeter
 from device.play import Speaking, stream_clauses
 from device.screen_ws import ScreenServer
 from device.silence import SilenceWatch
@@ -467,7 +470,11 @@ class DeviceB:
         #    나가 말하는 중에 발언권을 뺏는다. -160 도 그 회차에서는 무음 반납을 안 했다.
         #    그래서 **만들 때 정해지고 안 바뀐다.**
         self._watch_silence = transcriber is not None
-        self._silence = SilenceWatch(self._on_silence)
+        # 발언 중 소리 크기를 1초 단위로 센다 (-197). 무음 시계의 크기 문턱과 「소리 요약」 줄에 쓴다
+        self._meter = MicMeter(voice_at=self._vad_voice_at)
+        # ⚠️ 무음 시계는 문장만이 아니라 **말소리**로도 다시 센다 (-197, device/silence.py 머리).
+        #    말소리 = VAD 가 말로 봤고 **그리고** 1초 크기가 문턱 이상 (_heard_voice_at)
+        self._silence = SilenceWatch(self._on_silence, voice_at=self._heard_voice_at)
         self._commands = queue.Queue()
         self._thread = None
         self._stopping = threading.Event()
@@ -477,6 +484,8 @@ class DeviceB:
         # --- 아래는 작업 스레드와 소스 스레드만 건드린다 ---
         self._turn = None  # 열려 있는 개방의 발언 번호. 닫혀 있으면 None
         self._opened_at = None
+        # 이번 개방에서 문장이 나온 시각들 (-197). 받아 적는 쪽 스레드가 더하고, 무음 신호 줄과 소리 요약이 읽는다
+        self._said_at = []
         self._blocks = 0  # 이번 개방에서 받은 블록 수. 누계가 아니다
         # ⚠️ steps=(1,) · every=0 으로 좁힌다. 이 LogGate 는 소리를 읽는 콜백 안에서 쓰인다.
         #    1·10·100 으로 벌리면 그 I/O 가 다시 입력을 흘린다 (MicInput._consumer_gate 와 같은 자리).
@@ -723,6 +732,9 @@ class DeviceB:
         self._turn = turn
         self._blocks = 0
         self._opened_at = None  # 여는 데 실패했을 때 지난 개방의 시각으로 재지 않게
+        # ⚠️ 무음 재기를 걸기 **전에** 비운다. 지난 개방의 크기 값이 이번 시계를 밀면 안 된다
+        self._meter.reset()
+        self._said_at = []
         self._block_gate.clear()  # 지난 개방의 자국이 이번 개방을 누르지 않게
         # ⚠️ 무음 재기를 **제일 먼저** 건다. 아래에서 예외가 발생해 마이크가 안 열려도,
         #    A 는 열린 줄로 알고 발언권을 쥐고 있다. 걸어 두지 않으면 그 발언권이 영영
@@ -771,7 +783,8 @@ class DeviceB:
         # ⚠️ 쥔 시간을 **여기서** 잰다. 아래 _stop_asr() 은 남은 구간을 확정하느라 막히는데
         #    (긴 발언에서 노트북 2.5초) 그 뒤에 재면 0.3초 연 마이크가 2.8초로 찍힌다.
         #    같은 값이 「블록 0개」 경고에도 들어가서 「몇 초 동안 0개인가」를 길게 읽게 된다
-        held = time.monotonic() - self._opened_at if self._opened_at is not None else 0.0
+        closed_at = time.monotonic()
+        held = closed_at - self._opened_at if self._opened_at is not None else 0.0
         if was_open:
             self._mic.close()  # 블록은 이 순간 끊긴다
         # ⚠️ 마이크를 닫은 **뒤에** 멈춘다. 남은 구간을 확정하면서 문장 하나가 더 올 수 있고
@@ -787,6 +800,8 @@ class DeviceB:
                 "마이크 닫힘 (발언 %s, 사유 %s): %.1f초 동안 블록 %d개 · %d바이트",
                 turn, why, held, blocks, BLOCK_BYTES,
             )
+            # 발언마다 한 줄 (-197). 「왜 문장이 안 나왔나」를 가르는 값이다 (mic_meter.py summary)
+            _log.info("소리 요약 (발언 %s): %s", turn, self._meter.summary(self._opened_at, closed_at, self._said_at))
         else:
             # ⚠️ 「0개」를 성공으로 읽으면 안 된다. 마이크는 뽑혀도 예외가 발생하지 않고
             #    플래그도 안 선다 — 빠진 마이크와 조용한 방이 여기서는 구별되지 않는다.
@@ -1314,9 +1329,9 @@ class DeviceB:
 
         ⚠️ 예산은 블록당 20 ms 다. 파이 실측 2026-11-04: 받는 쪽이 25 ms 를 쓰면 199개 중
            126개만 왔다(31회 흘림). 넘기면 늦게 오는 게 아니라 **잃는다.** 그래서 여기서
-           하는 일은 세기 · 길이 확인 · 받아 적는 쪽에 먹이기 셋뿐이다. 먹이는 데 드는 값은
-           노트북 중앙값 0.04 ms · 파이 0.01 ms 로 예산의 0.2% 라 큐를 따로 두지 않는다
-           (asr_in.py 머리).
+           하는 일은 세기 · 길이 확인 · 크기 재기(-197) · 받아 적는 쪽에 먹이기 넷뿐이다. 먹이는 데
+           드는 값은 노트북 중앙값 0.04 ms · 파이 0.01 ms 로 예산의 0.2% 라 큐를 따로 두지 않는다
+           (asr_in.py 머리). 크기 재기는 노트북 0.021 ms 다 (mic_meter.py 머리).
 
         ⚠️ 이 스레드에서 close() 를 부르면 안 된다 — 소스를 멈추는 일이 바로 이 스레드가
            끝나기를 기다린다. MicInput 이 MicContractError 로 알려 준다. 닫는 일은 작업
@@ -1325,6 +1340,7 @@ class DeviceB:
         self._blocks += 1
         if len(pcm) != BLOCK_BYTES and self._block_gate.fail():
             _log.warning("블록 길이가 %d바이트가 아니다: %d바이트", BLOCK_BYTES, len(pcm))
+        self._meter.feed(pcm)  # 크기. 노트북 11 µs (mic_meter.py 머리)
         if self._asr is not None:
             # 예외가 발생하면 MicInput 이 받아 이 블록만 버리고 마이크는 계속 돈다
             # (audio_in.py MicInput._deliver). 그 횟수는 MicInput.consumer_errors 에 쌓인다
@@ -1344,6 +1360,7 @@ class DeviceB:
             # 번호를 받는다 - 그래도 나면 번호 없이 보낼 수는 없어 버리고 적는다
             _log.warning("발언 번호가 없는데 문장이 왔다. 버린다: %r", text)
             return
+        self._said_at.append(time.monotonic())
         self._silence.mark()  # 글자가 나왔다. 무음을 처음부터 다시 잰다
         local_id = uuid.uuid4().hex
         suspects = self._suspects(text)
@@ -1460,8 +1477,46 @@ class DeviceB:
 
     def _on_silence(self, turn):
         """무음이 한도에 닿았다. **무음을 재는 스레드**에서 불린다. 개방 한 번에 한 번이다."""
-        _log.info("무음이 한도에 닿았다 (발언 %s). A 에 알린다", turn)
+        _log.info("무음이 한도에 닿았다 (발언 %s). A 에 알린다 - %s", turn, self._silence_why())
         self._send(SilenceReached(turn))
+
+    def _silence_why(self):
+        """반납 줄에 붙이는 세 시각 (-197). 셋을 같이 보면 왜 무음으로 봤는지 갈린다.
+
+          말소리 · 큰 소리 둘 다 최근   말소리만으로 늘리는 한계에 닿았다 (메아리 · 걸러지는 말, silence.py)
+          말소리 오래됨 · 큰 소리 최근  말이 아닌 소리
+          말소리 최근 · 큰 소리 오래됨  작은 말 (문턱 아래)
+          둘 다 오래됨              조용했다
+        「최근」은 한도보다 짧게 전이라는 뜻이다.
+        """
+        now = time.monotonic()
+
+        def ago(at, none="없음"):
+            return none if at is None else f"{now - at:.1f}초 전"
+
+        said = self._said_at
+        # 말소리 None 은 「이번 발언에 없었다」와 「VAD 를 안 돌리는 엔진이라 모른다」 둘 다다
+        return (f"마지막 문장 {ago(said[-1] if said else None)} · 말소리 {ago(self._vad_voice_at(), '없음·모름')} · "
+                f"문턱({self._meter.loud_dbfs:.0f} dBFS) 넘은 소리 {ago(self._meter.loud_at)}")
+
+    def _vad_voice_at(self):
+        """받아 적는 쪽 VAD 가 마지막으로 말소리를 본 시각. 모르면 None (asr_in.py AsrInput.voice_at)."""
+        asr = self._asr  # 작업 스레드가 None 으로 바꿀 수 있다. 한 번만 읽는다
+        return asr.voice_at if asr is not None else None
+
+    def _heard_voice_at(self):
+        """무음 시계가 보는 말소리 시각 (-197). VAD 말소리와 문턱 넘은 1초 크기 중 **이른** 쪽이다.
+
+        둘 다 「마지막으로 그랬던 시각」이라, 이른 쪽을 고르면 「둘이 다 최근에 있었다」가 된다.
+          작은 말   VAD 는 최근 · 크기는 오래됨 → 오래된 값 → 시계를 못 민다
+          큰 잡음   크기는 최근 · VAD 는 오래됨 → 오래된 값 → 시계를 못 민다
+        둘 중 하나라도 모르면 None - 문장만 본다 (고치기 전과 같다).
+        """
+        voice = self._vad_voice_at()
+        loud = self._meter.loud_at
+        if voice is None or loud is None:
+            return None
+        return min(voice, loud)
 
     def _send(self, event):
         """B → A. 어느 스레드에서 불러도 된다 - to_control 이 루프에 넘긴다."""

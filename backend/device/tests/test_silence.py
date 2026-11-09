@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from device.silence import SilenceWatch
+from device.silence import VOICE_GRACE_S, SilenceWatch, deadline
 
 LIMIT_S = 0.05  # 시험에서 쓰는 무음 한도. 진짜 값(10초)은 MicOpen 이 준다
 WAIT_S = 3.0  # 조건이 설 때까지 기다리는 한도. 느린 기계에서도 넉넉하다
@@ -289,3 +289,183 @@ def test_reading_the_elapsed_time_does_not_push_the_deadline(watch):
         watcher.elapsed_s
 
     assert reached.turns == [1]
+
+
+# ---- 말소리로도 다시 센다 (S15P31E111-197) ----
+#
+# 규칙(deadline)은 **진짜 한도 10초·20초**로 본다. 재는 스레드는 짧은 한도로 본다 - 한도만큼 실제로 기다리기
+# 때문이다. 스레드가 쓰는 시한 계산이 바로 이 deadline 이다 (SilenceWatch._deadline_locked).
+
+
+def released_at(limit_s, texts, voice_until=None, voice_from=0.0, end_s=120.0, step_s=0.01):
+    """연 때 0초. texts 는 문장이 나온 시각들, 말소리는 voice_from ~ voice_until 동안 이어진다.
+    deadline 으로 반납 시각을 잰다. 끝까지 안 가면 None."""
+    for k in range(int(round(end_s / step_s)) + 1):
+        t = round(k * step_s, 6)  # 더해 가면 부동소수 오차가 쌓여 10.0 이 10.01 로 잡힌다
+        heard = max([0.0, *(x for x in texts if x <= t)])
+        voice = None
+        if voice_until is not None and t >= voice_from:
+            voice = min(t, voice_until)
+        if t >= round(deadline(heard, limit_s, voice), 6):
+            return t
+    return None
+
+
+# 11/09 발언 16 (ssafy-01, 마이크 연 11:26:07.586 기준 초). 문장 5개 뒤 「계속 말했다」(진술)
+TURN16_TEXTS = [5.29, 13.36, 17.88, 21.03, 28.12]
+TURN16_CLOSED = 48.12  # 실제 반납 = #5 + 20.0초
+
+
+@pytest.mark.parametrize("limit_s", [10.0, 20.0])
+def test_real_silence_is_released_at_the_limit(limit_s):
+    """말소리도 문장도 없으면 지금처럼 한도에서 반납한다."""
+    assert released_at(limit_s, texts=[]) == limit_s
+    assert released_at(limit_s, texts=[3.0]) == 3.0 + limit_s
+
+
+@pytest.mark.parametrize("limit_s", [10.0, 20.0])
+def test_silence_after_speech_is_released_one_limit_after_the_voice(limit_s):
+    """말을 멈추면 그때부터 한도다. 마지막 문장부터가 아니다."""
+    assert released_at(limit_s, texts=[2.0], voice_until=6.0) == 6.0 + limit_s
+
+
+def test_turn_16_was_released_while_talking_before_and_is_not_now():
+    """발언 16 재생. 고치기 전 규칙(말소리 모름)은 실제 반납 시각과 같고, 말소리가 있으면 말하는 동안 안 간다."""
+    assert released_at(20.0, TURN16_TEXTS) == TURN16_CLOSED  # 고치기 전 = Pi 에서 본 그대로
+    assert released_at(10.0, TURN16_TEXTS) == 38.12  # 10초 한도(-196)면 10초 더 일찍
+
+    for limit_s in (10.0, 20.0):
+        got = released_at(limit_s, TURN16_TEXTS, voice_until=TURN16_CLOSED)
+        assert got == TURN16_CLOSED + limit_s, f"한도 {limit_s}: 말하는 중({got}초)에 반납"
+
+
+def test_turn_17_first_sentence_is_not_cut_at_ten_seconds():
+    """발언 17 첫 문장은 11.56초에 나왔다. 10초 한도면 문장 전에 끊기던 자리다 (보고서 R4)."""
+    assert released_at(10.0, texts=[11.56]) == 10.0  # 고치기 전
+    # 0.5초에 말을 시작해 11.4초까지 이어 갔다. 문장이 나온 뒤 조용하면 그 문장 + 10초에 간다
+    assert released_at(10.0, texts=[11.56], voice_from=0.5, voice_until=11.4) == 21.56
+
+
+@pytest.mark.parametrize("limit_s, released", [(10.0, 30.0), (20.0, 40.0)])
+def test_voice_alone_holds_the_floor_only_up_to_the_grace(limit_s, released):
+    """메아리 · 잡음 · 걸러지는 말: 문장 없이 말소리만 끝없이 이어져도 연 때 + 한도 + 20초에 반납한다."""
+    assert VOICE_GRACE_S == 20.0
+    assert released_at(limit_s, texts=[], voice_until=999.0) == released
+
+
+def test_the_grace_counts_again_from_each_sentence():
+    """문장이 나오면 한계도 그 문장부터 다시 센다. 쉬지 않는 긴 말은 15초마다 문장이 나온다."""
+    texts = [18.5, 35.0, 52.0]  # 노트북 재현: 쉬지 않는 말의 첫 문장 18.46초
+    assert released_at(10.0, texts, voice_until=60.0) == 70.0
+
+
+def test_voice_from_before_the_opening_is_not_counted():
+    """지난 발언의 말소리 시각이 남아 있어도 이번 시계를 밀지 않는다."""
+    assert deadline(heard_at=100.0, limit_s=10.0, voice_at=99.0) == 110.0
+    assert deadline(heard_at=100.0, limit_s=10.0, voice_at=None) == 110.0
+    assert deadline(heard_at=100.0, limit_s=10.0, voice_at=103.0) == 113.0
+
+
+class Voice:
+    """voice_at 자리. 켜져 있으면 부를 때마다 「지금」을 돌려준다. boom 이면 예외를 일으킨다.
+
+    ⚠️ 끌 때 그 시각을 적는다 (quiet). 진짜 말소리 시각은 읽든 안 읽든 계속 갱신된다 - 마지막으로
+       **읽은** 때를 남기면 말이 멎은 시각보다 이른 값이 되어 시험이 한도를 덜 기다린다.
+    """
+
+    def __init__(self, on=False, boom=False):
+        self.on = on
+        self.boom = boom
+        self.at = None
+        self.calls = 0
+
+    def quiet(self):
+        self.at = time.monotonic()
+        self.on = False
+
+    def __call__(self):
+        self.calls += 1
+        if self.boom:
+            raise RuntimeError("말소리를 못 읽는다")
+        if self.on:
+            self.at = time.monotonic()
+        return self.at
+
+
+@pytest.fixture
+def voiced_watch():
+    reached, voice = Reached(), Voice()
+    watcher = SilenceWatch(reached, voice_at=voice, voice_grace_s=0.4)
+    watcher.start()
+    try:
+        yield watcher, reached, voice
+    finally:
+        watcher.stop()
+
+
+def test_voice_keeps_the_clock_back_and_silence_after_it_tells(voiced_watch):
+    """⚠️ 대조군이 든 시험이다. 말소리가 멎으면 신호가 가는 것까지 본다."""
+    watcher, reached, voice = voiced_watch
+    limit_s = 0.1
+    voice.on = True
+    watcher.open(1, limit_s)
+
+    time.sleep(limit_s * 3)
+    assert reached.turns == [], "말소리가 있는데 반납했다"
+
+    voice.quiet()
+    stopped = time.monotonic()
+    assert wait_until(lambda: len(reached) == 1)
+    assert time.monotonic() - stopped >= limit_s * 0.8
+
+
+def test_voice_alone_is_cut_at_the_grace(voiced_watch):
+    """말소리만 이어지면 연 때 + 한도 + grace 에 반납한다 (메아리 · 잡음)."""
+    watcher, reached, voice = voiced_watch
+    limit_s = 0.1  # grace 0.4 → 0.5초에 간다
+    voice.on = True
+    opened = time.monotonic()
+    watcher.open(1, limit_s)
+
+    assert wait_until(lambda: len(reached) == 1)
+    took = time.monotonic() - opened
+    assert 0.45 <= took < 0.5 + 0.3, f"{took:.2f}초에 갔다"
+
+
+def test_the_elapsed_time_stays_low_while_voiced(voiced_watch):
+    """화면의 silenceSec 도 같은 시한에서 잰다."""
+    watcher, _reached, voice = voiced_watch
+    voice.on = True
+    watcher.open(1, 10.0)
+    time.sleep(0.05)
+
+    assert watcher.elapsed_s < 0.01
+
+    voice.quiet()
+    time.sleep(0.05)
+    assert watcher.elapsed_s >= 0.05  # 대조군: 말소리가 멎으면 오른다
+
+
+def test_a_failing_voice_reader_falls_back_to_texts(caplog):
+    """말소리를 못 읽으면 고치기 전처럼 글자만 본다. 재는 스레드는 안 죽는다."""
+    reached, voice = Reached(), Voice(boom=True)
+    watcher = SilenceWatch(reached, voice_at=voice)
+    watcher.start()
+    try:
+        watcher.open(1, LIMIT_S)
+        assert wait_until(lambda: len(reached) == 1)
+        watcher.open(2, LIMIT_S)  # 스레드가 살아 있다
+        assert wait_until(lambda: len(reached) == 2)
+    finally:
+        watcher.stop()
+    assert reached.turns == [1, 2]
+    assert voice.calls >= 2
+    assert sum("말소리 시각을 읽다" in r.message for r in caplog.records) == 1, "시한마다 쌓였다"
+
+
+def test_a_voice_reader_that_knows_nothing_changes_nothing(voiced_watch):
+    """None 만 돌려주면 (VAD 를 안 돌리는 엔진) 고치기 전과 같다."""
+    watcher, reached, voice = voiced_watch
+    watcher.open(1, LIMIT_S)
+    assert wait_until(lambda: len(reached) == 1)
+    assert voice.calls >= 1

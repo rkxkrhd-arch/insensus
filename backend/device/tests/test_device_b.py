@@ -1895,6 +1895,105 @@ def test_silence_is_armed_even_when_the_mic_fails_to_open(speaking, caplog):
     assert source.starts == 0, "시험이 보려던 자리가 아니다 - 마이크가 열렸다"
 
 
+# --- 말소리로 무음 시계를 다시 센다 (S15P31E111-197) ---------------------------
+#
+# 11/09 발언 16: 마지막 문장 뒤 20초 동안 문장이 안 나와 말하는 중에 반납됐다. 문장은 쉬어야 나오고
+# 걸러지기도 한다. 그래서 받아 적는 쪽 VAD 가 말로 본 시각도 시계를 다시 센다.
+# 단 **1초 크기가 문턱(-50 dBFS) 이상**일 때만이다 - 받아 적는 쪽이 버릴 만큼 작은 소리는 발언을 못 잡는다.
+#
+#   VAD 말소리   1초 크기       시계
+#   있다         문턱 이상      다시 센다 (아래 첫 시험)
+#   있다         문턱 아래      안 센다 - 작은 말 · 먼 메아리
+#   없다         문턱 이상      안 센다 - 잡음
+#   모른다       문턱 이상      안 센다 - VAD 를 안 돌리는 엔진. 고치기 전과 같다
+
+
+class VoicedAsr(FakeAsr):
+    """VAD 를 돌리는 래퍼처럼 voice_at 을 갖는다. hear() 가 「지금 말소리가 있다」를 적는다."""
+
+    voice_at = None
+
+    def hear(self):
+        self.voice_at = time.monotonic()
+
+
+LOUD = (b"\xb8\x0b" + b"\x48\xf4") * (BLOCK_BYTES // 4)  # ±3000, 1초 크기 -20.8 dBFS
+QUIET = (b"\x64\x00" + b"\x9c\xff") * (BLOCK_BYTES // 4)  # ±100, -50.3 dBFS - 문턱 바로 아래
+SECOND = 16_000 // BLOCK_FRAMES  # 1초를 채우는 블록 수 (크기는 1초 단위로 닫힌다)
+
+
+def talk(source, asr, block, seconds, *, voiced=True, step_s=0.03):
+    """seconds 동안 step_s 마다 1초어치 블록을 넣고, voiced 면 말소리도 적는다. 문장은 안 낸다."""
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        for _ in range(SECOND):
+            source.push(block)
+        if voiced and hasattr(asr, "hear"):
+            asr.hear()
+        time.sleep(step_s)
+
+
+def test_talking_without_a_sentence_keeps_the_floor(speaking):
+    """발언 16 장면이다. 문장 없이 한도의 네 배를 말해도 반납하지 않는다.
+
+    ⚠️ 대조군이 든 시험이다. 말을 멈추면 신호가 가는 것까지 본다 - 재는 스레드가 죽어 있어도
+       앞 단언은 통과하기 때문이다.
+    """
+    asr = VoicedAsr()
+    b, source, _, control = speaking(asr)
+    limit_s = 0.3
+    b.handle(MicOpen(16, limit_s))
+    assert wait_until(lambda: source.running)
+
+    talk(source, asr, LOUD, limit_s * 4)
+
+    assert control.of(SilenceReached) == [], "문장 없이 말하는 중에 반납했다 (발언 16)"
+
+    # 대조군 - 말을 멈추면 한도 뒤 신호가 간다
+    stopped = time.monotonic()
+    assert wait_until(lambda: control.of(SilenceReached))
+    assert [s.turn for s in control.of(SilenceReached)] == [16]
+    assert time.monotonic() - stopped >= limit_s * 0.8, "말을 멈추자마자 갔다 - 한도를 안 기다렸다"
+
+
+@pytest.mark.parametrize(
+    "asr_kind, block, why",
+    [
+        ("voiced", QUIET, "말소리지만 문턱 아래 - 받아 적는 쪽이 low_energy 로 버리는 크기"),
+        ("voiced-silent", LOUD, "크지만 VAD 가 말로 안 봤다 - 잡음"),
+        ("plain", LOUD, "VAD 를 안 돌리는 엔진 - 고치기 전과 같게 문장만 본다"),
+    ],
+)
+def test_sound_that_is_not_loud_speech_does_not_hold_the_floor(speaking, asr_kind, block, why):
+    asr = FakeAsr() if asr_kind == "plain" else VoicedAsr()
+    b, source, _, control = speaking(asr)
+    limit_s = 0.3
+    b.handle(MicOpen(3, limit_s))
+    assert wait_until(lambda: source.running)
+
+    talk(source, asr, block, limit_s * 4, voiced=asr_kind == "voiced")
+
+    assert [s.turn for s in control.of(SilenceReached)] == [3], f"반납이 안 됐다: {why}"
+
+
+def test_the_screen_silence_follows_the_voice_too(speaking):
+    """화면의 silenceSec 도 같은 시계다. 말하는 동안 한도의 절반을 안 넘는다."""
+    asr = VoicedAsr()
+    b, source, _, control = speaking(asr)
+    limit_s = 0.6
+    b.handle(MicOpen(4, limit_s))
+    assert wait_until(lambda: source.running)
+
+    seen = []
+    until = time.monotonic() + limit_s * 3
+    while time.monotonic() < until:
+        talk(source, asr, LOUD, 0.05)
+        seen.append(b.screen._silence_elapsed())
+
+    assert control.of(SilenceReached) == []
+    assert max(seen) < limit_s / 2, f"말하는 중에 무음이 올랐다: 최대 {max(seen):.2f}초"
+
+
 def test_nothing_is_told_after_close(speaking):
     """끝낸 뒤에 무음 신호가 나가면 닫힌 루프에 넣는 일이 된다."""
     source = MockSource()

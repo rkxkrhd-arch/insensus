@@ -328,3 +328,28 @@ def test_stop_does_not_hold_the_lock_while_the_wrapper_finishes():
     t = time.monotonic()
     asr.feed(BLOCK)  # 멈춘 뒤라 버려진다. **기다리지 않고** 돌아와야 한다
     assert time.monotonic() - t < 0.2, "래퍼가 멈추는 동안 feed 가 락에 걸렸다"
+
+
+# ---- 말소리 시각 (S15P31E111-197) ----
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (12.5, 12.5),  # VAD 가 말소리를 본 시각
+        (None, None),  # VAD 엔진이지만 이번 발언에서 아직 못 들었다
+        ("12.5", None),  # 숫자가 아니면 모른다고 본다
+        (True, None),  # bool 은 int 이지만 시각이 아니다
+    ],
+)
+def test_the_voice_time_comes_from_the_wrapper(value, expected):
+    transcriber = MockTranscriber()
+    transcriber.voice_at = value
+
+    assert AsrInput(transcriber).voice_at == expected
+
+
+def test_a_wrapper_without_the_field_knows_no_voice():
+    """계약 v2 의 네 메서드만 가진 래퍼 (옛 판 · mock). 무음 시계는 고치기 전처럼 문장만 본다."""
+    assert not hasattr(MockTranscriber(), "voice_at")
+    assert AsrInput(MockTranscriber()).voice_at is None
