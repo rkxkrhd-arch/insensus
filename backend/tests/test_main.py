@@ -397,7 +397,7 @@ def test_play_hands_the_models_to_device_b(monkeypatch, capsys):
     assert device._lang == "ko"  # 옮길 때 도착 언어. 설정 파일·--lang 에서 온다
     # 의심 단어 찾기는 번역기와 **같은 용어집 파일**을 이 단말 언어로 읽는다 (S15P31E111-191)
     assert device._suggester == "밑줄:ko:경로:mt.glossary"
-    assert device._hold_s == 0, "화면 앱이 밑줄을 그릴 때까지 단말 기본값은 꺼짐이다"
+    assert device._hold_s == 5.0, "단말 기본값은 보류 5초다 (S15P31E111-201 에서 켰다)"
     assert not device._mt.is_ready  # 여기서 올리지 않는다. 올리는 것은 각 스레드다
     assert "모델: 번역 fake · 합성 fake" in capsys.readouterr().err
 

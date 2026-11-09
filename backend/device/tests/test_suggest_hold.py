@@ -1,7 +1,8 @@
 # 오인식 의심 단어 밑줄과 확인 후 전송 (S15P31E111-191, device_b.py 머리 "-191")
 #
 # mock suggester 로 보는 것  보류 · 고르기 · 터치 · 그대로 · 시간 초과 · 겹침 · 순서 · 끝내기
-# 진짜 WebSocket 으로 보는 것  utterance 에 밑줄 칸이 실리고, suggest.* 가 A 로 안 간다
+#                          정해졌다는 알림(suggest.done) · 보류 시간(holdSec) · touch 상한 (S15P31E111-201)
+# 진짜 WebSocket 으로 보는 것  utterance 에 밑줄 칸이 실리고, suggest.* 가 A 로 안 간다 · suggest.done 모양
 # A 까지 보는 것              보류해 둔 사이 본인 반납이면 나가고, 진행자 회수면 안 나간다
 # 진짜 suggest() 로 보는 것   저장소 용어집으로 「트레인 → 크레인」 (ai 의존성이 있을 때만)
 #
@@ -10,6 +11,7 @@
 
 import asyncio
 import importlib.util
+import logging
 import threading
 import time
 from dataclasses import dataclass
@@ -17,13 +19,16 @@ from pathlib import Path
 
 import pytest
 
-from contract.events import EndReason, MicOpen, Spoken
+from contract.events import DeviceStatus, EndReason, MicOpen, Spoken
 from control.device_link import DeviceLink
 from control.floor import Kind
 from control.node import FROM_B, STOP, Node, consume
 from device.device_b import HOLD_S, DeviceB
 from device.tests.test_device_b import Control, FakeAsr, MockSource, wait_until
+from device.tests.test_screen_ws import ME as SCREEN_ME
 from device.tests.test_screen_ws import serve, server, take
+from device.tests.test_screen_ws import state as screen_state
+from device.tests.test_screen_ws import view as screen_view
 from tests.test_device_b_end_to_end import ME, FakeClient, state
 
 BAD = "오늘 트레인 인양 작업 있습니다"
@@ -64,11 +69,23 @@ class FakeSuggester:
 
 
 class Screen:
-    """화면 서버 자리. 받은 문장과 밑줄 칸만 적는다."""
+    """화면 서버 자리. 받은 문장 · 밑줄 칸 · 정해졌다는 알림을 적는다.
+
+    order 에는 둘을 받은 순서대로 적는다 - suggest.done 이 utterance 보다 먼저 오면 안 된다.
+    """
 
     def __init__(self):
         self.lines = []
+        self.holds = []
+        self.done = []
+        self.order = []
+        self.locked = []  # spoken 을 부를 때 B 가 _out_lock 을 잡고 있었나
+        self.lock = None  # make() 가 B 의 _out_lock 을 넣는다
+        self.on = True  # 붙은 화면이 있나 (ScreenServer.attached)
         self.on_suggest = None
+
+    def attached(self):
+        return self.on
 
     def start(self, _to_control, on_suggest=None):
         self.on_suggest = on_suggest
@@ -76,8 +93,15 @@ class Screen:
     def handle(self, _event):
         pass
 
-    def spoken(self, turn, lang, text, suspects=None, local_id=None):
+    def spoken(self, turn, lang, text, suspects=None, local_id=None, hold_s=None):
         self.lines.append((text, suspects, local_id))
+        self.holds.append(hold_s)
+        self.order.append(("utterance", local_id))
+        self.locked.append(self.lock.locked() if self.lock is not None else None)
+
+    def suggest_done(self, local_id, text, by):
+        self.done.append((local_id, text, by))
+        self.order.append(("done", local_id))
 
     def close(self):
         pass
@@ -88,6 +112,7 @@ def make(hold_s=3.0, *, suggester=None, picked=None):
     b = DeviceB(source, transcriber=asr, lang="ko", hold_s=hold_s, picked=picked,
                 suggester=suggester if suggester is not None else FakeSuggester())
     b.screen = Screen()
+    b.screen.lock = b._out_lock
     b.start(ctl)
     b.handle(MicOpen(1, 20.0))
     assert wait_until(lambda: source.running), "마이크가 안 열렸으면 아래가 아무것도 안 잰다"
@@ -110,9 +135,9 @@ def pick(term="크레인", start=3, end=6):
 # ---- 바로 보내기 · 보류 ----
 
 
-def test_the_device_default_keeps_the_feature_off():
-    """화면 앱이 밑줄을 그릴 때까지 꺼 둔다 (2026-11-08 사용자 결정)."""
-    assert HOLD_S == 0
+def test_the_device_default_holds_five_seconds():
+    """화면 덮개(S15P31E111-199)가 들어와 켰다. 3초는 단말에서 짧았다 (2026-11-09)."""
+    assert HOLD_S == 5.0
 
 
 def test_a_sentence_without_a_suspect_goes_at_once():
@@ -330,10 +355,170 @@ def test_a_pick_racing_the_clock_sends_once():
             time.sleep(0.02)  # 진 쪽이 뒤늦게 보내는지 본다
             sent = texts(ctl)
             assert len(sent) == 1, f"두 번 보냈다: {sent}"
+            by = {BAD: "timeout", FIXED: "pick"}[sent[0]]
+            assert b.screen.done == [(local_id, sent[0], by)], f"알림이 한 번이 아니거나 글이 다르다: {b.screen.done}"
             winners[sent[0]] += 1
         finally:
             b.close()
     assert winners[BAD] and winners[FIXED], f"한쪽만 이겼다 - 겹침을 못 만들었다: {winners}"
+
+
+# ---- 정해졌다는 알림 · 보류 시간 · touch 상한 (S15P31E111-201, device_b.py 머리 "-201") ----
+
+
+def release_by(kind, b):
+    """kind 로 보류를 푼다. 끝내기는 b 를 닫는다."""
+    if kind == "pick":
+        b.screen.on_suggest("suggest.pick", {"localId": held_id(b), **pick()})
+    elif kind == "keep":
+        b.screen.on_suggest("suggest.keep", {"localId": held_id(b)})
+    elif kind == "end":
+        b.close()
+    # timeout 은 기다린다
+
+
+@pytest.mark.parametrize("kind, text", [("pick", FIXED), ("keep", BAD), ("timeout", BAD), ("end", BAD)])
+def test_each_way_out_tells_the_screen_once_with_the_text_that_goes(kind, text):
+    """B 가 넷 다 낸다. ⚠️ end 는 진짜 화면 서버에서는 버려진다 - close 가 화면부터 닫는다
+    (아래 test_done_after_the_screen_server_closed_is_dropped_quietly). 여기는 B 가 내는 것까지만 본다."""
+    b, asr, ctl = make(hold_s=0.2)
+    try:
+        asr.say(BAD)
+        local_id = held_id(b)
+        release_by(kind, b)
+        assert wait_until(lambda: ctl.of(Spoken), 2.0)
+        time.sleep(0.3)  # 타이머가 뒤늦게 한 번 더 알리는지 본다
+        assert b.screen.done == [(local_id, text, kind)]
+        assert texts(ctl) == [text], "알린 글과 상대에게 나간 글이 다르다"
+        assert b.screen.order == [("utterance", local_id), ("done", local_id)]
+    finally:
+        b.close()
+
+
+def test_the_screen_hears_of_a_sentence_while_b_still_holds_the_lock():
+    """락 밖에서 부르면 그 사이에 끝내기 · 타이머가 _release 를 돌아 suggest.done 이 utterance 를 앞지를 수
+    있다 (device_b.py 머리 "-201"). 그 틈은 좁아 시험으로 못 만들어서, 락을 잡고 불렀는지를 본다."""
+    b, asr, ctl = make()
+    try:
+        asr.say(GOOD)
+        asr.say(BAD)
+        assert b.screen.locked == [True, True]
+    finally:
+        b.close()
+
+
+def test_the_held_line_carries_the_hold_time_and_a_clean_one_does_not():
+    b, asr, ctl = make(hold_s=3.0)
+    try:
+        asr.say(GOOD)
+        asr.say(BAD)
+        assert b.screen.holds == [None, 3.0]
+        b.screen.on_suggest("suggest.keep", {"localId": held_id(b)})
+        assert [d[0] for d in b.screen.done] == [held_id(b)], "밑줄 없는 문장에도 알렸다"
+    finally:
+        b.close()
+
+
+def test_no_attached_screen_means_no_hold():
+    """고를 사람이 없는데 붙잡으면 그 문장과 뒤 문장이 늦을 뿐이다."""
+    b, asr, ctl = make()
+    b.screen.on = False
+    try:
+        asr.say(BAD)
+        assert texts(ctl) == [BAD], "붙은 화면이 없는데 보류했다"
+        assert b.screen.lines == [(BAD, None, b.screen.lines[0][2])] and b.screen.holds == [None]
+        b.screen.on = True  # 대조군: 붙으면 보류한다
+        asr.say(BAD)
+        assert texts(ctl) == [BAD]
+    finally:
+        b.close()
+
+
+def test_the_screen_server_reports_attached_only_while_a_screen_is_on():
+    srv = server(role="participant")
+    assert not srv.attached(), "start() 전인데 붙었다고 했다"
+
+    async def scenario(run, session):
+        run.server.start(run.sent.append, lambda _kind, _payload: None)
+        before = run.server.attached()
+        async with await run.open(session) as ws:
+            await take(ws)
+            during = run.server.attached()
+        assert await asyncio.to_thread(wait_until, lambda: not run.server.attached(), 2.0)
+        return before, during
+
+    assert serve(srv, scenario) == (False, True)
+
+
+def test_with_the_feature_off_the_screen_gets_neither():
+    b, asr, ctl = make(hold_s=0)
+    try:
+        asr.say(BAD)
+        assert texts(ctl) == [BAD]
+        assert b.screen.holds == [None]
+        assert b.screen.done == []
+    finally:
+        b.close()
+    assert b.screen.done == [], "꺼져 있는데 끝내면서 알렸다"
+
+
+def test_a_pick_behind_a_held_sentence_is_told_at_once_and_sent_later():
+    """알림은 정해진 때, Spoken 은 앞 문장이 풀린 뒤."""
+    b, asr, ctl = make()
+    try:
+        asr.say(BAD)
+        asr.say("다음 트레인도 옵니다")
+        first, second = [line[2] for line in b.screen.lines]
+        b.screen.on_suggest("suggest.pick", {"localId": second, **pick(start=3, end=6)})
+        assert b.screen.done == [(second, "다음 크레인도 옵니다", "pick")]
+        assert texts(ctl) == [], "뒤의 문장이 앞의 보류 문장을 앞질렀다"
+        b.screen.on_suggest("suggest.keep", {"localId": first})
+        assert texts(ctl) == [BAD, "다음 크레인도 옵니다"]
+        assert b.screen.done[1] == (first, BAD, "keep")
+    finally:
+        b.close()
+
+
+def test_a_second_touch_does_not_stretch_the_clock_again(caplog):
+    """첫 touch(1.0초)는 3.0초로 늘리고, 두 번째(2.4초)가 먹었으면 4.4초까지 늘었다. 가르는 선은 3.7초다.
+
+    여유를 0.6초 넘게 둔다 - 붐비는 CI · 단말에서 sleep 이 늦게 깨도 안 흔들리게 (2회차 리뷰)."""
+    b, asr, ctl = make(hold_s=2.0)
+    try:
+        with caplog.at_level(logging.INFO, logger="device.device_b"):
+            asr.say(BAD)
+            started = time.monotonic()
+            local_id = held_id(b)
+            time.sleep(1.0)
+            b.screen.on_suggest("suggest.touch", {"localId": local_id})
+            time.sleep(1.4)
+            assert texts(ctl) == [], "첫 touch 가 타이머를 다시 걸지 않았다 - 아래가 아무것도 안 잰다"
+            b.screen.on_suggest("suggest.touch", {"localId": local_id})
+            assert wait_until(lambda: ctl.of(Spoken), 4.0)
+            took = time.monotonic() - started
+        assert took < 3.7, f"두 번째 touch 가 타이머를 또 늘렸다 ({took:.2f}초)"
+        assert b.screen.done == [(local_id, BAD, "timeout")]
+        logs = [r.getMessage() for r in caplog.records]
+        assert len([m for m in logs if "touch 를 받았다" in m]) == 1
+        assert len([m for m in logs if "두 번째 touch" in m]) == 1
+    finally:
+        b.close()
+
+
+def test_a_screen_that_raises_on_done_does_not_keep_the_sentence(caplog):
+    b, asr, ctl = make()
+
+    def boom(*_args):
+        raise RuntimeError("알림에서 예외")
+
+    b.screen.suggest_done = boom
+    try:
+        asr.say(BAD)
+        b.screen.on_suggest("suggest.keep", {"localId": held_id(b)})
+        assert texts(ctl) == [BAD]
+        assert [r for r in caplog.records if "suggest.done 을 화면에 넘기다" in r.getMessage()]
+    finally:
+        b.close()
 
 
 # ---- 순서 ----
@@ -436,6 +621,62 @@ def test_the_screen_gets_the_underline_and_the_commands_stay_in_b():
     assert len(to_a) == 1, f"밑줄 명령이 A 로 갔다: {to_a}"
 
 
+def test_the_screen_gets_the_hold_time_and_the_done_message():
+    srv = server(role="participant")
+
+    async def scenario(run, session):
+        run.server.start(run.sent.append, lambda _kind, _payload: None)
+        async with await run.open(session) as ws:
+            await take(ws)  # 붙자마자 오는 첫 장
+            run.server.spoken(1, "ko", BAD, [TRAIN], "lid-1", 5.0)
+            run.server.spoken(1, "ko", GOOD)
+            for by, text in [("pick", FIXED), ("keep", BAD), ("timeout", BAD)]:
+                run.server.suggest_done(f"lid-{by}", text, by)
+            got = []
+            while len([m for m in got if m["type"] == "suggest.done"]) < 3:
+                got += [m for m in await take(ws) if m["type"] in ("utterance", "suggest.done")]
+            return got
+
+    got = serve(srv, scenario)
+    held, clean = [m["payload"] for m in got if m["type"] == "utterance"]
+    assert held["holdSec"] == 5.0
+    assert "holdSec" not in clean, "밑줄 없는 문장에 보류 시간을 실었다"
+    assert [m["payload"] for m in got if m["type"] == "suggest.done"] == [
+        {"localId": "lid-pick", "text": FIXED, "by": "pick"},
+        {"localId": "lid-keep", "text": BAD, "by": "keep"},
+        {"localId": "lid-timeout", "text": BAD, "by": "timeout"},
+    ]
+
+
+def test_a_pick_fixes_the_live_text_on_the_speaking_screen():
+    """안 고치면 1초마다 미는 발언권 상태가 말하는 화면에 고르기 전 글을 다시 그린다."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)
+            run.push(MicOpen(4, 10.0), screen_state(DeviceStatus.SPEAKING),
+                     screen_view(session_id="s-1", speaker=SCREEN_ME, turn=4))
+            await take(ws, 2)  # 연결 상태 · 발언권 상태
+            run.server.spoken(4, "ko", GOOD)
+            run.server.spoken(4, "ko", BAD, [TRAIN], "lid-1", 5.0)
+            await take(ws, 4)  # utterance · 발언권 상태 두 번씩
+            run.server.suggest_done("lid-1", FIXED, "pick")
+            run.server.suggest_done("lid-old", "지난 발언의 글", "timeout")  # 이번 발언의 문장이 아니다 - 지나간다
+            return await take(ws, 3)
+
+    got = serve(server(role="participant", silence=1.0), scenario)
+    assert [body["type"] for body in got] == ["suggest.done", "floor.state.participant", "suggest.done"]
+    assert got[1]["payload"]["recognizedText"] == f"{GOOD} {FIXED}"
+
+
+def test_done_after_the_screen_server_closed_is_dropped_quietly():
+    """끝내기(by=end)는 화면을 닫은 뒤에 온다 (device_b.py _close_threads). 예외 없이 버린다."""
+    srv = server(role="participant")
+    srv.suggest_done("lid-1", BAD, "end")  # start() 전
+    srv.close()
+    srv.suggest_done("lid-1", BAD, "end")  # close() 뒤
+
+
 # ---- A 까지: 보류해 둔 사이 발언이 끝나면 ----
 
 
@@ -443,6 +684,7 @@ def run_with_a(end_kind, end_reason, hold_s=0.3):
     """보류해 둔 사이 발언이 끝난다. 타이머가 보낸 뒤 A 가 MQTT 로 낸 문장을 돌려준다."""
     asr, source, client = FakeAsr(), MockSource(), FakeClient()
     b = DeviceB(source, transcriber=asr, lang="ko", suggester=FakeSuggester(), hold_s=hold_s)
+    b.screen = Screen()  # 붙은 화면이 있어야 보류한다 (ScreenServer.attached)
     node = Node(ME)
 
     async def scenario():

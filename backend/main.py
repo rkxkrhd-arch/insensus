@@ -238,8 +238,8 @@ def _models(*, play, lang):
     """번역기·합성기·용어집·의심 단어 찾기·구 나누기를 만든다. 아직 load() 전이다 - 올리는 것은 DeviceB 의 스레드들이다.
 
     의심 단어 찾기(S15P31E111-191)는 번역기와 **같은 용어집 파일**(mt.glossary)로 이 단말 언어(lang)에 맞춰 만든다.
-    언어가 없으면 안 만든다 - 받아 적기도 꺼지는 회차다 (device_b.py start). 만들어도 단말 기본값에서는
-    안 쓰인다 (device_b.py HOLD_S = 0, 화면 앱이 밑줄을 그릴 때까지).
+    언어가 없으면 안 만든다 - 받아 적기도 꺼지는 회차다 (device_b.py start). 못 만들면 밑줄과 보류가
+    같이 꺼진다 (device_b.py _suspects).
 
     ⚠️ **번역기는 늘 만들고 합성기는 play 일 때만 만든다** (S15P31E111-178). 받은 발화의 번역 자막은
        이어폰이 없어도 화면에 떠야 한다. 번역기를 여기서 안 만들면 DeviceB 의 재생 스레드가 아예 안 서서,
@@ -274,7 +274,7 @@ def _models(*, play, lang):
         try:
             suggester = load_suggester(lang, [glossary_path])
         except Exception as exc:
-            # ⚠️ 밑줄은 단말 기본값에서 꺼져 있다 (device_b.py HOLD_S). 꺼진 기능 때문에 단말이 못 뜨면 안 된다.
+            # ⚠️ 밑줄 때문에 단말이 못 뜨면 안 된다. 못 만들면 밑줄 없이 바로 보낸다 (device_b.py _suspects).
             #    용어집 항목 모양이 틀리면 load_suggester 는 예외를 내는데 번역기 쪽 Glossary.load 는 지나갈 수 있다
             node.err(f"의심 단어 찾기를 못 만들었다 ({exc!r}). 밑줄 없이 뜬다")
     return mt, tts, Glossary.load(glossary_path), suggester, split_clauses
