@@ -255,7 +255,7 @@ def table(role: Role) -> tuple[tuple[str, DeviceState, Local], ...]:
     """스토리의 표를 그대로 옮긴 줄들. main() 과 시험이 같이 쓴다."""
     role = Role(role)
     def make_state(s: DeviceStatus, q: bool = False) -> DeviceState:
-        return DeviceState(status=s, has_requests=q)
+        return DeviceState(status=s, has_requests=q, moderator=None)
 
     shared = (
         ("설정 화면", make_state(DeviceStatus.IDLE), Local.SETUP),

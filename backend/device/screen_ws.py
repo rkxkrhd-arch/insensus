@@ -727,11 +727,18 @@ class ScreenServer:
 
     def _connection_message(self):
         """진행자 단말과의 연결 (계약 §5-5). ⚠️ ok · lost 둘만 간다 - weak·reconnecting 을
-        가르는 숫자(재시도 횟수 · 마지막 수신 후 경과)가 B 에 안 넘어온다."""
+        가르는 숫자(재시도 횟수 · 마지막 수신 후 경과)가 B 에 안 넘어온다.
+
+        moderatorDeviceNo 는 그 진행자 단말 번호다 (S15P31E111-198). 모르면 null 이다 - 칸째로 빼지
+        않는다. 「아직 모른다」가 값이라서다. 진행자 단말에서는 제 번호가 간다.
+        ⚠️ lost 여도 마지막으로 안 번호를 싣는다 (contract DeviceState.moderator). 「ssafy-01 과 끊김」으로 읽는다.
+        진행자가 바뀌면 봉투가 달라지므로 handle 의 「바뀔 때만」 비교가 그대로 다시 보낸다.
+        """
         if self._state is None:
             return None
         lost = self._state.status is DeviceStatus.DISCONNECTED
-        return message("connection.status", {"status": "lost" if lost else "ok"})
+        return message("connection.status", {"status": "lost" if lost else "ok",
+                                             "moderatorDeviceNo": self._state.moderator})
 
     def _floor_message(self):
         """이 단말의 역할에 맞는 발언권 상태 하나. 아직 받은 것이 없으면 None."""

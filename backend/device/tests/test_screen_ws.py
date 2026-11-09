@@ -61,8 +61,8 @@ def slow_tick(monkeypatch):
 # ---- 사건 만들기 ----
 
 
-def state(status=DeviceStatus.IDLE, has_requests=False):
-    return DeviceState(status, has_requests)
+def state(status=DeviceStatus.IDLE, has_requests=False, moderator=None):
+    return DeviceState(status, has_requests, moderator)
 
 
 def view(**kw):
@@ -205,7 +205,7 @@ def test_a_new_screen_is_resent_the_state_b_was_holding():
     B 가 마지막으로 받은 것을 들고 있다가 여기서 다시 민다."""
 
     async def scenario(run, session):
-        run.push(state(DeviceStatus.IDLE), view(session_id="s-1", speaker=OTHER, turn=7),
+        run.push(state(DeviceStatus.IDLE, moderator=ME), view(session_id="s-1", speaker=OTHER, turn=7),
                  SessionStarted("s-1"))
         async with await run.open(session) as ws:  # 사건이 다 지나간 **뒤에** 붙는다
             return await take(ws, 4)
@@ -215,7 +215,7 @@ def test_a_new_screen_is_resent_the_state_b_was_holding():
         "device.info", "floor.state.moderator", "connection.status", "session"]
     assert got[1]["payload"]["currentSpeaker"] == {"deviceNo": OTHER, "role": PARTICIPANT}
     assert got[1]["payload"]["turn"] == 7
-    assert got[2]["payload"] == {"status": "ok"}
+    assert got[2]["payload"] == {"status": "ok", "moderatorDeviceNo": ME}  # 진행자 번호도 다시 민다 (-198)
     assert got[3]["payload"] == {"state": "started", "sessionId": "s-1"}
 
 
@@ -252,8 +252,91 @@ def test_losing_the_moderator_device_sends_connection_lost():
 
     got = serve(server(role=PARTICIPANT), scenario)
     assert got[0]["type"] == "connection.status"
-    assert got[0]["payload"] == {"status": "lost"}  # ⚠️ retries · lastSeenSec 는 안 보낸다
+    # ⚠️ retries · lastSeenSec 는 안 보낸다. 진행자를 한 번도 못 봤으니 번호는 null 이다
+    assert got[0]["payload"] == {"status": "lost", "moderatorDeviceNo": None}
     assert got[1]["payload"]["status"] == "disconnected"
+
+
+# ---- 진행자 단말 번호 (S15P31E111-198, connection.status 의 moderatorDeviceNo) ----
+
+
+@pytest.mark.parametrize("role", [PARTICIPANT, MODERATOR])
+def test_the_moderator_device_no_is_null_until_a_moderator_is_known(role):
+    """진행자를 모르면 칸을 빼지 않고 null 을 싣는다. 「아직 모른다」도 화면이 그릴 값이다."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)  # device.info
+            run.push(state(DeviceStatus.DISCONNECTED))
+            return await take(ws)
+
+    got = serve(server(role=role), scenario)
+    assert got == [{"type": "connection.status", "v": V,
+                    "payload": {"status": "lost", "moderatorDeviceNo": None}}]
+
+
+@pytest.mark.parametrize("role, moderator", [(PARTICIPANT, OTHER), (MODERATOR, ME)])
+def test_the_moderator_device_no_rides_on_connection_status(role, moderator):
+    """참여자 단말에는 진행자 단말 번호가, 진행자 단말에는 제 번호가 간다."""
+
+    async def scenario(run, session):
+        run.push(state(DeviceStatus.SESSION_WAIT, moderator=moderator), view())
+        async with await run.open(session) as ws:  # 붙자마자 미는 묶음에도 실린다
+            return await take(ws, 3)
+
+    got = serve(server(role=role), scenario)
+    assert got[2] == {"type": "connection.status", "v": V,
+                      "payload": {"status": "ok", "moderatorDeviceNo": moderator}}
+
+
+@pytest.mark.parametrize("role", [PARTICIPANT, MODERATOR])
+def test_learning_the_moderator_resends_connection_status(role):
+    """처음 알게 되면 다시 보낸다. 연결 상태가 lost → ok 로 바뀌는 그 사건에 같이 실린다 - 한 장이다."""
+    mod = OTHER if role == PARTICIPANT else ME
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)  # device.info
+            run.push(state(DeviceStatus.DISCONNECTED), view())
+            before = [body for body in await take(ws, 2) if body["type"] == "connection.status"]
+            run.push(state(DeviceStatus.SESSION_WAIT, moderator=mod))
+            after = await collect_until_quiet(ws)
+            return before, [body["payload"] for body in after if body["type"] == "connection.status"]
+
+    before, after = serve(server(role=role), scenario)
+    assert [body["payload"] for body in before] == [{"status": "lost", "moderatorDeviceNo": None}]
+    assert after == [{"status": "ok", "moderatorDeviceNo": mod}]  # 「ok · 모름」이 먼저 끼지 않는다
+
+
+@pytest.mark.parametrize("role", [PARTICIPANT, MODERATOR])
+def test_a_new_moderator_resends_connection_status_even_if_the_status_is_the_same(role):
+    """진행자가 바뀌면 연결 상태가 그대로 ok 여도 다시 보낸다. 바뀐 칸이 번호 하나뿐이다."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)  # device.info
+            run.push(state(DeviceStatus.IDLE, moderator=OTHER), view(session_id="s-1"))
+            await take(ws, 2)
+            run.push(state(DeviceStatus.IDLE, moderator="ssafy-03"))
+            got = await collect_until_quiet(ws)
+            return [body["payload"] for body in got if body["type"] == "connection.status"]
+
+    assert serve(server(role=role), scenario) == [{"status": "ok", "moderatorDeviceNo": "ssafy-03"}]
+
+
+def test_losing_the_link_keeps_the_last_moderator_device_no():
+    """끊겨도 마지막으로 안 번호를 싣는다. 화면은 「ssafy-02 와 끊김」으로 읽는다."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)  # device.info
+            run.push(state(DeviceStatus.IDLE, moderator=OTHER), view(session_id="s-1"))
+            await take(ws, 2)
+            run.push(state(DeviceStatus.DISCONNECTED, moderator=OTHER))
+            got = await collect_until_quiet(ws)
+            return [body["payload"] for body in got if body["type"] == "connection.status"]
+
+    assert serve(server(role=PARTICIPANT), scenario) == [{"status": "lost", "moderatorDeviceNo": OTHER}]
 
 
 # ---- ⚠️ 못 채우는 칸은 **칸째로 뺀다** ----
@@ -790,12 +873,12 @@ def test_the_connection_status_is_sent_only_when_it_changes():
     async def scenario(run, session):
         async with await run.open(session) as ws:
             await take(ws)
-            run.push(state(DeviceStatus.IDLE), view(session_id="s-1"))
+            run.push(state(DeviceStatus.IDLE, moderator=ME), view(session_id="s-1"))
             first = await kinds(ws, 2)
-            run.push(state(DeviceStatus.IDLE, has_requests=True))  # 대기열만 바뀌었다
+            run.push(state(DeviceStatus.IDLE, has_requests=True, moderator=ME))  # 대기열만 바뀌었다. 진행자도 그대로다
             second = await kinds(ws, 1)
             await nothing_more(ws, 0.2)
-            run.push(state(DeviceStatus.DISCONNECTED))  # 이번에는 진짜로 바뀐다
+            run.push(state(DeviceStatus.DISCONNECTED, moderator=ME))  # 이번에는 진짜로 바뀐다
             return first, second, await kinds(ws, 2)
 
     first, second, third = serve(server(), scenario)

@@ -288,6 +288,15 @@ class DeviceState:
     # 진행자 단말은 이것이 True 면 파랑 점등이다(D-34). 5상태만으로는 이것을 알 수 없어 따로 둔다.
     has_requests: bool
 
+    # 진행자 단말 번호 (S15P31E111-198). 이 단말이 마지막으로 받아들인 floor_state 를 보낸 단말이다
+    # (control/floor_link.py LocalFloor.moderator). 아직 하나도 못 받았으면 None. 진행자 단말에서는 제 번호다.
+    # 화면이 「ssafy-01 세션 연결 중」처럼 띄운다. LED 는 이 칸을 안 본다.
+    # ⚠️ 연결이 끊겨도 마지막 값을 그대로 둔다. status 가 DISCONNECTED 면 「이 진행자와 끊겼다」로 읽는다.
+    # 기본값을 두지 않는다 (tests/test_events.py "계약에는 기본값을 두지 않는다"). A 가 빠뜨리면 바로 터진다.
+    # 버린 대안: FloorView 에 싣는다 → A 는 단말 상태를 화면 정보보다 먼저 보낸다(device_link.sync).
+    #   그러면 처음 연결될 때 화면에 「연결됨 · 진행자 모름」이 한 번 먼저 간다. 연결 상태와 상대를 한 사건에 둔다.
+    moderator: str | None
+
 
 @dataclass(frozen=True)
 class FloorView:
@@ -705,8 +714,8 @@ class CommandResult:
 #
 # handle 은 받아서 큐에 넣고 돌아온다. 느린 일(마이크 열기 · 재생)은 B 가 제 스레드에서 한다.
 #   마이크 열기는 Pi 에서 처음 100.2 ms, 그 뒤 38.1 ms 걸린다(!36 실측). 루프에서 하면 그동안 MQTT 를 못 받는다.
-# 버튼 입력의 state_changed() 는 DeviceState.status 가 바뀔 때만 부른다. has_requests(대기열)만 바뀐 것은 보지 않는다.
-#   A 는 대기열만 바뀌어도 DeviceState 를 다시 보낸다. 그때마다 부르면 버튼이 settle_s(0.3초)씩 계속 막힌다.
+# 버튼 입력의 state_changed() 는 DeviceState.status 가 바뀔 때만 부른다. has_requests(대기열) · moderator(진행자)만
+#   바뀐 것은 보지 않는다. A 는 그 둘만 바뀌어도 DeviceState 를 다시 보낸다. 그때마다 부르면 버튼이 settle_s(0.3초)씩 계속 막힌다.
 
 
 # 방향별 묶음. 받는 쪽이 match · isinstance 로 가를 때 쓴다.

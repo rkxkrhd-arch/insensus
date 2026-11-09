@@ -28,7 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def state_of(s: DeviceStatus, q: bool = False) -> DeviceState:
-    return DeviceState(status=s, has_requests=q)
+    return DeviceState(status=s, has_requests=q, moderator=None)
 
 
 def table_cells(role: Role) -> dict[tuple, list[str]]:

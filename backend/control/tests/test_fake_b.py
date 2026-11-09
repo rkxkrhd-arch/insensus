@@ -202,7 +202,7 @@ def test_버튼_누름은_루프_스레드에서_친_btn_과_같은_길로_넘�
         await asyncio.to_thread(made[0].on_press)  # gpiozero 처럼 다른 스레드에서 누른다
         await until(lambda: commands)
         for status in (DeviceStatus.IDLE, DeviceStatus.IDLE, DeviceStatus.REQUESTING):
-            b.handle(DeviceState(status, False))
+            b.handle(DeviceState(status, False, None))
         b.close()
 
     asyncio.run(scenario())

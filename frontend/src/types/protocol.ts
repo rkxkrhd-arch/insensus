@@ -10,6 +10,14 @@ export type Role = "moderator" | "participant";
 // 발언권 쪽에서 화면 서버로 안 넘어온다 (screen_ws.py _connection_message).
 export type ConnectionStatus = "ok" | "lost";
 
+export interface ConnectionStatusPayload {
+  status: ConnectionStatus;
+  // 진행자 단말 번호 (S15P31E111-198). 진행자를 아직 모르면 null. 진행자 단말에는 제 번호가 온다.
+  // lost여도 마지막으로 안 번호가 그대로 온다 ("ssafy-01과 끊김"). 바뀌면 connection.status가 다시 온다.
+  // 옵셔널인 까닭: 이 칸이 없던 백엔드와 미리보기 서버(infra/preview/server.py)는 안 싣는다
+  moderatorDeviceNo?: string | null;
+}
+
 export interface DeviceInfo {
   deviceNo: string; // "ssafy-01" 형식
   role: Role;
@@ -108,7 +116,7 @@ export type ServerEvent =
   | { type: "utterance.translated"; payload: TranslatedUtterance }
   | { type: "floor.state.participant"; payload: ParticipantFloorState }
   | { type: "floor.state.moderator"; payload: ModeratorFloorState }
-  | { type: "connection.status"; payload: { status: ConnectionStatus } }
+  | { type: "connection.status"; payload: ConnectionStatusPayload }
   | { type: "session"; payload: SessionEvent }
   | { type: "command.rejected"; payload: CommandRejected };
 
