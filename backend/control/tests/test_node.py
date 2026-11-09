@@ -339,23 +339,49 @@ def test_floor_state_를_받으면_내_상태를_덮어쓴다(capsys):
     ]
 
 
-def test_브로커와_끊기면_연결_끊김이고_다시_온_retained_로_돌아온다(capsys):
+def test_브로커와_끊기면_연결_끊김이고_다시_온_retained_로_돌아와_발언권을_내놓는다(capsys):
+    # paho 는 on_connect 에서 LINK_UP 을 넣은 뒤에 retained 를 넘긴다
     same = state_of(speaker=ME, turn=1, seq=1)
     node = node_in(same)
 
     def from_paho(put, paho):
         put((LINK_DOWN, "Unspecified error"))
         put(said("끊긴 동안 발화", 1))
+        put((LINK_UP, "Success"))
         paho.on_message(paho, None, fake_message(json.dumps(same).encode(), FLOOR_STATE))
         put((STOP, None))
 
     client = FakeClient()
     run_consume(from_paho, node, client)
 
-    assert client.published == []
+    assert len(client.published) == 1
+    topic, cmd, qos, _ = client.published[0]
+    assert (topic, qos, cmd["type"], cmd["turn"], cmd["reason"]) == (
+        CMD_FMT.format(ME), 1, "floor_release", 1, "disconnect",
+    )
     err = capsys.readouterr().err.splitlines()
     assert err[:4] == [STARTED, "끊김: Unspecified error", "나: 연결 끊김", "못 보냄: 발언권 없음 (나: 연결 끊김)"]
-    assert err[-1] == "나: 발언 중"
+    assert err[-1] == "나: 대기"
+    assert "나: 발언 중" not in err
+
+
+def test_진행자는_브로커와_끊겼다_돌아오면_자기_발언을_이어_간다(capsys):
+    # D-89 ② 는 참여자만이다. 진행자 쪽 동작은 그대로 둔다
+    node = moderator()
+    client = FakeClient()
+    run_consume(feed((LINK_UP, "Success"), (TYPED, "/start"), (TYPED, "/btn")), node, client)
+    assert node.view.status == DeviceStatus.SPEAKING
+    turn = node.view.turn
+    capsys.readouterr()
+
+    client = FakeClient()
+    run_consume(feed((LINK_DOWN, "Unspecified error"), (LINK_UP, "Success")), node, client)
+
+    assert node.view.status == DeviceStatus.SPEAKING
+    assert (node.moderator.floor.speaker, node.view.turn) == (node.name, turn)
+    assert changes(client) == [("resync", None, None, node.name, turn, [])]
+    assert capsys.readouterr().err.splitlines()[-1] == "나: 발언 중"
+    assert client.sent(CMD_FMT.format(node.name)) == []
 
 
 def test_진행자가_offline_이면_연결_끊김이고_새_floor_state_로_돌아온다(capsys):

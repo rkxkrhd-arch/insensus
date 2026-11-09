@@ -44,6 +44,9 @@ def test_반납_명령에만_발언_번호와_사유를_싣는다():
         pytest.param("floor_request", {}, Request(A), id="request"),
         pytest.param("floor_cancel", {}, Cancel(A), id="cancel"),
         pytest.param("floor_release", {"turn": 3, "reason": "self"}, Release(A, 3, Reason.SELF), id="release"),
+        pytest.param(
+            "floor_release", {"turn": 3, "reason": "disconnect"}, Release(A, 3, Reason.DISCONNECT), id="give-back"
+        ),
     ],
 )
 def test_명령을_floor_사건으로_바꾼다(type_, kwargs, event):
@@ -210,11 +213,145 @@ def test_epoch_가_바뀌면_seq_가_작아도_받는다():
 
 def test_링크가_끊겼다_돌아오면_같은_seq_의_retained_를_받는다():
     view = LocalFloor(A)
-    view.apply(state(seq=3, speaker=A, turn=1))
+    view.apply(state(seq=3))
     view.link_lost()
     assert view.status == DeviceStatus.DISCONNECTED
-    assert view.apply(state(seq=3, speaker=A, turn=1))
+    view.link_up()
+    assert view.apply(state(seq=3))
+    assert view.status == DeviceStatus.IDLE
+
+
+# ---- 돌아온 발언자 (D-89 ②) ----
+
+
+def speaking_view(turn=1):
+    """접속해서 승인받아 발언 중인 단말."""
+    view = LocalFloor(A)
+    view.link_up()
+    view.apply(state(seq=1))
+    view.apply(state(seq=2, speaker=A, turn=turn))
+    assert (view.status, view.give_back()) == (DeviceStatus.SPEAKING, None)
+    return view
+
+
+def test_다시_켠_단말의_첫_상태가_나를_발언자로_두면_내놓고_마이크를_열지_않는다():
+    view = LocalFloor(A)
+    view.link_up()
+    view.apply(state(seq=5, speaker=A, turn=3))
+    assert not view.can_speak()
+    assert view.status == DeviceStatus.IDLE
+    assert view.give_back() == ("floor_release", 3, "disconnect")
+    assert view.give_back() is None  # 한 번만 보낸다
+
+
+def test_연결만_끊겼다_돌아와_같은_발언이_남아_있으면_내놓는다():
+    view = speaking_view()
+    view.link_lost()
+    view.link_up()
+    view.apply(state(seq=2, speaker=A, turn=1))
+    assert view.status == DeviceStatus.IDLE
+    assert view.give_back() == ("floor_release", 1, "disconnect")
+
+
+def test_끊겼다_돌아왔을_때_이미_회수됐으면_보낼_것이_없다():
+    view = speaking_view()
+    view.link_lost()
+    view.link_up()
+    view.apply(state(seq=3, turn=1))
+    assert view.status == DeviceStatus.IDLE
+    assert view.give_back() is None
+
+
+def test_끊긴_사이_새로_승인되면_내놓지_않고_마이크를_연다():
+    view = LocalFloor(A)
+    view.link_up()
+    view.apply(state(seq=1, turn=1, queue=(A,)))
+    view.link_lost()
+    view.link_up()
+    view.apply(state(seq=2, speaker=A, turn=2))
     assert view.status == DeviceStatus.SPEAKING
+    assert view.give_back() is None
+
+
+def test_끊긴_사이_세션이_바뀌었으면_번호가_같아도_내놓지_않는다():
+    view = speaking_view()
+    view.link_lost()
+    view.link_up()
+    view.apply(state(session_id="s-2", seq=3, speaker=A, turn=1))
+    assert view.status == DeviceStatus.SPEAKING
+    assert view.give_back() is None
+
+
+def test_내놓은_뒤_진행자가_알기_전에_온_상태로_마이크가_다시_열리지_않는다():
+    view = LocalFloor(A)
+    view.link_up()
+    view.apply(state(seq=5, speaker=A, turn=3))
+    view.give_back()
+    view.apply(state(seq=6, speaker=A, turn=3))  # online 을 받은 진행자의 resync 가 내놓기보다 먼저 온다
+    assert view.status == DeviceStatus.IDLE
+    assert view.give_back() is None
+
+
+def test_내놓은_뒤_버튼을_누르면_요청이고_다시_승인되면_말한다():
+    view = LocalFloor(A)
+    view.link_up()
+    view.apply(state(seq=5, speaker=A, turn=3))
+    assert view.button() == ("floor_request", None, None)
+    view.apply(state(seq=6, turn=3, queue=(A,)))
+    assert view.status == DeviceStatus.REQUESTING
+    view.apply(state(seq=7, speaker=A, turn=4))
+    assert view.status == DeviceStatus.SPEAKING
+
+
+def test_진행자_offline_뒤_돌아온_상태로는_내놓지_않는다():
+    # 내 링크는 살아 있었다. 끊겼던 것은 진행자다. 기존 동작 그대로 말을 잇는다
+    view = speaking_view()
+    view.presence(MOD, "offline")
+    assert view.status == DeviceStatus.DISCONNECTED
+    view.presence(MOD, "online")
+    view.apply(state(seq=3, speaker=A, turn=1))
+    assert view.status == DeviceStatus.SPEAKING
+    assert view.give_back() is None
+
+
+def test_접속_뒤_첫_상태만_본다():
+    view = LocalFloor(A)
+    view.link_up()
+    view.apply(state(seq=1))
+    view.link_lost()  # 끊겼어도 link_up 전에는 접속이 아니다
+    view.apply(state(seq=2, speaker=A, turn=1))
+    assert view.status == DeviceStatus.SPEAKING
+    assert view.give_back() is None
+
+
+def test_같은_seq_로_버린_상태는_첫_상태로_세지_않는다():
+    view = speaking_view()
+    view.link_up()
+    assert not view.apply(state(seq=2, speaker=A, turn=1))
+    assert view.give_back() is None
+
+
+def test_내놓는_명령이_진행자를_거쳐_끊김_회수로_돌아온다():
+    # CI 에는 mosquitto 가 없다. 메시지 왕복을 브로커 없이 한 번 더 본다. 실제 브로커는 test_speaker_return_broker.py
+    mod = Moderator(MOD, EPOCH)
+    mod.handle(mod.session_start())
+    mod.handle(Request(A))
+    granted = mod.handle(Grant(A))
+
+    view = LocalFloor(A)
+    view.link_up()
+    view.apply(granted)
+    type_, turn, reason = view.give_back()
+    msg = cmd_message(A, type_, turn, reason)
+    (event, _), problem = parse_cmd(CMD_FMT.format(A), raw(msg))
+    assert problem is None
+    done = mod.handle(event)
+
+    assert (done["speaker"], done["turn"]) == (None, 1)
+    assert done["change"] == {"kind": "revoke", "device": A, "reason": "disconnect"}
+    assert parse_state(raw(done))[1] is None
+    view.apply(done)
+    assert view.status == DeviceStatus.IDLE
 
 
 @pytest.mark.parametrize(

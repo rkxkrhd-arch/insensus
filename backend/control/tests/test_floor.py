@@ -196,6 +196,20 @@ def test_13_발언_번호가_다른_반납은_늦게_온_반납이다(a_speaking
     assert notice.change == Change(Kind.RESYNC)
 
 
+def test_돌아온_발언자가_내놓으면_끊김_회수로_알린다(a_speaking):
+    # D-89 ②. 다른 단말은 #9 와 같은 값을 본다. 이미 돌아왔으니 끊김 표시는 하지 않는다
+    after, notice = step(a_speaking, Release(A, 1, Reason.DISCONNECT))
+    assert (after.speaker, after.turn, after.queue, after.disconnected) == (None, 1, (B,), frozenset())
+    assert notice.change == Change(Kind.REVOKE, A, Reason.DISCONNECT)
+
+
+def test_돌아온_발언자의_늦은_내놓기는_다음_발언을_끝내지_않는다(a_speaking):
+    floor, _ = run(a_speaking, Release(A, 1, Reason.DISCONNECT), Grant(B))
+    after, notice = step(floor, Release(A, 1, Reason.DISCONNECT))
+    assert after == floor
+    assert notice.change == Change(Kind.RESYNC)
+
+
 @pytest.mark.parametrize("session", [True, False], ids=["in-session", "no-session"])
 def test_14_재연결하면_끊김_표시를_지우고_전체_상태를_다시_알린다(session):
     floor = Floor(MOD)

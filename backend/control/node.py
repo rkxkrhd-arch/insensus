@@ -31,7 +31,7 @@
 #
 #   다른 스레드는 사건을 큐에 넣기만 한다. 그래서 락이 없다. A·B 경계는 device_link.py.
 #
-# ⚠️ 발언 중에 보내는 쪽을 다시 켜면 발화 번호가 1부터라 받는 쪽에서 "버림: duplicate" 가 난다
+# 발언 중에 끊겼다 돌아온 참여자는 발언권을 내놓는다 (D-89 ②, LocalFloor.link_up). 다시 켜면 발화 번호가 1부터라서다
 
 import argparse
 import asyncio
@@ -507,13 +507,20 @@ def on_device(node, client, link, event):
         err(f"아직 안 받는 사건: {type(event).__name__}")
 
 
-def on_state(node, payload):
+def on_state(node, client, payload):
     data, problem = parse_state(payload)
     if problem:
         err(f"버림: floor_state {problem}")
         return
-    if node.take_state(data):
-        err(state_line(node.view))
+    if not node.take_state(data):
+        return
+    err(state_line(node.view))
+    cmd = node.view.give_back()
+    if cmd:
+        type_, turn, reason = cmd
+        msg = cmd_message(node.name, type_, turn, reason)
+        client.publish(CMD_FMT.format(node.name), json.dumps(msg, ensure_ascii=False), qos=1)
+        err(f"보냄: {type_} {reason}")
 
 
 def recheck_later(inbox, wait):
@@ -542,7 +549,7 @@ async def consume(inbox, node, client, link):
             on_device(node, client, link, value)
 
         elif kind == STATE:
-            on_state(node, value)
+            on_state(node, client, value)
 
         elif kind == CMD:
             on_cmd(node, client, *value)
@@ -564,6 +571,8 @@ async def consume(inbox, node, client, link):
             if node.moderator:
                 # 앱 시작이면 새 epoch 로 지난 retained 를 덮어쓴다 (§4.4)
                 publish_state(node, client, node.moderator.snapshot())
+            else:
+                node.view.link_up()
 
         elif kind == LINK_DOWN:
             err(f"끊김: {value}")
