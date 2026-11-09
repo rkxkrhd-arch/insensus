@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+import device.alsa_card as alsa_card
 import device.audio_in as A
 from device.audio_in import (
     BLOCK_BYTES,
@@ -170,13 +171,17 @@ PI_DEVICES_REBOOTED = [
 
 
 def fake_sounddevice(
-    monkeypatch, *, fail_first: int = 0, rates=CAPTURE_RATES, devices=None
+    monkeypatch, *, fail_first: int = 0, rates=CAPTURE_RATES, devices=None, cards=None
 ) -> list[FakeStream]:
     """장치도 PortAudio 도 없이 DeviceSource 를 돌린다. 연 스트림 목록을 돌려준다.
 
     rates 는 가짜 장치가 받아 주는 샘플레이트다. 진짜 장치마다 다른 것이 이것뿐이라
     16kHz 를 거절하는 카드를 여기서 만들 수 있다 (파이의 GeneralPlus 가 그렇다).
+
+    cards 는 /proc/asound/cards 글이다 (S15P31E111-200). 안 주면 「없는 기계」로 둔다 —
+    카드 확인이 「모름」이 되어 지금까지처럼 연다. **시험하는 기계의 진짜 카드를 안 읽는다.**
     """
+    set_cards(monkeypatch, cards)
     streams: list[FakeStream] = []
     left = [fail_first]
 
@@ -217,6 +222,11 @@ def fake_sounddevice(
     module.default = types.SimpleNamespace(device=[3, 0])
     monkeypatch.setitem(sys.modules, "sounddevice", module)
     return streams
+
+
+def set_cards(monkeypatch, text):
+    """/proc/asound/cards 를 이 글로 바꿔 끼운다. None 이면 그 파일이 없는 기계다."""
+    monkeypatch.setattr(alsa_card, "_read_cards_text", lambda: text)
 
 
 def tone(hz: float, frames: int, *, rate: int, amp: int = 10_000) -> bytes:
@@ -1289,6 +1299,156 @@ def test_세기가_변하지_않는다():
     )
 
     assert 19_000 < peak(out) < 21_000
+
+
+# --- 카드가 빠진 채로 열기 (S15P31E111-200) ---------------------------------
+#
+# 2026-11-09 14:56 ssafy-01. 카드가 빠졌는데 PortAudio 목록에는 hw:2,0 이 남아 있었다.
+# 그 자리를 열다 PortAudio 의 C assert 가 터져 프로세스가 SIGABRT 로 죽었다.
+
+PI_CARDS = """\
+ 0 [vc4hdmi0       ]: vc4-hdmi - vc4-hdmi-0
+                      vc4-hdmi-0
+ 1 [vc4hdmi1       ]: vc4-hdmi - vc4-hdmi-1
+                      vc4-hdmi-1
+ 2 [Device         ]: USB-Audio - USB Audio Device
+                      GeneralPlus USB Audio Device at usb-xhci-hcd.1-1, full speed
+"""
+PI_CARDS_UNPLUGGED = "\n".join(PI_CARDS.splitlines()[:4]) + "\n"
+PI_CARDS_MOVED = PI_CARDS_UNPLUGGED + (
+    " 3 [Device         ]: USB-Audio - USB Audio Device\n"
+    "                      GeneralPlus USB Audio Device at usb-xhci-hcd.1-1, full speed\n"
+)
+
+
+def test_카드가_빠졌으면_PortAudio_를_안_부르고_예외로_끝난다(monkeypatch):
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS_UNPLUGGED)
+    source = DeviceSource()
+    mic = MicInput(source, on_block=lambda pcm: None)
+
+    with pytest.raises(AudioFormatError, match="card2"):
+        mic.open()
+    assert not mic.is_open
+    assert streams == [], "스트림을 만들면 PortAudio 가 ALSA 를 연다 - 거기서 죽었다"
+    assert sys.modules["sounddevice"].checked == [], "값을 묻는 것도 PortAudio 가 장치를 여는 일이다"
+
+
+def test_기억한_값으로_곧장_열던_길도_막는다(monkeypatch):
+    """ssafy-01 이 죽은 길. 한 번 열어 값(48000)을 기억하면 다음엔 값을 안 묻고 곧장 스트림을 만든다."""
+    streams = fake_sounddevice(monkeypatch, rates=(48_000,), cards=PI_CARDS)
+    source = DeviceSource()
+    source.start(lambda pcm: None)
+    source.stop()
+    assert source.capture_rate == 48_000
+    sd = sys.modules["sounddevice"]
+    sd.checked.clear()
+
+    set_cards(monkeypatch, PI_CARDS_UNPLUGGED)
+    with pytest.raises(AudioFormatError, match="card2"):
+        source.start(lambda pcm: None)
+    assert len(streams) == 1, "기억한 값으로 스트림을 또 만들었다"
+    assert sd.checked == []
+
+
+def test_같은_번호로_다시_꽂으면_재시작_없이_다음_열기에서_연다(monkeypatch, caplog):
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS_UNPLUGGED)
+    source = DeviceSource()
+    with pytest.raises(AudioFormatError):
+        source.start(lambda pcm: None)
+
+    set_cards(monkeypatch, PI_CARDS)
+    with caplog.at_level(logging.INFO, logger="device.alsa_card"):
+        source.start(lambda pcm: None)
+    assert streams[-1].started and streams[-1].kwargs["device"] == 1
+    assert any("마이크 카드가 돌아왔다" in r.getMessage() for r in caplog.records)
+
+
+def test_다른_번호로_돌아오면_막고_다시_켜라고_알린다(monkeypatch):
+    # PortAudio 목록은 hw:2,0 을 쥐고 있다. hw:3 은 그 목록에 없다 - 다시 읽지 않기로 했다 (alsa_card.py 머리)
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS_MOVED)
+    with pytest.raises(AudioFormatError, match="card3 로 돌아왔는데.*다시 켜야"):
+        DeviceSource().start(lambda pcm: None)
+    assert streams == []
+
+
+def test_값을_고르는_사이에_빠지면_스트림을_만들기_전에_한_번_더_본다(monkeypatch):
+    """처음 여는 회차에는 값을 묻는 데 파이에서 62ms 가 든다. 그 사이에 빠진 경우."""
+    # 32000 · 48000 둘 다 받는 카드. 32000 을 받는다고 답한 직후에 빠진다
+    streams = fake_sounddevice(monkeypatch, rates=(32_000, 48_000), cards=PI_CARDS)
+    sd = sys.modules["sounddevice"]
+    real_check = sd.check_input_settings
+
+    def check_then_unplug(**kwargs):
+        real_check(**kwargs)
+        if kwargs["samplerate"] == 32_000:
+            set_cards(monkeypatch, PI_CARDS_UNPLUGGED)
+
+    sd.check_input_settings = check_then_unplug
+    with pytest.raises(A.CardGoneError, match="card2"):
+        DeviceSource().start(lambda pcm: None)
+    assert streams == []
+    assert [rate for _, rate in sd.checked] == [16_000, 32_000], (
+        "빠진 것을 본 뒤에 다음 값(48000)을 또 물었다 - 빠진 카드에 PortAudio 를 또 부른 것이다"
+    )
+
+
+# 가짜 sounddevice. 카드 2 가 없을 때 스트림을 만들면 PortAudio 처럼 abort 한다.
+# ⚠️ 흉내다. 진짜 PortAudio 가 어느 줄에서 왜 assert 에 닿는지는 이 시험이 보이지 않는다.
+_ABORTING_FAKE = r"""
+import os, sys, types
+sys.path.insert(0, sys.argv[1])
+import device.alsa_card as C
+cards = {"text": sys.argv[2]}
+C._read_cards_text = lambda: cards["text"]
+
+def card2_present():
+    return " 2 [" in cards["text"]
+
+class Stream:
+    def __init__(self, **kw): pass
+    def start(self): pass
+    def stop(self): pass
+    def close(self): pass
+
+def RawInputStream(**kw):
+    if not card2_present():
+        os.write(2, b"Assertion `self->capture.nfds || self->playback.nfds' failed.\n")
+        os.abort()
+    return Stream(**kw)
+
+def check_input_settings(*, device, samplerate, channels, dtype):
+    if not card2_present() or samplerate != 48000:
+        raise ValueError("Error querying device")
+
+sd = types.ModuleType("sounddevice")
+sd.RawInputStream = RawInputStream
+sd.check_input_settings = check_input_settings
+sd.query_devices = lambda device=None, kind=None: (
+    [{"name": "USB Audio Device: - (hw:2,0)", "max_input_channels": 1, "hostapi": 0}]
+    if device is None else {"name": "USB Audio Device: - (hw:2,0)", "max_input_channels": 1, "hostapi": 0})
+sd.query_hostapis = lambda i=None: {"name": "ALSA"}
+sd.default = types.SimpleNamespace(device=[-1, -1])
+sys.modules["sounddevice"] = sd
+
+from device.audio_in import AudioFormatError, DeviceSource, MicInput
+mic = MicInput(DeviceSource(), on_block=lambda pcm: None)
+mic.open(); mic.close()                 # 카드가 있을 때 한 번 연다. 48000 을 기억한다
+cards["text"] = sys.argv[3]             # 카드를 뺀다
+try:
+    mic.open()
+except AudioFormatError as e:
+    print("예외로 끝났다:", e)
+print("살아 있다")
+"""
+
+
+def test_카드가_빠진_채로_열어도_프로세스가_산다():
+    out = subprocess.run(
+        [sys.executable, "-c", _ABORTING_FAKE, str(REPO_ROOT / "backend"), PI_CARDS, PI_CARDS_UNPLUGGED],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert out.returncode == 0, f"프로세스가 죽었다 (종료 코드 {out.returncode})\n{out.stderr[-800:]}"
+    assert "예외로 끝났다" in out.stdout and "살아 있다" in out.stdout
 
 
 # --- 장치 없는 환경 -------------------------------------------------------
