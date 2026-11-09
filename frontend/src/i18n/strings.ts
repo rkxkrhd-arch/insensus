@@ -95,6 +95,11 @@ const KO = {
   moderatorSelfLabel: "진행자(나)",
   sessionElapsed: (time: string) => `세션 ${time} 경과`,
 
+  suggestTitle: "잘못 들은 말이 있나요?",
+  suggestSending: "고른 글로 보냅니다",
+  suggestFor: (heard: string) => `「${heard}」 후보:`,
+  suggestKeep: "그대로",
+
   rejectReason: (reason: RejectReason) => REJECT_REASON_KO[reason],
 };
 
@@ -155,6 +160,11 @@ const EN: typeof KO = {
   approveBlocked: "Revoke first",
   moderatorSelfLabel: "Host (me)",
   sessionElapsed: (time) => `Session ${time} elapsed`,
+
+  suggestTitle: "Did I mishear something?",
+  suggestSending: "Sending your choice",
+  suggestFor: (heard) => `"${heard}":`,
+  suggestKeep: "Keep",
 
   rejectReason: (reason) => REJECT_REASON_EN[reason],
 };

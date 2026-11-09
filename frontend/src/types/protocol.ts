@@ -68,6 +68,26 @@ export interface IncomingUtterance {
   translated?: string; // 지금까지 옮긴 전부. 구가 나올 때마다 길어진다
   translationDone?: boolean; // true면 더 안 온다
   translationStopped?: boolean; // done일 때만. true = 끼어들기로 잘림
+  // 아래 둘은 밑줄(오인식 의심 단어)이 있는 **자기 발화**에만 온다 (screen_ws.py _spoken, MR !97).
+  // 백엔드가 상대에게 보내기를 잠시 보류하고, 화면이 suggest.* 로 고른 결과를 알린다
+  localId?: string; // 이 문장의 번호. seq(화면 줄 번호)와 다른 번호다
+  suspects?: Suspect[];
+}
+
+// original.slice(start, end) === heard. cands 는 최대 3개
+export interface Suspect {
+  start: number;
+  end: number;
+  heard: string;
+  cands: string[];
+}
+
+// 밑줄 문장이 어떤 글로 결정됐는가 — 고르든(pick) 그대로든(keep) 보류가 끝나든(timeout·end) 한 번 온다.
+// 「상대에게 도착했다」가 아니라 「더는 못 고친다」다 (백엔드 회신 2026-11-09, 안)
+export interface SuggestDone {
+  localId: string;
+  text: string; // 상대에게 나가는 글
+  by: "pick" | "keep" | "timeout" | "end";
 }
 
 export interface TranslatedUtterance {
@@ -110,7 +130,8 @@ export type ServerEvent =
   | { type: "floor.state.moderator"; payload: ModeratorFloorState }
   | { type: "connection.status"; payload: { status: ConnectionStatus } }
   | { type: "session"; payload: SessionEvent }
-  | { type: "command.rejected"; payload: CommandRejected };
+  | { type: "command.rejected"; payload: CommandRejected }
+  | { type: "suggest.done"; payload: SuggestDone };
 
 // 화면 -> 서버(백엔드). cmd_id는 전송 계층(net/screenSocket.ts)이 붙인다 — 여기 타입엔 없다.
 // ⚠️ 참여자 명령(floor.request·floor.cancel·floor.release)은 계약엔 있으나 백엔드가 아직
@@ -126,4 +147,8 @@ export type ClientCommand =
   | { type: "floor.moderator_speak"; payload: { turn: number } }
   | { type: "floor.request" }
   | { type: "floor.cancel" }
-  | { type: "floor.release" };
+  | { type: "floor.release" }
+  // 밑줄 문장 고르기. 응답이 없다 — command.rejected 도 안 온다 (screen_ws.py SUGGEST_COMMANDS)
+  | { type: "suggest.pick"; payload: { localId: string; start: number; end: number; term: string } }
+  | { type: "suggest.keep"; payload: { localId: string } }
+  | { type: "suggest.touch"; payload: { localId: string } };

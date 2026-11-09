@@ -3,6 +3,7 @@ import { SessionProvider, useSession } from "./state/sessionStore";
 import { KioskFrame } from "./components/KioskFrame";
 import { ConnectingOverlay } from "./components/ConnectingOverlay";
 import { RejectionBanner } from "./components/RejectionBanner";
+import { SuggestOverlay } from "./components/SuggestOverlay";
 import { SetupScreen } from "./screens/SetupScreen";
 import { ParticipantScreen, ReceivingScreen, TalkingScreen } from "./screens/ParticipantScreen";
 import { HostScreen } from "./screens/HostScreen";
@@ -39,6 +40,7 @@ export default function App() {
       <KioskFrame>
         <Screen />
         <RejectionBanner />
+        <SuggestOverlay />
         <ConnectingOverlay />
       </KioskFrame>
     </SessionProvider>
