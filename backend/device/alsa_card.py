@@ -36,7 +36,7 @@
 #
 # 다시 꽂으면 — PortAudio 를 다시 읽지 않는다 (sounddevice._terminate/_initialize 를 안 쓴다)
 #   ⚠️ Pa_Terminate 는 **프로세스 안의 열린 스트림을 전부 닫는다.** 이어폰은 회의 내내 열어 둔다
-#      (device_b._ear_work 가 띄울 때 한 번 연다 · F-03-R4). 그 스트림의 콜백 스레드가 도는 중에
+#      (device_b._ear_work 가 띄울 때 연다 · F-03-R4. 죽었을 때만 다시 연다 · -204). 그 스트림의 콜백 스레드가 도는 중에
 #      다른 스레드(작업 스레드)가 terminate 하면, DeviceSink 가 쥔 스트림 포인터가 풀린 메모리를
 #      가리킨다. 그 뒤 close() 가 그 포인터로 Pa_StopStream 을 부른다. 또 하나의 C 쪽 사고 자리다.
 #   그래서 이렇게 둔다.

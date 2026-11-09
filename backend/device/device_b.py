@@ -115,7 +115,7 @@
 #                      작업 · 1초 주기 전송. 스레드가 아니라 같은 루프 위의 작업들이다
 #   작업 스레드        device-b. 받아 적는 모델 올리기 · 마이크 여닫기 · 받아 적는 쪽 start/stop
 #   재생 스레드        device-b-play. 번역 모델 올리기 · 받은 발화를 옮겨 자막과 구를 낸다 (-162 · -178)
-#   이어폰 스레드       device-b-ear. 합성 모델 올리기 · 이어폰 · 넘어온 구를 합성해 넣는다 (-178)
+#   이어폰 스레드       device-b-ear. 합성 모델 올리기 · 이어폰 · 넘어온 구를 합성해 넣는다 (-178) · 죽은 출력 다시 열기 (-204)
 #   소스 스레드        _deliver - 블록 하나를 세고 크기를 재고(-197) 받아 적는 쪽에 먹인다
 #   받아 적는 쪽 스레드   _on_text - 문장 하나. 여기서 A 를 바로 부르면 안 된다
 #   무음 재는 스레드     _on_silence - 한도에 닿았다 (device/silence.py)
@@ -252,6 +252,23 @@
 #   결정과 보내기를 **_out_lock 하나 밑에** 둔다. 둘을 가르면 두 스레드가 각자 꺼낸 문장을 순서를
 #   바꿔 보낼 수 있다. _send 는 call_soon_threadsafe 로 넘기기만 하고 돌아오므로 락 안에서 불러도 된다.
 
+# ---- -204 가 하는 것: 이어폰 출력이 죽으면 다시 연다 ----
+#
+# 이어폰은 띄울 때 한 번 열고 회의 내내 둔다 (F-03-R4). 2026-11-09 17:07~17:14 실기에서 그 사이 카드를
+# 뺐다 꽂자 두 단말 다 소리가 안 났다. 스트림은 죽었는데(콜백이 멎었다) 우리는 몰랐고, 버퍼에 쌓기만 했다.
+# 버퍼가 10.1초에서 안 줄자 -193 이 그 길이를 지연으로 읽어 그 뒤 소리를 전부 건너뛰었다 (20회).
+#
+#   죽음      PortAudio 가 콜백을 EAR_DEAD_S 넘게 안 불렀다 (DeviceSink.stalled_s). 살아 있으면 무음이라도
+#             20ms 마다 달라고 한다 - 버퍼 길이는 쉬는 동안 0 이라 죽음을 못 가른다
+#   언제 보나  이어폰 스레드가 재생할 발화를 꺼냈을 때 (_revive_ear). 감시 스레드는 없다 - 쉬는 동안
+#             죽어 있어도 들을 소리가 없다. ⚠️ 그래서 한 발화 **중간에** 죽으면 그 발화 나머지는 버려지고
+#             다음 발화부터 난다
+#   닫기      쌓인 소리를 버리고 abort 로, 시간 제한(EAR_ABORT_S) 안에서. 닫기는 이 스레드만 시작한다 -
+#             PortAudio 호출만 따로 띄운 스레드(ear-abort)가 해서 C 안에서 막혀도 이 스레드는 시간이 차면 돌아온다
+#   다시 열기  같은 출력 객체로 연다. 열기 전에 카드를 본다 (CardWatch, -200). 없으면 다음 재생 때 다시 본다.
+#             다른 번호로 돌아왔으면 CardWatch 가 「다시 켜야 잡는다」를 한 줄 적는다. 자막은 계속 간다
+#   -193      죽은 출력의 버퍼는 지연으로 안 센다 (_too_late). 꺼낸 뒤 _revive_ear 가 그 버퍼를 버린다
+#
 # ---- 발언 번호는 A 가 준 것을 그대로 돌려준다 ----
 #
 # 마이크를 닫은 뒤에도 하던 문장 하나가 온다(D-32). asr.stop() 이 받아 적는 쪽의 작업
@@ -283,7 +300,7 @@ from contract.events import (DeviceFault, FaultKind, MicClose, MicOpen, Play, Se
                              SilenceReached, Spoken, StopPlay)
 from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
-from device.audio_out import CHANNELS, SAMPLE_WIDTH, DeviceSink, EarOutput
+from device.audio_out import CHANNELS, SAMPLE_WIDTH, CardGoneError, DeviceSink, EarOutput
 from device.log_gate import LogGate
 from device.mic_meter import MicMeter
 from device.play import Speaking, stream_clauses
@@ -315,6 +332,13 @@ _CLAUSE_WAIT_S = 0.2
 # 들린 발화의 지연 최대가 4.95 ~ 5.55초였다. 가장 큰 5.55초에서 2.45초 남는다.
 # ⚠️ 여유분은 판단이다 - 말 길이를 한국어 합성 길이로 가정했다
 STALE_S = 8.0
+# 장치가 소리를 이만큼 안 가져가면 이어폰 출력이 죽은 것으로 본다 (S15P31E111-204, 머리 "-204").
+# 살아 있는 출력은 20ms(audio_out.BLOCK_MS)마다 가져간다 - 2초면 100번을 거른 것이다.
+# ⚠️ 판단이다. 멀쩡한 출력이 붐빌 때 콜백이 얼마나 늦는지는 안 쟀다. 잘못 걸리면 쌓인 소리를 버리고 다시 연다
+EAR_DEAD_S = 2.0
+# 죽은 출력을 닫을 때 기다리는 시간. 넘기면 그 스트림을 버려 두고 **다시 열지 않는다** (_revive_ear) -
+# PortAudio 가 C 안에서 막힌 채로 같은 카드를 또 열면 그것도 C 쪽 사고 자리다. 끝내기 시한(_PLAY_JOIN_S) 안에 든다
+EAR_ABORT_S = 1.0
 # 무음 재는 스레드 몫. Event 앞에 서 있어 바로 끝나지만, on_reached 안에서 막히면 여기까지다.
 # ⚠️ 이 값을 안 두고 「남은 시한 전부」를 주면, 그 스레드가 막혔을 때 **작업 스레드가 0초를
 #    받는다** - 마이크를 안 기다리고 나가는데 로그는 2.0초 기다린 것처럼 적힌다
@@ -439,6 +463,9 @@ class DeviceB:
         self._make_sink = sink if sink is not None else DeviceSink
         self._ear = None  # 이어폰 스레드만 건드린다. 합성 모델을 올린 뒤 _open_ear 가 채운다
         self._late_error = None  # _too_late 가 락 밑에서 받은 예외. 이어폰 스레드만 건드린다 (_ear_work 가 적는다)
+        # 죽은 이어폰 출력 다시 열기 (-204, _revive_ear). 둘 다 이어폰 스레드만 건드린다
+        self._ear_stuck = False  # 죽은 출력을 닫다 시간이 찼다. 그 뒤로는 다시 열지 않는다
+        self._reopen_gate = LogGate()  # 「다시 못 열었다」를 누른다. 재생마다 다시 열어 본다
         # 번역·재생 (S15P31E111-162 · -178). **스레드가 둘이고 서는 조건이 다르다.**
         #   번역기(mt)가 있으면   재생 스레드가 선다. 받은 발화를 옮겨 **자막**을 내린다
         #   합성기(tts)도 있으면  이어폰 스레드가 더 선다. 그 구를 합성해 **소리**를 낸다
@@ -1218,6 +1245,7 @@ class DeviceB:
                     _log.error("늦은 발화인지 가르다 예외가 발생했다 - 건너뛰지 않고 소리를 낸다: [%s] %s",
                                item.play.sender, item.play.text, exc_info=error)
                 try:
+                    self._revive_ear()  # 출력이 죽었으면 닫고 다시 연다 (-204). 소리를 낼 일이 생긴 지금 본다
                     self._speak(item)
                 except Exception:
                     _log.exception("재생하다 예외가 발생했다: [%s] %s", item.play.sender, item.play.text)
@@ -1244,12 +1272,16 @@ class DeviceB:
         ⚠️ **예외를 올려 보내지 않는다.** _take 밖으로 나가면 _ear_work 의 루프가 끝나 이어폰 스레드가 죽고,
            재생 스레드는 아무도 안 꺼내 가는 _speeches 에 회의 내내 넣는다. 가르지 못하면 건너뛰지 않고
            (None) 예외를 _late_error 에 남긴다 - 적는 일은 락을 놓은 뒤 _ear_work 가 한다.
+        ⚠️ **죽은 출력의 버퍼는 0 으로 센다** (-204). 나가지 않고 쌓이기만 한 소리라 들리기까지의 지연이 아니다.
+           세면 그 길이가 STALE_S 를 넘는 순간부터 모든 발화를 건너뛴다 (11/09 실기 20회). 이 발화를 꺼내면
+           _ear_work 가 _revive_ear 로 그 버퍼를 버리고 다시 연다.
         """
         ear = self._ear
         if STALE_S <= 0 or ear is None:  # 0 이하는 끈 것으로 본다. 음수면 모든 발화를 건너뛰게 된다
             return None
         try:
-            buffered = ear.queued_bytes / (CHANNELS * SAMPLE_WIDTH) / ear.samplerate
+            dead = ear.stalled_s > EAR_DEAD_S
+            buffered = 0.0 if dead else ear.queued_bytes / (CHANNELS * SAMPLE_WIDTH) / ear.samplerate
         except Exception as exc:
             self._late_error = exc
             return None
@@ -1300,11 +1332,47 @@ class DeviceB:
             _log.warning("USB 사운드카드가 아닌 기본 출력 장치로 열렸다: %s - 단말이면 HDMI 라 이어폰에서 안 들린다", name)
         _log.info("이어폰 열림 (%dHz, %s)", rate, name or type(sink).__name__)
 
+    def _revive_ear(self):
+        """이어폰 출력이 죽었으면 닫고, 닫혀 있으면 다시 연다 (S15P31E111-204, 머리 "-204"). 이어폰 스레드만 부른다.
+
+        로그는 한 줄씩이다 - 죽음 감지(경고) · 다시 열기 성공(정보) · 실패(경고, LogGate) · 닫다 막힘(오류).
+        카드가 없어 못 열면 여기서는 안 적는다. CardWatch 가 빠짐·다른 번호·돌아옴을 이미 한 줄씩 적는다.
+        ⚠️ 띄울 때 못 연 이어폰(self._ear 가 None)은 다시 열어 보지 않는다. 그때는 까닭이 카드가 아니라
+           표본율 · 기본 장치 같은 설정이라 (_open_ear) 재생마다 다시 열어도 같은 데서 막힌다.
+        """
+        ear = self._ear
+        if ear is None or self._ear_stuck:
+            return
+        if ear.is_open:
+            stalled = ear.stalled_s
+            if stalled <= EAR_DEAD_S:
+                return
+            dropped, closed = ear.close_dead(EAR_ABORT_S)
+            _log.warning("이어폰 출력이 죽었다 - 장치가 %.1f초 동안 소리를 안 가져갔다. 닫고 쌓인 소리 %.1f초를 버린다",
+                         stalled, dropped / (CHANNELS * SAMPLE_WIDTH) / ear.samplerate)
+            if not closed:
+                self._ear_stuck = True
+                _log.error("죽은 이어폰 출력을 닫다 %.1f초 넘게 막혔다 - 다시 열지 않는다. "
+                           "백엔드를 다시 켜야 소리가 난다 (자막은 간다)", EAR_ABORT_S)
+                return
+        try:
+            ear.open()
+        except CardGoneError:
+            return  # CardWatch 가 적었다. 다음 재생 때 다시 본다
+        except Exception as exc:
+            if self._reopen_gate.fail():
+                _log.warning("이어폰 출력을 다시 못 열었다 - 다음 재생 때 다시 본다 (자막은 간다): %s", exc)
+            return
+        self._reopen_gate.clear()
+        _log.info("이어폰 출력을 다시 열었다 (%dHz, %s)", ear.samplerate,
+                  getattr(ear.sink, "device_name", None) or type(ear.sink).__name__)
+
     def _speak(self, item):
         """넘어온 구를 합성해 이어폰 통에 넣는다. 다 넣으면 돌아온다 - 다 들린 것은 아니다."""
         play = item.play
         ear = self._ear
-        if ear is None or not self._tts.is_ready:
+        # 닫힌 이어폰(-204: 죽어서 닫았는데 카드가 아직 없다)에는 합성하지 않는다. 넣어도 버려지고 CPU 만 쓴다
+        if ear is None or not ear.is_open or not self._tts.is_ready:
             if self._drop_gate.fail():
                 _log.warning("소리를 못 낸다 - 합성 모델이나 이어폰이 안 열렸다 (위 오류). 자막은 간다: [%s] %s",
                              play.sender, play.text)
@@ -1360,6 +1428,11 @@ class DeviceB:
         if ear is None:
             return
         try:
+            if ear.stalled_s > EAR_DEAD_S:
+                # 죽은 출력에 stop() 을 부르면 남은 버퍼가 나가기를 기다린다 - 끝내기 시한을 넘길 수 있다 (-204)
+                if not ear.close_dead(EAR_ABORT_S)[1]:
+                    _log.error("죽은 이어폰 출력을 닫다 %.1f초 넘게 막혔다 - 버려 두고 끝낸다", EAR_ABORT_S)
+                return
             ear.close()  # 통을 비우고 장치를 닫는다. 끊긴 횟수는 EarOutput 이 적는다
         except Exception:
             _log.exception("이어폰을 닫다 예외가 발생했다")

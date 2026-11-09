@@ -108,6 +108,14 @@ class AudioFormatError(ValueError):
     """mono·int16 이 아닌 소리."""
 
 
+class CardGoneError(AudioFormatError):
+    """고른 장치의 ALSA 카드가 없다 (S15P31E111-200). 열기 전에 PortAudio 밖에서 보고 낸다.
+
+    까닭은 CardWatch 가 이미 한 줄 적었다. 부르는 쪽은 이것을 받으면 또 적지 않는다 (device_b._revive_ear, -204).
+    audio_in.CardGoneError 와 같은 모양이다 - 두 파일은 서로를 import 하지 않는다 (머리 주석).
+    """
+
+
 class AudioSink(Protocol):
     """소리가 나가는 곳. open 하면 달라고 하기 시작하고 close 하면 멎는다."""
 
@@ -287,9 +295,13 @@ class DeviceSink:
     장치 이름이 안 들어 있다.
     """
 
-    def __init__(self, samplerate: int, device: int | str | None = None) -> None:
+    def __init__(
+        self, samplerate: int, device: int | str | None = None, *, now: Callable[[], float] = time.monotonic
+    ) -> None:
         self.samplerate = samplerate
         self._device = device
+        self._now = now  # 시계. 시험에서 가짜를 준다 (stalled_s)
+        self._called_at: float | None = None  # PortAudio 가 콜백을 마지막으로 부른 때 (S15P31E111-204)
         self.device_name: str | None = None  # 열려고 고른 장치. open() 이 채운다
         # ⚠️ 이름으로 못 찾아 **기본 장치로 떨어졌나.** 단말에서 그 길은 HDMI 로 가고,
         # 그러면 소리가 안 들리는데 끊김은 0회로 멀쩡하게 끝난다. 부르는 쪽(LED·상태)이
@@ -316,6 +328,19 @@ class DeviceSink:
         """
         return float(self._stream.latency) if self._stream is not None else 0.0
 
+    @property
+    def stalled_s(self) -> float:
+        """열려 있는데 PortAudio 가 콜백을 안 부른 지 몇 초인가. 안 열려 있으면 0 (S15P31E111-204).
+
+        살아 있는 출력은 **줄 소리가 없어도** 블록(BLOCK_MS)마다 콜백을 부른다 - 무음을 달라고 한다(_pull).
+        그래서 이 값이 커지는 것은 줄 소리가 없어서가 아니라 장치가 안 달라고 해서다.
+        카드가 빠지면 그렇게 된다 (2026-11-09 실기: 버퍼가 10.1초에서 더 안 줄었다).
+        """
+        called = self._called_at
+        if self._stream is None or called is None:
+            return 0.0
+        return max(0.0, self._now() - called)
+
     def open(self, pull: Pull) -> None:
         if self._stream is not None:
             return
@@ -324,6 +349,7 @@ class DeviceSink:
         import sounddevice
 
         def callback(outdata, frames, time_info, status) -> None:
+            self._called_at = self._now()  # 「살아 있다」 표시 (stalled_s). 락도 I/O 도 없다
             if status:
                 # ⚠️ 콜백 안에서는 세기만 한다. 여기서 로그를 쓰면 그 I/O 가 콜백을 늦춰
                 # 더 끊기고, 그 끊김이 다시 로그를 부른다. 로그는 close() 에서 한 번에.
@@ -397,11 +423,12 @@ class DeviceSink:
 
         # ⚠️ 카드가 빠졌으면 **PortAudio 를 부르기 전에** 끝낸다 (S15P31E111-200). 마이크에서
         #    죽은 자리와 같다 — PortAudio 목록에 남은 hw:2,0 을 열면 C assert 로 프로세스가 죽는다.
-        #    지금 이어폰은 띄울 때 한 번만 연다(device_b._ear_work). 그때는 목록이 새것이라 이 길에
-        #    잘 안 걸린다. 다시 여는 길이 생기면 걸린다 — 그 전에 막아 둔다. 확인 방법·틈은 alsa_card.py.
+        #    이어폰은 띄울 때 열고, 출력이 죽으면 다음 재생 때 다시 연다(device_b._revive_ear, -204).
+        #    그 다시 열기가 이 길에 걸린다 — 카드가 아직 없으면 여기서 끝나고 다음 재생 때 다시 본다.
+        #    확인 방법·틈은 alsa_card.py.
         reason = self._card_watch.check(pa_name)
         if reason is not None:
-            raise AudioFormatError(f"이어폰 카드가 없다: {reason}")
+            raise CardGoneError(f"이어폰 카드가 없다: {reason}")
 
         self._underflow_mark = self.output_underflows
         self._warning_mark = self.callback_warnings
@@ -413,6 +440,7 @@ class DeviceSink:
             device=device,
             callback=callback,
         )
+        self._called_at = self._now()  # 첫 콜백 전까지는 연 때부터 잰다
         try:
             stream.start()
         except BaseException:
@@ -442,6 +470,35 @@ class DeviceSink:
         # pull() 은 통만 자르고 돌아온다.
         stream.stop()
         stream.close()
+
+    def abort(self, timeout: float) -> bool:
+        """콜백이 멎은(죽은) 스트림을 닫는다. timeout 안에 끝나면 참 (S15P31E111-204).
+
+        close() 와 다른 것 셋.
+          stop() 이 아니라 abort()     Pa_StopStream 은 남은 버퍼가 다 나가기를 기다린다. 나갈 곳이 없다
+          제 스레드에서, timeout 까지만  PortAudio 가 C 안에서 막히면 파이썬에서 못 끊는다. 부르는 스레드
+                                       (이어폰 스레드)가 같이 서면 그 뒤 소리가 회의 내내 안 난다.
+                                       시간이 차면 그 스트림은 버려 두고 거짓을 돌려준다
+          예외를 삼키고 한 줄 적는다    죽은 스트림은 닫다 오류를 낼 수 있다. 닫는 것이 목적이다
+        ⚠️ sounddevice._terminate(Pa_Terminate)는 안 쓴다. 프로세스 안의 열린 스트림을 다 닫는다 (alsa_card.py 머리).
+        """
+        stream, self._stream = self._stream, None
+        self._called_at = None
+        if stream is None:
+            return True
+        done = threading.Event()
+
+        def run() -> None:
+            try:
+                stream.abort()
+                stream.close()
+            except Exception:  # noqa: BLE001 - 죽은 스트림이다. 닫다 난 오류로 다시 열기를 막지 않는다
+                _log.warning("죽은 이어폰 출력을 닫다 예외가 발생했다 (무시한다)", exc_info=True)
+            finally:
+                done.set()
+
+        threading.Thread(target=run, name="ear-abort", daemon=True).start()
+        return done.wait(timeout)
 
 
 @dataclass
@@ -508,6 +565,20 @@ class EarOutput:
     @property
     def samplerate(self) -> int:
         return self._sink.samplerate
+
+    @property
+    def sink(self) -> AudioSink:
+        return self._sink
+
+    @property
+    def stalled_s(self) -> float:
+        """장치가 소리를 안 가져간 지 몇 초인가 (S15P31E111-204). 안 열려 있으면 0.
+
+        DeviceSink 만 이 값을 낸다(콜백 시각). 안 내는 출력(WavSink · 시험의 가짜)은 늘 0 이다 - 안 죽는다.
+        """
+        if not self._open:
+            return 0.0
+        return getattr(self._sink, "stalled_s", 0.0)
 
     def open(self) -> int:
         """장치를 연다. 첫 발화의 번호를 돌려준다 — write() 에 그것을 준다.
@@ -633,6 +704,23 @@ class EarOutput:
         self._sink.close()
         if self.starved_total:
             _log.warning("켜 있는 동안 소리가 %d번 끊겼다", self.starved_total)
+
+    def close_dead(self, timeout: float) -> tuple[int, bool]:
+        """죽은 출력을 닫는다. (버린 바이트 수, timeout 안에 닫혔나) 를 돌려준다 (S15P31E111-204).
+
+        쌓인 소리는 버린다. 나갈 곳이 없고, 두면 -193 이 그 길이를 지연으로 읽어 다음 소리를 다 건너뛴다.
+        장치는 abort 로 닫는다 (DeviceSink.abort). abort 가 없는 출력은 close() 로 닫는다.
+        다시 열 때는 open() 을 그대로 부른다 - 같은 출력이라 카드 확인(CardWatch)의 빠짐·돌아옴 기록이 이어진다.
+        """
+        if not self._open:
+            return 0, True
+        self._open = False  # 더 받지 않는다
+        dropped = self.stop()
+        abort = getattr(self._sink, "abort", None)
+        if abort is None:
+            self._sink.close()
+            return dropped, True
+        return dropped, abort(timeout)
 
     def _pull(self, want: int) -> bytes:
         """장치 스레드에서 불린다. 통에서 want 바이트를 잘라 주고, 모자라면 무음을 채운다.
