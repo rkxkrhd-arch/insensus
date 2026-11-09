@@ -11,6 +11,7 @@ import importlib.machinery
 import importlib.util
 import json
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -197,6 +198,195 @@ def test_throttled_bits(tmp_path):
     assert (got["uv_seen"], got["cap_seen"], got["thr_seen"], got["soft_seen"]) == (1, 0, 1, 0)
 
 
+# ---------- 망 주소 (S15P31E111-183) ----------
+# iw 출력은 11/09 ssafy-01 에서 뽑은 것 그대로다 (/usr/sbin/iw dev wlan0 info·link, 증거 2026-11-09-pi-spec).
+# AP 모드와 끊긴 모양은 iw 의 info·link 출력 형식대로 만든 것이다. 단말에서 뽑지 않았다.
+
+IW_INFO_MANAGED = """Interface wlan0
+\tifindex 3
+\twdev 0x1
+\taddr 98:fe:54:22:fa:e4
+\tssid SSAFY_202
+\ttype managed
+\twiphy 0
+\tchannel 36 (5180 MHz), width: 40 MHz, center1: 5190 MHz
+\ttxpower 31.00 dBm
+"""
+IW_LINK_MANAGED = """Connected to a8:ca:b9:0f:05:80 (on wlan0)
+\tSSID: SSAFY_202
+\tfreq: 5180.0
+\tRX: 315392 bytes (979 packets)
+\tTX: 877482 bytes (1029 packets)
+\tsignal: -47 dBm
+\trx bitrate: 200.0 MBit/s
+\ttx bitrate: 200.0 MBit/s
+\tbss flags: short-slot-time
+\tdtim period: 1
+\tbeacon int: 100
+"""
+IW_INFO_AP = """Interface wlan0
+\tifindex 3
+\twdev 0x1
+\taddr 98:fe:54:22:fa:e4
+\tssid E111-TEST
+\ttype AP
+\twiphy 0
+\tchannel 6 (2437 MHz), width: 20 MHz, center1: 2437 MHz
+\ttxpower 31.00 dBm
+"""
+IW_INFO_DOWN = """Interface wlan0
+\tifindex 3
+\twdev 0x1
+\taddr 98:fe:54:22:fa:e4
+\ttype managed
+\twiphy 0
+\ttxpower 31.00 dBm
+"""
+
+
+def ip_link(name, *addrs):
+    """ip -j -4 addr 의 인터페이스 한 개 모양 (iproute2 6.1 에서 본 필드)."""
+    return {"ifindex": 3, "ifname": name, "flags": ["BROADCAST", "MULTICAST", "UP", "LOWER_UP"], "mtu": 1500,
+            "operstate": "UP", "addr_info": [{"family": "inet", "local": a, "prefixlen": 24, "scope": "global",
+                                              "dynamic": True, "label": name} for a in addrs]}
+
+
+LO = ip_link("lo", "127.0.0.1")
+ROUTE_WLAN = [{"dst": "default", "gateway": "192.168.30.1", "dev": "wlan0", "protocol": "dhcp",
+               "prefsrc": "192.168.30.58", "metric": 600, "flags": []}]
+
+
+def fake_net(tmp_path, addr="[]", route="[]", info="", link="", body=None):
+    """가짜 /sys/class/net (wlan0 은 무선, eth0 은 유선) 과 가짜 ip·iw. 부른 인자는 calls 파일에 남는다.
+    ip 는 이 프로그램이 쓰는 인자일 때만 답한다. 인자가 바뀌면 칸이 빠져 시험이 실패한다."""
+    root = tmp_path / "root"
+    for name, mac in (("wlan0", "98:fe:54:22:fa:e4"), ("eth0", "2c:cf:67:00:00:01")):
+        d = root / "sys/class/net" / name
+        d.mkdir(parents=True)
+        (d / "address").write_text(mac + "\n")
+    (root / "sys/class/net/wlan0/phy80211").mkdir()
+    calls = tmp_path / "calls"
+    cmds = {}
+    for name, script in {
+        "ip": body or f"""case "$*" in
+  "-j -4 addr show") cat <<'EOF'
+{addr}
+EOF
+  ;;
+  "-j -4 route show default") cat <<'EOF'
+{route}
+EOF
+  ;;
+  *) exit 1 ;;
+esac
+""",
+        "iw": body or f"""case "$1 $2 $3" in
+  "dev wlan0 info") cat <<'EOF'
+{info}EOF
+  ;;
+  "dev wlan0 link") cat <<'EOF'
+{link}EOF
+  ;;
+  *) exit 1 ;;
+esac
+""",
+    }.items():
+        p = tmp_path / "bin" / name
+        p.parent.mkdir(exist_ok=True)
+        p.write_text(f'#!/bin/sh\necho "{name} $*" >> "{calls}"\n{script}')
+        p.chmod(0o755)
+        cmds[name] = str(p)
+    return root, cmds["ip"], cmds["iw"], calls
+
+
+def called(calls):
+    return calls.read_text().splitlines() if calls.exists() else []
+
+
+def test_net_managed_wifi(tmp_path):
+    """정상: SSAFY_202 에 붙은 손님. eth0 은 선이 없어 MAC 만."""
+    root, ip, iw, calls = fake_net(tmp_path, addr=json.dumps([LO, ip_link("wlan0", "192.168.30.58")]),
+                                   route=json.dumps(ROUTE_WLAN), info=IW_INFO_MANAGED, link=IW_LINK_MANAGED)
+    assert ls.net_info(root, ip=ip, iw=iw) == {
+        "wlan0_ip": "192.168.30.58", "wlan0_mac": "98:fe:54:22:fa:e4", "wlan0_mode": "managed",
+        "wlan0_ssid": "SSAFY_202", "wlan0_freq_mhz": 5180, "wlan0_signal_dbm": -47,
+        "eth0_mac": "2c:cf:67:00:00:01", "gateway": "192.168.30.1", "gateway_dev": "wlan0"}
+    assert "iw dev eth0 info" not in " ".join(called(calls))  # 유선에는 iw 를 부르지 않는다
+
+
+def test_net_wired_and_lowest_metric_gateway(tmp_path):
+    """선을 꽂으면 eth0_ip 가 생기고, 기본 경로가 둘이면 metric 이 작은 쪽(유선)."""
+    route = [ROUTE_WLAN[0], {"dst": "default", "gateway": "192.168.0.1", "dev": "eth0", "metric": 100}]
+    root, ip, iw, _ = fake_net(tmp_path, addr=json.dumps([LO, ip_link("eth0", "192.168.0.7"),
+                                                          ip_link("wlan0", "192.168.30.58")]),
+                               route=json.dumps(route), info=IW_INFO_MANAGED, link=IW_LINK_MANAGED)
+    got = ls.net_info(root, ip=ip, iw=iw)
+    assert got["eth0_ip"] == "192.168.0.7" and got["wlan0_ip"] == "192.168.30.58"
+    assert (got["gateway"], got["gateway_dev"]) == ("192.168.0.1", "eth0")
+
+
+def test_net_ap_mode(tmp_path):
+    """AP 모드(진행자 핫스팟): SSID·주파수는 info 에서. 신호·게이트웨이는 없다. link 는 부르지 않는다."""
+    root, ip, iw, calls = fake_net(tmp_path, addr=json.dumps([LO, ip_link("wlan0", "10.42.0.1")]),
+                                   info=IW_INFO_AP, link="Not connected.\n")
+    assert ls.net_info(root, ip=ip, iw=iw) == {
+        "wlan0_ip": "10.42.0.1", "wlan0_mac": "98:fe:54:22:fa:e4", "wlan0_mode": "AP",
+        "wlan0_ssid": "E111-TEST", "wlan0_freq_mhz": 2437, "eth0_mac": "2c:cf:67:00:00:01"}
+    assert "iw dev wlan0 link" not in called(calls)
+
+
+def test_net_wifi_disconnected(tmp_path):
+    """Wi-Fi 끊김: IPv4 가 없어 ip 가 wlan0 을 빼거나(6.1) 빈 {} 를 준다. 모드·MAC 만 남는다."""
+    root, ip, iw, _ = fake_net(tmp_path, addr=json.dumps([LO, {}]), info=IW_INFO_DOWN, link="Not connected.\n")
+    assert ls.net_info(root, ip=ip, iw=iw) == {
+        "wlan0_mac": "98:fe:54:22:fa:e4", "wlan0_mode": "managed", "eth0_mac": "2c:cf:67:00:00:01"}
+
+
+def test_net_without_commands(tmp_path):
+    """ip·iw 가 없다: MAC(/sys) 만 남고 상태 줄은 그대로 나온다."""
+    root, _, _, _ = fake_net(tmp_path)
+    assert ls.net_info(root, ip="없는-명령", iw="없는-명령") == {
+        "wlan0_mac": "98:fe:54:22:fa:e4", "eth0_mac": "2c:cf:67:00:00:01"}
+
+
+def test_net_broken_output(tmp_path):
+    """ip 가 JSON 이 아닌 것을, iw 가 엉뚱한 줄을 내도 그 칸만 빠진다."""
+    root, ip, iw, _ = fake_net(tmp_path, body="echo 'Error: 깨진 출력 {'\n")
+    assert ls.net_info(root, ip=ip, iw=iw) == {
+        "wlan0_mac": "98:fe:54:22:fa:e4", "eth0_mac": "2c:cf:67:00:00:01"}
+
+
+def test_net_command_timeout(tmp_path, monkeypatch):
+    """명령이 멈추면 시한에서 끊고 그 칸만 뺀다. iw info 가 늦으면 link 는 부르지 않는다."""
+    monkeypatch.setattr(ls, "CMD_TIMEOUT", 0.3)
+    root, ip, iw, calls = fake_net(tmp_path, body="exec sleep 5\n")
+    t0 = time.monotonic()
+    got = ls.net_info(root, ip=ip, iw=iw)
+    assert time.monotonic() - t0 < 3  # ip addr · iw info · ip route 세 번 × 0.3초
+    assert got == {"wlan0_mac": "98:fe:54:22:fa:e4", "eth0_mac": "2c:cf:67:00:00:01"}
+    assert called(calls) == ["ip -j -4 addr show", "iw dev wlan0 info", "ip -j -4 route show default"]
+
+
+def test_status_line_carries_net_and_survives_net_failure(tmp_path, monkeypatch):
+    """상태 줄 한 줄에 망 칸이 붙는다. 망 읽기가 예외를 내도 나머지 칸은 남는다."""
+    root, ip, iw, _ = fake_net(tmp_path, addr=json.dumps([LO, ip_link("wlan0", "192.168.30.58")]),
+                               route=json.dumps(ROUTE_WLAN), info=IW_INFO_MANAGED, link=IW_LINK_MANAGED)
+    (root / "proc").mkdir()
+    (root / "proc/loadavg").write_text("0.52 0.40 0.30 1/200 999\n")
+    status = lambda host, state: ls.read_status(host, state, root=root, vcgencmd="없는-명령", ip=ip, iw=iw)
+    ls.collect(tmp_path, "ssafy-01", journal=lambda c: [], status=status, today=datetime.date(2026, 11, 9))
+    [line] = lines(tmp_path / "out" / "ssafy-01-2026-11-09.jsonl")
+    assert line["kind"] == "status" and line["load1"] == 0.52
+    assert (line["wlan0_ip"], line["wlan0_signal_dbm"], line["gateway"]) == ("192.168.30.58", -47, "192.168.30.1")
+
+    def boom(ip):
+        raise TypeError("예상 못 한 모양")
+
+    monkeypatch.setattr(ls, "ipv4_addrs", boom)
+    got = ls.read_status("ssafy-01", tmp_path / "state", root=root, vcgencmd="없는-명령", ip=ip, iw=iw)
+    assert got["load1"] == 0.52 and not any(k.startswith(("wlan0_", "eth0_", "gateway")) for k in got)
+
+
 # ---------- 올리기·정리 ----------
 
 
@@ -298,3 +488,4 @@ def test_sample_uses_same_format(tmp_path):
     assert kinds == {"log", "status"}
     assert all(g["host"] == "ssafy-91" for g in got)
     assert any(g.get("msg", "").startswith("보냄 #") for g in got)
+    assert all("wlan0_mac" in g for g in got if g["kind"] == "status")  # 「단말 주소」 표 확인용 (-183)

@@ -8,7 +8,7 @@
 ```
 단말 ssafy-NN (1분마다, 사용자 타이머 또는 cron)    EC2 (docker compose)
   journald: e111-*, mosquitto ─┐
-  상태: /proc, vcgencmd ───────┴─▶ ~/e111-logship/out/<단말>-<날짜>.jsonl
+  상태: /proc, vcgencmd, ip·iw ┴─▶ ~/e111-logship/out/<단말>-<날짜>.jsonl
                                       │ rsync --append-verify (EC2 에 닿을 때만. 끊기면 다음 분에)
                                       ▼
                                    /srv/e111-logs/<단말>/<단말>-<날짜>.jsonl
@@ -22,7 +22,7 @@
 | 파일 | 하는 일 |
 |---|---|
 | `pi/e111-logship` | 모으기(journald + 상태 한 줄 → 파일) · 올리기(rsync) · 정리. python3 표준 라이브러리만 쓴다 |
-| `pi/e111-logship.service`, `.timer` | 사용자 유닛. 켜지고 1분 뒤부터 1분마다. 설정 파일이 없으면 시작하지 않는다 |
+| `pi/e111-logship.service`, `.timer` | 사용자 유닛. 켜진 뒤 20·40·60초에 한 번씩, 그다음 1분마다. 설정 파일이 없으면 시작하지 않는다 |
 | `pi/logship.env.example` | 단말 설정 `~/.config/e111/logship.env` 의 빈 예시 |
 | `ec2/compose.yaml` | grafana 13.2.5 · loki 3.7.9 · alloy v1.20.1 (태그 고정) |
 | `ec2/loki.yaml` · `ec2/alloy.alloy` | 파일 저장·14일 보존 / jsonl 을 읽어 Loki 로 (단말 이름이 `host` 라벨) |
@@ -116,6 +116,8 @@ sudo loginctl enable-linger "$USER"   # 부팅 때도 돌게 한다 (사용자 �
 systemctl --user list-timers e111-logship.timer
 journalctl --user -u e111-logship -n 20
 ```
+
+유닛 파일은 복사본이라 저장소에서 바뀌어도(-183 타이머 등) 저절로 따라가지 않는다. 위 `cp`·`daemon-reload` 를 다시 하고 `systemctl --user restart e111-logship.timer` 한다.
 
 ```bash
 # 4b. 1분마다 돌게 한다: sudo 없이 사용자 crontab
@@ -257,8 +259,21 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 
 
 - `kind=log`: journald 한 줄. Loki 에는 `msg` 만 남고 `host`·`unit`·`level` 은 라벨, `boot`(부팅 ID 앞 8자)는 구조화 메타데이터다.
 - `kind=status`: 1분마다 상태 한 줄. `temp_c` `cpu_pct` `load1` `mem_avail_mb` `disk_free_mb` `arm_mhz` `uptime_s` `throttled` 와 throttled 비트(`uv_now` `thr_now` …). 못 읽은 칸은 빠진다.
+  망 칸(-183): `wlan0_ip` `wlan0_mac` `wlan0_mode`(managed·AP) `wlan0_ssid` `wlan0_freq_mhz` `wlan0_signal_dbm`, `eth0_ip` `eth0_mac`, 기본 경로 `gateway` `gateway_dev`.
+  `/sys/class/net`, `ip -j`, `/usr/sbin/iw` 에서 읽는다. 명령이 없거나 5초 안에 안 끝나면 그 칸만 빠진다.
 
-대시보드 `E111 단말 (개발용)` 패널: Pi 온도 · CPU 부하(사용률 %) · throttled(지금 켜진 비트) · 남은 메모리 · 단말별 접속·끊김 · MQTT 사건 수 · E111 로그.
+대시보드 `E111 단말 (개발용)` 패널: 단말 주소 · Pi 온도 · CPU 부하(사용률 %) · throttled(지금 켜진 비트) · 남은 메모리 · 단말별 접속·끊김 · MQTT 사건 수 · E111 로그.
+
+### 단말 주소 보는 법 (-183)
+
+단말을 켜서 Wi-Fi 에 붙으면 1분쯤 안에 대시보드 맨 위 「단말 주소」 표에 그 단말 줄이 생긴다. 키보드·마우스를 꽂지 않고 여기서 IP 를 읽어 접속한다.
+
+- 단말마다 가장 최근 상태 줄 하나다. 고른 시간 범위(기본 6시간) 안에 올린 단말만 나온다. 화면은 1분마다 새로 고친다.
+- IP·MAC·SSID·신호·모드는 `wlan0`, 유선 IP 는 `eth0` 이다. 마지막 시각은 단말 시계다.
+- 마지막 시각이 2분 넘게 멈춰 있으면 단말이 꺼졌거나 EC2 에 못 올리고 있다. 그때 IP 는 마지막으로 올린 값이다.
+- 모드가 `managed` 인데 IP 가 비었으면 그 줄을 쓸 때 Wi-Fi 가 끊겨 있었다. `AP` 는 진행자 핫스팟이고(보통 `10.42.0.1`), 신호 칸은 비어 있다.
+- 이름과 시각만 있고 나머지가 다 비었으면 망 칸을 싣기 전 운반기다. `e111 deploy N` 으로 새 `infra/` 를 보낸다.
+- 켠 직후: 타이머는 부팅 뒤 20·40·60초에 한 번씩 돈다. cron(4b)으로 켰으면 첫 분 경계에 돈다.
 
 **접속·끊김과 MQTT 사건 수는 지금 사람이 읽는 한 줄을 정규식으로 센다.** 백엔드 `backend/control/node.py` 가 표준 오류에 내는
 `접속: …` · `끊김: …` · `접속 실패: …` · `보냄 #N: …` · `버림: …` 줄이다. 문구가 바뀌면 숫자가 0이 된다.

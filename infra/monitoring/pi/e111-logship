@@ -13,7 +13,7 @@
 #
 # 흐름
 #   journalctl --after-cursor=<지난 커서> -o json   → 한 줄 JSON 으로 줄인다 (to_record)
-#   + 상태 한 줄 (온도·CPU·메모리·throttled)         → ~/e111-logship/out/<단말>-<날짜>.jsonl 끝에 붙인다
+#   + 상태 한 줄 (온도·CPU·메모리·throttled·망 주소)  → ~/e111-logship/out/<단말>-<날짜>.jsonl 끝에 붙인다
 #   커서는 파일에 붙이고 fsync 한 뒤에 저장한다. 그 사이에 죽으면 다음 번에 같은 줄을 한 번 더 읽는다 (잃지 않고, 겹칠 수 있다)
 #   rsync --append-verify → EC2 ${EC2_LOG_DIR}/<단말>/   파일은 끝에 붙이기만 하므로 늘어난 부분만 간다
 #   올리기에 성공한 크기를 기록해 두고, KEEP_DAYS 보다 오래되고 다 올라간 파일만 지운다
@@ -27,10 +27,14 @@
 #    "unit": "e111-backend.service", "level": "info", "boot": "7a4c0f17", "msg": "접속: Success"}
 #   {"ts": …, "host": …, "kind": "status", "temp_c": 51.2, "cpu_pct": 23.5, "load1": 0.8, "mem_avail_mb": 6012,
 #    "disk_free_mb": 41000, "arm_mhz": 2400, "uptime_s": 3600, "throttled": "0x0",
-#    "uv_now": 0, "cap_now": 0, "thr_now": 0, "soft_now": 0, "uv_seen": 0, "cap_seen": 0, "thr_seen": 0, "soft_seen": 0}
-#   값을 못 읽은 칸은 넣지 않는다 (null 대신 빠짐)
+#    "uv_now": 0, "cap_now": 0, "thr_now": 0, "soft_now": 0, "uv_seen": 0, "cap_seen": 0, "thr_seen": 0, "soft_seen": 0,
+#    "wlan0_ip": "192.168.30.58", "wlan0_mac": "98:fe:54:22:fa:e4", "wlan0_mode": "managed", "wlan0_ssid": "SSAFY_202",
+#    "wlan0_freq_mhz": 5180, "wlan0_signal_dbm": -47, "eth0_mac": "…", "gateway": "192.168.30.1", "gateway_dev": "wlan0"}
+#   값을 못 읽은 칸은 넣지 않는다 (null 대신 빠짐). 망 칸은 S15P31E111-183: eth0_ip 는 선을 꽂았을 때만,
+#   AP 모드(진행자 핫스팟)면 신호·게이트웨이가 없고, Wi-Fi 가 끊기면 wlan0_mode·MAC 만 남는다
 #
-# 의존성: python3 표준 라이브러리, journalctl, rsync, ssh. pip 설치 없음
+# 의존성: python3 표준 라이브러리, journalctl, rsync, ssh, ip(iproute2), /usr/sbin/iw. pip 설치 없음
+#   ip·iw 가 없거나 늦으면 망 칸만 빠진다
 
 import datetime
 import json
@@ -221,7 +225,103 @@ def throttled(vcgencmd):
     return {"throttled": m.group(1), **{k: int(bool(n & bit)) for k, bit in THROTTLE_BITS.items()}}
 
 
-def read_status(host, state_dir, root=Path("/"), vcgencmd="vcgencmd", now=None):
+# 망 주소 (S15P31E111-183). 단말 IP 를 알려고 키보드·마우스를 꽂지 않게 상태 줄에 싣는다
+NET_IFACES = ("wlan0", "eth0")  # /sys/class/net 에 있는 것만. Pi 5 는 eth0 이 늘 있고, 선을 꽂아야 IP 가 생긴다
+CMD_TIMEOUT = 5  # 하위 명령 시한(초). vcgencmd 와 같다
+SBIN = "/usr/sbin:/sbin"  # 사용자 유닛·cron·일반 사용자의 PATH 에는 sbin 이 없다 (iw 는 /usr/sbin/iw)
+MAC_OK = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
+
+
+def command_out(argv):
+    """명령의 표준 출력. 명령이 없거나, 시한을 넘기거나, 0 이 아닌 값으로 끝나면 None."""
+    exe = shutil.which(argv[0], path=os.environ.get("PATH", os.defpath) + os.pathsep + SBIN)
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe, *argv[1:]], capture_output=True, encoding="utf-8", errors="replace",
+                             timeout=CMD_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout if out.returncode == 0 else None
+
+
+def json_list(argv):
+    """ip -j 처럼 JSON 목록을 내는 명령 → 목록 안의 dict 들. 못 읽으면 빈 목록."""
+    try:
+        got = json.loads(command_out(argv) or "[]")
+    except ValueError:
+        return []
+    return [x for x in got if isinstance(x, dict)] if isinstance(got, list) else []
+
+
+def ipv4_addrs(ip):
+    """ip -j -4 addr → {"wlan0": "192.168.30.58", …}. 인터페이스마다 첫 주소. IPv4 가 없는 인터페이스는 빠진다."""
+    got = {}
+    for link in json_list([ip, "-j", "-4", "addr", "show"]):
+        for a in link.get("addr_info") or []:
+            if isinstance(a, dict) and a.get("family") == "inet" and a.get("local"):
+                got.setdefault(link.get("ifname"), a["local"])
+    return got
+
+
+def default_route(ip):
+    """ip -j -4 route show default → {"gateway": …, "gateway_dev": …}. 여럿이면 metric 이 가장 작은 것. 없으면 빈 dict."""
+    routes = [r for r in json_list([ip, "-j", "-4", "route", "show", "default"]) if r.get("gateway")]
+    if not routes:
+        return {}
+    best = min(routes, key=lambda r: r["metric"] if isinstance(r.get("metric"), int) else 0)
+    return {"gateway": best["gateway"], "gateway_dev": best.get("dev")}
+
+
+def wifi(iw, ifname):
+    """iw dev <if> info → 모드·SSID·주파수. managed 면 iw dev <if> link 로 신호도.
+    AP 모드면 SSID·주파수는 info 에 있고 신호는 없다. 끊긴 managed 는 모드만 남는다."""
+    info = command_out([iw, "dev", ifname, "info"])
+    if info is None:
+        return {}  # iw 가 없거나 늦다. link 는 부르지 않는다 (시한을 두 번 쓰지 않게)
+    got = {}
+    for line in info.splitlines():
+        key, _, rest = line.strip().partition(" ")
+        if key == "type":
+            got["mode"] = rest  # managed, AP, …
+        elif key == "ssid":
+            got["ssid"] = rest
+        elif key == "channel":
+            m = re.search(r"\((\d+) MHz\)", rest)  # channel 36 (5180 MHz), width: …
+            if m:
+                got["freq_mhz"] = int(m.group(1))
+    if got.get("mode") == "managed":
+        for line in (command_out([iw, "dev", ifname, "link"]) or "").splitlines():
+            key, _, rest = line.strip().partition(": ")
+            m = re.match(r"-?\d+", rest)
+            if key == "SSID":
+                got.setdefault("ssid", rest)
+            elif key == "freq" and m:  # freq: 5180.0
+                got.setdefault("freq_mhz", int(m.group()))
+            elif key == "signal" and m:  # signal: -47 dBm
+                got["signal_dbm"] = int(m.group())
+    return got
+
+
+def net_info(root, ip="ip", iw="/usr/sbin/iw"):
+    """wlan0·eth0 의 IPv4·MAC, 무선이면 모드·SSID·주파수·신호, 그리고 기본 경로 게이트웨이. 못 읽은 칸은 뺀다."""
+    ifaces = [n for n in NET_IFACES if (root / "sys/class/net" / n).exists()]
+    if not ifaces:
+        return {}
+    addrs = ipv4_addrs(ip)
+    rec = {}
+    for n in ifaces:
+        sysdir = root / "sys/class/net" / n
+        mac = read_text(sysdir / "address")
+        rec[f"{n}_ip"] = addrs.get(n)
+        rec[f"{n}_mac"] = mac if mac and MAC_OK.fullmatch(mac) else None
+        if (sysdir / "phy80211").exists():  # 무선 인터페이스에만 있다
+            rec.update({f"{n}_{k}": v for k, v in wifi(iw, n).items()})
+    rec.update(default_route(ip))
+    return {k: v for k, v in rec.items() if v is not None}
+
+
+def read_status(host, state_dir, root=Path("/"), vcgencmd="vcgencmd", ip="ip", iw="/usr/sbin/iw", now=None):
     rec = {"ts": (now or datetime.datetime.now().astimezone()).isoformat(timespec="microseconds"),
            "host": host, "kind": "status"}
     temp = read_text(root / "sys/class/thermal/thermal_zone0/temp")
@@ -246,6 +346,10 @@ def read_status(host, state_dir, root=Path("/"), vcgencmd="vcgencmd", now=None):
     if up:
         rec["uptime_s"] = int(float(up.split()[0]))
     rec.update(throttled(vcgencmd))
+    try:
+        rec.update(net_info(root, ip, iw))
+    except Exception as e:  # 망 칸 하나 때문에 상태 줄 전체를 잃지 않는다
+        say(f"망 정보를 못 읽었다 ({e!r}). 망 칸만 뺀다")
     return {k: v for k, v in rec.items() if v is not None}
 
 
@@ -381,6 +485,15 @@ def sample(folder, hosts, minutes=90):
                          "_BOOT_ID": "sample0000000000"}
                 records.append(to_record(entry, host))
             hot = 1 if 40 <= m <= 45 and i == 0 else 0
+            # 망: 짝수 번째 단말은 Wi-Fi 손님(45분 전에 주소가 바뀐다. 표가 최신 값을 고르는지 보려고), 홀수 번째는 AP(핫스팟)
+            mac = f"02:00:00:00:00:{i:02x}"
+            if i % 2:
+                net = {"wlan0_ip": "10.42.0.1", "wlan0_mac": mac, "wlan0_mode": "AP", "wlan0_ssid": "E111-TEST",
+                       "wlan0_freq_mhz": 2437}
+            else:
+                net = {"wlan0_ip": f"192.0.2.{10 + i if m <= 45 else 110 + i}", "wlan0_mac": mac,
+                       "wlan0_mode": "managed", "wlan0_ssid": "SSAFY_202", "wlan0_freq_mhz": 5180,
+                       "wlan0_signal_dbm": -45 - m % 7, "gateway": "192.0.2.1", "gateway_dev": "wlan0"}
             records.append({
                 "ts": (t + datetime.timedelta(seconds=30)).isoformat(timespec="microseconds"), "host": host,
                 "kind": "status", "temp_c": round(48 + i * 4 + (m % 13) * 0.7 + hot * 30, 1),
@@ -388,6 +501,7 @@ def sample(folder, hosts, minutes=90):
                 "mem_avail_mb": 5200 - (m % 9) * 40, "disk_free_mb": 41000, "arm_mhz": 1500 if hot else 2400,
                 "uptime_s": (minutes - m) * 60 + 300, "throttled": "0x60006" if hot else "0x0",
                 **{k: int(hot and k in ("cap_now", "thr_now", "cap_seen", "thr_seen")) for k in THROTTLE_BITS},
+                **net,
             })
         path = Path(folder) / host / f"{host}-{now.date().isoformat()}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)

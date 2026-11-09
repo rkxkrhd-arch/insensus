@@ -56,6 +56,204 @@
   "links": [],
   "panels": [
     {
+      "id": 8,
+      "type": "table",
+      "title": "단말 주소",
+      "description": "단말마다 가장 최근 상태 줄의 망 칸 (S15P31E111-183). IP·MAC·SSID·신호·모드는 wlan0, 유선 IP 는 eth0. 빈 칸은 그 줄에서 못 읽은 것이다 (Wi-Fi 끊김, AP 모드의 신호). 마지막 시각은 단말 시계다. 2분 넘게 멈춰 있으면 꺼졌거나 EC2 에 못 올리는 중이다. 고른 시간 범위 안에 상태 줄을 올린 단말만 나온다",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "{job=\"e111\", kind=\"status\", host=~\"$host\"} | json ip=\"wlan0_ip\", mac=\"wlan0_mac\", ssid=\"wlan0_ssid\", signal=\"wlan0_signal_dbm\", mode=\"wlan0_mode\", eth_ip=\"eth0_ip\" | __error__=\"\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 5000
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels"
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "host": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "ip": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "mac": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "ssid": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "signal": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "mode": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "eth_ip": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "Time": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "max"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "host": 0,
+              "ip (last)": 1,
+              "mac (last)": 2,
+              "ssid (last)": 3,
+              "signal (last)": 4,
+              "mode (last)": 5,
+              "eth_ip (last)": 6,
+              "Time (max)": 7
+            },
+            "renameByName": {
+              "host": "단말",
+              "ip (last)": "IP",
+              "mac (last)": "MAC",
+              "ssid (last)": "SSID",
+              "signal (last)": "신호 (dBm)",
+              "mode (last)": "모드",
+              "eth_ip (last)": "유선 IP",
+              "Time (max)": "마지막 시각"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 90
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MAC"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "신호 (dBm)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "모드"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "마지막 시각"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "단말",
+            "desc": false
+          }
+        ]
+      }
+    },
+    {
       "id": 1,
       "type": "timeseries",
       "title": "Pi 온도",
@@ -68,7 +266,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 0
+        "y": 7
       },
       "interval": "2m",
       "targets": [
@@ -142,7 +340,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 0
+        "y": 7
       },
       "interval": "2m",
       "targets": [
@@ -202,7 +400,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 8
+        "y": 15
       },
       "interval": "2m",
       "targets": [
@@ -296,7 +494,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 8
+        "y": 15
       },
       "interval": "2m",
       "targets": [
@@ -355,7 +553,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 16
+        "y": 23
       },
       "interval": "1m",
       "targets": [
@@ -437,7 +635,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 16
+        "y": 23
       },
       "interval": "1m",
       "targets": [
@@ -507,7 +705,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 24
+        "y": 31
       },
       "targets": [
         {
