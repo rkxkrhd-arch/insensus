@@ -625,3 +625,73 @@ def test_the_mic_flag_sends_the_asr_log_to_the_journal(monkeypatch):
     assert len(asr_log.handlers) == 1
     assert isinstance(asr_log.handlers[0].formatter, main.FieldsFormatter)
     assert asr_log.level == logging.INFO
+
+
+# ---- 대화 기록 --session-db (S15P31E111-192) ----
+
+
+def test_the_session_log_is_on_by_default_under_xdg_data_home(monkeypatch, tmp_path, capsys):
+    """단말 유닛이 이 인자를 안 주므로 기본으로 켜져 있어야 단말이 기록을 남긴다."""
+    fake_interp(monkeypatch)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
+    try:
+        assert device._session_log is not None
+        assert device._session_log.path == tmp_path / "data" / "e111" / "session.db"
+    finally:
+        device.close()
+    assert "대화 기록:" in capsys.readouterr().err
+
+
+def test_an_empty_session_db_turns_the_log_off(monkeypatch):
+    fake_interp(monkeypatch)
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--session-db", ""]))
+    assert device._session_log is None
+
+
+def test_a_given_session_db_path_is_used(monkeypatch, tmp_path):
+    fake_interp(monkeypatch)
+    path = tmp_path / "여기" / "s.db"
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--session-db", str(path)]))
+    try:
+        assert device._session_log.path == path
+    finally:
+        device.close()
+
+
+def test_a_session_db_that_cannot_be_made_still_starts_the_device(monkeypatch, tmp_path, capsys):
+    """기록이 없는 것과 단말이 안 뜨는 것은 다르다."""
+    fake_interp(monkeypatch)
+    (tmp_path / "file").write_text("x")
+    bad = tmp_path / "file" / "s.db"
+
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--session-db", str(bad)]))
+
+    assert device is not None and device._session_log is None
+    assert "대화 기록 파일을 못 만들었다" in capsys.readouterr().err
+
+
+def test_without_mic_there_is_no_session_log_file(tmp_path, monkeypatch):
+    """가짜 B 회차는 DeviceB 가 없어 기록도 없다. 파일을 만들지 않는다."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    assert main._device(main.parse_args(["--name", "ssafy-02"])) is None
+    assert not (tmp_path / "data").exists()
+
+
+def test_a_session_db_path_with_a_tilde_goes_to_the_home(monkeypatch, tmp_path):
+    """backend.env 에서 온 '~/…' 는 셸이 안 풀어 준다. 안 풀면 작업 폴더에 「~」 폴더가 생긴다."""
+    fake_interp(monkeypatch)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--session-db", "~/e111/s.db"]))
+    try:
+        assert device._session_log.path == tmp_path / "e111" / "s.db"
+    finally:
+        device.close()
+
+
+def test_session_db_without_mic_says_it_is_not_used(capsys):
+    """--mic-wav · --play 와 같이 조용히 지나가지 않는다."""
+    assert main._device(main.parse_args(["--name", "ssafy-02", "--session-db", "/tmp/x.db"])) is None
+    assert "--session-db 는 --mic 과 같이" in capsys.readouterr().err
+

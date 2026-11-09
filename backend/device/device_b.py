@@ -279,7 +279,8 @@ import threading
 import time
 import uuid
 
-from contract.events import DeviceFault, FaultKind, MicClose, MicOpen, Play, SilenceReached, Spoken, StopPlay
+from contract.events import (DeviceFault, FaultKind, MicClose, MicOpen, Play, SessionEnded, SessionStarted,
+                             SilenceReached, Spoken, StopPlay)
 from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
 from device.audio_out import CHANNELS, SAMPLE_WIDTH, DeviceSink, EarOutput
@@ -322,6 +323,11 @@ _SILENCE_JOIN_S = 1.0
 # ⚠️ **단말 기본값은 0 - 기능이 꺼져 있다.** 정해진 값은 3초인데(차서영님 요청 · 11/06 결정),
 #    이승현님 화면 앱이 밑줄과 후보를 아직 못 그린다. 그 코드가 들어오면 3.0 으로 바꾼다 (머리 "-191")
 HOLD_S = 0.0
+# 세션 로그 몫 (S15P31E111-192). 다른 스레드를 다 세운 **뒤에** 따로 준다 - 그 스레드들이 끝나면서
+# 남기는 행(늦게 끝난 번역문 · 끝내기로 내보낸 보류 문장)까지 큐에 들어간 다음이어야 한다.
+# 재생·이어폰 합 3.5 + PUBACK 1초 + 이것 0.3 = 4.8초로 단말에 주어진 5초 안이다.
+# 평소에는 큐에 몇 행만 남아 있어 금방 끝난다. 못 끝내면 남은 행만 잃고 앞 행은 커밋돼 있다
+_LOG_JOIN_S = 0.3
 # ⚠️ 0.06초는 **받아 적는 쪽이 없던 때** 값이라 다시 쟀다. 지금은 끝내면서 asr.stop() 이
 #    남은 구간을 확정한다. 2026-11-04 교육장 파이(sensevoice): 말하는 중 close() 가
 #    **0.07초 · 0.20초**, 진짜 마이크를 연 채로 **0.00초**. _JOIN_S(2.0) 안에 넉넉히 든다.
@@ -353,10 +359,11 @@ class _Outgoing:
     ready 가 참이 될 때까지 _outbox 앞에서 뒤의 문장을 막는다. 밑줄 없는 문장은 처음부터 참이다.
     """
 
-    __slots__ = ("turn", "lang", "text", "local_id", "suspects", "timer", "ready")
+    __slots__ = ("turn", "lang", "text", "local_id", "suspects", "timer", "ready", "session")
 
-    def __init__(self, turn, lang, text, local_id, suspects):
+    def __init__(self, turn, lang, text, local_id, suspects, session=None):
         self.turn = turn
+        self.session = session  # 이 문장의 발언(MicOpen)을 받은 때의 세션 번호 (session_log.py 머리 "세션 번호")
         self.lang = lang
         self.text = text
         self.local_id = local_id
@@ -366,7 +373,7 @@ class _Outgoing:
 
 
 def _log_pick(heard, term, lang):
-    """picked 를 안 줬을 때. 세션 로그에 남기는 일은 S15P31E111-192 가 한다."""
+    """picked 를 안 줬을 때. 세션 로그에 남기는 것은 이것과 따로 DeviceB 가 한다 (_on_suggest)."""
     _log.info("후보를 골랐다 (%s): %r → %r", lang, heard, term)
 
 
@@ -389,11 +396,12 @@ class _Incoming:
                 크기를 막으면 재생 스레드가 그 발화에서 **영영 멈춘다** - 위 까닭에 하나가 더 붙는다
     """
 
-    __slots__ = ("play", "seq", "received", "cancel", "clauses")
+    __slots__ = ("play", "seq", "received", "cancel", "clauses", "session")
 
-    def __init__(self, play, seq):
+    def __init__(self, play, seq, session=None):
         self.play = play
         self.seq = seq
+        self.session = session  # 받은 때의 세션 번호. 번역문 행이 이 번호로 남는다 (session_log.py 머리)
         self.received = time.monotonic()  # 루프 스레드가 handle(Play) 에서 만든다 - 그때가 받은 때다
         self.cancel = threading.Event()
         self.clauses = queue.Queue()
@@ -416,12 +424,14 @@ class DeviceB:
     suggester 는 의심 단어를 찾는 것(interp.asr.suggest.Suggester)이고, hold_s 초 동안 보내기를 보류한다.
     hold_s 가 0 이면 밑줄 기능이 꺼진다. picked 는 후보를 고르면 (들은 말, 고른 용어, 언어) 로 불린다 -
     **루프 스레드**에서 불리니 오래 걸리는 일을 하면 안 된다 (머리 "-191").
+    session_log 는 대화 기록(device/session_log.py SessionLog)이다. 안 주면 기록하지 않는다.
+    ⚠️ 받은 것을 **close() 가 닫는다** - 다른 스레드가 남긴 마지막 행까지 넣은 뒤에 닫아야 해서다.
     """
 
     def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
                  suggester=None, hold_s=HOLD_S, picked=None,
                  split=None, sink=None, fill_first=True, device_no=None, role=None,
-                 configured=False):
+                 configured=False, session_log=None):
         self._source = source if source is not None else DeviceSource()
         self._fill_first = fill_first  # 첫 소리 시작 규칙. 참이면 티켓 3-3 의 ②, 거짓이면 ③ (play.py)
         self._lang = lang  # 이 단말 사용자의 언어. 받아 적을 때도 옮길 때도 이것이다 (독스트링)
@@ -483,6 +493,10 @@ class DeviceB:
         self._to_control = None
         # --- 아래는 작업 스레드와 소스 스레드만 건드린다 ---
         self._turn = None  # 열려 있는 개방의 발언 번호. 닫혀 있으면 None
+        # (발언 번호, 그 MicOpen 을 받은 때의 세션 번호) (S15P31E111-192). _turn 과 같이 서고 같이 지운다 - 늦은 문장도 받는다.
+        # ⚠️ **튜플 하나로 둔다.** 둘을 따로 두면 받아 적는 쪽 스레드가 한쪽만 바뀐 짝을 읽는다 (asr.stop() 이 시한을
+        #    넘겨 그 스레드가 아직 도는 사이 다음 발언이 열리는 회차). 참조 하나는 한 번에 바뀐다
+        self._opened = None
         self._opened_at = None
         # 이번 개방에서 문장이 나온 시각들 (-197). 받아 적는 쪽 스레드가 더하고, 무음 신호 줄과 소리 요약이 읽는다
         self._said_at = []
@@ -519,6 +533,11 @@ class DeviceB:
         self._outbox = collections.deque()  # A 에 보낼 문장. 받은 순서대로다
         self._held = {}  # local_id → 보류 중인 _Outgoing. 화면 명령이 이것으로 찾는다
         self._out_closed = False  # close() 뒤에는 보류하지 않는다
+        # 대화 기록 (S15P31E111-192). 행을 만드는 자리는 넷이다 - handle(받은 원문) · _play(번역문) ·
+        # _flush(내 발화) · _on_suggest(고른 후보). 세션 시작·끝은 handle 이 넘긴다
+        self._session_log = session_log
+        self._device_no = device_no  # 내 발화 · 고른 후보 행의 sender
+        self._record_gate = LogGate()  # 「기록을 큐에 못 넣었다」
 
     # ---- 계약이 정한 셋 (A 의 루프 스레드에서 불린다) ----
 
@@ -580,9 +599,22 @@ class DeviceB:
             if self._screen_gate.fail():
                 _log.exception("화면에 알리다 예외가 발생했다: %r", event)
         match event:
-            case MicOpen() | MicClose():
+            case MicOpen():
+                # ⚠️ 세션 번호를 **여기서**(루프 스레드, 받은 때) 붙인다. 작업 스레드가 꺼낼 때 읽으면 그사이
+                #    세션이 끝나거나 바뀔 수 있다 - 모델을 올리는 동안(파이 3.6~8.9초) 지시가 큐에서 기다린다
+                self._commands.put((event, self._session()))
+            case MicClose():
                 self._commands.put(event)
+            case SessionStarted(session_id) if self._session_log is not None:
+                self._session_log.started(session_id)
+            case SessionEnded(session_id) if self._session_log is not None:
+                self._session_log.ended(session_id)
             case Play():
+                # 받은 때의 세션이 그 발화의 세션이다. A 가 지금 세션으로 걸러서 넘기고
+                # (control/receive_filter.py #2), 세션이 바뀌면 사건마다 끝에 먼저 알린다 (control/node.py consume → link.sync)
+                session = self._session()
+                self._record("heard", session, sender=event.sender, turn=event.turn, idx=event.index,
+                             lang=event.lang, text=event.text)
                 if self._mt is None:
                     # 꺼내 갈 스레드가 없다. 쌓아 두면 회의 내내 늘기만 한다 (머리 조합표 ②)
                     if self._no_mt_gate.fail():
@@ -592,7 +624,7 @@ class DeviceB:
                     #    그 줄이 회의 내내 「번역 중」으로 남는다 (_close_subtitle)
                     self._close_subtitle(event, seq, stopped=False)
                 else:
-                    self._hand(self._plays_ready, self._plays, _Incoming(event, seq))
+                    self._hand(self._plays_ready, self._plays, _Incoming(event, seq, session))
             case StopPlay(sender):
                 # 끼어들기. 루프 스레드에서 멈춤 표를 세우고 래퍼에 전하기만 한다.
                 # ⚠️ **여기도 경계를 세운다.** 이 안에서 이어폰·래퍼를 건드리는데, 올려 보내면
@@ -606,7 +638,21 @@ class DeviceB:
                 pass  # 나머지는 위 화면 서버가 받았다
 
     def close(self):
-        """끝낼 때 한 번. 작업 스레드를 세우고 마이크를 닫는다. 재생·이어폰 스레드가 있으면 그것도 세운다."""
+        """끝낼 때 한 번. 작업 스레드를 세우고 마이크를 닫는다. 재생·이어폰 스레드가 있으면 그것도 세운다.
+
+        세션 로그는 **맨 마지막에** 닫는다. 위 스레드들이 끝나면서 남기는 행이 먼저 큐에 들어가야 한다.
+        ⚠️ finally 로 둔다 - 아래 _close_threads 는 start() 전이면 중간에 돌아오고, 예외가 나도 기록은 닫혀야 한다.
+        """
+        try:
+            self._close_threads()
+        finally:
+            if self._session_log is not None:
+                try:
+                    self._session_log.close(timeout=_LOG_JOIN_S)
+                except Exception:
+                    _log.exception("세션 로그를 닫다 예외가 발생했다")
+
+    def _close_threads(self):
         # ⚠️ **화면부터 닫는다.** 붙어 있는 WebSocket 처리기가 살아 있으면 뒤에서 서버를
         #    내릴 때(main.py 의 runner.cleanup) 그것을 기다린다 - 단말에 주어진 시간은 5초다.
         #    기다리지 않고 걸어만 두므로 아래 시한을 안 먹는다 (2026-11-04 실측 7 ms)
@@ -712,12 +758,12 @@ class DeviceB:
                 self._send(DeviceFault(FaultKind.STT_LOAD, None))
             return
         match command:
-            case MicOpen(turn, silence_limit_s):
-                self._open_mic(turn, silence_limit_s)
+            case (MicOpen(turn, silence_limit_s), session):
+                self._open_mic(turn, silence_limit_s, session)
             case MicClose(reason):
                 self._stop_mic(reason.value)
 
-    def _open_mic(self, turn, silence_limit_s):
+    def _open_mic(self, turn, silence_limit_s, session=None):
         # ⚠️ 가르는 축은 **「마이크가 열려 있나」가 아니라 「발언을 쥐고 있나」**다.
         #    여는 데 실패하면 마이크는 안 열렸는데 받아 적는 쪽은 돌고 있다(그쪽을 먼저 시작한다).
         #    is_open 으로 가르면 그 회차에서 앞 개방을 안 닫고 _turn 만 덮어써서, 앞 발언의
@@ -730,6 +776,7 @@ class DeviceB:
             #    때 무시하는 것이지 실패를 기억하는 것이 아니다
             self._stop_mic(f"새 발언 {turn}" if turn != self._turn else f"발언 {turn} 다시 열기")
         self._turn = turn
+        self._opened = (turn, session)  # session 은 handle 이 MicOpen 을 받은 때의 것이다
         self._blocks = 0
         self._opened_at = None  # 여는 데 실패했을 때 지난 개방의 시각으로 재지 않게
         # ⚠️ 무음 재기를 걸기 **전에** 비운다. 지난 개방의 크기 값이 이번 시계를 밀면 안 된다
@@ -792,6 +839,7 @@ class DeviceB:
         #    지운다 - 이 줄이 돌아오면 받아 적는 쪽의 작업 스레드는 끝나 있다
         self._stop_asr()
         turn, self._turn = self._turn, None
+        self._opened = None
         if not was_open:
             return  # 안 열렸는데 닫으라는 지시. 적을 것이 없다
         blocks = self._blocks
@@ -1142,6 +1190,11 @@ class DeviceB:
             if to_ear:
                 item.clauses.put(None)  # 「구는 여기까지」. ⚠️ 터져도 넣는다 - 안 넣으면 이어폰이 기다린다
             self._close_subtitle(play, item.seq, " ".join(said), stopped=cut())
+            if said and play.translate:
+                # ⚠️ 끼어들기로 잘렸으면 **잘린 데까지**가 남는다. 잘렸는지를 적는 칸은 아직 없다
+                #    (안 옮긴 발화는 받은 원문 행과 글이 같아 따로 안 남긴다)
+                self._record("translated", item.session, sender=play.sender, turn=play.turn, idx=play.index,
+                             lang=lang, text=" ".join(said))
         _log.info(
             "옮김 [%s] 발언 %d-%d (%s→%s, %s): 구 %d개 · 첫 자막 %s · 전부 %.2f초%s · %s",
             play.sender, play.turn, play.index, play.lang, lang, "옮김" if play.translate else "그대로",
@@ -1354,7 +1407,11 @@ class DeviceB:
         ⚠️ 여기서 A 를 바로 부르면 안 된다. _send 가 to_control 로 넘기고, to_control 이
            loop.call_soon_threadsafe 로 루프에 넘긴다 (contract/events.py "스레드").
         """
-        turn = self._turn
+        # ⚠️ 세션은 문장이 확정된 지금이 아니라 **그 발언의 MicOpen 을 받은 때**의 것이다. 세션이 끝나고
+        #    asr.stop() 이 마무리한 마지막 문장도 제 세션으로 남는다 (session_log.py 머리 "세션 번호")
+        # ⚠️ 번호와 세션을 **한 번에** 읽는다 (__init__ 의 _opened)
+        opened = self._opened
+        turn, session = opened if opened is not None else (None, None)
         if turn is None:
             # 열린 개방이 없다. _turn 은 asr.stop() 이 돌아온 뒤에 지우므로 늦은 문장도
             # 번호를 받는다 - 그래도 나면 번호 없이 보낼 수는 없어 버리고 적는다
@@ -1367,7 +1424,7 @@ class DeviceB:
         with self._out_lock:
             if self._out_closed:
                 suspects = None  # 끝내는 중이다. 화면이 닫혀 고를 사람이 없다 (머리 "-191" 조합표 ④)
-            entry = _Outgoing(turn, lang, text, local_id, suspects)
+            entry = _Outgoing(turn, lang, text, local_id, suspects, session)
             if suspects is not None:
                 self._held[local_id] = entry
                 self._arm(entry)
@@ -1441,6 +1498,10 @@ class DeviceB:
                 # 화면이 가리킨 자리나 후보가 보낸 밑줄과 다르다. 고치지 않고 타이머에 맡긴다
                 _log.warning("고른 자리나 후보가 밑줄과 맞지 않아 버린다: %.200r", payload)
                 return
+            # ⚠️ 보내기(_release) **앞에** 적는다. 뒤에 적으면 바로 나간 문장은 spoken → picked, 앞 문장에
+            #    막힌 문장은 picked → spoken 으로 순서가 갈린다. 짝은 local_id 로 맞춘다
+            self._record("picked", entry.session, sender=self._device_no, turn=entry.turn, lang=entry.lang,
+                         text=term, heard=spot.heard, local_id=local_id)
             self._release(entry, entry.text[:start] + term + entry.text[end:], "고름")
             picked = (spot.heard, term, entry.lang)
         try:
@@ -1463,7 +1524,35 @@ class DeviceB:
         """줄 앞에서부터 결정된 문장을 보낸다. ⚠️ _out_lock 을 잡은 채 부른다."""
         while self._outbox and self._outbox[0].ready:
             entry = self._outbox.popleft()
-            self._send(Spoken(turn=entry.turn, lang=entry.lang, text=entry.text, local_id=entry.local_id))
+            sent = self._send(Spoken(turn=entry.turn, lang=entry.lang, text=entry.text, local_id=entry.local_id))
+            # 넘긴 글 그대로 남긴다 - 후보를 골랐으면 고친 글이다 (session_log.py 머리 표).
+            # ⚠️ A 에 못 넘긴 문장(루프가 닫혔다)은 안 남긴다. 넘긴 뒤 A 가 버리는 것은 B 가 모른다 -
+            #    spoken 은 「A 에 넘긴 글」이다 (session_log.py 머리 표)
+            if sent:
+                self._record("spoken", entry.session, sender=self._device_no, turn=entry.turn, lang=entry.lang,
+                             text=entry.text, local_id=entry.local_id)
+
+    # ---- 세션 로그 (S15P31E111-192, device/session_log.py) ----
+
+    def _session(self):
+        """지금 열린 세션 번호. 기록을 안 하거나 세션 밖이면 None."""
+        return self._session_log.current if self._session_log is not None else None
+
+    def _record(self, kind, session, **row):
+        """한 행을 큐에 넣는다. 어느 스레드에서 불러도 된다 - 디스크는 기록 스레드가 쓴다.
+
+        ⚠️ 예외를 올려 보내지 않는다. 부르는 자리가 루프 · 받아 적는 쪽 · 재생 · 보류 타이머 스레드이고, 그중
+           _flush · _on_suggest 는 _out_lock 을 잡은 채다. 기록 하나 때문에 발화가 안 나가면 안 된다.
+        """
+        if self._session_log is None or session is None:
+            return
+        try:
+            self._session_log.add(kind, session, **row)
+        except Exception:
+            if self._record_gate.fail():
+                _log.exception("세션 로그에 %s 행을 못 넣었다", kind)
+        else:
+            self._record_gate.clear()
 
     def _send_held(self):
         """끝낼 때. 보류 중인 문장을 고치지 않고 받은 순서대로 보낸다 (머리 "-191" 조합표 ④).
@@ -1519,12 +1608,12 @@ class DeviceB:
         return min(voice, loud)
 
     def _send(self, event):
-        """B → A. 어느 스레드에서 불러도 된다 - to_control 이 루프에 넘긴다."""
+        """B → A. 어느 스레드에서 불러도 된다 - to_control 이 루프에 넘긴다. 넘겼으면 참."""
         to_control = self._to_control
         if to_control is None:
             # start() 전이다. 계약대로면 날 수 없는 자리라 버리고 적는다
             _log.warning("A 쪽 입구가 아직 없다. 버린다: %r", event)
-            return
+            return False
         try:
             to_control(event)
         except RuntimeError:
@@ -1533,3 +1622,5 @@ class DeviceB:
             #    asr.stop() 이 기다리는 스레드라, 죽으면 끝내기가 _JOIN_S 를 다 쓴다
             if self._send_gate.fail():
                 _log.warning("루프가 닫혀 A 에 못 넘겼다: %r", event)
+            return False
+        return True
