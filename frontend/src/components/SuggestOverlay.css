@@ -1,0 +1,88 @@
+/* 480×320: 머리줄(약 52px) 아래부터, 하단 바(약 58px) 위까지 안에 든다 */
+.suggest-overlay {
+  position: absolute;
+  top: 52px;
+  left: 8px;
+  right: 8px;
+  z-index: 25; /* 거부 배너(20) 위, 연결 중 덮개 아래 */
+  padding: 8px 12px 10px;
+  border-radius: 10px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-requesting);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.suggest-overlay__title {
+  font-size: 16px;
+  color: var(--color-requesting);
+}
+
+.suggest-overlay__text {
+  margin: 4px 0 8px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+/* 밑줄 칠 말 — 누르면 그 말의 후보로 바뀐다 */
+.suggest-overlay__heard {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0 2px;
+  border-radius: 4px;
+  text-decoration: underline wavy var(--color-requesting);
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+  cursor: pointer;
+}
+
+.suggest-overlay__heard--active {
+  background: var(--color-requesting-bg);
+}
+
+.suggest-overlay__heard--picked {
+  text-decoration: none;
+  color: var(--color-requesting);
+}
+
+.suggest-overlay__cands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.suggest-overlay__for {
+  font-size: 16px;
+  color: var(--color-requesting);
+  white-space: nowrap;
+}
+
+.suggest-overlay__cand {
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.suggest-overlay__cand--keep {
+  color: var(--color-text-dim);
+}
+
+.suggest-overlay__cand:disabled,
+.suggest-overlay__heard:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.suggest-overlay__heard--picked:disabled {
+  opacity: 1;
+}

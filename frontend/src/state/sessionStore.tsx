@@ -10,6 +10,7 @@ import type {
   Role,
   ServerEvent,
   SessionEvent,
+  Suspect,
 } from "../types/protocol";
 import { connectScreenSocket, type ScreenSocket } from "../net/screenSocket";
 
@@ -48,6 +49,9 @@ export interface AppState {
   // receivingHoldId는 발언이 끝날 때마다 오른다 — 앞 발언의 타이머가 뒤 발언의 유지를 일찍 끝내지 않게
   receivingHold: boolean;
   receivingHoldId: number;
+  // 고를 수 있는 밑줄 문장(자기 발화) — 오래된 것이 앞이고, 덮개(SuggestOverlay)는 맨 앞 하나를 띄운다.
+  // suggest.done 이 오거나 화면 연결이 끊기면 빠진다
+  suggestions: Suggestion[];
   session: SessionEvent | null;
   rejection: (CommandRejected & { receivedAt: number }) | null;
 
@@ -55,6 +59,16 @@ export interface AppState {
   // floor.request/cancel을 아직 안 받아(NOT_YET) 서버 확인이 안 오므로 로컬에서 먼저 보여준다.
   // 서버가 실제로 requesting/speaking을 보내주면(지원되는 날) 그 값이 이 플래그를 덮는다
   localRequesting: boolean;
+}
+
+export interface Suggestion {
+  localId: string;
+  original: string;
+  suspects: Suspect[];
+  touched: boolean; // suggest.touch 를 보냈다 — 한 문장에 한 번만 보낸다 (백엔드 회신 2026-11-09)
+  // 이미 골랐다(후보 또는 그대로). 하나를 고르면 바로 결정되므로 나머지 밑줄도 더 못 고른다.
+  // 덮개는 suggest.done 이 올 때까지 고른 글을 보여 준다
+  chosen: { start: number; end: number; term: string } | "keep" | null;
 }
 
 const initialState: AppState = {
@@ -78,6 +92,7 @@ const initialState: AppState = {
   utterances: [],
   receivingHold: false,
   receivingHoldId: 0,
+  suggestions: [],
   session: null,
   rejection: null,
   localRequesting: false,
@@ -87,6 +102,9 @@ const initialState: AppState = {
 const MAX_UTTERANCES = 20;
 // 참여자 발언이 끝난 뒤 진행자 수신 화면을 유지하는 시간
 const RECEIVING_HOLD_MS = 5000;
+// 밑줄 문장의 안전장치: suggest.done 이 이만큼 안 오면 덮개를 스스로 닫는다. 보류(3초)는 백엔드가 재고
+// done 은 늘 오지만, 안 오면 덮개가 화면을 계속 가린다 (done 을 모르는 백엔드 판 등)
+const SUGGEST_GIVEUP_MS = 15000;
 
 type Action =
   | { kind: "SET_ROLE"; role: Role }
@@ -99,6 +117,9 @@ type Action =
   | { kind: "CLEAR_REJECTION" }
   | { kind: "SET_LOCAL_REQUESTING"; value: boolean }
   | { kind: "END_RECEIVING_HOLD"; id: number }
+  | { kind: "SUGGEST_TOUCH"; localId: string }
+  | { kind: "SUGGEST_CHOOSE"; localId: string; chosen: NonNullable<Suggestion["chosen"]> }
+  | { kind: "SUGGEST_GIVEUP"; localId: string }
   | { kind: "TICK" };
 
 function reducer(state: AppState, action: Action): AppState {
@@ -126,6 +147,8 @@ function reducer(state: AppState, action: Action): AppState {
         moderatorFloorSynced: false,
         utterances: [],
         receivingHold: false,
+        // 끊긴 동안 결정됐을 수 있고 그 suggest.done 은 못 받는다 — 고를 수 없는 덮개를 남기지 않는다
+        suggestions: [],
       };
     case "CLEAR_REJECTION":
       return { ...state, rejection: null };
@@ -133,6 +156,12 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, localRequesting: action.value };
     case "END_RECEIVING_HOLD":
       return action.id === state.receivingHoldId ? { ...state, receivingHold: false } : state;
+    case "SUGGEST_TOUCH":
+      return updateSuggestion(state, action.localId, { touched: true });
+    case "SUGGEST_CHOOSE":
+      return updateSuggestion(state, action.localId, { chosen: action.chosen });
+    case "SUGGEST_GIVEUP":
+      return { ...state, suggestions: state.suggestions.filter((s) => s.localId !== action.localId) };
     case "TICK":
       return tick(state);
     case "SERVER_EVENT":
@@ -145,7 +174,19 @@ function reducer(state: AppState, action: Action): AppState {
 // 설정 화면으로 돌아간다 — 나가기 버튼, 그리고 세션이 끝났다는 알림(session: ended) 둘 다 이 길이다.
 // 지난 세션의 화면 값(수신 줄·낙관적 요청 표시·거부 배너)은 들고 가지 않는다
 function backToSetup(state: AppState): AppState {
-  return { ...state, phase: "setup", utterances: [], receivingHold: false, localRequesting: false, rejection: null };
+  return {
+    ...state,
+    phase: "setup",
+    utterances: [],
+    receivingHold: false,
+    suggestions: [],
+    localRequesting: false,
+    rejection: null,
+  };
+}
+
+function updateSuggestion(state: AppState, localId: string, patch: Partial<Suggestion>): AppState {
+  return { ...state, suggestions: state.suggestions.map((s) => (s.localId === localId ? { ...s, ...patch } : s)) };
 }
 
 function tick(state: AppState): AppState {
@@ -165,8 +206,25 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
         lang: event.payload.lang,
         configured: event.payload.configured,
       };
-    case "utterance":
-      return { ...state, utterances: [...state.utterances, event.payload].slice(-MAX_UTTERANCES) };
+    case "utterance": {
+      const u = event.payload;
+      const utterances = [...state.utterances, u].slice(-MAX_UTTERANCES);
+      // 밑줄이 있는 자기 발화 — 백엔드가 보내기를 보류하고 화면이 고르기를 기다린다
+      if (!u.localId || !u.suspects?.length) return { ...state, utterances };
+      const suggestion: Suggestion = { localId: u.localId, original: u.original, suspects: u.suspects, touched: false, chosen: null };
+      return { ...state, utterances, suggestions: [...state.suggestions, suggestion] };
+    }
+    case "suggest.done": {
+      // 결정된 글로 목록의 그 줄을 바꾸고 밑줄을 지운다. 덮개에서도 뺀다
+      const { localId, text } = event.payload;
+      return {
+        ...state,
+        utterances: state.utterances.map((u) =>
+          u.localId === localId ? { ...u, original: text, suspects: undefined } : u,
+        ),
+        suggestions: state.suggestions.filter((s) => s.localId !== localId),
+      };
+    }
     case "utterance.translated": {
       // 번역문은 원문과 다른 메시지로, 구가 나올 때마다 온다 (backend/device/screen_ws.py:62-98).
       // seq가 같은 문장에 붙인다 — 다음 문장이 먼저 와 있어도 앞 문장의 번역을 버리지 않는다.
@@ -239,6 +297,10 @@ interface SessionContextValue {
   sendCommand: (cmd: ClientCommand) => void;
   requestFloor: () => void; // "대화 신청" 버튼. 명령을 보내고 낙관적으로 바로 보여준다 (계약 §8)
   cancelFloorRequest: () => void;
+  // 밑줄 문장 고르기 (SuggestOverlay). 셋 다 응답이 없고, 결정되면 suggest.done 이 온다
+  suggestTouch: (localId: string) => void;
+  suggestPick: (localId: string, pick: { start: number; end: number; term: string }) => void;
+  suggestKeep: (localId: string) => void;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -295,6 +357,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [state.receivingHold, state.receivingHoldId]);
 
+  // 덮개에 뜬 밑줄 문장의 안전장치 — suggest.done 이 SUGGEST_GIVEUP_MS 동안 안 오면 스스로 뺀다
+  const firstSuggestion = state.suggestions[0]?.localId;
+  useEffect(() => {
+    if (!firstSuggestion) return;
+    const timer = setTimeout(() => dispatch({ kind: "SUGGEST_GIVEUP", localId: firstSuggestion }), SUGGEST_GIVEUP_MS);
+    return () => clearTimeout(timer);
+  }, [firstSuggestion]);
+
   // 명령 거부 배너는 3초 이상 보인 뒤 스스로 지운다 (계약 §7)
   useEffect(() => {
     if (!state.rejection) return;
@@ -329,6 +399,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     cancelFloorRequest: () => {
       socketRef.current?.send({ type: "floor.cancel" });
       dispatch({ kind: "SET_LOCAL_REQUESTING", value: false });
+    },
+    suggestTouch: (localId) => {
+      // 사람이 고르는 중이니 백엔드 보류 타이머를 처음부터 다시 재게 한다 — 한 문장에 한 번만
+      if (state.suggestions.find((s) => s.localId === localId)?.touched !== false) return;
+      socketRef.current?.send({ type: "suggest.touch", payload: { localId } });
+      dispatch({ kind: "SUGGEST_TOUCH", localId });
+    },
+    suggestPick: (localId, pick) => {
+      socketRef.current?.send({ type: "suggest.pick", payload: { localId, ...pick } });
+      dispatch({ kind: "SUGGEST_CHOOSE", localId, chosen: pick });
+    },
+    suggestKeep: (localId) => {
+      socketRef.current?.send({ type: "suggest.keep", payload: { localId } });
+      dispatch({ kind: "SUGGEST_CHOOSE", localId, chosen: "keep" });
     },
   };
 
