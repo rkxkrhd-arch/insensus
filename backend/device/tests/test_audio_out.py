@@ -24,6 +24,7 @@ from device.audio_out import (
     CHANNELS,
     SAMPLE_WIDTH,
     AudioFormatError,
+    CardGoneError,
     DeviceSink,
     EarOutput,
     WavSink,
@@ -82,6 +83,7 @@ class FakeStream:
         self._fail_start = fail_start
         self.started = False
         self.closed = False
+        self.stopped = self.aborted = False  # 어느 쪽으로 멈췄나 (S15P31E111-204: 죽은 출력은 abort)
         self.written: list[bytes] = []
         self.latency = 0.04  # PortAudio 가 알려 주는 출력 지연 (초)
 
@@ -92,6 +94,11 @@ class FakeStream:
 
     def stop(self):
         self.started = False
+        self.stopped = True
+
+    def abort(self):
+        self.started = False
+        self.aborted = True
 
     def close(self):
         self.closed = True
@@ -1203,3 +1210,159 @@ def test_다시_열면_누적_끊김도_처음부터_센다(ear, caplog):
         out.close()
 
     assert caplog.records == [], "깨끗한 구간인데 끊겼다고 남겼다"
+
+
+# --- 죽은 출력: 감지 · abort 로 닫기 · 다시 열기 (S15P31E111-204) --------------------
+#
+# 2026-11-09 17:07~17:14 실기: 카드를 뺐다 꽂은 뒤 콜백이 멎고 버퍼가 10.1초에서 안 줄었다.
+# 가짜 sounddevice 에서는 fire() 를 안 부르는 것이 「콜백이 멎었다」다. 시계는 가짜를 줘서 안 잔다.
+
+# 파이 모양. test_alsa_card.py 와 같은 글이다 — 커널 형식대로 만든 것이고 단말에서 직접 뜬 글이 아니다.
+PI_CARDS = """\
+ 0 [vc4hdmi0       ]: vc4-hdmi - vc4-hdmi-0
+                      vc4-hdmi-0
+ 1 [vc4hdmi1       ]: vc4-hdmi - vc4-hdmi-1
+                      vc4-hdmi-1
+ 2 [Device         ]: USB-Audio - USB Audio Device
+                      GeneralPlus USB Audio Device at usb-xhci-hcd.1-1, full speed
+"""
+PI_CARDS_UNPLUGGED = "\n".join(PI_CARDS.splitlines()[:4]) + "\n"
+PI_CARDS_MOVED = PI_CARDS_UNPLUGGED + """\
+ 3 [Device         ]: USB-Audio - USB Audio Device
+                      GeneralPlus USB Audio Device at usb-xhci-hcd.1-1, full speed
+"""
+
+
+class Clock:
+    """가짜 시계. t 를 시험이 민다."""
+
+    def __init__(self) -> None:
+        self.t = 100.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def test_콜백이_불리는_동안은_멎은_시간이_0_에_머문다(monkeypatch):
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    clock = Clock()
+    sink = DeviceSink(RATE, now=clock)
+    assert sink.stalled_s == 0.0, "안 열었다"
+
+    sink.open(lambda n: b"\x00" * n)
+    clock.t += 1.5
+    assert sink.stalled_s == 1.5, "첫 콜백 전에는 연 때부터 잰다"
+    streams[0].fire()
+    assert sink.stalled_s == 0.0
+    clock.t += 0.02
+    streams[0].fire()  # 줄 소리가 없어도 블록마다 불린다 - 무음을 달라고 한다
+    assert sink.stalled_s == 0.0
+
+    clock.t += 3.0  # 여기서 카드가 빠졌다. 콜백이 더 안 온다
+    assert sink.stalled_s == 3.0
+    sink.close()
+    assert sink.stalled_s == 0.0, "닫은 출력은 죽은 것이 아니다"
+
+
+def test_죽은_출력은_stop_이_아니라_abort_로_닫고_쌓인_소리를_버린_뒤_같은_카드로_다시_연다(monkeypatch):
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    clock = Clock()
+    out = EarOutput(DeviceSink(RATE, now=clock))
+    utt = out.open()
+    out.write(audio(BLOCK * 5), utt)
+    clock.t += 3.0
+    assert out.stalled_s == 3.0
+
+    assert out.close_dead(1.0) == (BLOCK * 5, True)
+
+    assert streams[0].aborted and streams[0].closed
+    assert not streams[0].stopped, "죽은 출력에 Pa_StopStream 은 남은 버퍼가 나가기를 기다린다"
+    assert not out.is_open and out.queued_bytes == 0 and out.stalled_s == 0.0
+
+    utt = out.open()  # 다음 재생. 같은 card2 로 돌아왔다
+    assert len(streams) == 2 and streams[1].started
+    out.write(audio(BLOCK, 7), utt)
+    streams[1].fire()
+    assert streams[1].written[-1] == audio(BLOCK, 7), "다시 연 출력이 새 소리를 가져간다"
+    out.close()
+
+
+def test_카드가_아직_없으면_다시_열기를_PortAudio_전에_막고_돌아오면_연다(monkeypatch, caplog):
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    clock = Clock()
+    out = EarOutput(DeviceSink(RATE, now=clock))
+    out.open()
+    clock.t += 3.0
+    out.close_dead(1.0)
+
+    with caplog.at_level(logging.INFO, logger="device.alsa_card"):
+        monkeypatch.setattr(alsa_card, "_read_cards_text", lambda: PI_CARDS_UNPLUGGED)
+        with pytest.raises(CardGoneError, match="card2 가 없다"):
+            out.open()
+        assert not out.is_open
+        assert len(streams) == 1, "카드가 없는데 PortAudio 를 불렀다"
+
+        monkeypatch.setattr(alsa_card, "_read_cards_text", lambda: PI_CARDS)
+        out.open()
+
+    assert len(streams) == 2 and out.is_open
+    assert "이어폰 카드가 빠졌다" in caplog.text
+    assert "이어폰 카드가 돌아왔다: card2" in caplog.text
+    out.close()
+
+
+def test_다른_번호로_돌아오면_다시_켜야_잡는다고_한_줄_적고_막는다(monkeypatch, caplog):
+    """PortAudio 목록은 card2 를 쥐고 있다. 열 때마다 막히지만 줄은 하나다 (CardWatch 의 LogGate)."""
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS_MOVED)
+    out = EarOutput(DeviceSink(RATE))
+
+    with caplog.at_level(logging.WARNING, logger="device.alsa_card"):
+        for _ in range(3):  # 재생마다 다시 열어 본다
+            with pytest.raises(CardGoneError, match="card3 로 돌아왔는데"):
+                out.open()
+
+    assert streams == []
+    lines = [r.getMessage() for r in caplog.records]
+    assert len(lines) == 1 and "백엔드를 다시 켜야 잡는다" in lines[0]
+
+
+def test_죽은_스트림을_닫다_막히면_시간이_차서_돌아온다(monkeypatch):
+    """PortAudio 가 C 안에서 막히면 파이썬에서 못 끊는다. 부르는 스레드는 그래도 timeout 에 돌아온다."""
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+    release = threading.Event()
+    streams[0].abort = lambda: release.wait(5)  # 막혔다
+
+    started = time.monotonic()
+    assert sink.abort(0.05) is False
+    assert time.monotonic() - started < 1.0, "막힌 닫기를 끝까지 기다렸다"
+    assert sink.stalled_s == 0.0, "버려 둔 스트림을 열린 것으로 본다"
+    release.set()
+
+
+def test_죽은_스트림을_닫다_난_예외는_삼키고_한_줄_적고_다시_열기를_막지_않는다(monkeypatch, caplog):
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    sink = DeviceSink(RATE)
+    sink.open(lambda n: b"\x00" * n)
+
+    def broken():
+        raise OSError("Error aborting stream: Unanticipated host error")
+
+    streams[0].abort = broken
+    with caplog.at_level(logging.WARNING, logger="device.audio_out"):
+        assert sink.abort(1.0) is True
+
+    assert "죽은 이어폰 출력을 닫다 예외가 발생했다" in caplog.text
+    sink.open(lambda n: b"\x00" * n)
+    assert len(streams) == 2, "닫다 난 오류가 다시 열기를 막았다"
+    sink.close()
+
+
+def test_콜백_시각을_안_내는_출력은_안_죽고_close_dead_는_close_로_닫는다(ear):
+    out, sink, utt = ear  # ManualSink 에는 stalled_s 도 abort 도 없다 (WavSink 와 같다)
+    out.write(audio(BLOCK), utt)
+    assert out.stalled_s == 0.0
+
+    assert out.close_dead(1.0) == (BLOCK, True)
+    assert sink.closed == 1 and not out.is_open

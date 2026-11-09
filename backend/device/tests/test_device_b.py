@@ -30,6 +30,7 @@ from contract.events import (
     StopPlay,
 )
 from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, WavSource
+from device.audio_out import CardGoneError, DeviceSink
 from device import device_b
 from device.device_b import DeviceB
 
@@ -1527,6 +1528,192 @@ def test_after_the_next_play_is_heard_a_barge_in_on_the_skipped_sender_leaves_th
 
     b.handle(StopPlay("ssafy-03"))
     assert b._ear.queued_bytes > 0, "건너뛴 사람의 끼어들기가 다른 사람 소리를 버렸다"
+
+
+# --- 이어폰 출력이 죽으면 다시 연다 (S15P31E111-204) ------------------------------
+#
+# 2026-11-09 17:07~17:14 실기: 카드를 뺐다 꽂은 뒤 두 단말 다 소리가 안 났다. 콜백이 멎어 버퍼가 10.1초에서
+# 안 줄었고, -193 이 그 길이를 지연으로 읽어 그 뒤 소리를 전부(20회) 건너뛰었다.
+# 여기서는 「콜백이 멎었다」를 stalled_s 로 준다. DeviceSink 가 그 값을 콜백 시각으로 내는 것은 test_audio_out.py 가
+# 보고, 둘을 이은 것은 맨 끝 시험(가짜 sounddevice)이 본다.
+
+
+class DyingSink(PullingSink):
+    """콜백이 멎는 이어폰. stalled_s 는 시험이 정한다. card 가 거짓이면 다시 열 때 카드 확인에서 막힌다."""
+
+    def __init__(self, samplerate, **kw):
+        super().__init__(samplerate, **kw)
+        self.stalled_s = 0.0
+        self.card = True
+        self.tries = 0  # 열어 본 횟수 (막힌 것 포함). opened 는 열린 횟수다
+        self.aborted = 0
+        self.abort_in_time = True  # 거짓이면 「닫다 시간이 찼다」
+
+    def open(self, pull):
+        self.tries += 1
+        if not self.card:
+            raise CardGoneError("이어폰 카드가 없다: card2 가 없다")
+        super().open(pull)
+        self.stalled_s = 0.0  # 새 스트림이다
+
+    def abort(self, timeout):
+        self.aborted += 1
+        return self.abort_in_time
+
+
+def dying_ear(started, tts):
+    """DyingSink 를 단 DeviceB 와 그 이어폰. 옮기지 않고 받은 글을 그대로 합성한다."""
+    sinks = []
+
+    def make_sink(rate):
+        sinks.append(DyingSink(rate))
+        return sinks[-1]
+
+    b, _ = started(lang="ko", mt=EchoTranslator(), tts=tts, split=split, sink=make_sink)
+    assert wait_until(lambda: b._ear is not None and b._ear.is_open)
+    return b, sinks[0]
+
+
+def ear_idle(b):
+    """이어폰 스레드가 넘어온 발화를 다 꺼내 끝냈다."""
+    return not b._speeches and b._now_speaking is None
+
+
+TEN_S = 10_000 * 2  # SecondsSynthesizer(10.0) 한 구의 바이트 (1000Hz · int16)
+
+
+def test_a_dead_ear_is_reopened_and_what_piled_up_is_dropped_not_counted_as_lateness(started, caplog):
+    """11/09 실기 그대로. 죽은 출력에 10초가 쌓였다. 다음 발화는 건너뛰지 않고, 쌓인 것을 버리고 다시 열어 낸다.
+
+    ⚠️ 고치기 전: 둘째 발화가 「늦어서 소리를 건너뛴다 … (버퍼 10.0초) > 8.0초」로 버려지고 출력은 죽은 채다.
+    """
+    tts = SecondsSynthesizer(10.0)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, sink = dying_ear(started, tts)
+        b.handle(play(index=1, text="하나."))
+        assert wait_until(lambda: b._ear.queued_bytes == TEN_S and ear_idle(b))
+        sink.stalled_s = 5.0  # 카드가 빠졌다. 장치가 안 가져간다 - 버퍼가 10초에서 안 준다
+        b.handle(play(index=2, text="둘."))
+        assert wait_until(lambda: "재생 [ssafy-03] 발언 1-2" in caplog.text)
+
+    assert "늦어서 소리를 건너뛴다" not in caplog.text
+    assert [c[0] for c in tts.calls] == ["하나.", "둘."]
+    assert (sink.aborted, sink.opened, sink.closed) == (1, 2, 0), "abort 로 닫고 같은 출력을 다시 열었다"
+    assert b._ear.queued_bytes == TEN_S, "죽은 동안 쌓인 10초를 안 버렸다 (버렸으면 둘째 발화 10초만 남는다)"
+    assert sink.pull(4)[:4] == b"\x01\x00\x01\x00", "다시 연 출력이 새 소리를 가져간다"
+    assert "이어폰 출력이 죽었다 - 장치가 5.0초 동안 소리를 안 가져갔다. 닫고 쌓인 소리 10.0초를 버린다" in caplog.text
+    assert "이어폰 출력을 다시 열었다 (1000Hz, mock card)" in caplog.text
+
+
+def test_an_ear_that_is_only_slow_is_not_reopened_and_its_buffer_still_counts_as_lateness(started, caplog):
+    """대조군. EAR_DEAD_S 안쪽은 산 것이다 - 다시 열지 않고, 버퍼는 지금처럼 지연으로 센다 (-193)."""
+    tts = SecondsSynthesizer(10.0)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, sink = dying_ear(started, tts)
+        b.handle(play(index=1, text="하나."))
+        assert wait_until(lambda: b._ear.queued_bytes == TEN_S and ear_idle(b))
+        sink.stalled_s = device_b.EAR_DEAD_S - 0.1
+        b.handle(play(index=2, text="둘."))
+        assert wait_until(lambda: "늦어서 소리를 건너뛴다" in caplog.text)
+
+    assert (sink.aborted, sink.tries) == (0, 1)
+    assert "이어폰 출력이 죽었다" not in caplog.text
+
+
+def test_while_the_card_is_gone_the_sound_waits_and_the_play_after_it_returns_is_heard(started, caplog):
+    """죽음 → 닫기 → 카드가 없다 → 재생마다 다시 열어 본다(그동안 자막은 간다) → 같은 번호로 돌아오면 연다."""
+    tts = SecondsSynthesizer(1.0)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, sink = dying_ear(started, tts)
+        seen = watch_subtitles(b)
+        sink.stalled_s, sink.card = 5.0, False  # 빠진 채다
+        b.handle(play(index=1, text="하나."))
+        b.handle(play(index=2, text="둘."))
+        assert wait_until(lambda: sum(done for _, _, done, _ in seen) == 2), "카드가 없어도 자막은 간다"
+        assert wait_until(lambda: sink.tries == 3 and ear_idle(b)), "띄울 때 1 + 재생마다 1"
+        assert tts.calls == [], "닫힌 이어폰에 합성하면 버려지고 CPU 만 쓴다"
+        assert not b._ear.is_open
+
+        sink.card = True  # 같은 card2 로 돌아왔다
+        b.handle(play(index=3, text="셋."))
+        assert wait_until(lambda: "재생 [ssafy-03] 발언 1-3" in caplog.text)
+
+    assert [c[0] for c in tts.calls] == ["셋."]
+    assert b._ear.is_open and (sink.aborted, sink.opened) == (1, 2)
+    assert caplog.text.count("이어폰 출력이 죽었다") == 1
+    assert caplog.text.count("소리를 못 낸다") == 1, "카드가 없는 동안의 재생은 LogGate 로 누른다"
+    assert "이어폰 출력을 다시 못 열었다" not in caplog.text, "카드가 없는 까닭은 CardWatch 가 적는다 - 또 적지 않는다"
+    assert caplog.text.count("이어폰 출력을 다시 열었다") == 1
+
+
+def test_a_reopen_that_fails_for_another_reason_is_logged_once_and_tried_again(started, caplog):
+    """카드 말고 다른 까닭(PortAudio 가 거절)으로 못 열면 여기서 적는다. LogGate 로 누르고 다음 재생에 또 열어 본다."""
+    tts = SecondsSynthesizer(1.0)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, sink = dying_ear(started, tts)
+        sink.stalled_s, sink._fail = 5.0, True  # MockSink: OSError("Invalid sample rate")
+        b.handle(play(index=1, text="하나."))
+        b.handle(play(index=2, text="둘."))
+        assert wait_until(lambda: sink.tries == 3 and ear_idle(b))
+        sink._fail = False
+        b.handle(play(index=3, text="셋."))
+        assert wait_until(lambda: "재생 [ssafy-03] 발언 1-3" in caplog.text)
+
+    assert caplog.text.count("이어폰 출력을 다시 못 열었다 - 다음 재생 때 다시 본다 (자막은 간다): Invalid sample rate") == 1
+    assert [c[0] for c in tts.calls] == ["셋."]
+    assert "이어폰 출력을 다시 열었다" in caplog.text
+
+
+def test_a_dead_ear_that_will_not_close_in_time_is_left_alone_and_never_reopened(started, caplog):
+    """PortAudio 가 닫다 막혔다. 막힌 채로 같은 카드를 또 열지 않는다 - 「다시 켜야 한다」 한 줄, 자막은 간다."""
+    tts = SecondsSynthesizer(1.0)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, sink = dying_ear(started, tts)
+        seen = watch_subtitles(b)
+        sink.stalled_s, sink.abort_in_time = 5.0, False
+        b.handle(play(index=1, text="하나."))
+        b.handle(play(index=2, text="둘."))
+        assert wait_until(lambda: sum(done for _, _, done, _ in seen) == 2)
+        assert wait_until(lambda: ear_idle(b))
+
+    assert tts.calls == []
+    assert (sink.aborted, sink.tries) == (1, 1), "막힌 뒤로는 다시 열어 보지 않는다"
+    assert caplog.text.count("백엔드를 다시 켜야 소리가 난다") == 1
+
+
+def test_close_aborts_a_dead_ear_instead_of_waiting_for_it_to_drain(started):
+    """끝낼 때도 죽은 출력에는 stop() 대신 abort 를 쓴다. stop() 은 남은 버퍼가 다 나가기를 기다린다."""
+    b, sink = dying_ear(started, SecondsSynthesizer(1.0))
+    sink.stalled_s = 5.0
+
+    b.close()
+
+    assert (sink.aborted, sink.closed) == (1, 0)
+
+
+def test_a_dead_device_sink_is_reopened_through_the_card_check(started, monkeypatch, caplog):
+    """가짜 sounddevice 로 진짜 DeviceSink 를 단다. 콜백(fire)을 멈추고 시계를 밀면 → 감지 → abort → 다시 연 스트림이 새 소리를 가져간다."""
+    from device.tests.test_audio_out import PI_CARDS, Clock, fake_sounddevice
+
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    clock = Clock()
+    tts = SecondsSynthesizer(10.0)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, _ = started(lang="ko", mt=EchoTranslator(), tts=tts, split=split,
+                       sink=lambda rate: DeviceSink(rate, now=clock))
+        assert wait_until(lambda: b._ear is not None and b._ear.is_open)
+        b.handle(play(index=1, text="하나."))
+        assert wait_until(lambda: b._ear.queued_bytes == TEN_S and ear_idle(b))
+        clock.t += 5.0  # 콜백이 5초 동안 한 번도 안 왔다
+        b.handle(play(index=2, text="둘."))
+        assert wait_until(lambda: "재생 [ssafy-03] 발언 1-2" in caplog.text)
+
+    assert len(streams) == 2 and streams[0].aborted and not streams[0].stopped
+    assert b._ear.queued_bytes == TEN_S
+    streams[1].fire()
+    assert streams[1].written[-1][:4] == b"\x01\x00\x01\x00"
+    assert "늦어서 소리를 건너뛴다" not in caplog.text
+    assert "이어폰 출력을 다시 열었다 (1000Hz, USB Audio Device: - (hw:2,0) (ALSA))" in caplog.text
 
 
 # --- 받아 적기와 무음 한도 (S15P31E111-161) ----------------------------------
