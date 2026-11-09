@@ -1,3 +1,4 @@
+/* 480×320 기준: 머리줄·상태 띠·하단 바를 빼고 대기열이 두 줄 이상 보이게 (2026-11-09) */
 .host-screen {
   display: flex;
   flex-direction: column;
@@ -9,8 +10,8 @@
 .host-screen__speaking {
   display: flex;
   align-items: center;
-  gap: 13px;
-  padding: 10px 22px;
+  gap: 10px;
+  padding: 6px 18px;
   background: var(--color-speaking-bg);
   border-bottom: 3px solid var(--color-speaking);
 }
@@ -19,39 +20,41 @@
 .host-screen__rejoin {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   border: 1px solid var(--color-speaking);
   border-radius: 10px;
   background: transparent;
   color: var(--color-speaking);
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 800;
-  padding: 6px 14px;
+  padding: 4px 12px;
+  white-space: nowrap;
 }
 
 .host-screen__speaking-dot {
-  width: 16px;
-  height: 16px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--color-speaking);
 }
 
-.host-screen__revoke {
+.btn.host-screen__revoke {
   margin-left: auto;
-  font-size: 24px;
-  padding: 10px 16px;
+  font-size: 20px;
+  padding: 6px 12px;
 }
 
 .host-screen__queue {
   flex: 1;
-  padding: 19px 26px;
+  min-height: 0;
+  padding: 8px 18px;
   overflow: auto;
 }
 
 .host-screen__queue-label {
-  font-size: 24px;
+  font-size: 18px;
   color: var(--color-text-faint);
-  margin-bottom: 13px;
+  margin-bottom: 6px;
 }
 
 .host-screen__queue-label span {
@@ -64,40 +67,45 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 6px;
 }
 
 .host-screen__queue-item {
   display: flex;
   align-items: center;
-  gap: 13px;
-  padding: 13px 16px;
+  gap: 10px;
+  padding: 4px 12px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 13px;
+  border-radius: 10px;
 }
 
 .host-screen__queue-pos {
-  font-size: 24px;
+  font-size: 18px;
   color: var(--color-text-faint);
-  width: 22px;
+  width: 16px;
 }
 
 .host-screen__queue-dot {
-  width: 13px;
-  height: 13px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--color-requesting);
 }
 
 .host-screen__queue-name {
   font-weight: 700;
-  font-size: 29px;
+  font-size: 22px;
 }
 
 .host-screen__queue-wait {
   margin-left: auto;
-  font-size: 24px;
+  font-size: 18px;
   color: var(--color-text-faint);
   font-family: var(--font-mono);
+}
+
+.host-screen__queue-item .btn {
+  font-size: 20px;
+  padding: 6px 12px;
 }

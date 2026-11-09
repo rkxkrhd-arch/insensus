@@ -1,3 +1,5 @@
+/* 480×320 한 화면에 머리·세 줄(역할·언어·Join)·안내가 다 들어가야 한다 — 스크롤이 없는 단말이라
+   넘치면 Join 줄이 화면 밖으로 밀려 누를 수 없다 (2026-11-09 미리보기에서 확인). 크기를 키울 때는 높이 합을 다시 잰다 */
 .setup-screen {
   display: flex;
   flex-direction: column;
@@ -8,28 +10,32 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 22px 26px;
+  gap: 12px;
+  padding: 10px 18px;
   border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
 }
 
 .setup-screen__title {
   font-weight: 800;
-  font-size: 35px;
+  font-size: 26px;
 }
 
 .setup-screen__device {
-  font-size: 24px;
+  font-size: 18px;
   color: var(--color-text-dim);
   font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .setup-screen__list {
   list-style: none;
   margin: 0;
-  padding: 16px 19px;
+  padding: 8px 14px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 8px;
   flex: 1;
 }
 
@@ -37,11 +43,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 19px 22px;
-  border-radius: 13px;
+  padding: 4px 18px;
+  border-radius: 12px;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .setup-screen__row--focused {
@@ -51,7 +58,7 @@
 }
 
 .setup-screen__row-label {
-  font-size: 29px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--color-text-dim);
 }
@@ -63,8 +70,8 @@
 .setup-screen__row-value {
   display: flex;
   align-items: center;
-  gap: 16px;
-  font-size: 33px;
+  gap: 12px;
+  font-size: 26px;
   font-weight: 800;
 }
 
@@ -72,7 +79,7 @@
   border: none;
   background: transparent;
   color: var(--color-text-faint);
-  font-size: 24px;
+  font-size: 22px;
   padding: 3px 6px;
   cursor: pointer;
 }
@@ -93,7 +100,7 @@
 }
 
 .setup-screen__row-arrow {
-  font-size: 33px;
+  font-size: 26px;
   color: var(--color-text-faint);
 }
 
@@ -105,25 +112,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 26px;
+  padding: 8px 18px;
   border-top: 1px solid var(--color-border);
-  gap: 16px;
+  gap: 12px;
 }
 
 .setup-screen__footer-text {
-  font-size: 24px;
+  font-size: 20px;
   color: var(--color-text);
-}
-
-.setup-screen__footer-sub {
-  color: var(--color-text-faint);
-  font-family: var(--font-mono);
-  font-size: 22px;
-}
-
-.setup-screen__dial-hint {
-  font-size: 21px;
-  color: var(--color-text-faint);
-  font-family: var(--font-mono);
   white-space: nowrap;
+}
+
+/* 다이얼 안내는 오른쪽에서 두 줄까지 접힌다 — 한 줄로 두면 왼쪽 안내와 함께 480px를 넘는다.
+   왼쪽 안내가 없는 진행자 화면에서도 오른쪽에 붙게 margin-left: auto */
+.setup-screen__dial-hint {
+  margin-left: auto;
+  font-size: 16px;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  text-align: right;
+  word-break: keep-all; /* 「확정」이 「확 / 정」으로 갈리지 않게 낱말 사이에서만 접는다 */
 }

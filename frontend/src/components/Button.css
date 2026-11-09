@@ -1,9 +1,11 @@
 .btn {
   border: none;
-  border-radius: 13px;
-  padding: 16px 26px;
-  font-size: 29px;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 22px;
+  line-height: 1.2;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .btn--primary {

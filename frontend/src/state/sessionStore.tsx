@@ -37,7 +37,17 @@ export interface AppState {
 
   participantFloor: ParticipantFloorState;
   moderatorFloor: ModeratorFloorState;
-  incoming: IncomingUtterance | null;
+  // 이번 화면 연결에서 floor.state.moderator를 받았는가. 받기 전의 moderatorFloor는 기본값(session none)이라
+  // 「세션이 없다」로 읽으면 안 된다 — 다시 연결되면 false로 돌아간다
+  moderatorFloorSynced: boolean;
+  // 받은 문장 — 최근 MAX_UTTERANCES개, 오래된 것이 앞이다. 한 칸에 담으면 새 문장이 앞 문장을 덮었다
+  // (실기기 시험 2026-11-09: 4문장 중 마지막 하나만 남음). 번역문은 seq로 해당 문장에 붙는다
+  utterances: IncomingUtterance[];
+  // 진행자: 참여자 발언이 끝나도 RECEIVING_HOLD_MS 동안 수신 화면을 유지한다. 마지막 문장은 마이크가 닫힌 뒤
+  // 0.2~0.4초 늦게 온다 (실기기 시험 2026-11-09) — 곧장 대기열로 바꾸면 한 번도 안 보인다.
+  // receivingHoldId는 발언이 끝날 때마다 오른다 — 앞 발언의 타이머가 뒤 발언의 유지를 일찍 끝내지 않게
+  receivingHold: boolean;
+  receivingHoldId: number;
   session: SessionEvent | null;
   rejection: (CommandRejected & { receivedAt: number }) | null;
 
@@ -64,21 +74,31 @@ const initialState: AppState = {
 
   participantFloor: { status: "idle", currentSpeaker: null },
   moderatorFloor: { session: "none", currentSpeaker: null, turn: 0, queue: [], devices: [] },
-  incoming: null,
+  moderatorFloorSynced: false,
+  utterances: [],
+  receivingHold: false,
+  receivingHoldId: 0,
   session: null,
   rejection: null,
   localRequesting: false,
 };
 
+// 수신 화면에 쌓아 둘 문장 수. 화면에는 맨 아래(최신) 몇 줄이 보이고, 위로 끌면 앞 문장을 본다
+const MAX_UTTERANCES = 20;
+// 참여자 발언이 끝난 뒤 진행자 수신 화면을 유지하는 시간
+const RECEIVING_HOLD_MS = 5000;
+
 type Action =
   | { kind: "SET_ROLE"; role: Role }
   | { kind: "SET_LANG"; lang: Lang }
   | { kind: "JOIN" }
+  | { kind: "LEAVE" }
   | { kind: "WS_OPEN" }
   | { kind: "WS_CLOSE"; attempt: number }
   | { kind: "SERVER_EVENT"; event: ServerEvent }
   | { kind: "CLEAR_REJECTION" }
   | { kind: "SET_LOCAL_REQUESTING"; value: boolean }
+  | { kind: "END_RECEIVING_HOLD"; id: number }
   | { kind: "TICK" };
 
 function reducer(state: AppState, action: Action): AppState {
@@ -89,15 +109,30 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, lang: action.lang };
     case "JOIN":
       return { ...state, phase: "session" };
+    case "LEAVE":
+      return backToSetup(state);
     case "WS_OPEN":
       return { ...state, wsConnected: true, reconnectAttempts: 0 };
     case "WS_CLOSE":
       // 화면 연결이 끊기면 진행자가 아직 있는지 모른다 — 다시 붙어 connection.status가 와야 안다
-      return { ...state, wsConnected: false, reconnectAttempts: action.attempt, hostDetected: false };
+      // 진행자 발언권 상태도 다시 받아야 안다 (백엔드가 다시 떴으면 세션이 없어졌을 수 있다).
+      // 받은 문장도 비운다 — seq는 화면 서버가 뜰 때마다 1부터 다시 세므로, 남겨 두면 다시 뜬 뒤의 seq 1이
+      // 앞 목록의 seq 1과 겹쳐 번역문이 두 줄을 다 바꾼다 (!98 리뷰)
+      return {
+        ...state,
+        wsConnected: false,
+        reconnectAttempts: action.attempt,
+        hostDetected: false,
+        moderatorFloorSynced: false,
+        utterances: [],
+        receivingHold: false,
+      };
     case "CLEAR_REJECTION":
       return { ...state, rejection: null };
     case "SET_LOCAL_REQUESTING":
       return { ...state, localRequesting: action.value };
+    case "END_RECEIVING_HOLD":
+      return action.id === state.receivingHoldId ? { ...state, receivingHold: false } : state;
     case "TICK":
       return tick(state);
     case "SERVER_EVENT":
@@ -105,6 +140,12 @@ function reducer(state: AppState, action: Action): AppState {
     default:
       return state;
   }
+}
+
+// 설정 화면으로 돌아간다 — 나가기 버튼, 그리고 세션이 끝났다는 알림(session: ended) 둘 다 이 길이다.
+// 지난 세션의 화면 값(수신 줄·낙관적 요청 표시·거부 배너)은 들고 가지 않는다
+function backToSetup(state: AppState): AppState {
+  return { ...state, phase: "setup", utterances: [], receivingHold: false, localRequesting: false, rejection: null };
 }
 
 function tick(state: AppState): AppState {
@@ -125,20 +166,18 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
         configured: event.payload.configured,
       };
     case "utterance":
-      return { ...state, incoming: event.payload };
+      return { ...state, utterances: [...state.utterances, event.payload].slice(-MAX_UTTERANCES) };
     case "utterance.translated": {
       // 번역문은 원문과 다른 메시지로, 구가 나올 때마다 온다 (backend/device/screen_ws.py:62-98).
-      // 지금 보이는 줄(seq)의 것만 받는다. 다른 줄의 늦은 번역은 버린다
-      const cur = state.incoming;
-      if (!cur || cur.seq !== event.payload.seq) return state;
+      // seq가 같은 문장에 붙인다 — 다음 문장이 먼저 와 있어도 앞 문장의 번역을 버리지 않는다.
+      // 목록에서 이미 밀려난 문장의 번역만 버린다
+      const { seq, translated, done, stopped } = event.payload;
+      if (!state.utterances.some((u) => u.seq === seq)) return state;
       return {
         ...state,
-        incoming: {
-          ...cur,
-          translated: event.payload.translated,
-          translationDone: event.payload.done,
-          translationStopped: event.payload.stopped,
-        },
+        utterances: state.utterances.map((u) =>
+          u.seq === seq ? { ...u, translated, translationDone: done, translationStopped: stopped } : u,
+        ),
       };
     }
     case "floor.state.participant": {
@@ -154,8 +193,17 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
         localRequesting: p.status === "idle" ? state.localRequesting : false,
       };
     }
-    case "floor.state.moderator":
-      return { ...state, moderatorFloor: event.payload };
+    case "floor.state.moderator": {
+      // 참여자가 말하다 멈췄으면 잠시 수신 화면을 유지한다 — 진행자 본인 발언이 끝난 것은 해당 없다
+      const before = state.moderatorFloor.currentSpeaker;
+      const participantEnded = before?.role === "participant" && !event.payload.currentSpeaker;
+      return {
+        ...state,
+        moderatorFloor: event.payload,
+        moderatorFloorSynced: true,
+        ...(participantEnded && { receivingHold: true, receivingHoldId: state.receivingHoldId + 1 }),
+      };
+    }
     case "connection.status": {
       const status = event.payload.status;
       const justLost = status === "lost" && state.connection !== "lost";
@@ -167,6 +215,9 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
       };
     }
     case "session":
+      // 진행자가 세션을 끝내면 모든 단말이 ended를 받는다 (backend/control/device_link.py _session →
+      // screen_ws.py SessionEnded). 진행자·참여자 모두 설정 화면으로 돌아간다 (팀장 요청 2026-11-09)
+      if (event.payload.state === "ended") return backToSetup({ ...state, session: event.payload });
       return { ...state, session: event.payload };
     case "command.rejected":
       // stale_turn은 사람에게 안 보여도 된다(계약 §7) — 곧 오는 floor.state.moderator가 스스로 바로잡는다.
@@ -184,6 +235,7 @@ interface SessionContextValue {
   setRole: (role: Role) => void;
   setLang: (lang: Lang) => void;
   join: () => void;
+  leave: () => void; // 나가기 버튼. 진행자는 세션을 끝내고, 참여자는 이 단말만 설정 화면으로 간다
   sendCommand: (cmd: ClientCommand) => void;
   requestFloor: () => void; // "대화 신청" 버튼. 명령을 보내고 낙관적으로 바로 보여준다 (계약 §8)
   cancelFloorRequest: () => void;
@@ -194,10 +246,8 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const socketRef = useRef<ScreenSocket | null>(null);
-  // 진행자가 Join했고 아직 session.start를 못 보냈다. 화면 연결이 열리기 전에 보낸 명령은
-  // 버려지므로(screenSocket.ts send) 연결이 열린 뒤 아래 효과에서 한 번 보낸다.
-  // ⚠️ Join 한 번에 한 번이다 — 진행자가 세션을 끝낸 뒤 화면이 저절로 다시 열면 안 된다
-  const sessionStartPending = useRef(false);
+  // 세션이 없는 동안 session.start를 이미 보냈다 — 답(floor.state.moderator)이 오기 전에 또 보내지 않는다
+  const sessionStartSent = useRef(false);
 
   useEffect(() => {
     const socket = connectScreenSocket({
@@ -217,13 +267,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, []);
 
-  // 진행자 Join → 세션이 없으면 session.start (백엔드 요청 2026-11-06). 세션이 이미 열려 있으면
-  // 안 보낸다 — 아직 floor.state.moderator를 못 받아 모르고 보냈다면 session_active 거부는 숨긴다
+  // 진행자가 Join한 상태인데 세션이 없으면 session.start를 보낸다. 두 경우가 이 한 규칙이다
+  //   - Join 직후 (백엔드 요청 2026-11-06)
+  //   - 백엔드가 다시 떠서 세션이 없어졌을 때 (실기기 시험 2026-11-09 — 화면만 Join 상태로 남아
+  //     「대화 신청」이 no_session으로 계속 거부됐다)
+  // ⚠️ 진행자가 세션을 끝내면 설정 화면으로 돌아가므로(leave · session ended) 끝낸 세션을 다시 열지는 않는다.
+  //    floor.state.moderator를 이번 연결에서 받기 전(moderatorFloorSynced=false)의 session은 기본값이라 보지 않는다
   useEffect(() => {
-    if (!sessionStartPending.current || !state.wsConnected) return;
-    sessionStartPending.current = false;
-    if (state.moderatorFloor.session === "none") socketRef.current?.send({ type: "session.start" });
-  }, [state.phase, state.wsConnected, state.moderatorFloor.session]);
+    if (state.moderatorFloor.session === "running") {
+      sessionStartSent.current = false;
+      return;
+    }
+    if (state.phase !== "session" || state.role !== "moderator" || !state.moderatorFloorSynced) {
+      sessionStartSent.current = false;
+      return;
+    }
+    if (sessionStartSent.current) return;
+    sessionStartSent.current = true;
+    socketRef.current?.send({ type: "session.start" });
+  }, [state.phase, state.role, state.moderatorFloorSynced, state.moderatorFloor.session]);
+
+  // 참여자 발언이 끝난 뒤의 수신 화면 유지를 RECEIVING_HOLD_MS 뒤에 끝낸다
+  useEffect(() => {
+    if (!state.receivingHold) return;
+    const id = state.receivingHoldId;
+    const timer = setTimeout(() => dispatch({ kind: "END_RECEIVING_HOLD", id }), RECEIVING_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [state.receivingHold, state.receivingHoldId]);
 
   // 명령 거부 배너는 3초 이상 보인 뒤 스스로 지운다 (계약 §7)
   useEffect(() => {
@@ -239,8 +309,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     join: () => {
       // 참여자는 진행자 단말이 감지됐을 때만 들어간다. 진행자는 자기가 진행자 단말이라 기다릴 것이 없다
       if (state.role !== "moderator" && !state.hostDetected) return;
-      if (state.role === "moderator") sessionStartPending.current = true;
-      dispatch({ kind: "JOIN" });
+      dispatch({ kind: "JOIN" }); // 진행자 session.start는 위 효과가 보낸다
+    },
+    leave: () => {
+      if (state.role === "moderator") {
+        // 세션을 끝내면 참여자도 ended를 받아 설정 화면으로 간다. 세션이 없으면 보낼 것이 없다(no_session 거부)
+        if (state.moderatorFloor.session === "running") socketRef.current?.send({ type: "session.end" });
+      } else if (effectiveParticipantStatus(state) === "requesting") {
+        // 참여자가 세션에서 빠지는 명령은 없다 — 대기열 자리만 비우고 이 화면만 나간다
+        socketRef.current?.send({ type: "floor.cancel" });
+      }
+      dispatch({ kind: "LEAVE" });
     },
     sendCommand: (cmd) => socketRef.current?.send(cmd),
     requestFloor: () => {

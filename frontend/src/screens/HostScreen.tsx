@@ -14,7 +14,7 @@ function formatElapsed(totalSec: number) {
 
 // onRejoin은 수신 중에 이 화면을 열었을 때만 넘어온다 — 발언 중인 참여자 줄을 누르면 그 수신 화면으로 돌아간다
 export function HostScreen({ onRejoin }: { onRejoin?: () => void }) {
-  const { state, sendCommand } = useSession();
+  const { state, sendCommand, leave } = useSession();
   const t = useT();
   const { session, currentSpeaker, queue, devices, turn, sessionElapsedSec } = state.moderatorFloor;
   // 화면이 "지금 진행자가 말하는 중"인지 아는 법 — currentSpeaker.role이 moderator면 본인 발언이다 (계약 §7)
@@ -26,7 +26,14 @@ export function HostScreen({ onRejoin }: { onRejoin?: () => void }) {
         deviceNo={state.deviceNo}
         role={state.role}
         lang={state.lang}
-        right={<span>{t.devicesConnected(devices.length)}</span>}
+        // 참여 단말 수는 왼쪽(단말 번호·역할·언어 옆)으로 합치고, 오른쪽 위는 나가기 자리다 (팀장 요청 2026-11-09).
+        // 진행자의 나가기는 세션을 끝낸다 — 참여자도 모두 설정 화면으로 간다 (sessionStore leave)
+        extra={t.devicesChip(devices.length)}
+        right={
+          <Button variant="subtle" className="status-header__leave" onClick={leave}>
+            {t.leave}
+          </Button>
+        }
       />
 
       {currentSpeaker ? (

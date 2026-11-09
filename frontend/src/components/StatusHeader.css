@@ -1,18 +1,31 @@
+/* 480×320 기준: 단말 번호·역할·언어(+진행자는 참여 단말 수)와 오른쪽 위 버튼이 한 줄에 든다.
+   ⚠️ 단말에는 Consolas 가 없어 더 넓은 고정폭 글꼴로 그려진다 (!98 리뷰: 대체 글꼴에서 진행자 머리줄이
+   480px 를 넘어 나가기가 밀려났다). 그래서 칩은 비례 글꼴로 줄이고, 그래도 넘치면 왼쪽 칩이 말줄임으로
+   줄어든다 — 오른쪽 위 버튼(진행자가 세션을 끝내는 유일한 길)은 줄지 않는다 */
 .status-header {
   display: flex;
   align-items: center;
-  gap: 13px;
-  padding: 16px 22px;
+  gap: 6px;
+  padding: 10px 12px;
   font-family: var(--font-mono);
+}
+
+/* 머리줄 안의 칩들이 줄바꿈되지 않게 하고, 넘치면 말줄임으로 줄인다 */
+.status-header > * {
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-header__channel {
   font-weight: 700;
-  font-size: 31px;
+  font-size: 22px;
+  flex-shrink: 0;
 }
 
 .status-header__role {
-  font-size: 26px;
+  font-size: 20px;
   color: var(--color-text-dim);
   font-family: var(--font-ui);
 }
@@ -20,24 +33,46 @@
 .status-header__role--host {
   background: var(--color-text);
   color: #000;
-  padding: 3px 13px;
+  padding: 2px 8px;
   border-radius: 8px;
   font-weight: 600;
 }
 
 .status-header__chip {
-  font-size: 24px;
-  padding: 3px 10px;
+  font-size: 18px;
+  padding: 2px 6px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
   color: var(--color-text-dim);
+  font-family: var(--font-ui);
+}
+
+/* 넘칠 때 줄어드는 순서: 단말 수 칩이 먼저(크게), 역할은 조금. 언어 칩은 두 글자라 줄이지 않는다 */
+.status-header__chip--lang {
+  flex-shrink: 0;
+}
+
+.status-header__chip--extra {
+  flex-shrink: 4;
 }
 
 .status-header__right {
   margin-left: auto;
+  flex-shrink: 0;
+  overflow: visible;
   display: flex;
   align-items: center;
-  gap: 16px;
-  font-size: 26px;
+  gap: 12px;
+  font-size: 20px;
   color: var(--color-text-dim);
+}
+
+/* 오른쪽 위 나가기 버튼 — 머리줄 높이를 늘리지 않게 작게.
+   .btn(Button.css)이 나중에 불려 같은 우선순위면 이기므로 .btn 을 붙여 올린다 */
+.btn.status-header__leave {
+  font-family: var(--font-ui);
+  font-size: 20px;
+  line-height: 1.2;
+  padding: 5px 10px;
+  border-radius: 9px;
 }

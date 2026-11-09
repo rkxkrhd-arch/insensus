@@ -57,10 +57,10 @@ export function SetupScreen() {
       </ul>
 
       <footer className="setup-screen__footer">
-        <div className="setup-screen__footer-text">
-          {!isModerator && <div>{state.hostDetected ? t.hostDetected : t.hostSearching}</div>}
-          <div className="setup-screen__footer-sub">{t.softApWaiting}</div>
-        </div>
+        {/* 진행자 단말 감지는 참여자에게만 보인다. 진행자 단말 이름은 아직 화면에 안 와서 이름 없이 둔다 */}
+        {!isModerator && (
+          <div className="setup-screen__footer-text">{state.hostDetected ? t.hostDetected : t.hostSearching}</div>
+        )}
         <div className="setup-screen__dial-hint">▲▼ 이동 · ◀▶ 변경 · 눌러서 확정</div>
       </footer>
     </div>

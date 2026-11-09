@@ -1,37 +1,49 @@
 .status-banner {
-  padding: 16px 22px;
+  padding: 8px 18px;
   border-bottom: 3px solid transparent;
 }
 
 .status-banner__row {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .status-banner__dot {
-  width: 16px;
-  height: 16px;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
   border-radius: 50%;
 }
 
+/* 제목은 꺾지 않는다 (480px에서 「대기 / 중」처럼 갈리던 것). 부제가 길면 부제가 말줄임된다 */
 .status-banner__title {
   font-weight: 700;
-  font-size: 29px;
+  font-size: 24px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .status-banner__subtitle {
-  font-size: 26px;
+  font-size: 20px;
   opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .status-banner__right {
   margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 20px;
 }
 
 .status-banner__progress-track {
-  margin-top: 13px;
-  height: 6px;
+  margin-top: 8px;
+  height: 5px;
   background: rgba(255, 255, 255, 0.15);
   border-radius: 3px;
   overflow: hidden;
