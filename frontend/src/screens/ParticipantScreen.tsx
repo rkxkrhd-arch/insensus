@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { StatusHeader } from "../components/StatusHeader";
 import { StatusBanner } from "../components/StatusBanner";
 import { FooterBar } from "../components/FooterBar";
 import { Button } from "../components/Button";
+import { DragScroll } from "../components/DragScroll";
 import { effectiveParticipantStatus, useSession } from "../state/sessionStore";
 import { useT } from "../i18n/useT";
 import { displayedText, translationState } from "../state/utterance";
+import type { IncomingUtterance } from "../types/protocol";
 import { OutOfRangeScreen } from "./OutOfRangeScreen";
 import { ReconnectedScreen } from "./ReconnectedScreen";
 import "./ParticipantScreen.css";
 
 export function ParticipantScreen() {
-  const { state } = useSession();
+  const { state, leave } = useSession();
+  const t = useT();
   const [justReconnected, setJustReconnected] = useState(false);
   const prevConnection = useRef(state.connection);
 
@@ -41,7 +44,19 @@ export function ParticipantScreen() {
 
   return (
     <div className="participant-screen">
-      <StatusHeader deviceNo={state.deviceNo} role={state.role} lang={state.lang} right={null} />
+      <StatusHeader
+        deviceNo={state.deviceNo}
+        role={state.role}
+        lang={state.lang}
+        // 나가기는 수신 화면에만 둔다 (팀장 요청 2026-11-09). 이 단말만 설정 화면으로 가고 세션은 그대로다
+        right={
+          shown === "idle" ? (
+            <Button variant="subtle" className="status-header__leave" onClick={leave}>
+              {t.leave}
+            </Button>
+          ) : null
+        }
+      />
 
       {shown === "session_idle" && <SessionWaitBody />}
       {shown === "idle" && <ListeningBody />}
@@ -92,34 +107,56 @@ function ListeningBody({ onOpenQueue }: { onOpenQueue?: () => void }) {
   const { state, requestFloor, sendCommand } = useSession();
   const pendingCount = state.moderatorFloor.queue.length;
   const t = useT();
-  const incoming = state.incoming;
+  const utterances = state.utterances;
+  const latest = utterances.at(-1);
   // 진행자는 승인 없이 바로 말하는 토글(floor.moderator_speak)이지만 화면에선 참여자의 대화 신청과 같은 버튼이다
   const press =
     state.role === "moderator"
       ? () => sendCommand({ type: "floor.moderator_speak", payload: { turn: state.moderatorFloor.turn } })
       : requestFloor;
 
-  const text = incoming ? displayedText(incoming) : null;
-  const placeholder = incoming
-    ? { pending: t.translationPending, stopped: t.translationStopped, failed: t.translationFailed }[translationState(incoming)]
-    : t.waitingPlaceholder;
+  // 문장마다 보일 글: 번역문(또는 같은 언어면 원문), 비어 있으면 그 문장의 번역 상태 문구
+  const lineText = (u: IncomingUtterance) =>
+    displayedText(u) ??
+    { pending: t.translationPending, stopped: t.translationStopped, failed: t.translationFailed }[translationState(u)];
+  // 목록에 발언자가 섞여 있으면 발언자가 바뀌는 줄에 단말 번호를 작게 붙인다 — 위 부제는 마지막 문장의
+  // 발언자 하나뿐이라 앞 줄이 누구 것인지 알 수 없다 (!98 리뷰). 한 사람뿐이면 부제로 충분하다
+  const mixed = utterances.some((u) => u.fromDeviceNo !== utterances[0].fromDeviceNo);
+  const speakerChanged = (i: number) => mixed && (i === 0 || utterances[i - 1].fromDeviceNo !== utterances[i].fromDeviceNo);
 
   return (
     <>
       <StatusBanner
         tone="idle"
         title={t.receiving}
-        subtitle={incoming ? t.speakerLine(incoming.fromDeviceNo, incoming.fromRole) : undefined}
+        subtitle={latest ? t.speakerLine(latest.fromDeviceNo, latest.fromRole) : undefined}
       />
-      <div className="participant-screen__body">
-        {text ? (
-          <p className="participant-screen__translated">
-            {text}
-            {incoming?.translationStopped && <span className="participant-screen__stopped"> ({t.translationStopped})</span>}
-          </p>
-        ) : (
-          <p className="participant-screen__placeholder">{placeholder}</p>
-        )}
+      {/* 받은 문장을 아래로 쌓는다 — 최신이 맨 아래이고 앞 문장은 흐리게. 넘치면 드래그로 스크롤하고,
+          새 문장·새 구가 붙으면 맨 아래를 따라간다 (실기기 시험 2026-11-09: 한 칸이라 앞 문장이 덮였다).
+          여백은 바깥 틀에 둔다: 스크롤 상자 안에 여백이 있으면 위쪽 흐림 띠가 그 아래에서 시작한다 */}
+      <div className="participant-screen__body participant-screen__body--column">
+        <DragScroll className="participant-screen__live" follow={latest ? `${utterances.length}:${lineText(latest)}` : ""}>
+          {utterances.length === 0 && <p className="participant-screen__placeholder">{t.waitingPlaceholder}</p>}
+          {utterances.map((u, i) => {
+            const shown = displayedText(u);
+            const isLatest = u === latest;
+            return (
+              <Fragment key={u.seq}>
+                {speakerChanged(i) && <div className="participant-screen__from">{u.fromDeviceNo}</div>}
+                <p
+                  className={
+                    shown
+                      ? `participant-screen__translated ${isLatest ? "" : "participant-screen__translated--past"}`
+                      : "participant-screen__placeholder"
+                  }
+                >
+                  {lineText(u)}
+                  {shown && u.translationStopped && <span className="participant-screen__stopped"> ({t.translationStopped})</span>}
+                </p>
+              </Fragment>
+            );
+          })}
+        </DragScroll>
       </div>
       {onOpenQueue && (
         <button
@@ -196,12 +233,15 @@ function SpeakingBody() {
         right={t.silence(silenceSec)}
         progress={silenceSec / 10}
       />
-      <div className="participant-screen__body">
+      <div className="participant-screen__body participant-screen__body--column">
         <div className="participant-screen__section-label">{t.recognizing(state.lang)}</div>
-        <p className="participant-screen__original participant-screen__original--live">
-          {recognizedText}
-          <span className="participant-screen__cursor" />
-        </p>
+        {/* 받아 적은 글이 길면 드래그로 스크롤한다. 「인식 중」 표시는 상자 밖이라 위에 남는다 */}
+        <DragScroll className="participant-screen__live" follow={recognizedText}>
+          <p className="participant-screen__original participant-screen__original--live">
+            {recognizedText}
+            <span className="participant-screen__cursor" />
+          </p>
+        </DragScroll>
       </div>
       <FooterBar left={t.ledSpeaking} right={<Button variant="subtle" onClick={end}>{t.endSpeaking}</Button>} />
     </>

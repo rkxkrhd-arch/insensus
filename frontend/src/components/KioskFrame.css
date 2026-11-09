@@ -14,9 +14,12 @@
   position: relative; /* ConnectingOverlay·RejectionBanner가 이 틀 안에 고정되도록 */
 }
 
+/* 배포: 480×320 상자를 왼쪽 위에 두고 창 크기만큼 늘린다 (KioskFrame.tsx FullScreen 의 transform) */
 .kiosk-frame__screen--full {
-  width: 100vw;
-  height: 100vh;
+  position: fixed;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
   border: none;
   border-radius: 0;
 }

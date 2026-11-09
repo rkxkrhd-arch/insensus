@@ -13,11 +13,11 @@
 }
 
 .connecting-overlay__text {
-  font-size: 15px;
+  font-size: 24px;
   font-weight: 600;
 }
 
 .connecting-overlay__attempts {
-  font-size: 12px;
+  font-size: 18px;
   color: var(--color-text-dim);
 }

@@ -42,8 +42,9 @@ const KO = {
   deviceStatus: (id: string) => `${id} · 모델 준비 완료`,
   hostDetected: "진행자 단말 감지됨",
   hostSearching: "진행자 단말 찾는 중",
-  softApWaiting: "SoftAP 연결 대기",
   join: "입장 · Join",
+  leave: "나가기",
+  devicesChip: (n: number) => `단말 ${n}대`,
 
   sessionWaitTitle: "세션 대기 중",
   sessionWaitDesc: "진행자가 세션을 시작하면 바로 들을 수 있어요.",
@@ -83,7 +84,6 @@ const KO = {
 
   hostIdleTitle: "대기 중",
   hostIdleSubtitle: "발언 중인 참여자가 없습니다",
-  devicesConnected: (n: number) => `참여 단말 ${n}대`,
   hostSpeakingLine: (deviceNo: string, sec: number) => `${deviceNo} · 침묵 ${sec}/10초`,
   revokeFloor: "발언권 회수",
   openQueue: "발언 요청 대기열 보기",
@@ -103,8 +103,9 @@ const EN: typeof KO = {
   deviceStatus: (id) => `${id} · Model Ready`,
   hostDetected: "Host device detected",
   hostSearching: "Looking for the host device",
-  softApWaiting: "Waiting for SoftAP connection",
   join: "Join",
+  leave: "Leave",
+  devicesChip: (n) => `${n} device${n === 1 ? "" : "s"}`,
 
   sessionWaitTitle: "Waiting for session",
   sessionWaitDesc: "You can listen as soon as the host starts the session.",
@@ -144,7 +145,6 @@ const EN: typeof KO = {
 
   hostIdleTitle: "Idle",
   hostIdleSubtitle: "No participant is currently speaking",
-  devicesConnected: (n) => `${n} device${n === 1 ? "" : "s"} connected`,
   hostSpeakingLine: (deviceNo, sec) => `${deviceNo} · silence ${sec}/10s`,
   revokeFloor: "Revoke floor",
   openQueue: "Open request queue",

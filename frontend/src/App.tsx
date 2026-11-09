@@ -13,6 +13,11 @@ function Screen() {
   // 발언자가 바뀌는 순간 저절로 수신 화면으로 돌아간다
   const [queueViewTurn, setQueueViewTurn] = useState<number | null>(null);
 
+  // 참여자의 나가기는 화면만 설정으로 보내고 단말은 세션에 남는다 — 단말 버튼으로 신청해 승인되면 마이크가 열린다.
+  // 그때는 설정 화면이어도 발언 화면을 띄운다: 침묵 초와 「발언 종료」가 보여야 한다 (!98 리뷰)
+  if (state.phase === "setup" && state.role !== "moderator" && state.participantFloor.status === "speaking") {
+    return <TalkingScreen />;
+  }
   if (state.phase === "setup") return <SetupScreen />;
   if (state.role !== "moderator") return <ParticipantScreen />;
 
@@ -22,6 +27,9 @@ function Screen() {
     return <ReceivingScreen onOpenQueue={() => setQueueViewTurn(turn)} />;
   }
   if (speaker) return <TalkingScreen />; // 진행자 본인이 말하는 중
+  // 참여자 발언이 막 끝났다 — 마지막 문장이 늦게 오니 잠시 수신 화면을 유지한다 (sessionStore receivingHold).
+  // 유지하는 동안에도 요청 수 버튼으로 대기열을 열 수 있다 — 열면 유지를 끝내고 대기열로 간다
+  if (state.receivingHold && queueViewTurn !== turn) return <ReceivingScreen onOpenQueue={() => setQueueViewTurn(turn)} />;
   return <HostScreen />;
 }
 

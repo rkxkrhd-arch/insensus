@@ -1,0 +1,30 @@
+.drag-scroll {
+  overflow-y: auto;
+  min-height: 0; /* flex 안에서 내용만큼 늘어나지 않고 남은 높이에 맞춰 스크롤되게 */
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.drag-scroll:active {
+  cursor: grabbing;
+}
+
+/* 위로 가려진 글이 있을 때 위쪽 한 줄(약 40px)을 흐리게 — 잘린 첫 줄이 「위에 더 있다」로 보이게.
+   mask-image 는 스크롤 상자에서 그려지지 않아(2026-11-09 헤드리스 크롬 확인) 맨 위에 붙는 띠로 덮는다 */
+.drag-scroll__fade {
+  position: sticky;
+  top: 0;
+  height: 40px;
+  margin-bottom: -40px;
+  background: linear-gradient(to bottom, var(--color-bg), transparent);
+  pointer-events: none;
+  z-index: 1;
+  visibility: hidden;
+}
+
+.drag-scroll[data-above="true"] .drag-scroll__fade {
+  visibility: visible;
+}
