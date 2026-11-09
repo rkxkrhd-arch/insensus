@@ -124,6 +124,7 @@ class SenseVoiceTranscriber(Transcriber):
         if self._thread is not None:
             raise WrapperError("이미 시작된 상태입니다 (stop() 먼저)")
         self._lang, self._on_utterance = lang, on_utterance
+        self.voice_at = None  # 지난 발언의 말소리 시각을 남기지 않는다
         self._queue = queue.Queue()
         self._error = None
         self._thread = threading.Thread(target=self._run, args=(self._recognizers[lang],),
@@ -156,6 +157,7 @@ class SenseVoiceTranscriber(Transcriber):
         import sherpa_onnx
 
         vad = sherpa_onnx.VoiceActivityDetector(self._vad_config, buffer_size_in_seconds=60)
+        speech_detected = getattr(vad, "is_speech_detected", None)  # 없는 판이면 voice_at 을 안 채운다
         window = self._vad_config.silero_vad.window_size
         buf = np.zeros(0, dtype=np.float32)
         self._history = np.zeros(0, dtype=np.float32)  # 구간 앞뒤 여유를 붙이려고 최근 소리를 보관
@@ -175,6 +177,8 @@ class SenseVoiceTranscriber(Transcriber):
                 while len(buf) >= window:  # VAD 는 창 크기 단위로 받는다
                     vad.accept_waveform(buf[:window])
                     buf = buf[window:]
+                if speech_detected is not None and speech_detected():  # 말소리 구간 안이다 (base.py voice_at)
+                    self.voice_at = time.monotonic()
                 self._recognize_ready(vad, recognizer)
         except Exception as e:  # noqa: BLE001 — 콜백 밖의 실패만 여기로 온다. 스레드를 죽이지 않고 feed·stop 에서 알린다
             self._error = e

@@ -118,6 +118,18 @@ class AsrInput:
     def is_running(self):
         return self._running
 
+    @property
+    def voice_at(self):
+        """받아 적는 쪽 VAD 가 마지막으로 말소리를 본 시각 (time.monotonic). 모르면 None (S15P31E111-197).
+
+        계약 v2 의 네 메서드 밖에 있는 **선택 칸**이다 (ai/src/interp/asr/base.py Transcriber.voice_at).
+        VAD 를 안 돌리는 엔진(mock)과 이 칸이 없는 옛 래퍼는 None 이다 - 그때 무음 시계는 문장만 본다.
+        ⚠️ 시각은 받아 적는 쪽 작업 스레드가 그 블록을 **처리한** 때다. 긴 구간을 확정하는 동안(노트북 2초)
+           밀렸다가 한꺼번에 따라잡는다 - 늦게 적히는 쪽이라 반납을 그만큼 늦출 뿐 앞당기지 않는다.
+        """
+        value = getattr(self._asr, "voice_at", None)
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
     def load(self):
         """모델을 올린다. **오래 걸린다** - 파이 3.6~8.9초(머리의 ⚠️ 참고). 걸린 시간(초)을 돌려주고 로그에 적는다."""
         started = time.monotonic()

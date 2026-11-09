@@ -579,3 +579,49 @@ def test_configured_reaches_the_screen_over_the_websocket(tmp_path, monkeypatch)
     assert first_boot["payload"]["configured"] is False
     assert with_lang["payload"]["configured"] is True
     assert (with_lang["payload"]["role"], with_lang["payload"]["lang"]) == ("moderator", "en")
+
+
+# ---- 받아 적기 구간 기록을 단말 로그로 (S15P31E111-197) ----
+
+
+def asr_segment_record(**fields):
+    import logging
+
+    record = logging.LogRecord("interp.asr", logging.INFO, __file__, 1, "asr_segment", None, None)
+    record.fields = fields
+    return record
+
+
+def test_the_asr_segment_line_carries_the_reason_but_not_the_words():
+    """원문(text · raw_text)은 단말 로그에 안 남긴다. 글자 수만 남긴다."""
+    line = main.FieldsFormatter("%(name)s %(message)s").format(asr_segment_record(
+        lang="ko", text="지금 계속 말해야 돼요.", raw_text="지금계속말해야돼요", speech_s=16.2,
+        crest=6.3, decode_s=1.96, rejected="low_energy", detected_lang="ko"))
+
+    assert line.startswith("interp.asr asr_segment ")
+    assert "speech_s=16.2" in line and "decode_s=1.96" in line and "rejected=low_energy" in line
+    assert "chars=13" in line
+    assert "지금" not in line and "text=" not in line
+
+
+def test_a_record_without_fields_is_the_plain_line():
+    import logging
+
+    record = logging.LogRecord("interp.asr", logging.INFO, __file__, 1, "asr_loaded", None, None)
+    assert main.FieldsFormatter("%(message)s").format(record) == "asr_loaded"
+
+
+def test_the_mic_flag_sends_the_asr_log_to_the_journal(monkeypatch):
+    """--mic 회차에는 interp.asr 에 출력을 단다. 안 달면 asr_segment 가 어디에도 안 남는다 (11/09 발언 16)."""
+    import logging
+
+    fake_interp(monkeypatch)
+    asr_log = logging.getLogger("interp.asr")
+    monkeypatch.setattr(asr_log, "handlers", [])
+
+    main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
+    main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))  # 두 번 띄워도 한 번만 단다
+
+    assert len(asr_log.handlers) == 1
+    assert isinstance(asr_log.handlers[0].formatter, main.FieldsFormatter)
+    assert asr_log.level == logging.INFO

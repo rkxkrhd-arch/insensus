@@ -46,6 +46,24 @@ from device.configured import is_configured
 from device.gpio_in import GpioInput
 
 
+class FieldsFormatter(logging.Formatter):
+    """interp 의 log_event 칸(record.fields)을 「키=값」으로 줄 끝에 붙인다 (S15P31E111-197).
+
+    ⚠️ 원문 칸은 안 붙인다 - 사람이 한 말이 단말 로그에 남는다. 대신 글자 수(chars)를 붙인다.
+       0 이면 빈 결과, 아니면 글자는 나왔는데 걸렀다는 뜻이다 (rejected 와 같이 본다).
+    """
+
+    HIDDEN = ("text", "raw_text")
+
+    def format(self, record):
+        line = super().format(record)
+        fields = getattr(record, "fields", None) or {}
+        shown = [f"{key}={value}" for key, value in fields.items() if key not in self.HIDDEN]
+        if "text" in fields:
+            shown.append(f"chars={len(str(fields['text']))}")
+        return f"{line} {' '.join(shown)}" if shown else line
+
+
 def parse_args(argv=None):
     extra = argparse.ArgumentParser(add_help=False)
     extra.add_argument("--gpio", action="store_true", help="아케이드 버튼을 붙인다. 기본은 꺼짐")
@@ -141,6 +159,17 @@ def _device(args):
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
         device_log.addHandler(handler)
     device_log.setLevel(logging.INFO)
+    # 받아 적는 쪽의 구간 기록도 낸다 (S15P31E111-197). asr_segment 한 줄 = VAD 구간 하나:
+    # 구간 길이(speech_s) · 확정 시간(decode_s) · 거른 사유(rejected). 이것이 없어서 11/09 발언 16 에서
+    # 「VAD 가 말로 안 봤나, 구간이 나왔는데 걸렀나」를 못 갈랐다.
+    # ⚠️ 원문 칸(text · raw_text)은 빼고 글자 수만 남긴다 (FieldsFormatter).
+    # ⚠️ interp.asr 만 단다. 번역·합성(interp.mt · interp.tts)은 문장·구마다 줄이 나서 이 스토리 밖이다
+    asr_log = logging.getLogger("interp.asr")
+    if not asr_log.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(FieldsFormatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+        asr_log.addHandler(handler)
+    asr_log.setLevel(logging.INFO)
 
     # ⚠️ 받아 적는 쪽을 **여기서** 만든다. 모델을 올리는 것은 아니고(그건 DeviceB 의 작업
     #    스레드가 한다) import 와 설정 읽기까지다. 여기서 안 잡으면 단말이 멀쩡히 뜬 뒤
