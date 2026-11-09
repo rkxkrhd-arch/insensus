@@ -477,3 +477,81 @@ def test_a_missing_asr_wrapper_stops_at_startup(monkeypatch):
 
     printed = str(e.value)
     assert "가상환경" in printed and "E2E_AI_SRC" in printed, f"어디를 고쳐야 하는지 안 적었다: {printed}"
+
+
+# ---- 화면에 보내는 「설정을 마쳤나」 (device.info.configured, S15P31E111-190) ----
+# role · lang 이 **각각** 명령 인자나 설정 파일 중 한 곳에서 왔을 때만 true. 기본값으로 채워졌으면 false
+
+CONFIG_FILES = {
+    "none": None,
+    "role": {"schema": 1, "device_id": "ssafy-03", "role": "moderator"},  # e111 role 이 쓰는 모양
+    "both": {"schema": 1, "device_id": "ssafy-03", "role": "moderator", "lang": "en"},
+    "broken": "{ 닫는 괄호가 없다",
+    "bad_value": {"schema": 1, "device_id": "ssafy-03", "role": "moderator", "lang": "ja"},  # 파일 통째로 무시된다
+}
+CONFIG_ARGS = {
+    "none": [],
+    "role": ["--role", "participant"],
+    "lang": ["--lang", "ko"],
+    "both": ["--role", "participant", "--lang", "ko"],
+}
+# 인자 × 파일 → configured. 표로 적어 둔다 - 규칙을 시험 안에서 다시 계산하면 같은 실수를 같이 한다
+CONFIGURED = {
+    ("none", "none"): False, ("none", "role"): False, ("none", "both"): True,
+    ("none", "broken"): False, ("none", "bad_value"): False,
+    ("role", "none"): False, ("role", "role"): False, ("role", "both"): True,
+    ("role", "broken"): False, ("role", "bad_value"): False,
+    ("lang", "none"): False, ("lang", "role"): True, ("lang", "both"): True,
+    ("lang", "broken"): False, ("lang", "bad_value"): False,
+    ("both", "none"): True, ("both", "role"): True, ("both", "both"): True,
+    ("both", "broken"): True, ("both", "bad_value"): True,
+}
+
+
+def write_config(tmp_path, kind):
+    path = tmp_path / "device.json"
+    content = CONFIG_FILES[kind]
+    if content is not None:
+        path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("args_kind, file_kind", sorted(CONFIGURED))
+def test_configured_needs_role_and_lang_from_args_or_the_file(tmp_path, args_kind, file_kind):
+    config = write_config(tmp_path, file_kind)
+    argv = ["--name", "ssafy-03", "--config", str(config), *CONFIG_ARGS[args_kind]]
+
+    assert main.parse_args(argv).configured is CONFIGURED[(args_kind, file_kind)]
+
+
+def test_the_table_covers_every_combination():
+    assert set(CONFIGURED) == {(a, f) for a in CONFIG_ARGS for f in CONFIG_FILES}
+
+
+def test_configured_reaches_the_screen_over_the_websocket(tmp_path, monkeypatch):
+    """화면이 처음 받는 device.info 에 판정이 실린다. 단말을 띄우고 진짜 /ws 로 붙는다."""
+    fake_interp(monkeypatch)
+
+    def first_info(argv):
+        args = main.parse_args([*argv, "--mic", "--bundle", str(tmp_path / "없는-번들"),
+                                "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port())])
+        seen = {}
+
+        async def fake_run(_got, device=None, buttons=None):
+            async with ClientSession() as session:
+                async with session.ws_connect(f"http://127.0.0.1:{args.http_port}/ws") as ws:
+                    seen.update(await ws.receive_json())
+            device.close()
+
+        monkeypatch.setattr(main.node, "run", fake_run)
+        asyncio.run(main._run(args))
+        return seen
+
+    role_only = write_config(tmp_path, "role")
+    first_boot = first_info(["--name", "ssafy-03", "--config", str(tmp_path / "없음.json")])
+    with_lang = first_info(["--name", "ssafy-03", "--config", str(role_only), "--lang", "en"])
+
+    assert first_boot["type"] == with_lang["type"] == "device.info"
+    assert first_boot["payload"]["configured"] is False
+    assert with_lang["payload"]["configured"] is True
+    assert (with_lang["payload"]["role"], with_lang["payload"]["lang"]) == ("moderator", "en")

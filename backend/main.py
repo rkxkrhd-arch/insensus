@@ -36,10 +36,13 @@ import argparse
 import asyncio
 import logging
 import os
+import sys
 from pathlib import Path
 
 import httpd
 from control import node
+from control.settings import read_config
+from device.configured import is_configured
 from device.gpio_in import GpioInput
 
 
@@ -71,7 +74,14 @@ def parse_args(argv=None):
     extra.add_argument("--bundle", type=Path, default=httpd.BUNDLE, help="화면 앱 번들(frontend 를 빌드한 dist) 폴더")
     # 기본값을 여기서 안 준다. 없으면 공통 설정이 채운다 (control/settings.py COMMON, --host·--port 와 같은 방식)
     extra.add_argument("--http-port", type=int, help="화면 앱 서버 포트. 기본은 공통 설정 backend.port")
-    return node.parse_args(argv, parents=[extra])
+    argv = sys.argv[1:] if argv is None else argv
+    args = node.parse_args(argv, parents=[extra])
+    # 화면에 보내는 「설정을 마쳤나」(device.info.configured, S15P31E111-190).
+    # ⚠️ node.parse_args 가 이미 인자·파일·기본값을 합쳤다. 합친 args 로는 기본값으로 채운 것을 못 가르므로
+    #    합치기 전 값 둘(argv · 파일)로 다시 본다. 파일은 한 번 더 읽는다 - 깨졌다는 줄은 apply_config 가 이미 냈다
+    from_file, _ = read_config(args.config)
+    args.configured = is_configured(argv, from_file)
+    return args
 
 
 def _device(args):
@@ -154,10 +164,10 @@ def _device(args):
 
         def sink(samplerate):
             return WavSink(args.play_wav, samplerate)  # realtime 기본값 - 틈을 재려면 실시간이어야 한다
-    # device_no · role 은 **화면에 내리는 값**이다 (계약 §5-1 device.info). A 는 제 것을 따로 안다
+    # device_no · role · configured 는 **화면에 내리는 값**이다 (계약 §5-1 device.info). A 는 제 것을 따로 안다
     return DeviceB(source, transcriber=transcriber, lang=args.lang,
                    mt=mt, tts=tts, glossary=glossary, split=split, sink=sink,
-                   device_no=args.name, role=args.role)
+                   device_no=args.name, role=args.role, configured=args.configured)
 
 
 def _models(*, play):
