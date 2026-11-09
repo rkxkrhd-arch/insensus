@@ -1,4 +1,4 @@
-# device_b.py: 단말 입출력 객체. A 가 부르는 B 쪽 입구다 (S15P31E111-160 · -161 · -162 · -163 · -178)
+# device_b.py: 단말 입출력 객체. A 가 부르는 B 쪽 입구다 (S15P31E111-160 · -161 · -162 · -163 · -178 · -191)
 #
 # 계약이 정한 셋만 밖으로 낸다 (contract/events.py "B 객체" 절, MR !47 합의).
 #   start(to_control)  처음 한 번. to_control 이 B → A 입구다
@@ -211,6 +211,45 @@
 # ⚠️ **표를 발화마다 둔 까닭.** 「지금 멈춤 상태인가」를 객체에 하나 두면, 멈춘 뒤에 온 그 사람의
 #    **다음 발화**까지 같이 막힌다. 끼어들기는 발언권이 옮겨간 것이지 그 사람을 끊은 것이 아니다.
 #
+# ---- -191 이 하는 것: 오인식 의심 단어 밑줄과 확인 후 전송 ----
+#
+#   받아 적은 문장마다 suggest() 를 부른다 (interp.asr.suggest, main.py 가 용어집으로 만들어 준다).
+#   의심 단어가 없으면 지금처럼 바로 보낸다. 있으면 **Spoken 을 보류하고** 말한 사람 화면에 밑줄과
+#   후보를 올린 뒤, 화면 명령이나 타이머를 기다린다 (screen_ws.py 머리 "오인식 의심 단어 밑줄").
+#
+#   suggest.pick    고른 후보로 고쳐 보내고, (들은 말, 고른 용어, 언어) 를 picked 콜백에 넘긴다
+#   suggest.touch   타이머를 처음부터 다시 잰다
+#   suggest.keep    원래 문장을 보낸다
+#   타이머 만료       hold_s 동안 명령이 없으면 원래 문장을 보낸다
+#
+# ⚠️ **hold_s 가 0 이면 이 기능 전체가 꺼진다** - suggest() 도 안 부르고 화면에 밑줄도 안 싣는다.
+#    단말 기본값이 0 이다 (HOLD_S). 화면 앱이 밑줄을 아직 못 그리는데 보류를 켜면, 밑줄 있는 문장만
+#    아무 표시 없이 hold_s 만큼 늦게 나간다 (2026-11-08 사용자 결정: 화면 쪽이 들어올 때까지 0).
+#
+# ⚠️ **보류한 문장 뒤의 문장도 기다린다.** 밑줄 없는 문장이 앞질러 나가면 상대는 순서가 뒤집힌 말을
+#    듣는다. 그래서 보낼 문장을 받은 순서대로 _outbox 에 줄 세우고, **앞에서부터** 결정된 것만 보낸다.
+#    밑줄 없는 문장도 앞에 보류 문장이 있으면 그만큼 늦는다.
+#
+# ⚠️ 보류해 둔 사이 발언이 끝나도 B 는 안 가린다. 늦게 보낸 문장을 보낼지는 지금처럼 A 가 정한다
+#    (아래 "발언 번호", control/device_link.py KEPT) - 본인 반납이면 나가고, 진행자 회수면 버려진다.
+#
+# 조합표 ④ : 보류한 문장 하나에 오는 것 (스레드가 셋이다 - 받아 적는 쪽 · 타이머 · 루프)
+#
+#   먼저 온 것     뒤에 온 것      끝난 자리
+#   pick          타이머 만료      pick 으로 한 번 나간다. 만료는 보류 목록에 없어 지나간다
+#   타이머 만료     pick            원래 문장으로 한 번 나간다. pick 은 「이미 보냈다」로 적고 버린다
+#   touch         옛 타이머 만료    옛 타이머가 cancel 전에 이미 떴어도, 지금 타이머가 아니라 지나간다
+#   pick          pick            앞의 것만. 뒤의 것은 「이미 보냈다」
+#   (틀린 pick)    -              버리고 적는다. 보류는 그대로고 타이머가 원래 문장을 보낸다
+#   보류 중        close()         보류한 문장을 **그대로** 순서대로 보낸다. 이때 A 로 가는 길은 아직 산다
+#   close() 뒤     새 문장          보류하지 않고 바로 보낸다 (받아 적는 쪽이 끝내며 내는 늦은 문장)
+#
+#   ⚠️ close() 때 보류 문장을 **버리면 안 된다.** 처음에 버렸는데, 그 뒤 asr.stop() 이 내는 늦은 문장은
+#      그대로 나가서 **앞 말이 빠지고 뒷말만 가는** 회차가 생겼다 (리뷰에서 나왔다). 보낼지는 A 가 가린다
+#
+#   결정과 보내기를 **_out_lock 하나 밑에** 둔다. 둘을 가르면 두 스레드가 각자 꺼낸 문장을 순서를
+#   바꿔 보낼 수 있다. _send 는 call_soon_threadsafe 로 넘기기만 하고 돌아오므로 락 안에서 불러도 된다.
+
 # ---- 발언 번호는 A 가 준 것을 그대로 돌려준다 ----
 #
 # 마이크를 닫은 뒤에도 하던 문장 하나가 온다(D-32). asr.stop() 이 받아 적는 쪽의 작업
@@ -276,6 +315,10 @@ STALE_S = 8.0
 # ⚠️ 이 값을 안 두고 「남은 시한 전부」를 주면, 그 스레드가 막혔을 때 **작업 스레드가 0초를
 #    받는다** - 마이크를 안 기다리고 나가는데 로그는 2.0초 기다린 것처럼 적힌다
 _SILENCE_JOIN_S = 1.0
+# 밑줄 있는 문장을 보내기 전에 기다리는 시간 (S15P31E111-191). 화면 명령이 오면 그때 보낸다.
+# ⚠️ **단말 기본값은 0 - 기능이 꺼져 있다.** 정해진 값은 3초인데(차서영님 요청 · 11/06 결정),
+#    이승현님 화면 앱이 밑줄과 후보를 아직 못 그린다. 그 코드가 들어오면 3.0 으로 바꾼다 (머리 "-191")
+HOLD_S = 0.0
 # ⚠️ 0.06초는 **받아 적는 쪽이 없던 때** 값이라 다시 쟀다. 지금은 끝내면서 asr.stop() 이
 #    남은 구간을 확정한다. 2026-11-04 교육장 파이(sensevoice): 말하는 중 close() 가
 #    **0.07초 · 0.20초**, 진짜 마이크를 연 채로 **0.00초**. _JOIN_S(2.0) 안에 넉넉히 든다.
@@ -299,6 +342,29 @@ class _Signal:
 
 _STOP = _Signal("끝내기")
 _LOAD = _Signal("모델 올리기")
+
+
+class _Outgoing:
+    """A 에 보낼 문장 하나. 보류 중이면 타이머를 들고 있다 (머리 "-191").
+
+    ready 가 참이 될 때까지 _outbox 앞에서 뒤의 문장을 막는다. 밑줄 없는 문장은 처음부터 참이다.
+    """
+
+    __slots__ = ("turn", "lang", "text", "local_id", "suspects", "timer", "ready")
+
+    def __init__(self, turn, lang, text, local_id, suspects):
+        self.turn = turn
+        self.lang = lang
+        self.text = text
+        self.local_id = local_id
+        self.suspects = suspects  # 보류한 문장만 목록이다. 아니면 None
+        self.timer = None
+        self.ready = suspects is None
+
+
+def _log_pick(heard, term, lang):
+    """picked 를 안 줬을 때. 세션 로그에 남기는 일은 S15P31E111-192 가 한다."""
+    _log.info("후보를 골랐다 (%s): %r → %r", lang, heard, term)
 
 
 class _Incoming:
@@ -344,9 +410,13 @@ class DeviceB:
     lang 은 이 단말 사용자의 언어다. **두 쪽이 같이 쓴다** - 받아 적는 쪽에 넘기는 말의 언어이고
     (Spoken.lang 으로 돌아온다), 받은 발화를 옮길 때는 도착 언어다 (설정 파일 D-33, main.py 가 준다).
     device_no · role · configured 는 화면에 내리는 값이라 ScreenServer 에 그대로 넘긴다 (device.info).
+    suggester 는 의심 단어를 찾는 것(interp.asr.suggest.Suggester)이고, hold_s 초 동안 보내기를 보류한다.
+    hold_s 가 0 이면 밑줄 기능이 꺼진다. picked 는 후보를 고르면 (들은 말, 고른 용어, 언어) 로 불린다 -
+    **루프 스레드**에서 불리니 오래 걸리는 일을 하면 안 된다 (머리 "-191").
     """
 
     def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
+                 suggester=None, hold_s=HOLD_S, picked=None,
                  split=None, sink=None, fill_first=True, device_no=None, role=None,
                  configured=False):
         self._source = source if source is not None else DeviceSource()
@@ -430,13 +500,24 @@ class DeviceB:
         # ⚠️ 라우트(/ws)를 다는 것은 밖이다 - 화면 앱을 내주는 HTTP 서버가 main.py 에서 서므로,
         #    거기서 `device.screen.attach(app)` 로 단다. A 는 이 칸을 모른다 (계약은 셋뿐이다)
         self.screen = ScreenServer(device_no, role, lang, configured=configured, silence_elapsed=lambda: self._silence.elapsed_s)
+        # 오인식 밑줄 (S15P31E111-191). _outbox · _held · _out_closed 와 문장마다 붙은 타이머는
+        # _out_lock 을 잡고서만 만진다 (머리 "-191" 조합표 ④). suggester · hold_s · picked 는 만들 때 정해지고 안 바뀐다
+        self._suggester = suggester
+        self._hold_s = hold_s
+        self._picked = picked if picked is not None else _log_pick
+        self._suggest_gate = LogGate()  # 「suggest() 에서 예외가 발생했다」. 문장마다 쌓이지 않게
+        self._out_lock = threading.Lock()
+        self._outbox = collections.deque()  # A 에 보낼 문장. 받은 순서대로다
+        self._held = {}  # local_id → 보류 중인 _Outgoing. 화면 명령이 이것으로 찾는다
+        self._out_closed = False  # close() 뒤에는 보류하지 않는다
 
     # ---- 계약이 정한 셋 (A 의 루프 스레드에서 불린다) ----
 
     def start(self, to_control):
         """처음 한 번. 작업 스레드를 띄우고 모델을 올리라고 넣는다."""
         self._to_control = to_control
-        self.screen.start(self._send)  # 화면이 누른 것은 받아 적은 문장과 **같은 입구**로 A 에 간다
+        # 화면이 누른 것은 받아 적은 문장과 **같은 입구**로 A 에 간다. 밑줄 명령만 B 안에서 끝난다
+        self.screen.start(self._send, self._on_suggest)
         if self._thread is not None:
             return  # 두 번 불러도 스레드는 하나다
         if self._asr is not None and self._lang is None:
@@ -527,6 +608,7 @@ class DeviceB:
             #    아래가 통째로 안 돈다 - 마이크가 열린 채 남고 나머지 세 스레드도 안 선다.
             #    1회차 리뷰에서 handle() 에만 경계를 세우고 여기를 안 봤다
             _log.exception("화면을 닫다 예외가 발생했다")
+        self._send_held()
         thread, self._thread = self._thread, None
         play_thread, self._play_thread = self._play_thread, None
         ear_thread, self._ear_thread = self._ear_thread, None
@@ -1263,10 +1345,118 @@ class DeviceB:
             _log.warning("발언 번호가 없는데 문장이 왔다. 버린다: %r", text)
             return
         self._silence.mark()  # 글자가 나왔다. 무음을 처음부터 다시 잰다
-        self._send(Spoken(turn=turn, lang=lang, text=text, local_id=uuid.uuid4().hex))
+        local_id = uuid.uuid4().hex
+        suspects = self._suspects(text)
+        with self._out_lock:
+            if self._out_closed:
+                suspects = None  # 끝내는 중이다. 화면이 닫혀 고를 사람이 없다 (머리 "-191" 조합표 ④)
+            entry = _Outgoing(turn, lang, text, local_id, suspects)
+            if suspects is not None:
+                self._held[local_id] = entry
+                self._arm(entry)
+            self._outbox.append(entry)
+            self._flush()
         # 화면에도 올린다. ⚠️ 자기 발화는 **MQTT 를 돌아오지 않는다** - A 가 제 발화를 재생
         # 쪽으로 안 보내므로, 이 단말 화면에 띄울 길은 여기뿐이다 (계약 §5-4)
-        self.screen.spoken(turn, lang, text)
+        self.screen.spoken(turn, lang, text, suspects, local_id)
+
+    # ---- 오인식 밑줄 (S15P31E111-191, 머리 "-191") ----
+
+    def _suspects(self, text):
+        """의심 단어 목록. 없거나 기능이 꺼져 있으면 None. **받아 적는 쪽의 작업 스레드**에서 불린다.
+
+        노트북 중앙 0.37 ms · 최대 1.9 ms 라 이 스레드에서 불러도 된다 (2026-11-08, 1400회).
+        ⚠️ 예외가 발생해도 문장을 잃지 않는다 - 밑줄 없이 그대로 보낸다.
+        """
+        if self._suggester is None or self._hold_s <= 0:
+            return None
+        try:
+            suspects = self._suggester.suggest(text)
+        except Exception:
+            if self._suggest_gate.fail():
+                _log.exception("의심 단어를 찾다 예외가 발생했다. 밑줄 없이 보낸다: %r", text)
+            return None
+        self._suggest_gate.clear()
+        return list(suspects) or None
+
+    def _arm(self, entry):
+        """보류 타이머를 (다시) 건다. ⚠️ _out_lock 을 잡은 채 부른다."""
+        if entry.timer is not None:
+            entry.timer.cancel()
+        timer = threading.Timer(self._hold_s, lambda: self._expire(entry, timer))
+        timer.daemon = True
+        timer.name = "suggest-hold"
+        entry.timer = timer
+        timer.start()
+
+    def _expire(self, entry, timer):
+        """보류 시간이 다 됐다. **타이머 스레드**에서 불린다."""
+        with self._out_lock:
+            # ⚠️ cancel 이 늦어 이미 떠 버린 옛 타이머다 (touch · pick 과 겹친 자리). 지나간다
+            if entry.timer is not timer or self._held.get(entry.local_id) is not entry:
+                return
+            self._release(entry, entry.text, "시간 초과")
+
+    def _on_suggest(self, kind, payload):
+        """화면이 보낸 suggest.* 명령 하나. **루프 스레드**에서 불린다 (screen_ws.py _suggest).
+
+        payload 의 localId 가 글자인 것은 화면 서버가 봤다. 나머지는 여기서 본다.
+        """
+        local_id = payload["localId"]
+        picked = None
+        with self._out_lock:
+            entry = self._held.get(local_id)
+            if entry is None:
+                # 이미 보냈다 (타이머가 먼저 갔다 · 앞의 명령이 보냈다) 또는 모르는 번호다
+                _log.info("보류 중이 아닌 문장에 온 명령이라 버린다: %s %s", kind, local_id)
+                return
+            if kind == "suggest.touch":
+                self._arm(entry)
+                return
+            if kind == "suggest.keep":
+                self._release(entry, entry.text, "그대로")
+                return
+            start, end, term = payload.get("start"), payload.get("end"), payload.get("term")
+            # ⚠️ type() 으로 본다. isinstance 로 보면 true 가 1 로 통과한다
+            spot = next((x for x in entry.suspects
+                         if type(start) is int and type(end) is int and (x.start, x.end) == (start, end)), None)
+            if spot is None or term not in [c.term for c in spot.candidates]:
+                # 화면이 가리킨 자리나 후보가 보낸 밑줄과 다르다. 고치지 않고 타이머에 맡긴다
+                _log.warning("고른 자리나 후보가 밑줄과 맞지 않아 버린다: %.200r", payload)
+                return
+            self._release(entry, entry.text[:start] + term + entry.text[end:], "고름")
+            picked = (spot.heard, term, entry.lang)
+        try:
+            self._picked(*picked)
+        except Exception:
+            # 넘기다 실패해도 문장은 이미 나갔다. 루프 스레드라 올려 보내면 화면 처리기가 죽는다
+            _log.exception("고른 후보를 넘기다 예외가 발생했다: %r", picked)
+
+    def _release(self, entry, text, why):
+        """보류를 풀고 보낼 수 있으면 보낸다. ⚠️ _out_lock 을 잡은 채 부른다."""
+        del self._held[entry.local_id]
+        entry.timer.cancel()
+        entry.timer = None
+        entry.text = text
+        entry.ready = True
+        _log.info("보류한 문장을 보낸다 (%s): %r", why, text)
+        self._flush()
+
+    def _flush(self):
+        """줄 앞에서부터 결정된 문장을 보낸다. ⚠️ _out_lock 을 잡은 채 부른다."""
+        while self._outbox and self._outbox[0].ready:
+            entry = self._outbox.popleft()
+            self._send(Spoken(turn=entry.turn, lang=entry.lang, text=entry.text, local_id=entry.local_id))
+
+    def _send_held(self):
+        """끝낼 때. 보류 중인 문장을 고치지 않고 받은 순서대로 보낸다 (머리 "-191" 조합표 ④).
+
+        ⚠️ 버리지 않는다 - 이 뒤에 오는 늦은 문장은 나가므로, 버리면 앞 말만 빠진다.
+        """
+        with self._out_lock:
+            self._out_closed = True
+            for entry in list(self._held.values()):
+                self._release(entry, entry.text, "끝내기")
 
     def _on_silence(self, turn):
         """무음이 한도에 닿았다. **무음을 재는 스레드**에서 불린다. 개방 한 번에 한 번이다."""

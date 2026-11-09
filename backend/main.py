@@ -156,7 +156,7 @@ def _device(args):
 
     source = WavSource(args.mic_wav, realtime=True) if args.mic_wav is not None else DeviceSource()
     # ⚠️ 번역기는 **늘** 만든다. --play 는 이어폰만 가른다 (머리 --play). 합성기는 그때만 만든다
-    mt, tts, glossary, split = _models(play=args.play)
+    mt, tts, glossary, suggester, split = _models(play=args.play, lang=args.lang)
     # 표본율은 합성 모델을 올린 뒤에야 알아서, 이어폰은 만드는 함수로 넘긴다 (device_b.py)
     sink = None
     if args.play_wav is not None:
@@ -166,12 +166,16 @@ def _device(args):
             return WavSink(args.play_wav, samplerate)  # realtime 기본값 - 틈을 재려면 실시간이어야 한다
     # device_no · role · configured 는 **화면에 내리는 값**이다 (계약 §5-1 device.info). A 는 제 것을 따로 안다
     return DeviceB(source, transcriber=transcriber, lang=args.lang,
-                   mt=mt, tts=tts, glossary=glossary, split=split, sink=sink,
+                   mt=mt, tts=tts, glossary=glossary, suggester=suggester, split=split, sink=sink,
                    device_no=args.name, role=args.role, configured=args.configured)
 
 
-def _models(*, play):
-    """번역기·합성기·용어집·구 나누기를 만든다. 아직 load() 전이다 - 올리는 것은 DeviceB 의 스레드들이다.
+def _models(*, play, lang):
+    """번역기·합성기·용어집·의심 단어 찾기·구 나누기를 만든다. 아직 load() 전이다 - 올리는 것은 DeviceB 의 스레드들이다.
+
+    의심 단어 찾기(S15P31E111-191)는 번역기와 **같은 용어집 파일**(mt.glossary)로 이 단말 언어(lang)에 맞춰 만든다.
+    언어가 없으면 안 만든다 - 받아 적기도 꺼지는 회차다 (device_b.py start). 만들어도 단말 기본값에서는
+    안 쓰인다 (device_b.py HOLD_S = 0, 화면 앱이 밑줄을 그릴 때까지).
 
     ⚠️ **번역기는 늘 만들고 합성기는 play 일 때만 만든다** (S15P31E111-178). 받은 발화의 번역 자막은
        이어폰이 없어도 화면에 떠야 한다. 번역기를 여기서 안 만들면 DeviceB 의 재생 스레드가 아예 안 서서,
@@ -190,6 +194,7 @@ def _models(*, play):
     use_interp()
     try:
         from interp import Glossary, create_synthesizer, create_translator, load_config
+        from interp.asr.suggest import load_suggester
         from interp.tts import split_clauses
     except ImportError as e:
         raise SystemExit(f"--mic: 번역·합성 모델(interp)을 못 들여왔다 ({e}). "
@@ -199,7 +204,16 @@ def _models(*, play):
     tts = create_synthesizer(config) if play else None
     node.err(f"모델: 번역 {mt.name} · 합성 {tts.name if tts is not None else '없음(--play 가 없다)'} "
              f"(INTERP_PROFILE={os.environ.get('INTERP_PROFILE') or '없음, 전부 목'})")
-    return mt, tts, Glossary.load(config.path("mt.glossary")), split_clauses
+    glossary_path = config.path("mt.glossary")
+    suggester = None
+    if lang is not None:
+        try:
+            suggester = load_suggester(lang, [glossary_path])
+        except Exception as exc:
+            # ⚠️ 밑줄은 단말 기본값에서 꺼져 있다 (device_b.py HOLD_S). 꺼진 기능 때문에 단말이 못 뜨면 안 된다.
+            #    용어집 항목 모양이 틀리면 load_suggester 는 예외를 내는데 번역기 쪽 Glossary.load 는 지나갈 수 있다
+            node.err(f"의심 단어 찾기를 못 만들었다 ({exc!r}). 밑줄 없이 뜬다")
+    return mt, tts, Glossary.load(glossary_path), suggester, split_clauses
 
 
 async def _run(args):

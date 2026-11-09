@@ -2276,7 +2276,7 @@ def test_a_broken_screen_does_not_take_the_device_down(caplog):
         def __init__(self):
             self.seen = 0
 
-        def start(self, _to_control):
+        def start(self, _to_control, _on_suggest=None):
             pass
 
         def handle(self, _event):
@@ -2309,7 +2309,7 @@ def test_a_broken_screen_does_not_stop_the_device_from_closing(caplog):
     여기를 안 봤다 (같은 종류인데 한 자리만 고쳤다).
     """
     class BrokenScreen:
-        def start(self, _to_control):
+        def start(self, _to_control, _on_suggest=None):
             pass
 
         def handle(self, _event):

@@ -20,6 +20,7 @@
 #
 # 그래서 이 파일이 하는 일은 둘뿐이다 — **JSON 을 사건으로** 바꾸는 것과 **사건을 JSON 으로**
 # 바꾸는 것. 발언권 규칙은 하나도 들어오지 않는다. 받을지 말지는 전부 A 가 판정한다.
+# ⚠️ 예외가 셋 있다 - 밑줄 명령(suggest.*)은 사건으로 안 바꾸고 B 에 넘긴다 (아래 "오인식 의심 단어 밑줄").
 #
 # ---- 누가 이 객체를 들고 있나 ----
 #
@@ -27,7 +28,7 @@
 # 그대로 넘겨 주고, 이 파일이 넘긴 화면 조작은 B 의 입구로 A 에 올라간다.
 #
 #   main.py          httpd 의 app 에 /ws 를 단다 (attach)
-#   DeviceB.start    to_control 과 루프를 받는다 (start)
+#   DeviceB.start    to_control 과 루프, 밑줄 명령을 받을 함수를 받는다 (start)
 #   DeviceB.handle   A → B 사건을 그대로 넘겨받는다 (handle)
 #   DeviceB.close    붙은 화면을 닫고 1초 타이머를 세운다 (close)
 #
@@ -43,6 +44,24 @@
 # A 의 asyncio 루프 위에서 돈다. 밖에서 오는 것은 하나뿐이다.
 #
 #   spoken()   받아 적는 쪽의 작업 스레드에서 온다 → call_soon_threadsafe 로 루프에 넘긴다
+#
+# ---- 오인식 의심 단어 밑줄 (S15P31E111-191) ----
+#
+# 받아 적은 문장에 의심 단어가 있으면 B 가 그 문장을 상대에게 보내기 전에 잠시 보류한다
+# (device_b.py 머리 "-191"). 그동안 말한 사람 화면이 밑줄을 보이고 후보를 고르게 한다.
+#
+#   B → 화면   utterance 에 suspects · localId 를 더 싣는다. 보류한 문장에만 붙는다
+#              suspects = [{start, end, heard, cands}]  start·end 는 원문 글자 위치(0부터, end 는 그 앞까지)
+#   화면 → B   suggest.pick {localId, start, end, term}  이 후보로 고쳐 보낸다
+#              suggest.touch {localId}                   보류 타이머를 처음부터 다시 잰다
+#              suggest.keep {localId}                    원래 문장 그대로 보낸다
+#
+# ⚠️ **이 셋은 A 로 안 간다.** 발언권과 상관없는 B 안의 일이라 계약(contract/events.py)에 사건이
+#    없다. 다른 화면 명령은 전부 사건으로 바뀌어 A 로 가는데, 이 셋만 start() 가 받은 함수로 넘긴다.
+#    결과(command.result)도 안 돌려준다 - 받을지 말지를 A 가 판정하는 명령이 아니다.
+#
+# ⚠️ localId 는 화면이 매기는 seq 와 **다른 번호**다. seq 는 화면 줄 번호이고, localId 는 B 가
+#    상대에게 보낼 문장(Spoken.local_id)에 붙인 번호라 고른 결과가 **어느 보류 문장**인지 가리킨다.
 #
 # ---- ⚠️ 계약이 정했는데 **아직 못 채우는 칸** ----
 #
@@ -183,6 +202,10 @@ _INTENT = {
 COMMANDS = ("floor.grant", "floor.revoke", "session.start", "session.end", "floor.moderator_speak",
             *_INTENT)
 
+# A 로 안 가고 B 안에서 끝나는 화면 명령 셋 (S15P31E111-191, 머리 "오인식 의심 단어 밑줄").
+# COMMANDS 와 겹치면 안 된다 - 겹치면 어느 쪽으로 갈지가 _receive 의 순서에 달린다
+SUGGEST_COMMANDS = ("suggest.pick", "suggest.touch", "suggest.keep")
+
 # 화면 하나에 밀린 채 기다릴 수 있는 메시지 수. 여기까지 차면 **그 화면을 끊는다.**
 #
 # ⚠️ **버리고 이어 가지 않는다.** 상태 메시지는 늘 전부를 담아서(계약 §5) 버려도 다음 것이
@@ -309,6 +332,7 @@ class ScreenServer:
         self._now = now if now is not None else time.monotonic
         self._loop = None
         self._to_control = None
+        self._on_suggest = None  # suggest.* 명령을 받는 함수 (kind, payload). start() 가 받는다
         self._screens = []  # 붙어 있는 화면들. 순서는 붙은 순서다
         self._numbered = 0  # 화면에 붙이는 번호. 로그에서만 쓴다
         self._tick = None  # 발언 중일 때 도는 1초 타이머
@@ -353,13 +377,17 @@ class ScreenServer:
         app.router.add_get(path, self._serve)
         app.on_shutdown.append(self._shutdown)
 
-    def start(self, to_control):
+    def start(self, to_control, on_suggest=None):
         """B 가 start(to_control) 을 받을 때 한 번. **루프 스레드**에서 불린다.
+
+        on_suggest 는 suggest.* 명령을 받는 함수다 (kind, payload). A 로 안 가는 명령이라 to_control
+        과 따로 받는다 (머리 "오인식 의심 단어 밑줄"). 안 주면 그 명령을 버리고 적는다.
 
         ⚠️ 루프 밖에서 불리는 길이 하나 있다 - 화면 서버를 안 세우고 B 만 띄우는 회차(시험)다.
            그때는 루프를 안 쥐고, 붙을 화면도 없어 미는 쪽이 전부 조용히 지나간다.
         """
         self._to_control = to_control
+        self._on_suggest = on_suggest
         try:
             self._loop = asyncio.get_running_loop()
         except RuntimeError:
@@ -459,8 +487,11 @@ class ScreenServer:
                 pass  # 마이크 지시 · 재생 중단은 화면과 상관없다. 조용히 지나간다
         return None
 
-    def spoken(self, turn, lang, text):
+    def spoken(self, turn, lang, text, suspects=None, local_id=None):
         """받아 적힌 문장 하나. ⚠️ **받아 적는 쪽의 작업 스레드**에서 불린다.
+
+        suspects 는 의심 단어 목록(interp.asr.suggest.Suspect)이고, 있으면 local_id 와 함께
+        utterance 에 싣는다 (머리 "오인식 의심 단어 밑줄"). B 가 보류한 문장에만 준다.
 
         여기서 화면에 바로 쓰면 안 된다 - WebSocket 은 루프 스레드 것이다. 루프에 넘긴다.
         """
@@ -468,18 +499,23 @@ class ScreenServer:
         if loop is None:
             return  # start() 전이거나 이미 닫았다
         try:
-            loop.call_soon_threadsafe(self._spoken, turn, lang, text)
+            loop.call_soon_threadsafe(self._spoken, turn, lang, text, suspects, local_id)
         except RuntimeError:
             pass  # 루프가 닫혔다. 끝내는 중에 마지막 문장이 오는 자리다 (device_b.py _send 와 같다)
 
-    def _spoken(self, turn, lang, text):
+    def _spoken(self, turn, lang, text, suspects, local_id):
         """위 spoken() 이 루프 스레드에서 이어 도는 자리."""
         # 자기 발화도 화면에 올린다 (계약 §5-4). MQTT 를 돌아오지 않고 이 단말의 인식 결과를 그대로 쓴다 -
         # 그래서 화면에 뜬 자기 발화는 "내가 말한 것"이지 "실제로 나간 것"이 아니다.
         # ⚠️ **늦게 온 문장도 올린다.** 그 말은 실제로 했다
         # ⚠️ translate 는 **늘 거짓**이다. 번역은 듣는 단말이 하므로 말하는 사람은 제 번역을
         #    모른다 (머리 "자기 발화에는 번역문이 없다")
-        self._utterance(self.device_no, self.role, lang, text, translate=False)
+        extra = None
+        if suspects:
+            extra = {"localId": local_id,
+                     "suspects": [{"start": x.start, "end": x.end, "heard": x.heard,
+                                   "cands": [c.term for c in x.candidates]} for x in suspects]}
+        self._utterance(self.device_no, self.role, lang, text, translate=False, extra=extra)
         if turn != self._said_turn:
             # ⚠️ 마이크를 닫은 뒤에 하던 문장 하나가 더 온다 (D-32, device_b.py _stop_mic).
             #    그 문장은 **지난 발언 것**인데, 루프 스레드는 벌써 다음 발언을 받았을 수 있다.
@@ -570,6 +606,9 @@ class ScreenServer:
             return
         self._bad_gate.clear()
         kind = body.get("type")
+        if kind in SUGGEST_COMMANDS:
+            self._suggest(screen, kind, body.get("payload"))
+            return
         event = to_event(body)
         if event is None:
             # ⚠️ **모르는 type 은 조용히 버린다** (계약 §4). 양쪽 다 그렇게 하기로 했다.
@@ -594,6 +633,26 @@ class ScreenServer:
             if self._lost_gate.fail():
                 _log.warning("답을 기다리는 명령이 %d개를 넘어 오래된 것을 버린다: %r", PENDING_MAX, lost[0])
         to_control(event)
+
+    def _suggest(self, screen, kind, payload):
+        """suggest.* 명령 하나. A 로 안 보내고 B 에 넘긴다 (머리 "오인식 의심 단어 밑줄").
+
+        여기서는 모양만 본다 - localId 가 글자인가. 그 문장이 아직 보류 중인가 · 고른 후보가
+        그 자리의 후보인가는 B 가 본다. 보류 목록이 B 에 있다.
+        """
+        if not isinstance(payload, dict) or not isinstance(payload.get("localId"), str):
+            _log.warning("명령의 모양이 틀렸다 (%s): %s %.200r", screen.name, kind, payload)
+            return
+        on_suggest = self._on_suggest
+        if on_suggest is None:
+            _log.warning("밑줄 명령을 받을 곳이 없다. 버린다 (%s): %s", screen.name, kind)
+            return
+        try:
+            on_suggest(kind, payload)
+        except Exception:
+            # ⚠️ 올려 보내면 이 화면의 WebSocket 처리기가 끝나 화면이 끊긴다. 밑줄 하나 때문에
+            #    발언권 화면까지 잃지 않게 여기서 막는다 (device_b.py handle · close 의 경계와 같은 까닭)
+            _log.exception("밑줄 명령을 처리하다 예외가 발생했다 (%s): %s", screen.name, kind)
 
     # ---- 돌려주기 ----
 
@@ -756,17 +815,20 @@ class ScreenServer:
         self._queued = {device: self._queued.get(device, now) for device in queue}
         return [{"deviceNo": device, "waitingSec": int(now - at)} for device, at in self._queued.items()]
 
-    def _utterance(self, sender, role, lang, text, *, translate):
+    def _utterance(self, sender, role, lang, text, *, translate, extra=None):
         """원문 한 줄을 화면에 올린다. 매긴 seq 를 돌려준다.
 
         translate 는 **번역문이 뒤따라 오는가**다 (Play.translate 그대로). 번역문 자체는 여기
         안 싣는다 - 기다리면 원문이 0.77초 늦는다 (머리 "발화 한 줄은 메시지 둘 이상으로 간다").
+        extra 는 더 실을 칸이다. 지금은 밑줄 칸(suspects · localId)뿐이다 (_spoken).
         """
         self._seq += 1
         payload = {"seq": self._seq, "fromDeviceNo": sender, "srcLang": lang, "original": text,
                    "willTranslate": translate}
         if role is not None:
             payload["fromRole"] = role
+        if extra:
+            payload.update(extra)
         self._send_all(message("utterance", payload))
         return self._seq
 

@@ -355,14 +355,35 @@ def fake_interp(monkeypatch):
     mod.Glossary = SimpleNamespace(load=lambda path: f"용어집:{path}")
     tts = types.ModuleType("interp.tts")
     tts.split_clauses = lambda text: [text]
+    suggest = types.ModuleType("interp.asr.suggest")
+    suggest.load_suggester = lambda lang, paths: f"밑줄:{lang}:{','.join(map(str, paths))}"
     monkeypatch.setitem(sys.modules, "interp", mod)
     monkeypatch.setitem(sys.modules, "interp.tts", tts)
+    monkeypatch.setitem(sys.modules, "interp.asr", types.ModuleType("interp.asr"))
+    monkeypatch.setitem(sys.modules, "interp.asr.suggest", suggest)
     return seen
 
 
 def test_the_play_flag_is_off_by_default():
     assert main.parse_args(["--name", "ssafy-02", "--mic"]).play is False
     assert main.parse_args(["--name", "ssafy-02", "--mic", "--play"]).play is True
+
+
+def test_a_broken_glossary_for_the_underline_does_not_stop_the_device(monkeypatch, capsys):
+    """밑줄은 단말 기본값에서 꺼져 있다 (S15P31E111-191). 꺼진 기능 때문에 못 뜨면 안 된다."""
+    import sys
+
+    fake_interp(monkeypatch)
+
+    def broken(lang, paths):
+        raise ValueError("용어집 항목 모양이 틀렸다")
+
+    monkeypatch.setattr(sys.modules["interp.asr.suggest"], "load_suggester", broken)
+
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
+
+    assert device._suggester is None
+    assert "의심 단어 찾기를 못 만들었다" in capsys.readouterr().err
 
 
 def test_play_hands_the_models_to_device_b(monkeypatch, capsys):
@@ -374,6 +395,9 @@ def test_play_hands_the_models_to_device_b(monkeypatch, capsys):
     assert device._glossary == "용어집:경로:mt.glossary"
     assert device._split("한 구") == ["한 구"]
     assert device._lang == "ko"  # 옮길 때 도착 언어. 설정 파일·--lang 에서 온다
+    # 의심 단어 찾기는 번역기와 **같은 용어집 파일**을 이 단말 언어로 읽는다 (S15P31E111-191)
+    assert device._suggester == "밑줄:ko:경로:mt.glossary"
+    assert device._hold_s == 0, "화면 앱이 밑줄을 그릴 때까지 단말 기본값은 꺼짐이다"
     assert not device._mt.is_ready  # 여기서 올리지 않는다. 올리는 것은 각 스레드다
     assert "모델: 번역 fake · 합성 fake" in capsys.readouterr().err
 
