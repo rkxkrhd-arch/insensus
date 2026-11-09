@@ -220,13 +220,33 @@
 #   후보를 올린 뒤, 화면 명령이나 타이머를 기다린다 (screen_ws.py 머리 "오인식 의심 단어 밑줄").
 #
 #   suggest.pick    고른 후보로 고쳐 보내고, (들은 말, 고른 용어, 언어) 를 picked 콜백에 넘긴다
-#   suggest.touch   타이머를 처음부터 다시 잰다
+#   suggest.touch   타이머를 처음부터 다시 잰다. **한 문장에 한 번만** (아래 "-201")
 #   suggest.keep    원래 문장을 보낸다
 #   타이머 만료       hold_s 동안 명령이 없으면 원래 문장을 보낸다
 #
+# ---- -201 이 더한 것: 정해졌다는 알림 · 보류 시간 · touch 상한 ----
+#
+#   suggest.done    보류가 풀리는 순간(_release) 말한 사람 화면에 한 번 {localId, text, by}
+#                   by 는 pick · keep · timeout · end. 넷이 _release 를 부르는 넷과 같다 (_BY)
+#                   ⚠️ _flush(실제로 나감)가 아니다. 앞 문장이 보류 중이면 Spoken 은 더 늦게 나가는데,
+#                      화면에 필요한 것은 「더는 못 고친다」이다
+#   holdSec         밑줄 있는 utterance 에 hold_s 를 싣는다. 화면이 남은 시간 막대를 그릴 때 쓸 값이다
+#                   (이승현님 제안). ⚠️ 지금 화면 앱은 이 칸을 안 읽는다 - 막대가 아직 없다
+#                   touch 로 다시 잴 때는 새 값을 안 보낸다. 화면이 처음 누른 때 막대를 hold_s 로 되돌린다
+#   붙은 화면 없음    보류하지 않는다 (_suspects). 고를 사람이 없는데 붙잡으면 그 문장과 뒤 문장이 hold_s 만큼 늦을 뿐이다
+#   touch 상한       한 문장에 touch 는 1회만 받는다. 두 번째부터는 버리고 타이머는 그대로 간다.
+#                   화면 덮개는 suggest.done 이 15초 안 오면 스스로 닫는다 (frontend sessionStore.tsx
+#                   SUGGEST_GIVEUP_MS). 한 문장이 **정해지기까지**(suggest.done) 가장 긴 시간이 hold_s × 2 라 5초여도
+#                   그 안에 든다. ⚠️ 실제로 나가는 것(Spoken)은 더 늦을 수 있다 - 앞 문장 보류에 막히면 그 보류만큼
+#                   더 기다린다 (아래 "보류한 문장 뒤의 문장도 기다린다"). 덮개는 suggest.done 으로 닫히므로 상관없다
+#                   화면도 처음 누를 때 한 번만 보내기로 했지만(이승현님 11/09) 여기서 그것에 기대지 않는다
+#
+#   ⚠️ 화면에 utterance 보다 suggest.done 이 먼저 닿으면 안 된다. 그래서 _on_text 가 screen.spoken 을
+#      **_out_lock 안에서** 부른다 - 락 밖이면 그 사이에 끝내기 · 타이머가 _release 를 돌 수 있다
+#
 # ⚠️ **hold_s 가 0 이면 이 기능 전체가 꺼진다** - suggest() 도 안 부르고 화면에 밑줄도 안 싣는다.
-#    단말 기본값이 0 이다 (HOLD_S). 화면 앱이 밑줄을 아직 못 그리는데 보류를 켜면, 밑줄 있는 문장만
-#    아무 표시 없이 hold_s 만큼 늦게 나간다 (2026-11-08 사용자 결정: 화면 쪽이 들어올 때까지 0).
+#    단말 기본값은 5초다 (HOLD_S, S15P31E111-201 에서 켰다). 화면 앱이 밑줄을 못 그리는 판과 같이 켜면
+#    밑줄 있는 문장만 아무 표시 없이 hold_s 만큼 늦게 나간다 - 화면 덮개는 S15P31E111-199 로 들어갔다.
 #
 # ⚠️ **보류한 문장 뒤의 문장도 기다린다.** 밑줄 없는 문장이 앞질러 나가면 상대는 순서가 뒤집힌 말을
 #    듣는다. 그래서 보낼 문장을 받은 순서대로 _outbox 에 줄 세우고, **앞에서부터** 결정된 것만 보낸다.
@@ -242,6 +262,7 @@
 #   타이머 만료     pick            원래 문장으로 한 번 나간다. pick 은 「이미 보냈다」로 적고 버린다
 #   touch         옛 타이머 만료    옛 타이머가 cancel 전에 이미 떴어도, 지금 타이머가 아니라 지나간다
 #   pick          pick            앞의 것만. 뒤의 것은 「이미 보냈다」
+#   touch         touch           앞의 것만 타이머를 다시 건다. 뒤의 것은 버리고 적는다 (머리 "-201" touch 상한)
 #   (틀린 pick)    -              버리고 적는다. 보류는 그대로고 타이머가 원래 문장을 보낸다
 #   보류 중        close()         보류한 문장을 **그대로** 순서대로 보낸다. 이때 A 로 가는 길은 아직 산다
 #   close() 뒤     새 문장          보류하지 않고 바로 보낸다 (받아 적는 쪽이 끝내며 내는 늦은 문장)
@@ -320,9 +341,12 @@ STALE_S = 8.0
 #    받는다** - 마이크를 안 기다리고 나가는데 로그는 2.0초 기다린 것처럼 적힌다
 _SILENCE_JOIN_S = 1.0
 # 밑줄 있는 문장을 보내기 전에 기다리는 시간 (S15P31E111-191). 화면 명령이 오면 그때 보낸다.
-# ⚠️ **단말 기본값은 0 - 기능이 꺼져 있다.** 정해진 값은 3초인데(차서영님 요청 · 11/06 결정),
-#    이승현님 화면 앱이 밑줄과 후보를 아직 못 그린다. 그 코드가 들어오면 3.0 으로 바꾼다 (머리 "-191")
-HOLD_S = 0.0
+# 처음 정한 값은 3초였다(차서영님 요청 · 11/06). 2026-11-09 단말 화면(480×320 저항막)에서 덮개로 시연해 보니
+# 3초는 읽고 고르기에 짧아 5초로 바꿨다. touch 를 한 번 받으면 다시 재므로 한 문장이 정해지기까지 가장 긴 시간은 10초다
+# (머리 "-201" touch 상한). 0 이면 기능 전체가 꺼진다 (머리 "-191")
+HOLD_S = 5.0
+# _release 가 받는 까닭(로그에 적는 한글) → 화면에 보내는 suggest.done 의 by (머리 "-201")
+_BY = {"고름": "pick", "그대로": "keep", "시간 초과": "timeout", "끝내기": "end"}
 # 세션 로그 몫 (S15P31E111-192). 다른 스레드를 다 세운 **뒤에** 따로 준다 - 그 스레드들이 끝나면서
 # 남기는 행(늦게 끝난 번역문 · 끝내기로 내보낸 보류 문장)까지 큐에 들어간 다음이어야 한다.
 # 재생·이어폰 합 3.5 + PUBACK 1초 + 이것 0.3 = 4.8초로 단말에 주어진 5초 안이다.
@@ -359,7 +383,7 @@ class _Outgoing:
     ready 가 참이 될 때까지 _outbox 앞에서 뒤의 문장을 막는다. 밑줄 없는 문장은 처음부터 참이다.
     """
 
-    __slots__ = ("turn", "lang", "text", "local_id", "suspects", "timer", "ready", "session")
+    __slots__ = ("turn", "lang", "text", "local_id", "suspects", "timer", "ready", "session", "touched")
 
     def __init__(self, turn, lang, text, local_id, suspects, session=None):
         self.turn = turn
@@ -370,6 +394,7 @@ class _Outgoing:
         self.suspects = suspects  # 보류한 문장만 목록이다. 아니면 None
         self.timer = None
         self.ready = suspects is None
+        self.touched = False  # touch 를 이미 한 번 받았다 (머리 "-201" touch 상한)
 
 
 def _log_pick(heard, term, lang):
@@ -1430,19 +1455,25 @@ class DeviceB:
                 self._arm(entry)
             self._outbox.append(entry)
             self._flush()
-        # 화면에도 올린다. ⚠️ 자기 발화는 **MQTT 를 돌아오지 않는다** - A 가 제 발화를 재생
-        # 쪽으로 안 보내므로, 이 단말 화면에 띄울 길은 여기뿐이다 (계약 §5-4)
-        self.screen.spoken(turn, lang, text, suspects, local_id)
+            # 화면에도 올린다. ⚠️ 자기 발화는 **MQTT 를 돌아오지 않는다** - A 가 제 발화를 재생
+            # 쪽으로 안 보내므로, 이 단말 화면에 띄울 길은 여기뿐이다 (계약 §5-4)
+            # ⚠️ 락 **안에서** 부른다. 이 문장의 suggest.done 보다 먼저 루프에 넘어가야 한다 (머리 "-201").
+            #    spoken 은 call_soon_threadsafe 로 넘기기만 하고 돌아온다 - _send 와 같은 까닭으로 락 안에서 된다
+            self.screen.spoken(turn, lang, text, suspects, local_id,
+                               self._hold_s if suspects is not None else None)
 
     # ---- 오인식 밑줄 (S15P31E111-191, 머리 "-191") ----
 
     def _suspects(self, text):
-        """의심 단어 목록. 없거나 기능이 꺼져 있으면 None. **받아 적는 쪽의 작업 스레드**에서 불린다.
+        """의심 단어 목록. 없거나 기능이 꺼져 있거나 붙은 화면이 없으면 None. **받아 적는 쪽의 작업 스레드**에서 불린다.
 
         노트북 중앙 0.37 ms · 최대 1.9 ms 라 이 스레드에서 불러도 된다 (2026-11-08, 1400회).
         ⚠️ 예외가 발생해도 문장을 잃지 않는다 - 밑줄 없이 그대로 보낸다.
         """
         if self._suggester is None or self._hold_s <= 0:
+            return None
+        if not self.screen.attached():
+            # 고를 사람이 없다 (화면 앱이 아직 안 붙었다 · 끊겼다). 붙잡아 봐야 늦게 나갈 뿐이다 (머리 "-201")
             return None
         try:
             suspects = self._suggester.suggest(text)
@@ -1485,6 +1516,11 @@ class DeviceB:
                 _log.info("보류 중이 아닌 문장에 온 명령이라 버린다: %s %s", kind, local_id)
                 return
             if kind == "suggest.touch":
+                if entry.touched:
+                    _log.info("두 번째 touch 라 버린다. 타이머는 그대로 간다: %s", local_id)
+                    return
+                entry.touched = True
+                _log.info("touch 를 받았다. 보류 시간을 처음부터 다시 잰다 (%.1f초): %s", self._hold_s, local_id)
                 self._arm(entry)
                 return
             if kind == "suggest.keep":
@@ -1518,6 +1554,12 @@ class DeviceB:
         entry.text = text
         entry.ready = True
         _log.info("보류한 문장을 보낸다 (%s): %r", why, text)
+        # ⚠️ _flush **앞에** 알린다. 화면에 필요한 것은 「정해졌다」이지 「나갔다」가 아니다 (머리 "-201")
+        try:
+            self.screen.suggest_done(entry.local_id, text, _BY[why])
+        except Exception:
+            # 락을 잡은 채다. 알림 하나 때문에 문장이 안 나가면 안 된다
+            _log.exception("suggest.done 을 화면에 넘기다 예외가 발생했다: %s", entry.local_id)
         self._flush()
 
     def _flush(self):

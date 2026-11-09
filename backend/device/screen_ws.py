@@ -41,17 +41,27 @@
 # ---- 스레드 ----
 #
 # **거의 전부 루프 스레드다.** attach · start · handle · close 와 WebSocket 처리기가 다
-# A 의 asyncio 루프 위에서 돈다. 밖에서 오는 것은 하나뿐이다.
+# A 의 asyncio 루프 위에서 돈다. 밖에서 오는 것은 셋이고, 셋 다 call_soon_threadsafe 로 루프에 넘긴다.
 #
-#   spoken()   받아 적는 쪽의 작업 스레드에서 온다 → call_soon_threadsafe 로 루프에 넘긴다
+#   spoken()         받아 적는 쪽의 작업 스레드
+#   translated()     재생 스레드
+#   suggest_done()   보류 타이머 · 루프 · 끝내기(close) 스레드 (device_b.py _release)
 #
 # ---- 오인식 의심 단어 밑줄 (S15P31E111-191) ----
 #
 # 받아 적은 문장에 의심 단어가 있으면 B 가 그 문장을 상대에게 보내기 전에 잠시 보류한다
 # (device_b.py 머리 "-191"). 그동안 말한 사람 화면이 밑줄을 보이고 후보를 고르게 한다.
 #
-#   B → 화면   utterance 에 suspects · localId 를 더 싣는다. 보류한 문장에만 붙는다
+#   B → 화면   utterance 에 suspects · localId · holdSec 을 더 싣는다. 보류한 문장에만 붙는다
 #              suspects = [{start, end, heard, cands}]  start·end 는 원문 글자 위치(0부터, end 는 그 앞까지)
+#              holdSec  보류 시간(초). 화면이 남은 시간 막대를 그릴 때 쓸 값이다 (S15P31E111-201).
+#                       ⚠️ 지금 화면 앱은 안 읽는다
+#              suggest.done {localId, text, by}  보류가 풀린 순간 한 번 (S15P31E111-201)
+#                text 는 상대에게 나가는 글, by 는 pick · keep · timeout · end
+#                ⚠️ 실제로 나간 때가 아니라 **정해진 때**다. 앞에 보류 문장이 있으면 Spoken 은 더 늦게 나간다
+#                받아 적힌 글(recognizedText)의 그 문장도 text 로 바꾼다. 이번 발언의 문장일 때만 (_suggest_done)
+#                ⚠️ end(단말이 끝나며 보냄)는 화면에 닿지 않는다 - DeviceB.close 가 화면부터 닫는다.
+#                   화면은 끊기면 덮개를 스스로 닫는다 (이승현님 11/09). 다시 보내지 않는다
 #   화면 → B   suggest.pick {localId, start, end, term}  이 후보로 고쳐 보낸다
 #              suggest.touch {localId}                   보류 타이머를 처음부터 다시 잰다
 #              suggest.keep {localId}                    원래 문장 그대로 보낸다
@@ -350,6 +360,7 @@ class ScreenServer:
         # --- 발화 ---
         self._seq = 0  # 화면이 쓰는 수신 순번. B 가 매긴다 (계약 §5-4)
         self._said = []  # 이번 발언에서 받아 적힌 문장들
+        self._said_held = {}  # 보류한 문장의 localId → _said 안 자리. 고르면 그 자리를 고친 글로 바꾼다 (_suggest_done)
         self._said_turn = None  # 지금 열려 있는 개방의 발언 번호 (MicOpen 이 준다). 닫혀 있어도 남는다
         # --- 답을 기다리는 명령. ⚠️ 사전이 아니라 **목록**이다 (아래 _result) ---
         self._pending = []
@@ -376,6 +387,14 @@ class ScreenServer:
         """
         app.router.add_get(path, self._serve)
         app.on_shutdown.append(self._shutdown)
+
+    def attached(self):
+        """붙어 있는 화면이 하나라도 있나. B 가 밑줄 문장을 보류할지 가를 때 본다 (device_b.py _suspects).
+
+        ⚠️ **받아 적는 쪽의 작업 스레드**에서 불린다. 목록의 길이만 읽으므로 락 없이 된다. 읽은 직후에
+           화면이 끊겨도 보류 시간이 지나면 그대로 나가므로 문장을 잃지 않는다.
+        """
+        return self._loop is not None and bool(self._screens)
 
     def start(self, to_control, on_suggest=None):
         """B 가 start(to_control) 을 받을 때 한 번. **루프 스레드**에서 불린다.
@@ -469,7 +488,7 @@ class ScreenServer:
                 #    상태보다 **먼저** 보낸다 (control/device_link.py sync). 그래서 새 발언의 첫
                 #    화면 메시지가 만들어질 때 이미 비어 있다. 발언권 상태로 비우면 그 사이에
                 #    끼는 단말 상태 한 장이 **앞 발언의 글**을 싣고 나간다
-                self._said, self._said_turn = [], event.turn
+                self._said, self._said_turn, self._said_held = [], event.turn, {}
             case SessionStarted():
                 self._session, self._session_at = event.session_id, self._now()
                 self._last_end = None  # 새 세션이다. 지난 세션의 끝난 사유를 들고 가지 않는다
@@ -487,10 +506,10 @@ class ScreenServer:
                 pass  # 마이크 지시 · 재생 중단은 화면과 상관없다. 조용히 지나간다
         return None
 
-    def spoken(self, turn, lang, text, suspects=None, local_id=None):
+    def spoken(self, turn, lang, text, suspects=None, local_id=None, hold_s=None):
         """받아 적힌 문장 하나. ⚠️ **받아 적는 쪽의 작업 스레드**에서 불린다.
 
-        suspects 는 의심 단어 목록(interp.asr.suggest.Suspect)이고, 있으면 local_id 와 함께
+        suspects 는 의심 단어 목록(interp.asr.suggest.Suspect)이고, 있으면 local_id · hold_s 와 함께
         utterance 에 싣는다 (머리 "오인식 의심 단어 밑줄"). B 가 보류한 문장에만 준다.
 
         여기서 화면에 바로 쓰면 안 된다 - WebSocket 은 루프 스레드 것이다. 루프에 넘긴다.
@@ -499,11 +518,11 @@ class ScreenServer:
         if loop is None:
             return  # start() 전이거나 이미 닫았다
         try:
-            loop.call_soon_threadsafe(self._spoken, turn, lang, text, suspects, local_id)
+            loop.call_soon_threadsafe(self._spoken, turn, lang, text, suspects, local_id, hold_s)
         except RuntimeError:
             pass  # 루프가 닫혔다. 끝내는 중에 마지막 문장이 오는 자리다 (device_b.py _send 와 같다)
 
-    def _spoken(self, turn, lang, text, suspects, local_id):
+    def _spoken(self, turn, lang, text, suspects, local_id, hold_s):
         """위 spoken() 이 루프 스레드에서 이어 도는 자리."""
         # 자기 발화도 화면에 올린다 (계약 §5-4). MQTT 를 돌아오지 않고 이 단말의 인식 결과를 그대로 쓴다 -
         # 그래서 화면에 뜬 자기 발화는 "내가 말한 것"이지 "실제로 나간 것"이 아니다.
@@ -515,6 +534,8 @@ class ScreenServer:
             extra = {"localId": local_id,
                      "suspects": [{"start": x.start, "end": x.end, "heard": x.heard,
                                    "cands": [c.term for c in x.candidates]} for x in suspects]}
+            if hold_s is not None:
+                extra["holdSec"] = hold_s
         self._utterance(self.device_no, self.role, lang, text, translate=False, extra=extra)
         if turn != self._said_turn:
             # ⚠️ 마이크를 닫은 뒤에 하던 문장 하나가 더 온다 (D-32, device_b.py _stop_mic).
@@ -526,8 +547,35 @@ class ScreenServer:
             _log.info("지금 개방(%s)의 것이 아닌 문장이 왔다. 자막에만 올린다 (문장은 발언 %s)",
                       self._said_turn, turn)
             return
+        if extra is not None:
+            self._said_held[local_id] = len(self._said)
         self._said.append(text)
         self._push_floor()  # 받아 적힌 글이 늘었다. 1초를 기다리지 않고 바로 민다
+
+    def suggest_done(self, local_id, text, by):
+        """보류한 문장 하나가 정해졌다 (머리 "오인식 의심 단어 밑줄"). 어느 스레드에서 불러도 된다.
+
+        ⚠️ 루프 스레드에서 불려도 바로 쓰지 않고 넘긴다. B 는 utterance(spoken)를 넘긴 **뒤에만** 이것을
+           부르므로(device_b.py _on_text 가 _out_lock 안에서 spoken 을 부른다), 같은 큐를 타야 화면에
+           utterance 보다 먼저 닿지 않는다.
+        """
+        loop = self._loop
+        if loop is None:
+            return  # start() 전이거나 이미 닫았다. 끝내기(by=end)는 여기서 버려진다 (머리)
+        try:
+            loop.call_soon_threadsafe(self._suggest_done, local_id, text, by)
+        except RuntimeError:
+            pass  # 루프가 닫혔다 (spoken() 과 같다)
+
+    def _suggest_done(self, local_id, text, by):
+        """위 suggest_done() 이 루프 스레드에서 이어 도는 자리."""
+        self._send_all(message("suggest.done", {"localId": local_id, "text": text, "by": by}))
+        # ⚠️ 받아 적힌 글(recognizedText)도 고친 글로 바꾼다. 안 바꾸면 1초마다 미는 발언권 상태가
+        #    말하는 화면에 **고르기 전 글**을 계속 다시 그린다. 지난 발언의 문장이면 자리가 없다 - 지나간다
+        at = self._said_held.pop(local_id, None)
+        if at is not None and self._said[at] != text:
+            self._said[at] = text
+            self._push_floor()
 
     def translated(self, seq, text, done, stopped=False):
         """번역문 한 줄. ⚠️ **재생 스레드**에서 불린다 (device_b.py _play).
@@ -827,7 +875,7 @@ class ScreenServer:
 
         translate 는 **번역문이 뒤따라 오는가**다 (Play.translate 그대로). 번역문 자체는 여기
         안 싣는다 - 기다리면 원문이 0.77초 늦는다 (머리 "발화 한 줄은 메시지 둘 이상으로 간다").
-        extra 는 더 실을 칸이다. 지금은 밑줄 칸(suspects · localId)뿐이다 (_spoken).
+        extra 는 더 실을 칸이다. 지금은 밑줄 칸(suspects · localId · holdSec)뿐이다 (_spoken).
         """
         self._seq += 1
         payload = {"seq": self._seq, "fromDeviceNo": sender, "srcLang": lang, "original": text,
