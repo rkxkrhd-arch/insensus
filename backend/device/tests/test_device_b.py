@@ -2110,7 +2110,7 @@ def test_a_transcriber_that_fails_to_load_does_not_take_the_mic_down(speaking, c
 # ---- 장치 실패를 A 에 알린다 (S15P31E111-187) ----
 #
 # A 는 MicOpen 을 보낸 뒤 마이크가 열린 줄로 안다. 실패를 안 알리면 아무도 말 못 하는 채로
-# 무음 한도(20초)까지 발언 중으로 남는다 (contract DeviceFault "왜 필요한가").
+# 무음 한도까지 발언 중으로 남는다 (contract DeviceFault "왜 필요한가").
 #
 #   실패한 것           STT 켜짐                 STT 꺼짐(못 올렸다 · 언어 없음)
 #   없음               알릴 것 없음 (대조군)       STT_LOAD(turn)

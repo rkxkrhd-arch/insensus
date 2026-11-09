@@ -27,7 +27,7 @@ READY_PAUSE = 2.0  # 초. 진행자가 참여자 둘의 online 을 본 뒤 START
 START = "/screen start"  # S1. 진행자 feeder 가 T0 전에 넣는다
 
 # 한도 값. 시각표와 판정(judge.py)은 여기 값만 쓴다
-SILENCE_LIMIT = 20.0  # 초. 지금 develop 의 무음 한도(device_link.py:24). 코드 값이 바뀌면 여기만 고친다
+SILENCE_LIMIT = 10.0  # 초. 지금 develop 의 무음 한도(device_link.py:24). 코드 값이 바뀌면 여기만 고친다
 SILENCE_MARGIN = (0.5, 1.0)  # 초. 같은 로그 안에서 잰 무음 반납이 한도보다 이르거나 늦어도 되는 폭
 OFFLINE_BAND = (4.0, 8.0)  # 초. 강제 종료 뒤 offline 까지 (T0 기준). Will Delay 5초 근처 (presence.py:46)
 

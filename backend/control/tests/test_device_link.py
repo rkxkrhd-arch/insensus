@@ -159,11 +159,11 @@ def statuses(b):
 # ---- A → B: 발언권이 바뀌면 ----
 
 
-def test_무음_한도_기본값은_20초다():
-    # 쉬지 않는 긴 발언은 글자가 늦게 나온다. 한도가 짧으면 말하는 중에 반납된다 (S15P31E111-168)
+def test_무음_한도_기본값은_10초다():
+    # 11/09 Pi 실기기 시험 뒤 20초에서 되돌렸다. 화면 앱도 10초로 그린다 (S15P31E111-196)
     b = RecordingB()
     DeviceLink(speaking(turn=1), b).start(lambda event: None)
-    assert b.of(MicOpen) == [MicOpen(1, 20.0)]
+    assert b.of(MicOpen) == [MicOpen(1, 10.0)]
 
 
 def test_승인되면_마이크를_열고_반납이_확인되면_닫는다():
