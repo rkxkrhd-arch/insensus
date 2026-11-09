@@ -28,6 +28,12 @@
 # --bundle: 화면 앱 번들 폴더. 기본은 저장소의 frontend/dist (httpd.py BUNDLE)
 # --http-port: 화면 앱 서버 포트. 없으면 공통 설정 backend.port, 거기도 없으면 8000.
 #   ⚠️ 노트북에서 단말 여러 개를 띄울 때는 이것을 달리 준다. 안 그러면 둘째가 8000 에서 터진다
+# --session-db: 대화 기록(device/session_log.py, S15P31E111-192)을 쌓을 SQLite 파일. --mic 회차에서만 쓰인다.
+#   기본은 $XDG_DATA_HOME/e111/session.db (없으면 ~/.local/share/e111/session.db). 빈 값('')이면 기록하지 않는다
+#   ⚠️ 기본으로 켜 둔다. 단말 유닛(infra/systemd/e111-backend.service)이 이 인자를 안 주므로, 꺼 두면 단말이 아무것도 안 남긴다
+#   ⚠️ 파일을 못 만들어도 단말은 뜬다 - 오류 한 줄을 남기고 기록 없이 돈다
+#   ⚠️ 노트북에서 단말 여러 개를 --mic 로 띄울 때는 이것도 달리 준다 (--http-port 와 같다). 기본 자리가 같아서
+#      두 단말이 한 파일에 쓰고, 행에 「어느 단말이 적었나」 칸이 없어 섞이면 못 가른다
 # ⚠️ 핀 공장(lgpio)이 venv 에 없으면 버튼 없이 돈다 (requirements.txt gpiozero 주석). 노트북도 같다
 #
 # 루프는 여기가 쥔다. 서버와 node.run 이 한 루프 위에서 번갈아 돈다 (S15P31E111-158)
@@ -89,6 +95,12 @@ def parse_args(argv=None):
         type=Path,
         help="--play 와 같이 준다. 이어폰 대신 이 WAV 파일에 쓴다 (노트북 시험용)",
     )
+    extra.add_argument(
+        "--session-db",
+        help="--mic 과 같이 쓰인다. 대화 기록을 쌓을 SQLite 파일. "
+        "기본은 $XDG_DATA_HOME/e111/session.db (없으면 ~/.local/share/e111/). 빈 값이면 기록하지 않는다. "
+        "노트북에서 단말 여럿을 띄울 때는 단말마다 달리 준다",
+    )
     extra.add_argument("--bundle", type=Path, default=httpd.BUNDLE, help="화면 앱 번들(frontend 를 빌드한 dist) 폴더")
     # 기본값을 여기서 안 준다. 없으면 공통 설정이 채운다 (control/settings.py COMMON, --host·--port 와 같은 방식)
     extra.add_argument("--http-port", type=int, help="화면 앱 서버 포트. 기본은 공통 설정 backend.port")
@@ -116,6 +128,8 @@ def _device(args):
         node.err("주의: --mic-wav 는 --mic 과 같이 줘야 쓰인다. 이번 회차는 가짜 B 로 돈다")
     if args.play and not args.mic:
         node.err("주의: --play 는 --mic 과 같이 줘야 쓰인다. 이번 회차는 가짜 B 로 돈다")
+    if args.session_db and not args.mic:
+        node.err("주의: --session-db 는 --mic 과 같이 줘야 쓰인다. 이번 회차는 대화를 기록하지 않는다")
     if args.play_wav is not None and not args.play:
         node.err("주의: --play-wav 는 --play 와 같이 줘야 쓰인다. 이어폰 쪽은 꺼진다")
     if not args.mic:
@@ -193,10 +207,31 @@ def _device(args):
 
         def sink(samplerate):
             return WavSink(args.play_wav, samplerate)  # realtime 기본값 - 틈을 재려면 실시간이어야 한다
+    session_log = _session_log(args.session_db)
     # device_no · role · configured 는 **화면에 내리는 값**이다 (계약 §5-1 device.info). A 는 제 것을 따로 안다
     return DeviceB(source, transcriber=transcriber, lang=args.lang,
                    mt=mt, tts=tts, glossary=glossary, suggester=suggester, split=split, sink=sink,
-                   device_no=args.name, role=args.role, configured=args.configured)
+                   device_no=args.name, role=args.role, configured=args.configured, session_log=session_log)
+
+
+def _session_log(path):
+    """대화 기록(S15P31E111-192). path 가 None 이면 기본 자리, 빈 값이면 None(기록 안 함).
+
+    ⚠️ 못 만들어도 멈추지 않는다. 기록이 없는 것과 단말이 안 뜨는 것은 다르다 - 오류 한 줄을 남기고 간다.
+    """
+    from device.session_log import SessionLog, default_path
+
+    if path == "":
+        return None
+    # ⚠️ expanduser - backend.env · 설정 파일에서 온 '~/…' 는 셸이 안 풀어 준다. 안 풀면 작업 폴더에 「~」 폴더가 생긴다
+    path = Path(path).expanduser() if path is not None else default_path()
+    try:
+        log = SessionLog(path)
+    except OSError as exc:
+        node.err(f"주의: 대화 기록 파일을 못 만들었다 ({path}: {exc}). 이번 회차는 대화를 기록하지 않는다")
+        return None
+    node.err(f"대화 기록: {path}")
+    return log
 
 
 def _models(*, play, lang):
