@@ -22,8 +22,8 @@ from control.floor import Kind
 from control.presence import ONLINE, parse_presence
 
 SILENCE_LIMIT_S = 10.0  # 진행자 발언에도 같다 (D-03). 11/09 Pi 실기기 시험 뒤 -168 의 20초를 되돌렸다 (S15P31E111-196)
-# ⚠️ 남은 위험: 무음 시계는 받아 적힌 문장이 나와야 다시 센다 (device/device_b.py _on_text 의 silence.mark).
-#    쉬지 않고 길게 말하면 첫 문장 전에 10초가 지나 말하는 중에 반납될 수 있다 (11/04 첫 문장 17.47초, device/silence.py)
+# 무음 시계는 받아 적힌 문장과 말소리(VAD + 크기 문턱)로 다시 센다 (S15P31E111-197, device/silence.py deadline).
+# ⚠️ 말소리만으로는 마지막 문장 + 한도 + 20초(VOICE_GRACE_S)까지만 늘린다. VAD 정보가 없는 엔진은 문장만 본다
 
 KEPT = (EndReason.SELF, EndReason.TIMEOUT, EndReason.DEVICE_FAULT)  # 마이크를 닫은 뒤 온 문장도 보내는 사유. 회수 넷은 버린다 (D-32, F-04-R4)
 ENDED = (Kind.RELEASE.value, Kind.REVOKE.value, Kind.SESSION_END.value)  # 발언이 끝난 변화
