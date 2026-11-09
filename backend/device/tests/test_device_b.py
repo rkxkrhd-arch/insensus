@@ -30,6 +30,7 @@ from contract.events import (
     StopPlay,
 )
 from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, WavSource
+from device import device_b
 from device.device_b import DeviceB
 
 WAIT_S = 3.0  # 조건이 설 때까지 기다리는 한도. 느린 기계에서도 넉넉하다
@@ -1303,6 +1304,231 @@ def test_a_barge_in_does_not_block_that_senders_next_play(started):
     assert seen[-1][1] == "Hello."
 
 
+# --- 늦은 발화의 소리 건너뛰기 (S15P31E111-193) ------------------------------
+#
+# 들리기까지 지연 = 받은 지 지난 시간 + 이어폰 버퍼에 남은 소리 길이. 버퍼가 실제 시간으로 줄어야
+# 판정이 단말과 같아진다 - 그래서 이 묶음은 장치 역할을 하는 스레드가 실제 시간으로 꺼내 간다 (realtime_ear).
+# 버퍼가 안 줄어야 숫자가 정해지는 시험은 붙이지 않는다.
+
+
+class SecondsSynthesizer(BareModel):
+    """구 하나를 seconds 초짜리 소리로 바꾼다. 샘플레이트를 낮춰 바이트 수를 작게 둔다."""
+
+    samplerate = 1_000
+
+    def __init__(self, seconds):
+        super().__init__()
+        self.calls = []
+        self._pcm = b"\x01\x00" * int(self.samplerate * seconds)
+
+    def synthesize(self, text, lang):
+        self.calls.append((text, lang))
+        yield self._pcm
+
+    def cancel(self):
+        pass
+
+
+@pytest.fixture
+def realtime_ear():
+    """playing() 의 이어폰을 실제 시간으로 꺼내 가는 스레드를 붙인다. 시험이 끝나면 세운다.
+
+    붙이면 **꺼내기를 세우는 함수**를 돌려준다. 버퍼가 더 줄면 안 되는 자리 앞에서 부른다 - 안 세우면
+    그 사이에도 버퍼가 줄어, 기계가 붐빌 때 「남아 있어야 할 소리」가 이미 다 빠져 있다.
+    """
+    stops = []
+
+    def attach(sink, step_s=0.01):
+        stop = threading.Event()
+        want = int(sink.samplerate * step_s) * 2
+
+        def drain():
+            while not stop.wait(step_s):
+                sink.pull(want)
+
+        thread = threading.Thread(target=drain, daemon=True)
+        thread.start()
+        stops.append(stop)
+
+        def pause():
+            stop.set()
+            thread.join()  # 꺼내던 한 번까지 끝난 뒤에 돌아간다
+
+        return pause
+
+    yield attach
+    for stop in stops:
+        stop.set()
+
+
+class EchoTranslator(MockTranslator):
+    """받은 글을 그대로 한 조각으로 돌려준다. 발화마다 자막이 달라 어느 것이 닫혔는지 보인다."""
+
+    def translate(self, text, src, tgt, glossary=None):
+        self.calls.append((text, src, tgt, glossary))
+        yield text
+
+
+def six_plays_at_once(b):
+    """⚠️ translate=True 로 보낸다. 옮기지 않는 발화(같은 언어)는 번역 자막을 안 보내서 done 을 셀 수 없다."""
+    for index in range(1, 7):
+        b.handle(play(index=index, lang="en", text=f"{index}번."))
+
+
+def test_without_a_limit_every_late_play_is_still_heard(started, realtime_ear, monkeypatch):
+    """대조군. STALE_S = 0 이면 지금과 같다 - 1초짜리 6개를 한꺼번에 받아도 6개 다 소리가 된다."""
+    monkeypatch.setattr(device_b, "STALE_S", 0)
+    b, _, tts, sink, _ = playing(started, mt=EchoTranslator(), tts=SecondsSynthesizer(1.0))
+    realtime_ear(sink)
+    seen = watch_subtitles(b)
+
+    six_plays_at_once(b)
+    assert wait_until(lambda: len(tts.calls) == 6)
+
+    assert [c[0] for c in tts.calls] == [f"{i}번." for i in range(1, 7)]
+    assert wait_until(lambda: sum(done for _, _, done, _ in seen) == 6)
+
+
+def test_a_play_that_would_be_heard_too_late_skips_its_sound_but_not_its_subtitle(started, realtime_ear,
+                                                                                    monkeypatch, caplog):
+    """1초짜리 6개를 한꺼번에, 한도 1.5초. 들리기까지 지연이 0 · 1.0 · 2.0 · … 이라 앞 둘만 들린다.
+
+    경계에서 양쪽으로 0.5초씩 떨어뜨렸다 - 실제 시간으로 도는 시험이라 기계가 붐비면 지연이 는다.
+    ⚠️ 자막은 6개 다 **정상 done** 이다 (stopped 아님). 건너뛰는 것은 소리뿐이다.
+    """
+    monkeypatch.setattr(device_b, "STALE_S", 1.5)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, _, tts, sink, _ = playing(started, mt=EchoTranslator(), tts=SecondsSynthesizer(1.0))
+        realtime_ear(sink)
+        seen = watch_subtitles(b)
+
+        six_plays_at_once(b)
+        assert wait_until(lambda: caplog.text.count("늦어서 소리를 건너뛴다") == 4)
+        assert wait_until(lambda: sum(done for _, _, done, _ in seen) == 6)
+
+    assert [c[0] for c in tts.calls] == ["1번.", "2번."]
+    assert [(text, stopped) for _, text, done, stopped in seen if done] == \
+        [(f"{i}번.", False) for i in range(1, 7)], "건너뛴 발화의 자막이 정상으로 안 닫혔다"
+    assert "[ssafy-03] 발언 1-3" in caplog.text
+
+
+def test_after_the_ear_catches_up_the_next_play_is_heard_again(started, realtime_ear, monkeypatch):
+    """지연은 버퍼가 줄면 같이 준다. 한 번 건너뛰었다고 그 뒤가 계속 건너뛰어지지 않는다."""
+    monkeypatch.setattr(device_b, "STALE_S", 1.5)
+    b, _, tts, sink, _ = playing(started, mt=EchoTranslator(), tts=SecondsSynthesizer(1.0))
+    realtime_ear(sink)
+
+    six_plays_at_once(b)
+    assert wait_until(lambda: len(tts.calls) == 2)
+    assert wait_until(lambda: b._ear.queued_bytes == 0, timeout=6.0), "이어폰이 버퍼를 안 비웠다"
+    b.handle(play(index=7, lang="en", text="7번."))
+    assert wait_until(lambda: len(tts.calls) == 3)
+
+    assert tts.calls[-1][0] == "7번."
+
+
+class SlowTranslator(MockTranslator):
+    """옮기는 데 delay 초가 걸린다. 받은 글을 그대로 한 조각으로 돌려준다."""
+
+    def __init__(self, delay):
+        super().__init__()
+        self.delay = delay
+
+    def translate(self, text, src, tgt, glossary=None):
+        self.calls.append((text, src, tgt, glossary))
+        time.sleep(self.delay)
+        yield text
+
+
+def test_a_play_that_waited_too_long_for_translation_skips_its_sound(started, realtime_ear, monkeypatch, caplog):
+    """버퍼는 0.1초뿐이어도, 번역이 밀려 받은 지 오래된 발화는 건너뛴다 (지연 식의 「받은 지 지난 시간」 쪽).
+
+    4개를 한꺼번에 받고 번역에 1초씩 걸린다. 이어폰이 꺼낼 때의 지연이 0 · 1 · 2 · 3초쯤이라, 한도 1.5초에서
+    앞 둘만 들린다. 위 묶음은 번역이 바로 끝나 받은 지 지난 시간이 늘 0 에 가까워서 이 쪽을 못 지킨다.
+    """
+    monkeypatch.setattr(device_b, "STALE_S", 1.5)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, _, tts, sink, _ = playing(started, mt=SlowTranslator(1.0), tts=SecondsSynthesizer(0.1))
+        realtime_ear(sink)
+        for index in range(1, 5):
+            b.handle(play(index=index, lang="en", text=f"{index}번."))
+        assert wait_until(lambda: caplog.text.count("늦어서 소리를 건너뛴다") == 2, timeout=6.0)
+
+    assert [c[0] for c in tts.calls] == ["1번.", "2번."]
+
+
+def test_without_an_open_ear_the_real_reason_is_logged_not_lateness(started, monkeypatch, caplog):
+    """이어폰이 안 열렸으면 늦었는지 가르지 않는다. 진짜 까닭(「소리를 못 낸다」)이 로그에 남아야 한다."""
+    monkeypatch.setattr(device_b, "STALE_S", 1e-9)  # 가르기만 하면 무조건 늦은 값 (0.001 은 손에 넘기는 사이보다 길 때가 있다)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, _ = started(lang="ko", mt=EchoTranslator(), tts=SecondsSynthesizer(1.0), split=split,
+                       sink=lambda rate: MockSink(rate, fail=True))
+        assert wait_until(lambda: "이어폰을 못 열었다" in caplog.text)
+        b.handle(play(text="안 들린다."))
+        assert wait_until(lambda: "소리를 못 낸다" in caplog.text)
+
+    assert "늦어서 소리를 건너뛴다" not in caplog.text
+    # try/except 가 들어간 뒤로는 가드를 지워도 AttributeError 를 except 가 받아 위 줄은 그대로다.
+    # 가드가 있으면 가르지도 않으니 이 오류도 없어야 한다
+    assert "늦은 발화인지 가르다" not in caplog.text
+
+
+def test_a_failure_while_judging_lateness_plays_the_sound_and_keeps_the_ear_thread(started, caplog):
+    """가르다 예외가 나도 이어폰 스레드가 안 죽는다. 그 발화는 건너뛰지 않고 소리를 내고, 예외는 오류로 남는다."""
+    b, _, tts, sink, _ = playing(started, mt=EchoTranslator(), tts=SecondsSynthesizer(0.1))
+    sink.samplerate = 0  # 버퍼 길이를 초로 바꾸다 ZeroDivisionError
+    with caplog.at_level(logging.ERROR, logger="device.device_b"):
+        b.handle(play(index=1, text="하나."))
+        assert wait_until(lambda: len(tts.calls) == 1)
+        b.handle(play(index=2, text="둘."))
+        assert wait_until(lambda: len(tts.calls) == 2), "이어폰 스레드가 죽었다"
+
+    assert caplog.text.count("늦은 발화인지 가르다 예외가 발생했다") == 2
+    assert "ZeroDivisionError" in caplog.text
+
+
+def test_a_barge_in_after_a_skip_empties_the_ear_of_that_sender_only(started, monkeypatch, caplog):
+    """건너뛰고 쉬는 중에 끼어들기가 오면 이어폰 버퍼를 비운다 (머리 조합표 ③ 「건너뛰고 쉬는 중」).
+
+    건너뛴 발화는 _now_speaking 에 안 적혀서, 「소리 내던 중」으로만 가르면 버퍼에 남은 그 사람 소리가
+    끝까지 나온다. 건너뛰지 않았다면 이어폰 스레드는 그 사람의 다음 발화를 소리 내는 중이었을 자리다.
+    ⚠️ 남의 끼어들기로는 안 비운다 - 마지막에 건너뛴 것이 그 사람 것일 때만이다.
+    ⚠️ 이어폰을 꺼내 가지 않는다(realtime_ear 없음). 버퍼가 안 줄어 지연이 0 · 1 · 2 · 2 · … 초로 정해지고,
+       끼어들기 전 버퍼(2초)가 기계 속도와 상관없이 남는다
+    """
+    monkeypatch.setattr(device_b, "STALE_S", 1.5)
+    with caplog.at_level(logging.INFO, logger="device.device_b"):
+        b, _, tts, sink, _ = playing(started, mt=EchoTranslator(), tts=SecondsSynthesizer(1.0))
+        six_plays_at_once(b)
+        assert wait_until(lambda: caplog.text.count("늦어서 소리를 건너뛴다") == 4)
+        assert b._now_speaking is None, "이어폰 스레드가 쉬는 중이 아니다 - 이 시험이 보려는 자리가 아니다"
+        assert b._ear.queued_bytes > 0, "끼어들기 전에 버퍼가 비어 있다 - 비웠는지 가를 수 없다"
+
+        b.handle(StopPlay("ssafy-02"))
+        assert b._ear.queued_bytes > 0, "남의 끼어들기로 버퍼를 비웠다"
+
+        b.handle(StopPlay("ssafy-03"))
+        assert b._ear.queued_bytes == 0, "건너뛰고 쉬는 중의 끼어들기가 버퍼를 안 비웠다"
+
+
+def test_after_the_next_play_is_heard_a_barge_in_on_the_skipped_sender_leaves_the_ear(started, realtime_ear,
+                                                                                       monkeypatch):
+    """건너뛴 표는 다음 발화를 꺼내면 지워진다. 그 뒤 버퍼에 든 것은 다른 사람 소리라 안 비운다."""
+    monkeypatch.setattr(device_b, "STALE_S", 1.5)
+    b, _, tts, sink, _ = playing(started, mt=EchoTranslator(), tts=SecondsSynthesizer(1.0))
+    pause = realtime_ear(sink)
+    six_plays_at_once(b)
+    assert wait_until(lambda: len(tts.calls) == 2)
+    assert wait_until(lambda: b._ear.queued_bytes == 0, timeout=6.0), "이어폰이 버퍼를 안 비웠다"
+    pause()  # 여기부터 버퍼가 안 준다 - 다음 발화의 소리가 끼어들기 때까지 그대로 남는다
+    b.handle(play(sender="ssafy-02", index=1, lang="en", text="둘째 사람."))
+    assert wait_until(lambda: len(tts.calls) == 3 and b._now_speaking is None)
+    assert b._ear.queued_bytes > 0, "끼어들기 전에 버퍼가 비어 있다 - 안 비웠는지 가를 수 없다"
+
+    b.handle(StopPlay("ssafy-03"))
+    assert b._ear.queued_bytes > 0, "건너뛴 사람의 끼어들기가 다른 사람 소리를 버렸다"
+
+
 # --- 받아 적기와 무음 한도 (S15P31E111-161) ----------------------------------
 #
 # ⚠️ 여기서 보는 축이 하나 더 는다 — **어느 스레드에서 올라갔나.** 문장은 받아 적는 쪽의
@@ -1491,6 +1717,9 @@ def test_the_last_sentence_after_close_keeps_the_closing_turn(speaking):
 
     b.handle(MicClose(EndReason.SELF))
     assert wait_until(lambda: source.stops == 1)
+    # ⚠️ 마이크가 멈춘 것만으로는 모자라다. 늦은 문장은 그 **다음** 단계(_stop_asr)에서 올라온다 -
+    #    바로 읽으면 그 사이에 끼어 빈 목록을 본다 (2026-11-08 CI 에서 한 번 실패했다)
+    assert wait_until(lambda: control.of(Spoken))
 
     spoken = control.of(Spoken)
     assert len(spoken) == 1, f"늦은 문장이 안 올라갔다: {spoken}"

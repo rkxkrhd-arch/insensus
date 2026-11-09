@@ -174,6 +174,7 @@
 # 래퍼의 cancel 은 다른 스레드에서 불러도 되는 것이 계약이다).
 # ⚠️ -178 이 **셋째 묶음**을 더했다 - 쥔 발화를 적어 두는 칸(_now_playing · _now_speaking)과
 #    발화마다 붙는 표(_Incoming.cancel · _Incoming.clauses)다. 그것만 _play_lock 이 감싼다.
+#    -193 이 마지막으로 소리를 건너뛴 발화의 단말 번호(_skipped_sender)를 더했다. 같은 락 밑에 있다.
 #
 # **그래서 마이크 쪽과 겹치는 것은 상태가 아니라 시간 하나다 — 끝내기 시한.**
 #
@@ -203,6 +204,9 @@
 #                                         (멈춤 표가 **발화에 붙어 있다** - _Incoming.cancel)
 #   -           -            StopPlay(A)   그 뒤 A 가 다시 말하면 **안 막는다.** 새 발화는 새 표다
 #   끝내는 중     끝내는 중      StopPlay(A)   _stopping 이 이미 서 있다. 두 스레드가 다 건너뛴다
+#   *           (A 를 건너뛰고  StopPlay(A)   이어폰 버퍼만 비운다. 건너뛰지 않았다면 A 의 다음 발화를 소리
+#                쉬는 중)                    내는 중이었을 자리다 - 첫 줄과 같게 둔다 (_skipped_sender, -193)
+#                                         ⚠️ tts.cancel 은 안 부른다. 합성 중인 것이 없다
 #
 # ⚠️ **표를 발화마다 둔 까닭.** 「지금 멈춤 상태인가」를 객체에 하나 두면, 멈춘 뒤에 온 그 사람의
 #    **다음 발화**까지 같이 막힌다. 끼어들기는 발언권이 옮겨간 것이지 그 사람을 끊은 것이 아니다.
@@ -237,7 +241,7 @@ import uuid
 from contract.events import DeviceFault, FaultKind, MicClose, MicOpen, Play, SilenceReached, Spoken, StopPlay
 from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
-from device.audio_out import DeviceSink, EarOutput
+from device.audio_out import CHANNELS, SAMPLE_WIDTH, DeviceSink, EarOutput
 from device.log_gate import LogGate
 from device.play import Speaking, stream_clauses
 from device.screen_ws import ScreenServer
@@ -261,6 +265,13 @@ _MT_JOIN_S = 1.0
 # 이어폰 스레드가 다음 구를 기다리며 한 번에 자는 시간. 자고 일어나 **끝내기·끼어들기 표**를 본다.
 # ⚠️ 그냥 get() 으로 막으면 번역이 늦어지는 동안 둘 중 어느 표도 못 본다
 _CLAUSE_WAIT_S = 0.2
+# 받은 때부터 들리기 시작할 때까지의 지연이 이 값을 넘을 발화는 **소리만** 건너뛴다 (S15P31E111-193).
+# 0 이하면 안 건너뛴다. 지연 = 받은 지 지난 시간 + 이어폰 버퍼에 남은 소리 길이. 큐 대기만 보면 안 된다 -
+# write() 가 안 기다려서 백로그는 큐가 아니라 이어폰 버퍼에 쌓인다 (파이 실측 11/08: 큐 대기 48개 중 46개가 0초).
+# 8초면 평소에는 안 건너뛴다 - 문장 사이 쉼 0초로 16개를 보낸 파이 실측(이 판정 식으로 다섯 번)에서
+# 들린 발화의 지연 최대가 4.95 ~ 5.55초였다. 가장 큰 5.55초에서 2.45초 남는다.
+# ⚠️ 여유분은 판단이다 - 말 길이를 한국어 합성 길이로 가정했다
+STALE_S = 8.0
 # 무음 재는 스레드 몫. Event 앞에 서 있어 바로 끝나지만, on_reached 안에서 막히면 여기까지다.
 # ⚠️ 이 값을 안 두고 「남은 시한 전부」를 주면, 그 스레드가 막혔을 때 **작업 스레드가 0초를
 #    받는다** - 마이크를 안 기다리고 나가는데 로그는 2.0초 기다린 것처럼 적힌다
@@ -298,18 +309,23 @@ class _Incoming:
 
     seq      화면이 이 발화의 원문 줄에 매긴 번호. 번역 자막이 **같은 번호**를 가리켜야 한다
              (screen_ws.py handle). 원문을 내리다 터진 회차에서는 None 이고, 그때는 자막을 안 보낸다
+    received 받은 시각 (time.monotonic). 이어폰 스레드가 들리기까지의 지연을 잴 때 쓴다 (STALE_S)
     cancel   끼어들기로 이 발화를 멈춰라. **발화마다 하나**다 - 객체에 하나 두면 그 사람의
              다음 발화까지 막힌다 (머리 조합표 ③)
     clauses  재생 스레드 → 이어폰 스레드. 구가 하나씩 들어오고 **None 이 끝**이다.
              ⚠️ 크기를 안 막는다. 막으면 이어폰이 느릴 때 번역이 거기서 멈춰 자막이 같이 늦는다 -
                 떼어 놓은 까닭이 그것이다. 한 발화에 구가 최악 4개라(티켓 2-2) 쌓여도 작다
+             ⚠️ **아무도 안 꺼내 가는 때가 있다** (-193). 이어폰 스레드가 늦은 발화로 보고 소리를 건너뛰면
+                (DeviceB._too_late) 재생 스레드는 그래도 구를 끝까지 넣고, 그 구는 객체와 같이 버려진다.
+                크기를 막으면 재생 스레드가 그 발화에서 **영영 멈춘다** - 위 까닭에 하나가 더 붙는다
     """
 
-    __slots__ = ("play", "seq", "cancel", "clauses")
+    __slots__ = ("play", "seq", "received", "cancel", "clauses")
 
     def __init__(self, play, seq):
         self.play = play
         self.seq = seq
+        self.received = time.monotonic()  # 루프 스레드가 handle(Play) 에서 만든다 - 그때가 받은 때다
         self.cancel = threading.Event()
         self.clauses = queue.Queue()
 
@@ -339,6 +355,7 @@ class DeviceB:
         self._split = split  # 글을 구로 나누는 함수 (interp.tts.split_clauses). 번역 조각을 모아 끊을 때 쓴다
         self._make_sink = sink if sink is not None else DeviceSink
         self._ear = None  # 이어폰 스레드만 건드린다. 합성 모델을 올린 뒤 _open_ear 가 채운다
+        self._late_error = None  # _too_late 가 락 밑에서 받은 예외. 이어폰 스레드만 건드린다 (_ear_work 가 적는다)
         # 번역·재생 (S15P31E111-162 · -178). **스레드가 둘이고 서는 조건이 다르다.**
         #   번역기(mt)가 있으면   재생 스레드가 선다. 받은 발화를 옮겨 **자막**을 내린다
         #   합성기(tts)도 있으면  이어폰 스레드가 더 선다. 그 구를 합성해 **소리**를 낸다
@@ -358,6 +375,10 @@ class DeviceB:
         self._speeches_ready = threading.Condition(self._play_lock)
         self._now_playing = None  # 재생 스레드가 옮기는 중인 _Incoming
         self._now_speaking = None  # 이어폰 스레드가 소리 내는 중인 _Incoming
+        # 이어폰 스레드가 마지막으로 소리를 건너뛴 발화의 단말 번호. 다음 것을 꺼내면 지운다 (_take).
+        # 건너뛰고 쉬는 중에 그 사람 끼어들기가 오면 버퍼를 비우는 데 쓴다 (_stop_play, 머리 조합표 ③).
+        # ⚠️ 발화(_Incoming)째 들고 있지 않는다 - 그러면 아무도 안 꺼내 가는 구(clauses)가 다음 발화까지 남는다
+        self._skipped_sender = None
         self._drop_gate = LogGate()  # 「이어폰이 없어 소리를 못 낸다」를 누른다. 발화마다 쌓이지 않게
         # ⚠️ **둘을 가른다.** 「번역기를 아예 안 받았다」(루프 스레드)와 「받았는데 못 올렸다」
         #    (재생 스레드)는 손대는 자리가 다르다 - 앞은 띄운 명령, 뒤는 모델 파일이다.
@@ -800,6 +821,11 @@ class DeviceB:
         with self._play_lock:
             playing = self._marked(self._now_playing, sender)
             speaking = self._marked(self._now_speaking, sender)
+            # 그 사람 발화의 소리를 건너뛰고 쉬는 중이다. 건너뛰지 않았다면 그 다음 발화를 소리 내는 중이었을
+            # 자리라, 버퍼에 남은 소리를 똑같이 비운다 (머리 조합표 ③ 「건너뛰고 쉬는 중」, S15P31E111-193).
+            # ⚠️ 버퍼는 사람별로 안 나뉜다. 그 앞에 든 다른 사람 소리도 같이 버려진다 - 첫 줄(소리 내는 중)과 같다
+            # _now_speaking 은 따로 안 본다 - _take 가 hold 를 적기 전에 _skipped_sender 를 지우므로 둘이 같이 서지 않는다
+            skipped = self._skipped_sender is not None and self._skipped_sender == sender
             waiting = self._drop_queued(self._plays, sender)
             unheard = self._drop_queued(self._speeches, sender)
             # ⚠️ **락을 쥔 채 전한다.** 놓고 나서 전하면, 그 틈에 재생 스레드가 멈춘 발화를 끝내고
@@ -817,6 +843,7 @@ class DeviceB:
                 failed.append((self._mt.name, self._tell_stop(self._mt)))  # 다음 구를 안 내놓게
             if speaking:
                 failed.append((self._tts.name, self._tell_stop(self._tts)))
+            if speaking or skipped:
                 # 아직 안 들린 소리를 버린다. 장치 손에 넘어간 한 블록은 더 들린다
                 failed.append(("이어폰", self._hush(self._ear)))
         # ⚠️ **버린 대기 발화의 자막을 닫는다.** 그 줄은 원문이 willTranslate=true 로 이미 나갔는데
@@ -829,9 +856,10 @@ class DeviceB:
             self._close_subtitle(item.play, item.seq, stopped=True)
         # ⚠️ 큐 둘을 **따로** 센다. 같은 발화가 「옮기는 중」이면서 「소리 차례를 기다리는 중」일 수
         #    있어서, 합쳐 세면 발화 하나가 둘로 읽힌다
-        _log.info("끼어들기: %s 의 재생을 멈춘다 (옮기던 중 %s · 소리 내던 중 %s · "
+        _log.info("끼어들기: %s 의 재생을 멈춘다 (옮기던 중 %s · 소리 내던 중 %s%s · "
                   "버린 대기 발화 %d개 · 버린 대기 소리 %d개)",
                   sender, "예" if playing else "아니오", "예" if speaking else "아니오",
+                  " · 소리를 건너뛰고 쉬던 중 - 버퍼를 비운다" if skipped else "",
                   len(waiting), len(unheard))
 
     def _close_subtitle(self, play, seq, text="", *, stopped):
@@ -898,23 +926,37 @@ class DeviceB:
             waiting.append(item)
             ready.notify()
 
-    def _take(self, ready, waiting, hold):
+    def _take(self, ready, waiting, hold, skip=None):
         """줄에서 하나 꺼내 **그 자리에서** hold 에 적는다. 끝내기 표면 None 을 돌려준다.
 
         ⚠️ 꺼내기와 적기가 갈라지면 그 사이에 든 StopPlay 가 이 발화를 못 본다 (__init__ 의 락 주석).
-        건너뛸 것(끝내는 중 · 끼어들기로 버려진 것)은 여기서 걸러 다음 것을 꺼낸다.
+        건너뛸 것(끝내는 중 · 끼어들기로 버려진 것 · skip 이 None 아닌 값을 돌려준 것)은 여기서 걸러 다음 것을 꺼낸다.
+        skip 은 이어폰 스레드만 준다 - 늦은 발화의 소리 건너뛰기 (_too_late).
+        ⚠️ 건너뛴 것은 hold 에 **한 번도 안 적힌다** - 소리를 안 낸 발화의 합성을 멈추라고 할 까닭이 없다.
+           대신 그 단말 번호를 _skipped_sender 에 적는다. 쉬는 중에 그 사람 끼어들기가 오면 _stop_play 가 이것을 보고
+           버퍼에 남은 소리를 비운다. 다음 것을 꺼내면 지운다 - 그때부터는 hold 가 그 일을 한다.
+        ⚠️ 건너뛴 것의 로그는 **락을 놓은 뒤에** 적는다 (_tell_skipped). 락 밑에서 적으면 표준 오류가 막힐 때
+           재생 스레드와 루프 스레드(handle · 끼어들기)까지 같이 선다 - _stop_play 가 로그를 밖으로 뺀 까닭과 같다
         """
-        with ready:
-            while True:
-                while not waiting:
-                    ready.wait()
-                item = waiting.popleft()
-                if item is _STOP:
-                    return None
-                if self._stopping.is_set() or item.cancel.is_set():
-                    continue  # 끝내는 중이거나 끼어들기로 버려진 발화다
-                setattr(self, hold, item)
-                return item
+        while True:
+            with ready:
+                while True:
+                    while not waiting:
+                        ready.wait()
+                    item = waiting.popleft()
+                    if item is _STOP:
+                        return None
+                    if self._stopping.is_set() or item.cancel.is_set():
+                        continue  # 끝내는 중이거나 끼어들기로 버려진 발화다. 락을 쥔 채 다음 것을 본다
+                    late = skip(item) if skip is not None else None
+                    if late is None:
+                        if skip is not None:
+                            self._skipped_sender = None
+                        setattr(self, hold, item)
+                        return item
+                    self._skipped_sender = item.play.sender
+                    break  # 적을 것이 생겼다. 이때만 락을 놓는다 - 재생 스레드(skip 없음)는 여기 안 온다
+            self._tell_skipped(item, *late)
 
     def _done(self, hold):
         with self._play_lock:
@@ -1018,9 +1060,13 @@ class DeviceB:
             if self._load_tts():
                 self._open_ear()
             while True:
-                item = self._take(self._speeches_ready, self._speeches, "_now_speaking")
+                item = self._take(self._speeches_ready, self._speeches, "_now_speaking", self._too_late)
                 if item is None:
                     return
+                error, self._late_error = self._late_error, None
+                if error is not None:
+                    _log.error("늦은 발화인지 가르다 예외가 발생했다 - 건너뛰지 않고 소리를 낸다: [%s] %s",
+                               item.play.sender, item.play.text, exc_info=error)
                 try:
                     self._speak(item)
                 except Exception:
@@ -1030,6 +1076,47 @@ class DeviceB:
         finally:
             self._close_ear()
             self._close_model(self._tts)
+
+    def _too_late(self, item):
+        """들리기까지의 지연이 STALE_S 를 넘으면 (지연 초, 버퍼 초), 아니면 None. 이어폰 스레드가 _play_lock 밑에서 부른다.
+
+        지연 = 받은 지 지난 시간 + 이어폰 버퍼에 남은 소리 길이. 첫 구를 합성하는 시간은 안 넣는다 -
+        버퍼가 빌 때만 실제보다 작고, 번역이 밀리지 않으면 그때 실제 값은 STALE_S 보다 한참 아래다
+        (파이 실측 11/08 quickmt: 번역 큐 대기 0, 첫 구 합성 1.5~2.9초).
+        ⚠️ 번역이 밀리면 큐에서 기다린 시간도 지연에 들어간다. 버퍼가 비어도 건너뛸 수 있다 - 그 발화는
+           실제로 그만큼 늦게 들리므로 규칙대로다. 번역 시간 자체(첫 구가 나오기까지)는 여기서도 안 들어간다.
+        ⚠️ **소리만** 건너뛴다. 번역은 재생 스레드가 따로 끝까지 해서 자막은 정상으로 done 처리된다.
+           재생 스레드가 이 발화에 넣는 구는 아무도 안 꺼내 가고 객체와 같이 버려진다.
+        ⚠️ 락 순서: _play_lock → EarOutput 의 락. EarOutput 은 _play_lock 을 안 잡으므로 엇갈리지 않는다.
+        ⚠️ **여기서 로그를 적지 않는다** - 락 밑이다 (_take). 적는 것은 _tell_skipped 다.
+        ⚠️ 이어폰이 없으면 가르지 않는다. 어차피 소리가 안 나고, 그 까닭은 _speak 가 _drop_gate 로 적는다 -
+           여기서 「늦어서」로 먼저 가로채면 진짜 까닭(합성기·이어폰이 안 열렸다)이 로그에서 사라진다.
+        ⚠️ **예외를 올려 보내지 않는다.** _take 밖으로 나가면 _ear_work 의 루프가 끝나 이어폰 스레드가 죽고,
+           재생 스레드는 아무도 안 꺼내 가는 _speeches 에 회의 내내 넣는다. 가르지 못하면 건너뛰지 않고
+           (None) 예외를 _late_error 에 남긴다 - 적는 일은 락을 놓은 뒤 _ear_work 가 한다.
+        """
+        ear = self._ear
+        if STALE_S <= 0 or ear is None:  # 0 이하는 끈 것으로 본다. 음수면 모든 발화를 건너뛰게 된다
+            return None
+        try:
+            buffered = ear.queued_bytes / (CHANNELS * SAMPLE_WIDTH) / ear.samplerate
+        except Exception as exc:
+            self._late_error = exc
+            return None
+        age = time.monotonic() - item.received + buffered
+        return (age, buffered) if age > STALE_S else None
+
+    def _tell_skipped(self, item, age, buffered):
+        """건너뛴 발화를 적는다. _take 가 **락을 놓은 뒤에** 부른다.
+
+        LogGate 로 누르지 않는다. 건너뛴 발화마다 한 줄이라, 들린 발화마다 찍히는 「재생 …」 줄(_speak)과
+        같은 빈도다 - 들렸든 건너뛰었든 발화마다 한 줄이 남는다. 몇 개를 건너뛰었는지도 이 줄 수로 센다.
+        """
+        play = item.play
+        # 옮기지 않는 발화(같은 언어)는 번역 자막이 원래 없다 (_close_subtitle). 그때 「자막은 간다」고 적지 않는다
+        _log.info("늦어서 소리를 건너뛴다 [%s] 발언 %d-%d: 들리기까지 지연 %.1f초 (버퍼 %.1f초) > %.1f초%s · %s",
+                  play.sender, play.turn, play.index, age, buffered, STALE_S,
+                  " · 번역 자막은 간다" if play.translate else "", play.text)
 
     def _load_tts(self):
         started = time.monotonic()
