@@ -293,15 +293,18 @@ class ScreenServer:
     """화면 앱이 붙는 자리. 진짜 B 가 하나 들고 있는다.
 
     device_no · role · lang 은 이 단말의 설정이다 (main.py 의 --name · --role · --lang).
+    configured 는 role · lang 이 둘 다 인자나 설정 파일에서 왔나다 (device/configured.py, main.py 가 판정).
+    ⚠️ 기본값이 False 다. 판정을 빠뜨린 자리를 「설정됨」으로 덮지 않으려고 그렇게 뒀다
     silence_elapsed 는 "지금 발언에서 무음이 몇 초 흘렀나"를 돌려주는 함수다. 재고 있지
     않으면 None 을 돌려준다 (device/silence.py SilenceWatch.elapsed_s).
     now 는 시험에서 시계를 대신 주려고 둔다.
     """
 
-    def __init__(self, device_no, role, lang, *, silence_elapsed=None, now=None):
+    def __init__(self, device_no, role, lang, *, configured=False, silence_elapsed=None, now=None):
         self.device_no = device_no
         self.role = role
         self.lang = lang
+        self.configured = configured
         self._silence_elapsed = silence_elapsed if silence_elapsed is not None else lambda: None
         self._now = now if now is not None else time.monotonic
         self._loop = None
@@ -646,8 +649,9 @@ class ScreenServer:
             "deviceNo": self.device_no,
             "role": self.role,
             "lang": self.lang,
-            # 설정 파일이 아직 없다(다른 스토리). 띄웠다는 것은 설정이 있었다는 뜻이라 늘 참이다
-            "configured": True,
+            # 계약상 false 면 설정 화면이다 (frontend/src/types/protocol.ts:17). 지금 화면 앱은 받아 두기만 한다.
+            # 판정은 device/configured.py
+            "configured": self.configured,
         })]
         floor = self._floor_message()
         if floor is not None:

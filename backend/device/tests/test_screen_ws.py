@@ -73,8 +73,8 @@ def view(**kw):
     return FloorView(**fields)
 
 
-def server(role=MODERATOR, lang="ko", silence=None):
-    return ScreenServer(ME, role, lang, silence_elapsed=(lambda: silence))
+def server(role=MODERATOR, lang="ko", silence=None, configured=True):
+    return ScreenServer(ME, role, lang, configured=configured, silence_elapsed=(lambda: silence))
 
 
 # ---- 띄우고 붙기 ----
@@ -182,6 +182,22 @@ def test_a_new_screen_gets_the_device_info_first():
     got = serve(server(role=PARTICIPANT, lang="en"), scenario)
     assert got == [{"type": "device.info", "v": V,
                     "payload": {"deviceNo": ME, "role": PARTICIPANT, "lang": "en", "configured": True}}]
+
+
+def test_device_info_carries_configured_as_given():
+    """configured 는 받은 대로 싣는다. 판정은 main.py 가 한다 (device/configured.py, S15P31E111-190)."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            return await take(ws)
+
+    got = serve(server(configured=False), scenario)
+    assert got[0]["payload"]["configured"] is False
+
+
+def test_configured_is_false_unless_given():
+    """⚠️ 판정을 안 넘긴 자리는 false 다. 빠뜨린 자리를 「설정됨」으로 덮지 않는다."""
+    assert ScreenServer(ME, MODERATOR, "ko").configured is False
 
 
 def test_a_new_screen_is_resent_the_state_b_was_holding():

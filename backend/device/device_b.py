@@ -327,10 +327,12 @@ class DeviceB:
     노트북 시험에서는 WavSink 를 만드는 함수를 준다. 함수인 이유: 표본율을 합성 모델을 올린 뒤에야 안다.
     lang 은 이 단말 사용자의 언어다. **두 쪽이 같이 쓴다** - 받아 적는 쪽에 넘기는 말의 언어이고
     (Spoken.lang 으로 돌아온다), 받은 발화를 옮길 때는 도착 언어다 (설정 파일 D-33, main.py 가 준다).
+    device_no · role · configured 는 화면에 내리는 값이라 ScreenServer 에 그대로 넘긴다 (device.info).
     """
 
     def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
-                 split=None, sink=None, fill_first=True, device_no=None, role=None):
+                 split=None, sink=None, fill_first=True, device_no=None, role=None,
+                 configured=False):
         self._source = source if source is not None else DeviceSource()
         self._fill_first = fill_first  # 첫 소리 시작 규칙. 참이면 티켓 3-3 의 ②, 거짓이면 ③ (play.py)
         self._lang = lang  # 이 단말 사용자의 언어. 받아 적을 때도 옮길 때도 이것이다 (독스트링)
@@ -406,7 +408,7 @@ class DeviceB:
         # 화면 앱이 붙는 자리 (S15P31E111-163). **B 가 들고만 있고** 안은 device/screen_ws.py 다.
         # ⚠️ 라우트(/ws)를 다는 것은 밖이다 - 화면 앱을 내주는 HTTP 서버가 main.py 에서 서므로,
         #    거기서 `device.screen.attach(app)` 로 단다. A 는 이 칸을 모른다 (계약은 셋뿐이다)
-        self.screen = ScreenServer(device_no, role, lang, silence_elapsed=lambda: self._silence.elapsed_s)
+        self.screen = ScreenServer(device_no, role, lang, configured=configured, silence_elapsed=lambda: self._silence.elapsed_s)
 
     # ---- 계약이 정한 셋 (A 의 루프 스레드에서 불린다) ----
 
