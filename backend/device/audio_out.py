@@ -84,6 +84,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from device.alsa_card import CardWatch
 from device.log_gate import LogGate
 
 _log = logging.getLogger(__name__)
@@ -297,6 +298,8 @@ class DeviceSink:
         # 「USB 출력이 없다」를 누르는 LogGate. open() 은 **발화마다** 불린다
         # (F-03-R4 는 「발화가 끝날 때까지 안 닫는다」지 「한 번만 연다」가 아니다).
         self._device_gate = LogGate()
+        # 고른 장치의 ALSA 카드가 아직 꽂혀 있나 (S15P31E111-200). 빠짐·돌아옴을 한 줄씩 적는다
+        self._card_watch = CardWatch("이어폰")
         self._stream = None
         self._underflow_mark = 0
         self._warning_mark = 0
@@ -382,13 +385,23 @@ class DeviceSink:
         # 그 길에 따라 지연이 크게 다르다 — 같은 이어폰에서 WASAPI 40ms, MME 200ms 였다
         # (2026-10-26, PC). F-03-R7 의 「0.5초 안」 판정이 그 값을 쓴다.
         # 여기서는 적어 두기만 한다. 어느 길을 **고를지**는 이 티켓에서 안 정한다.
+        pa_name = None  # PortAudio 가 쥔 이름. 카드 확인에 쓴다 (아래)
         try:
             probe = sounddevice.default.device[1] if device is None else device
             info = sounddevice.query_devices(probe, "output")
+            pa_name = info["name"]
             api = sounddevice.query_hostapis(info["hostapi"])["name"]
             self.device_name = f"{info['name']} ({api})"
         except Exception:  # 이름은 보여 주기용이다. 못 읽었다고 여는 것을 막지 않는다
             self.device_name = None
+
+        # ⚠️ 카드가 빠졌으면 **PortAudio 를 부르기 전에** 끝낸다 (S15P31E111-200). 마이크에서
+        #    죽은 자리와 같다 — PortAudio 목록에 남은 hw:2,0 을 열면 C assert 로 프로세스가 죽는다.
+        #    지금 이어폰은 띄울 때 한 번만 연다(device_b._ear_work). 그때는 목록이 새것이라 이 길에
+        #    잘 안 걸린다. 다시 여는 길이 생기면 걸린다 — 그 전에 막아 둔다. 확인 방법·틈은 alsa_card.py.
+        reason = self._card_watch.check(pa_name)
+        if reason is not None:
+            raise AudioFormatError(f"이어폰 카드가 없다: {reason}")
 
         self._underflow_mark = self.output_underflows
         self._warning_mark = self.callback_warnings

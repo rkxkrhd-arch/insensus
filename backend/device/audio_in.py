@@ -97,6 +97,7 @@ from operator import mul
 from pathlib import Path
 from typing import Protocol
 
+from device.alsa_card import CardWatch
 from device.log_gate import LogGate
 
 _log = logging.getLogger(__name__)
@@ -128,6 +129,13 @@ OnBlock = Callable[[bytes], None]
 
 class AudioFormatError(ValueError):
     """16kHz·모노·int16 이 아닌 입력."""
+
+
+class CardGoneError(AudioFormatError):
+    """고른 장치의 ALSA 카드가 없다 (S15P31E111-200). 열기 전에 PortAudio 밖에서 보고 낸다.
+
+    AudioFormatError 를 잇는다 — 카드가 없을 때 지금까지 올라가던 예외와 같은 갈래로 받게 한다.
+    """
 
 
 class MicContractError(RuntimeError):
@@ -483,6 +491,8 @@ class DeviceSource:
         # (MicInput.open — 아래 「한 번 고른 값은 기억한다」 주석과 같은 자리다).
         # 안 누르면 USB 카드가 빠진 채로 회의가 도는 동안 발화 한 번에 한 줄씩 쌓인다.
         self._device_gate = LogGate()
+        # 고른 장치의 ALSA 카드가 아직 꽂혀 있나 (S15P31E111-200). 빠짐·돌아옴을 한 줄씩 적는다
+        self._card_watch = CardWatch("마이크")
         self._wanted_rate = capture_rate
         self._stream = None
         self._overflow_mark = 0
@@ -545,13 +555,27 @@ class DeviceSource:
         # WDM-KS 로 여러 번 뜨고 이름이 똑같다.** 이름만 적어 두면 어느 길로 열렸는지 모른다 —
         # 이 파일 --device 도움말에 적힌 「MME 사운드 매퍼가 무음을 줬다」가 그 자리다.
         # 여기서는 적어 두기만 한다. 어느 길을 **고를지**는 이 티켓에서 안 정한다.
+        pa_name = None  # PortAudio 가 쥔 이름. 카드 확인에 쓴다 (아래)
         try:
             probe = sounddevice.default.device[0] if device is None else device
             info = sounddevice.query_devices(probe, "input")
+            pa_name = info["name"]
             api = sounddevice.query_hostapis(info["hostapi"])["name"]
             self.device_name = f"{info['name']} ({api})"
         except Exception:  # 이름은 보여 주기용이다. 못 읽었다고 여는 것을 막지 않는다
             self.device_name = None
+
+        # ⚠️ 카드가 빠졌으면 **PortAudio 를 부르기 전에** 끝낸다 (S15P31E111-200).
+        #    PortAudio 목록은 Pa_Initialize 때 읽은 것이라 빠진 카드의 hw:2,0 이 남는다. 그 자리를
+        #    열면 C assert 로 프로세스가 죽는다 (2026-11-09 ssafy-01). 값을 묻는 것(_acceptable_rates)도
+        #    PortAudio 가 ALSA 를 여는 일이라 그 앞에서 본다. 확인 방법·틈은 alsa_card.py 머리 주석.
+        #    예외는 CardGoneError(AudioFormatError 를 잇는다)다 — device_b._open_mic 이 device_fault 로 알린다.
+        def ensure_card() -> None:
+            reason = self._card_watch.check(pa_name)
+            if reason is not None:
+                raise CardGoneError(f"마이크 카드가 없다: {reason}")
+
+        ensure_card()
 
         # 한 번 고른 값은 기억한다. 고르는 자리가 파이에서 62ms 를 먹는데(16000·32000 을
         # 거절당하고 48000 에서 멎는다) 마이크는 발언마다 여닫으므로 그게 매번 붙는다.
@@ -580,6 +604,9 @@ class DeviceSource:
                 # on_block(ASR 래퍼)이 이미 이 스레드에서 돌므로 자리는 같다.
                 on_block(decimate(pcm) if decimate is not None else pcm)
 
+            # 처음 여는 회차는 값을 묻는 데 파이에서 62ms 가 든다. 그 사이에 빠졌을 수 있어 한 번 더 본다.
+            # ⚠️ 이 줄과 스트림 생성 사이의 틈은 남는다 (alsa_card.py 「막지 못하는 것」).
+            ensure_card()
             stream = sounddevice.RawInputStream(
                 samplerate=rate,
                 channels=CHANNELS,
@@ -624,6 +651,9 @@ class DeviceSource:
         for rate in candidates():
             try:
                 stream, factor = try_open(rate)
+            except CardGoneError:
+                # ⚠️ 다음 값으로 넘어가지 않는다. 넘어가면 다음 값을 묻느라 빠진 카드에 PortAudio 를 또 부른다
+                raise
             except Exception as e:  # noqa: BLE001 - 어느 이유든 "이 값으로는 못 연다"로 친다
                 # ⚠️ Exception 까지만 잡는다. BaseException 으로 잡으면 여는 중에 누른
                 # Ctrl-C 가 다음 값으로 열리면서 조용히 사라진다.

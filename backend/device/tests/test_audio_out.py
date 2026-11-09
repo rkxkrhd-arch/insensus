@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+import device.alsa_card as alsa_card
 import device.audio_out as A
 from device.audio_out import (
     BLOCK_MS,
@@ -123,12 +124,16 @@ PI_DEVICES_REBOOTED = [
 
 
 def fake_sounddevice(
-    monkeypatch, *, fail_first: int = 0, devices: list[dict] | None = None
+    monkeypatch, *, fail_first: int = 0, devices: list[dict] | None = None, cards: str | None = None
 ) -> list[FakeStream]:
     """장치도 PortAudio 도 없이 DeviceSink 를 돌린다. 연 스트림 목록을 돌려준다.
 
     devices 로 장치 목록을 갈아 끼운다. 목록 자체를 바꿔 끼우면 다시 켠 뒤를 흉내 낸다.
+
+    cards 는 /proc/asound/cards 글이다 (S15P31E111-200). 안 주면 그 파일이 없는 기계로 둔다 —
+    카드 확인이 「모름」이 되어 지금까지처럼 연다. **시험하는 기계의 진짜 카드를 안 읽는다.**
     """
+    monkeypatch.setattr(alsa_card, "_read_cards_text", lambda: cards)
     streams: list[FakeStream] = []
     left = [fail_first]
     table = PI_DEVICES if devices is None else devices
@@ -616,6 +621,17 @@ def test_장치를_안_주면_USB_카드를_이름으로_골라_연다(monkeypat
 
     assert streams[0].kwargs["device"] == 1, "PI_DEVICES 에서 USB 카드는 1번이다"
     assert "USB Audio" in sink.device_name
+
+
+def test_카드가_빠졌으면_이어폰도_PortAudio_를_안_부르고_예외로_끝난다(monkeypatch):
+    # S15P31E111-200. 마이크에서 죽은 것과 같은 자리다 - PortAudio 목록에는 hw:2,0 이 남아 있다
+    unplugged = " 0 [vc4hdmi0       ]: vc4-hdmi - vc4-hdmi-0\n                      vc4-hdmi-0\n"
+    streams = fake_sounddevice(monkeypatch, cards=unplugged)
+    sink = DeviceSink(RATE)
+    with pytest.raises(AudioFormatError, match="card2"):
+        sink.open(lambda n: b"\x00" * n)
+    assert streams == []
+    assert "USB Audio" in sink.device_name, "무엇을 열려다 막혔는지는 남아야 한다"
 
 
 def test_다시_켜서_번호가_바뀌어도_USB_카드로_연다(monkeypatch):
