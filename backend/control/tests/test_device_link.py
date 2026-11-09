@@ -37,7 +37,21 @@ from control.device_info import INFO_FMT, info_message
 from control.device_link import DeviceLink, entry
 from control.floor import Change, FloorState, Kind
 from control.floor_link import CMD_FMT, FLOOR_STATE, PARTICIPANT, cmd_message, state_message
-from control.node import CMD, FROM_B, INFO, LINK_DOWN, MODERATOR, PRESENCE, RECEIVED, STATE, STOP, TYPED, Node, consume
+from control.node import (
+    CMD,
+    FROM_B,
+    INFO,
+    LINK_DOWN,
+    LINK_UP,
+    MODERATOR,
+    PRESENCE,
+    RECEIVED,
+    STATE,
+    STOP,
+    TYPED,
+    Node,
+    consume,
+)
 from control.presence import PRESENCE_FMT, presence_message
 from control.pub import make_utterance
 
@@ -211,6 +225,50 @@ def test_끼어들기가_아닌_회수에는_재생을_멈추지_않는다(reaso
         state(3, turn=1, kind=Kind.REVOKE, device=ME, reason=reason),
     )
     assert b.of(StopPlay) == []
+
+
+def test_다시_켠_발언자는_마이크를_열지_않고_한_번_내놓는다():
+    # D-89 ②. retained 뒤에 online 을 받은 진행자의 resync 가 내놓기보다 먼저 와도 열리지 않는다
+    b, client = run(
+        Node(ME),
+        (LINK_UP, "Success"),
+        state(7, speaker=ME, turn=3, kind=Kind.GRANT, device=ME),
+        state(8, speaker=ME, turn=3),
+        state(9, turn=3, kind=Kind.REVOKE, device=ME, reason=EndReason.DISCONNECT),
+    )
+    assert b.of(MicOpen, MicClose) == []
+    assert DeviceStatus.SPEAKING not in statuses(b)
+    assert statuses(b)[-1] == DeviceStatus.IDLE
+    cmds = client.sent(CMD_FMT.format(ME))
+    assert [(m["type"], m["turn"], m["reason"]) for m in cmds] == [("floor_release", 3, "disconnect")]
+
+
+def test_연결만_끊겼다_돌아온_발언자는_마이크를_다시_열지_않는다():
+    granted = state(2, speaker=ME, turn=1, kind=Kind.GRANT, device=ME)
+    b, client = run(
+        Node(ME),
+        (LINK_UP, "Success"),
+        state(1, kind=Kind.SESSION_START),
+        granted,
+        (LINK_DOWN, "끊김"),
+        (LINK_UP, "Success"),
+        granted,
+        said("돌아온 뒤 문장", 1),
+    )
+    assert b.of(MicOpen) == [MicOpen(1, LIMIT)]
+    assert b.of(MicClose) == [MicClose(EndReason.DISCONNECT)]
+    assert client.sent(MINE) == []
+    assert [m["reason"] for m in client.sent(CMD_FMT.format(ME))] == ["disconnect"]
+
+
+def test_돌아온_발언자의_끝난_사유가_다른_단말_화면에_간다():
+    b, _ = run(
+        Node(OTHER),
+        state(1, speaker=ME, turn=1, kind=Kind.GRANT, device=ME),
+        state(2, turn=1, kind=Kind.REVOKE, device=ME, reason=EndReason.DISCONNECT),
+    )
+    last = b.of(FloorView)[-1]
+    assert (last.speaker, last.ended, last.reason) == (None, ME, EndReason.DISCONNECT)
 
 
 def test_같은_floor_state_를_다시_받아도_재생_멈춤은_한_번():

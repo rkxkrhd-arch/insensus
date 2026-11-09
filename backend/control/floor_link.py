@@ -23,7 +23,12 @@ REQUEST = "floor_request"
 CANCEL = "floor_cancel"
 RELEASE = "floor_release"
 CMD_TYPES = (REQUEST, CANCEL, RELEASE)
-RELEASE_REASONS = (Reason.SELF.value, Reason.TIMEOUT.value, Reason.DEVICE_FAULT.value)
+RELEASE_REASONS = (
+    Reason.SELF.value,
+    Reason.TIMEOUT.value,
+    Reason.DEVICE_FAULT.value,
+    Reason.DISCONNECT.value,  # 돌아온 발언자 (D-89 ②)
+)
 
 DEDUP_SIZE = 256  # ⚠️ 우리가 정한 값
 
@@ -227,6 +232,9 @@ class LocalFloor:
         self.queue = ()
         self.change = None
         self.synced = False  # 지금 링크로 floor_state 를 받았나
+        self._link_new = False  # 접속한 뒤 아직 floor_state 를 못 받았다 (link_up)
+        self._given_back = None  # 돌아와서 내놓은 (세션, 발언 번호). 진행자가 넘어갈 때까지 마이크를 열지 않는다
+        self._give_back_unsent = False  # 내놓는 명령을 아직 안 보냈다 (give_back)
         self.offline = set()
         self._local = None  # 버튼으로 바꾼 표시. 다음 floor_state 가 지운다. 반납했으면 그 발언이 끝날 때까지 남는다
         self._released = None  # 버튼으로 반납한 (세션, 발언 번호). 진행자가 아직 모르는 동안 마이크를 다시 열지 않는다
@@ -236,6 +244,13 @@ class LocalFloor:
         if data["epoch"] == self.epoch:
             if data["seq"] < self.seq or (data["seq"] == self.seq and self.synced):
                 return False  # §4.4 받을 때 2
+        # 끊기기 전 발언이면 번호가 같다. 번호가 다르면 끊긴 사이 새로 승인된 것이라 그대로 말한다.
+        # 다시 켰으면(epoch 없음) 이 프로세스가 승인받은 적이 없으니 전 프로세스의 발언이다
+        held = self.epoch is None or (self.session_id, self.turn) == (data["session_id"], data["turn"])
+        if self._link_new and held and data["speaker"] == self.me:
+            self._given_back = (data["session_id"], data["turn"])
+            self._give_back_unsent = True
+        self._link_new = False
         self.epoch = data["epoch"]
         self.seq = data["seq"]
         self.moderator = data["sender"]
@@ -254,6 +269,22 @@ class LocalFloor:
     def link_lost(self):
         """브로커 링크가 끊겼다. 다음 floor_state 까지 연결 끊김이다."""
         self.synced = False
+
+    def link_up(self):
+        """참여자가 브로커에 붙었다. 이 접속의 첫 floor_state 로 돌아온 발언자인지 가른다 (D-89 ②).
+
+        Will Delay 안에 돌아오면 진행자는 끊긴 줄 모르고 마이크가 다시 열린다. 다시 켠 단말은 발화 번호가 1부터라
+        받는 쪽이 중복으로 버린다. 살아 있던 단말도 끊긴 사이 말이 사라진다. 그래서 내놓고 다시 신청한다.
+        진행자는 부르지 않는다. 판정하는 쪽이라 내놓을 상대가 없고, 다시 붙으면 자기 발언을 이어 간다.
+        """
+        self._link_new = True
+
+    def give_back(self):
+        """돌아와서 내놓을 명령 (type, turn, reason). 한 번만 준다. 없으면 None."""
+        if not self._give_back_unsent:
+            return None
+        self._give_back_unsent = False
+        return RELEASE, self.turn, Reason.DISCONNECT.value
 
     def presence(self, device, status):
         """presence 하나. 진행자가 offline 이면 online 이 아니라 새 floor_state 를 받아야 돌아온다 (토픽이 달라 순서 없음).
@@ -276,7 +307,8 @@ class LocalFloor:
         if self._local is not None:
             return self._local
         if self.speaker == self.me:
-            return DeviceStatus.SPEAKING
+            given_back = (self.session_id, self.turn) == self._given_back
+            return DeviceStatus.IDLE if given_back else DeviceStatus.SPEAKING
         if self.me in self.queue:
             return DeviceStatus.REQUESTING
         return DeviceStatus.IDLE

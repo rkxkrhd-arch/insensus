@@ -107,7 +107,7 @@ class Cancel:
 class Release:
     device: str
     turn: int  # 반납하는 발언 번호. 지금 발언 번호와 다르면 늦게 온 반납이다 (mqtt-protocol §4.5)
-    reason: Reason  # SELF · TIMEOUT · DEVICE_FAULT
+    reason: Reason  # SELF · TIMEOUT · DEVICE_FAULT. 돌아온 발언자가 내놓을 때는 DISCONNECT (D-89 ②, LocalFloor.give_back)
 
 
 @dataclass(frozen=True)
@@ -225,7 +225,9 @@ def step(floor, event):
         case Release(x, turn, reason):
             if floor.speaker == x and floor.turn == turn:  # 8. 다음 사람에게 넘기지 않는다
                 floor = replace(floor, speaker=None)
-                return floor, _notice(floor, Kind.RELEASE, x, reason)
+                # 돌아온 발언자는 #9 끊김 회수와 같게 알린다. 다른 단말의 수신 판정·화면은 값이 같으면 고칠 것이 없다
+                kind = Kind.REVOKE if reason == Reason.DISCONNECT else Kind.RELEASE
+                return floor, _notice(floor, kind, x, reason)
             return _resync(floor)  # 13. 늦게 온 반납
 
         case Grant(x):
