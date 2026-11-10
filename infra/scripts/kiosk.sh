@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # kiosk.sh — e111-kiosk.service 의 ExecStart (S15P31E111-64)
 #   1) labwc 의 wayland 소켓을 기다린다 (최대 60초. 없으면 exit 1 → systemd 가 1초 뒤 다시 부른다)
+#      소켓이 있으면 touch_map.sh 로 터치 매핑을 꽂힌 HDMI 포트에 맞춘다 (-69, 실패해도 계속)
 #   2) 백엔드 /healthz 를 잠깐 기다린다 (기본 20초). 응답하면 화면 앱 URL, 아니면 대기 화면(waiting.html)으로 연다.
 #      대기 화면은 스스로 healthz 를 폴링하다가 응답이 오면 화면 앱으로 넘어간다.
 #   3) exec chromium --kiosk  (프로필은 $XDG_RUNTIME_DIR 아래 tmpfs → 부팅마다 새 프로필, "복원하시겠습니까" 없음)
@@ -40,6 +41,9 @@ command -v chromium >/dev/null || { log "chromium 없음 (apt:chromium, version-
 # 1. wayland 소켓
 for _ in $(seq 1 60); do [ -S "$SOCK" ] && break; sleep 1; done
 [ -S "$SOCK" ] || { log "wayland 소켓 없음: $SOCK (labwc 가 안 떴나?)"; exit 1; }
+
+# 1'. 터치 매핑을 화면이 꽂힌 HDMI 포트에 맞춘다(labwc rc.xml, -69). labwc 가 뜬 뒤라 SIGHUP 을 받을 수 있다. 실패해도 계속
+bash "$HERE/touch_map.sh" || true
 
 # 2. healthz 잠깐
 START="$WAITING"

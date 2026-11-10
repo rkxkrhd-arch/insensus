@@ -193,3 +193,13 @@ infra/scripts/kiosk.sh                Chromium 이 화면 앱 주소 밖의 이�
 infra/scripts/tests/                  가짜 명령(fake_system.py)으로 도는 시험. .venv/bin/python -m pytest infra/scripts/tests -q
 infra/offline-lockdown.md             왜 끄는가, Chromium 실측, Pi 에서 재는 절차, D-73 방침, 시계 영향
 ```
+
+## 11/09 추가 — 화면 터치를 꽂힌 HDMI 포트에 맞춤 (-69)
+```
+infra/scripts/touch_map.sh   labwc ~/.config/labwc/rc.xml 의 <touch … mapToOutput="HDMI-A-N"/> 를 connected 인 HDMI 포트로 바꾸고 labwc 에 SIGHUP. sudo 없음
+                             kiosk.sh 가 wayland 소켓을 찾은 뒤 한 번 부른다(실패해도 키오스크는 뜬다). 손으로: e111 touch N|all [--check]
+infra/scripts/tests/         가짜 /sys/class/drm·rc.xml 시험: .venv/bin/python -m pytest infra/scripts -q
+```
+- mapToOutput 이 화면이 꽂힌 포트와 다르면 터치가 안 먹는다(11/09 4대 중 2대). HDMI 하나만 connected 일 때만 바꾼다. 둘 다·없음·`<touch` 줄 없음이면 그대로 두고 한 줄 남긴다(줄을 새로 만들지 않는다). 처음 바꿀 때 `rc.xml.bak-touch` 백업.
+- 되돌리기: `cp ~/.config/labwc/rc.xml.bak-touch ~/.config/labwc/rc.xml && labwc --reconfigure`(labwc 세션 안 터미널) 또는 재부팅.
+- 켜진 뒤 케이블을 바꿔 꽂는 경우(핫플러그)는 자동으로 안 본다 → `e111 touch N`. 자동으로 하려면 root 가 필요하다(제안: udev 규칙 `SUBSYSTEM=="drm", ACTION=="change"` 에서 그 사용자의 `systemctl --user` 유닛으로 touch_map.sh 를 부름). 이번에는 만들지 않았다.
