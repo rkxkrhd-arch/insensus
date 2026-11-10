@@ -28,6 +28,7 @@ esac
 """,
     "systemctl": r"""#!/bin/sh
 echo "systemctl $*" >>"$FAKE_DIR/calls.log"
+[ -z "${FAKE_SLOW:-}" ] || case "$*" in *"$FAKE_SLOW"*) sleep 1 ;; esac
 case "$*" in
   *"is-active e111-backend.service"*) echo "${FAKE_BACKEND:-active}"; [ "${FAKE_BACKEND:-active}" = active ] ;;
   *list-timers*) printf '%s\n' "${FAKE_TIMERS:-}" ;;
@@ -102,8 +103,9 @@ class Lab:
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
     def start_payload(self, *args, **env):
+        # 새 세션: hotspot_offline.sh 처럼 그룹째 신호를 보내 볼 수 있게 (setsid)
         return subprocess.Popen(["bash", str(SCRIPT), "payload", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, env=self.env(E111_BROKER="10.42.0.1", **env))
+                                text=True, env=self.env(E111_BROKER="10.42.0.1", **env), start_new_session=True)
 
     def wait_for(self, word, timeout=10):
         end = time.monotonic() + timeout
@@ -270,6 +272,20 @@ def test_payload_early_sigterm_leaves_original(lab):
     assert not lab.orig.exists()
 
 
+def test_payload_group_sigterm_during_setup_restores(lab):
+    # 현장: hotspot_offline.sh 는 시나리오를 그룹째 끝낸다(kill -TERM -- -PAY). 바꾸는 도중(백엔드 재시작)에 오면
+    # 바꾸던 자식 셸도 같이 죽는다. 본 셸의 trap 이 그 끝을 기다린 뒤 되돌려야 한다
+    original = 'E111_BACKEND_ARGS="--host 192.168.30.58"\n'
+    lab.benv.write_text(original)
+    proc = lab.start_payload(FAKE_SLOW="--user restart e111-backend.service")
+    lab.wait_for("--user restart e111-backend.service")
+    os.killpg(proc.pid, signal.SIGTERM)
+    out, _ = proc.communicate(timeout=15)
+    assert proc.returncode == 0, out
+    assert lab.benv.read_text() == original
+    assert not lab.orig.exists() and not lab.pidf.exists()
+
+
 def test_payload_creates_env_when_missing_and_removes_it(lab):
     proc = lab.start_payload()
     lab.wait_for("--user restart e111-backend.service")
@@ -348,7 +364,7 @@ def test_payload_arms_timer_and_boot_unit(lab):
     assert "systemctl --user enable e111-selfnet-restore.service" in calls
     # T+4 에 시작했으니 T+F+12 까지 (30-4+12)분
     assert "systemd-run --user --unit=e111-selfnet-restore.service --on-active=2280s --timer-property=AccuracySec=1s" in calls
-    assert lab.pidf.read_text().split() == [str(proc.pid), boot_id()]
+    assert lab.pidf.read_text().split() == [str(proc.pid), boot_id(), "active"]   # 셋째 칸: 끝날 때 다시 띄울지
     stop(proc)
     after = lab.calls()[len(calls):]
     assert "systemctl --user stop e111-selfnet-restore.timer" in after
