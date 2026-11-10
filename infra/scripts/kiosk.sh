@@ -4,11 +4,13 @@
 #   2) 백엔드 /healthz 를 잠깐 기다린다 (기본 20초). 응답하면 화면 앱 URL, 아니면 대기 화면(waiting.html)으로 연다.
 #      대기 화면은 스스로 healthz 를 폴링하다가 응답이 오면 화면 앱으로 넘어간다.
 #   3) exec chromium --kiosk  (프로필은 $XDG_RUNTIME_DIR 아래 tmpfs → 부팅마다 새 프로필, "복원하시겠습니까" 없음)
+#      화면 앱 주소 밖의 이름은 풀지 않는다(--host-resolver-rules, N-01-R1). 왜 이 규칙인지는 infra/offline-lockdown.md §3
 #
 # 설정(선택, ~/.config/e111/kiosk.env):
 #   E111_KIOSK_URL     화면 앱 주소. 기본 http://127.0.0.1:<backend.port>/   (backend.port 는 /etc/e111/common.json, 없으면 8000)
 #   E111_KIOSK_WAIT_S  healthz 를 기다리는 초. 기본 20. 0 이면 바로 연다
-#   E111_KIOSK_FLAGS   Chromium 에 더 넘길 플래그
+#   E111_KIOSK_FLAGS   Chromium 에 더 넘길 플래그. 뒤에 오므로 같은 스위치면 이 값이 이긴다
+#                      화면 앱의 외부 참조를 찾을 때: E111_KIOSK_FLAGS=--host-resolver-rules=  (규칙을 비운다, offline-lockdown.md §4)
 # 손으로 시험: WAYLAND_DISPLAY=wayland-0 bash kiosk.sh   (labwc 세션 안 터미널에서)
 set -u
 RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -49,10 +51,17 @@ if [ "$WAIT" -gt 0 ] 2>/dev/null; then
 fi
 log "화면: $START (healthz=$HEALTH, 소켓=$SOCK)"
 
-# 3. Chromium. rpi-chromium-mods(/etc/chromium.d) 의 기본 플래그는 chromium 래퍼가 알아서 붙인다
+# 3. Chromium. /etc/chromium.d 의 기본 플래그는 chromium 래퍼가 알아서 붙인다
+#    래퍼는 --enable-remote-extensions 가 없을 때만 백그라운드 통신을 끄는데, /etc/chromium.d/extensions 와 rpi-chromium-mods 가 그 플래그를 넣는다
+#    --disable-* 만으로는 외부 이름 조회가 0 이 안 된다. 그래서 화면 앱 주소 밖의 이름을 아예 풀지 않는다 (쌍따옴표 안 공백까지 인자 하나다)
+APP_HOST="$(printf '%s' "$URL" | sed -E 's#^[a-z]+://(\[[^]]*\]|[^/:]*).*#\1#')"
+NO_OUTSIDE="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"
+case "$APP_HOST" in 127.0.0.1|localhost|"") ;; *) NO_OUTSIDE="$NO_OUTSIDE, EXCLUDE $APP_HOST" ;; esac
 # shellcheck disable=SC2086
 exec chromium --kiosk --ozone-platform=wayland \
   --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble --disable-features=TranslateUI \
   --check-for-update-interval=31536000 --overscroll-history-navigation=0 --touch-events=enabled \
   --autoplay-policy=no-user-gesture-required --password-store=basic \
+  --disable-background-networking --disable-component-update --disable-extensions \
+  --host-resolver-rules="$NO_OUTSIDE" \
   --user-data-dir="$RUNTIME/e111-kiosk" ${E111_KIOSK_FLAGS:-} "$START"

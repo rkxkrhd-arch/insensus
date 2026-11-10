@@ -11,5 +11,6 @@
 | [gemma-translator-pi.md](gemma-translator-pi.md) | 번역 실행 환경(gemma-translator, LiteRT-LM, Gemma 4 E2B) 설치 절차, 번역 확인, 첫 토큰·속도 측정, 오프라인 확인. 스크립트와 해시 고정 파일은 [gemma-translator/](gemma-translator/) | v1 (10/19, 1·2호기) |
 
 | [systemd/README.md](systemd/README.md) | systemd 사용자 유닛(백엔드·키오스크)과 부팅 순서, 설치·검증 절차 | v1 (10/30, -64) |
+| [offline-lockdown.md](offline-lockdown.md) | 외부 접속 차단: 끄는 항목·되돌리기·개발망 프로필 방침·외부 접속 0건 측정(T-OPS-02)·시계 영향 | v1 (11/06, -65). Pi 측정 전 |
 
 앞으로 이 폴더에 더할 것: 무선망(핫스팟) 프로필 스크립트, 골든 이미지 절차

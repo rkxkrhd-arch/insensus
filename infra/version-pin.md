@@ -65,14 +65,14 @@
 
 ⚠️ 3호기에는 mosquitto·vim·`~/e111/venv-backend`가 아직 없을 가능성이 높다(확인 전). 세 대를 같게 맞추는 작업을 10/20 요청했다. 맞춘 뒤 이 표의 "1·2호기", "2호기만" 표시를 지운다.
 
-**아직 설치하지 않은 것** (설치하면 이 표에 버전을 적는다): `hostapd`, `dnsmasq`(별도 데몬), `chrony`, `libportaudio2`(sounddevice용), `wayfire`(쓰지 않음)
+**아직 설치하지 않은 것** (설치하면 이 표에 버전을 적는다): `hostapd`, `dnsmasq`(별도 데몬), `chrony`, `libportaudio2`(sounddevice용), `wayfire`(쓰지 않음), `tcpdump`(T-OPS-02 측정용, [offline-lockdown.md](offline-lockdown.md) §4)
 
 ## 5. 설정
 
 | 항목 | 값 | 비고 |
 |---|---|---|
 | 호스트 이름 / 사용자 | `ssafy-01` / `ssafy-01` | 보드마다 `ssafy-0N` (os-install.md) |
-| 시간대 | `Asia/Seoul` | 인터넷이 있을 때 NTP 동기화됨. 오프라인 운용 시 시계 기준은 미정(리스크 R-12) |
+| 시간대 | `Asia/Seoul` | 인터넷이 있을 때 NTP 동기화됨. 운용 이미지는 `systemd-timesyncd` 를 끈다. 시계 영향은 [offline-lockdown.md](offline-lockdown.md) §6 (리스크 R-12) |
 | Wi-Fi 국가 | `KR` (`iw reg get`: `country KR`) | |
 | 화면 자동 꺼짐 | `do_blanking 1` 실행 (`get_blanking` = 1) | ⚠️ 10분 뒤 실제로 꺼지지 않는지 화면으로 확인 필요 |
 | sudo | **비밀번호를 묻는다** | 10/15 저녁 1·2호기 모두 `sudo -n true`가 실패했다. 처음에 이 칸에 적은 "비밀번호 없이 실행됨(NOPASSWD)"은 틀렸다. 확인할 때 sudo 인증이 잠시 기억돼 있었던 것으로 보인다(⚠️ 추정). 원격 자동화(배포 스크립트)는 이것을 전제로 짠다 |
