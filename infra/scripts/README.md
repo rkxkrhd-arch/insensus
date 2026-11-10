@@ -172,6 +172,14 @@ sudo systemctl stop e111-wifi-back.timer
 sudo systemctl stop mosquitto   # 진행자. 3번에서 켰을 때만
 ```
 
+## 11/06 추가 — 타 OS 이식성 (-67, N-08)
+```
+infra/portability.md                 OS 별 됨/안 됨/미확인 표, 차이점, 되돌리기, Pi 에서 확인할 명령
+infra/scripts/setup_base.sh --check  OS 판정과 apt 후보만 출력(쓰기·sudo 없음). 종료 코드 0 기준 OS / 2 경고하고 진행 / 1 설치 안 함
+infra/scripts/portability_test.sh    setup_base.sh 를 Debian trixie·bookworm·Ubuntu 24.04 컨테이너에서 실제로 돌린다(노트북, x86_64). 표의 원본
+infra/scripts/tests/test_setup_base_os.py  OS 판정 시험. 가짜 명령만 PATH 에 둔다: .venv/bin/python -m pytest infra/scripts/tests -q
+```
+
 ## 11/10 추가 — 자체망 전환 (-63)
 ```
 infra/scripts/selfnet.sh             bash selfnet.sh plan | sudo bash selfnet.sh on [--at HH:MM] [--for 분] | sudo bash selfnet.sh off | bash selfnet.sh status | restore

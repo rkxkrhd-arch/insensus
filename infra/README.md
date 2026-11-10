@@ -12,5 +12,6 @@
 
 | [systemd/README.md](systemd/README.md) | systemd 사용자 유닛(백엔드·키오스크)과 부팅 순서, 설치·검증 절차 | v1 (10/30, -64) |
 | [offline-lockdown.md](offline-lockdown.md) | 외부 접속 차단: 끄는 항목·되돌리기·개발망 프로필 방침·외부 접속 0건 측정(T-OPS-02)·시계 영향 | v1 (11/06, -65). Pi 측정 전 |
+| [portability.md](portability.md) | 타 OS 이식성 표: OS 별 됨/안 됨/미확인, 차이점, 되돌리기, Pi 에서 확인할 명령 | v1 (11/06, -67, 컨테이너 실측) |
 
 앞으로 이 폴더에 더할 것: 무선망(핫스팟) 프로필 스크립트, 골든 이미지 절차
