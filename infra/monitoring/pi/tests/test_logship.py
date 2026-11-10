@@ -10,7 +10,9 @@ import datetime
 import importlib.machinery
 import importlib.util
 import json
+import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -197,6 +199,647 @@ def test_throttled_bits(tmp_path):
     assert (got["uv_seen"], got["cap_seen"], got["thr_seen"], got["soft_seen"]) == (1, 0, 1, 0)
 
 
+# ---------- 망 주소 (S15P31E111-183) ----------
+# iw 출력은 11/09 ssafy-01 에서 뽑은 것 그대로다 (/usr/sbin/iw dev wlan0 info·link, 증거 2026-11-09-pi-spec).
+# AP 모드와 끊긴 모양은 iw 의 info·link 출력 형식대로 만든 것이다. 단말에서 뽑지 않았다.
+
+IW_INFO_MANAGED = """Interface wlan0
+\tifindex 3
+\twdev 0x1
+\taddr 98:fe:54:22:fa:e4
+\tssid SSAFY_202
+\ttype managed
+\twiphy 0
+\tchannel 36 (5180 MHz), width: 40 MHz, center1: 5190 MHz
+\ttxpower 31.00 dBm
+"""
+IW_LINK_MANAGED = """Connected to a8:ca:b9:0f:05:80 (on wlan0)
+\tSSID: SSAFY_202
+\tfreq: 5180.0
+\tRX: 315392 bytes (979 packets)
+\tTX: 877482 bytes (1029 packets)
+\tsignal: -47 dBm
+\trx bitrate: 200.0 MBit/s
+\ttx bitrate: 200.0 MBit/s
+\tbss flags: short-slot-time
+\tdtim period: 1
+\tbeacon int: 100
+"""
+IW_INFO_AP = """Interface wlan0
+\tifindex 3
+\twdev 0x1
+\taddr 98:fe:54:22:fa:e4
+\tssid E111-TEST
+\ttype AP
+\twiphy 0
+\tchannel 6 (2437 MHz), width: 20 MHz, center1: 2437 MHz
+\ttxpower 31.00 dBm
+"""
+IW_INFO_DOWN = """Interface wlan0
+\tifindex 3
+\twdev 0x1
+\taddr 98:fe:54:22:fa:e4
+\ttype managed
+\twiphy 0
+\ttxpower 31.00 dBm
+"""
+
+
+def ip_link(name, *addrs):
+    """ip -j -4 addr 의 인터페이스 한 개 모양 (iproute2 6.1 에서 본 필드)."""
+    return {"ifindex": 3, "ifname": name, "flags": ["BROADCAST", "MULTICAST", "UP", "LOWER_UP"], "mtu": 1500,
+            "operstate": "UP", "addr_info": [{"family": "inet", "local": a, "prefixlen": 24, "scope": "global",
+                                              "dynamic": True, "label": name} for a in addrs]}
+
+
+LO = ip_link("lo", "127.0.0.1")
+ROUTE_WLAN = [{"dst": "default", "gateway": "192.168.30.1", "dev": "wlan0", "protocol": "dhcp",
+               "prefsrc": "192.168.30.58", "metric": 600, "flags": []}]
+
+
+def fake_net(tmp_path, addr="[]", route="[]", info="", link="", body=None):
+    """가짜 /sys/class/net (wlan0 은 무선, eth0 은 유선) 과 가짜 ip·iw. 부른 인자는 calls 파일에 남는다.
+    ip 는 이 프로그램이 쓰는 인자일 때만 답한다. 인자가 바뀌면 칸이 빠져 시험이 실패한다."""
+    root = tmp_path / "root"
+    for name, mac in (("wlan0", "98:fe:54:22:fa:e4"), ("eth0", "2c:cf:67:00:00:01")):
+        d = root / "sys/class/net" / name
+        d.mkdir(parents=True)
+        (d / "address").write_text(mac + "\n")
+    (root / "sys/class/net/wlan0/phy80211").mkdir()
+    calls = tmp_path / "calls"
+    cmds = {}
+    for name, script in {
+        "ip": body or f"""case "$*" in
+  "-j -4 addr show") cat <<'EOF'
+{addr}
+EOF
+  ;;
+  "-j -4 route show default") cat <<'EOF'
+{route}
+EOF
+  ;;
+  *) exit 1 ;;
+esac
+""",
+        "iw": body or f"""case "$1 $2 $3" in
+  "dev wlan0 info") cat <<'EOF'
+{info}EOF
+  ;;
+  "dev wlan0 link") cat <<'EOF'
+{link}EOF
+  ;;
+  *) exit 1 ;;
+esac
+""",
+    }.items():
+        p = tmp_path / "bin" / name
+        p.parent.mkdir(exist_ok=True)
+        p.write_text(f'#!/bin/sh\necho "{name} $*" >> "{calls}"\n{script}')
+        p.chmod(0o755)
+        cmds[name] = str(p)
+    return root, cmds["ip"], cmds["iw"], calls
+
+
+def called(calls):
+    return calls.read_text().splitlines() if calls.exists() else []
+
+
+def test_net_managed_wifi(tmp_path):
+    """정상: SSAFY_202 에 붙은 손님. eth0 은 선이 없어 MAC 만."""
+    root, ip, iw, calls = fake_net(tmp_path, addr=json.dumps([LO, ip_link("wlan0", "192.168.30.58")]),
+                                   route=json.dumps(ROUTE_WLAN), info=IW_INFO_MANAGED, link=IW_LINK_MANAGED)
+    assert ls.net_info(root, ip=ip, iw=iw) == {
+        "wlan0_ip": "192.168.30.58", "wlan0_mac": "98:fe:54:22:fa:e4", "wlan0_mode": "managed",
+        "wlan0_ssid": "SSAFY_202", "wlan0_freq_mhz": 5180, "wlan0_signal_dbm": -47,
+        "eth0_mac": "2c:cf:67:00:00:01", "gateway": "192.168.30.1", "gateway_dev": "wlan0"}
+    assert "iw dev eth0 info" not in " ".join(called(calls))  # 유선에는 iw 를 부르지 않는다
+
+
+def test_net_wired_and_lowest_metric_gateway(tmp_path):
+    """선을 꽂으면 eth0_ip 가 생기고, 기본 경로가 둘이면 metric 이 작은 쪽(유선)."""
+    route = [ROUTE_WLAN[0], {"dst": "default", "gateway": "192.168.0.1", "dev": "eth0", "metric": 100}]
+    root, ip, iw, _ = fake_net(tmp_path, addr=json.dumps([LO, ip_link("eth0", "192.168.0.7"),
+                                                          ip_link("wlan0", "192.168.30.58")]),
+                               route=json.dumps(route), info=IW_INFO_MANAGED, link=IW_LINK_MANAGED)
+    got = ls.net_info(root, ip=ip, iw=iw)
+    assert got["eth0_ip"] == "192.168.0.7" and got["wlan0_ip"] == "192.168.30.58"
+    assert (got["gateway"], got["gateway_dev"]) == ("192.168.0.1", "eth0")
+
+
+def test_net_ap_mode(tmp_path):
+    """AP 모드(진행자 핫스팟): SSID·주파수는 info 에서. 신호·게이트웨이는 없다. link 는 부르지 않는다."""
+    root, ip, iw, calls = fake_net(tmp_path, addr=json.dumps([LO, ip_link("wlan0", "10.42.0.1")]),
+                                   info=IW_INFO_AP, link="Not connected.\n")
+    assert ls.net_info(root, ip=ip, iw=iw) == {
+        "wlan0_ip": "10.42.0.1", "wlan0_mac": "98:fe:54:22:fa:e4", "wlan0_mode": "AP",
+        "wlan0_ssid": "E111-TEST", "wlan0_freq_mhz": 2437, "eth0_mac": "2c:cf:67:00:00:01"}
+    assert "iw dev wlan0 link" not in called(calls)
+
+
+def test_net_wifi_disconnected(tmp_path):
+    """Wi-Fi 끊김: IPv4 가 없어 ip 가 wlan0 을 빼거나(6.1) 빈 {} 를 준다. 모드·MAC 만 남는다."""
+    root, ip, iw, _ = fake_net(tmp_path, addr=json.dumps([LO, {}]), info=IW_INFO_DOWN, link="Not connected.\n")
+    assert ls.net_info(root, ip=ip, iw=iw) == {
+        "wlan0_mac": "98:fe:54:22:fa:e4", "wlan0_mode": "managed", "eth0_mac": "2c:cf:67:00:00:01"}
+
+
+def test_net_without_commands(tmp_path):
+    """ip·iw 가 없다: MAC(/sys) 만 남고 상태 줄은 그대로 나온다."""
+    root, _, _, _ = fake_net(tmp_path)
+    assert ls.net_info(root, ip="없는-명령", iw="없는-명령") == {
+        "wlan0_mac": "98:fe:54:22:fa:e4", "eth0_mac": "2c:cf:67:00:00:01"}
+
+
+def test_net_broken_output(tmp_path):
+    """ip 가 JSON 이 아닌 것을, iw 가 엉뚱한 줄을 내도 그 칸만 빠진다."""
+    root, ip, iw, _ = fake_net(tmp_path, body="echo 'Error: 깨진 출력 {'\n")
+    assert ls.net_info(root, ip=ip, iw=iw) == {
+        "wlan0_mac": "98:fe:54:22:fa:e4", "eth0_mac": "2c:cf:67:00:00:01"}
+
+
+def test_net_command_timeout(tmp_path, monkeypatch):
+    """명령이 멈추면 시한에서 끊고 그 칸만 뺀다. iw info 가 늦으면 link 는 부르지 않는다."""
+    monkeypatch.setattr(ls, "CMD_TIMEOUT", 0.3)
+    root, ip, iw, calls = fake_net(tmp_path, body="exec sleep 5\n")
+    t0 = time.monotonic()
+    got = ls.net_info(root, ip=ip, iw=iw)
+    assert time.monotonic() - t0 < 3  # ip addr · iw info · ip route 세 번 × 0.3초
+    assert got == {"wlan0_mac": "98:fe:54:22:fa:e4", "eth0_mac": "2c:cf:67:00:00:01"}
+    assert called(calls) == ["ip -j -4 addr show", "iw dev wlan0 info", "ip -j -4 route show default"]
+
+
+def test_status_line_carries_net_and_survives_net_failure(tmp_path, monkeypatch):
+    """상태 줄 한 줄에 망 칸이 붙는다. 망 읽기가 예외를 내도 나머지 칸은 남는다."""
+    root, ip, iw, _ = fake_net(tmp_path, addr=json.dumps([LO, ip_link("wlan0", "192.168.30.58")]),
+                               route=json.dumps(ROUTE_WLAN), info=IW_INFO_MANAGED, link=IW_LINK_MANAGED)
+    (root / "proc").mkdir()
+    (root / "proc/loadavg").write_text("0.52 0.40 0.30 1/200 999\n")
+    status = lambda host, state: ls.read_status(host, state, root=root, vcgencmd="없는-명령", ip=ip, iw=iw)
+    ls.collect(tmp_path, "ssafy-01", journal=lambda c: [], status=status, today=datetime.date(2026, 11, 9))
+    [line] = lines(tmp_path / "out" / "ssafy-01-2026-11-09.jsonl")
+    assert line["kind"] == "status" and line["load1"] == 0.52
+    assert (line["wlan0_ip"], line["wlan0_signal_dbm"], line["gateway"]) == ("192.168.30.58", -47, "192.168.30.1")
+
+    def boom(ip):
+        raise TypeError("예상 못 한 모양")
+
+    monkeypatch.setattr(ls, "ipv4_addrs", boom)
+    got = ls.read_status("ssafy-01", tmp_path / "state", root=root, vcgencmd="없는-명령", ip=ip, iw=iw)
+    assert got["load1"] == 0.52 and not any(k.startswith(("wlan0_", "eth0_", "gateway")) for k in got)
+
+
+# ---------- 전원·열·저장·오디오·백엔드 (S15P31E111-207) ----------
+# vcgencmd version·bootloader_version·pmic_read_adc, /proc/asound/cards 는 11/09 ssafy-01 에서 뽑은 그대로다
+# (증거 2026-11-09-pi-spec/ssafy-01-A.txt). bootloader_config 출력은 KEY=VALUE 형식대로 만든 것이다. 단말에서 뽑지 않았다.
+# systemctl show 칸과 'Main process exited' 줄의 필드는 11/10 노트북 systemd 255 에서 os.abort() 유닛으로 뽑았다.
+
+PMIC_OUT = """ 3V7_WL_SW_A current(0)=0.15517290A
+   3V3_SYS_A current(1)=0.05660394A
+   1V8_SYS_A current(2)=0.16493220A
+  DDR_VDD2_A current(3)=0.00487965A
+  DDR_VDDQ_A current(4)=0.00000000A
+   1V1_SYS_A current(5)=0.18445080A
+    0V8_SW_A current(6)=0.27423630A
+  VDD_CORE_A current(7)=0.69653990A
+   3V3_DAC_A current(17)=0.00006105A
+   3V3_ADC_A current(18)=0.00018315A
+   0V8_AON_A current(16)=0.00299145A
+      HDMI_A current(22)=0.03064710A
+ 3V7_WL_SW_V volt(8)=3.69884800V
+   3V3_SYS_V volt(9)=3.30632200V
+   1V8_SYS_V volt(10)=1.79389300V
+  DDR_VDD2_V volt(11)=1.10219700V
+  DDR_VDDQ_V volt(12)=0.60109830V
+   1V1_SYS_V volt(13)=1.10402800V
+    0V8_SW_V volt(14)=0.80256330V
+  VDD_CORE_V volt(15)=0.90471220V
+   3V3_DAC_V volt(20)=3.30219400V
+   3V3_ADC_V volt(21)=3.30402600V
+   0V8_AON_V volt(19)=0.79941320V
+      HDMI_V volt(23)=5.18982000V
+     EXT5V_V volt(24)=5.19250000V
+      BATT_V volt(25)=0.00085470V
+"""
+VC_VERSION = """2026/05/11 12:20:02
+Copyright (c) 2012 Broadcom
+version 66f33f7e (release) (embedded)
+"""
+VC_BOOTLOADER = """2026/05/11 12:20:02
+version 66f33f7e651cf482a26fb2c931a7587bb14e71db (release)
+timestamp 1778498402
+update-time 0
+capabilities 0x0000007f
+"""
+VC_BOOTCONF = """[all]
+BOOT_UART=1
+BOOT_ORDER=0xf461
+NET_INSTALL_AT_POWER_ON=1
+"""
+ASOUND_CARDS = """ 0 [vc4hdmi0       ]: vc4-hdmi - vc4-hdmi-0
+                      vc4-hdmi-0
+ 1 [vc4hdmi1       ]: vc4-hdmi - vc4-hdmi-1
+                      vc4-hdmi-1
+ 2 [Device         ]: USB-Audio - USB Audio Device
+                      GeneralPlus USB Audio Device at usb-xhci-hcd.1-1, full speed
+"""
+ASOUND_NO_USB = ASOUND_CARDS.split(" 2 [")[0]
+
+
+def fake_cmd(tmp_path, name, cases, calls=None):
+    """첫 인자로 갈라 미리 정한 출력을 내는 가짜 명령. 모르는 인자면 rc=1."""
+    body = "".join(f"  {arg}) cat <<'EOF'\n{out}EOF\n  ;;\n" for arg, out in cases.items())
+    log = f'echo "{name} $* XDG=${{XDG_RUNTIME_DIR:-}}" >> "{calls}"\n' if calls else ""
+    p = tmp_path / "bin" / name
+    p.parent.mkdir(exist_ok=True)
+    p.write_text(f'#!/bin/sh\n{log}case "$1" in\n{body}  *) exit 1 ;;\nesac\n')
+    p.chmod(0o755)
+    return str(p)
+
+
+def put_files(root, files):
+    for rel, text in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(text, bytes):
+            p.write_bytes(text)
+        else:
+            p.write_text(text)
+    return root
+
+
+def test_pmic_from_real_output(tmp_path):
+    vc = fake_cmd(tmp_path, "vcgencmd", {"pmic_read_adc": PMIC_OUT})
+    got = ls.pmic(vc)
+    assert got["pmic_ext5v_v"] == pytest.approx(5.1925, abs=0.001)
+    assert got["pmic_core_v"] == pytest.approx(0.905, abs=0.001) and got["pmic_core_a"] == pytest.approx(0.697, abs=0.001)
+    assert got["pmic_core_w"] == pytest.approx(0.90471220 * 0.69653990, abs=0.001)  # 0.63 W
+    # 전압·전류가 둘 다 있는 12 레일의 곱 합. EXT5V·BATT 는 전류가 없어 빠진다
+    rails = {"3V7_WL_SW": (3.698848, 0.1551729), "3V3_SYS": (3.306322, 0.05660394), "1V8_SYS": (1.793893, 0.1649322),
+             "DDR_VDD2": (1.102197, 0.00487965), "DDR_VDDQ": (0.6010983, 0.0), "1V1_SYS": (1.104028, 0.1844508),
+             "0V8_SW": (0.8025633, 0.2742363), "VDD_CORE": (0.9047122, 0.6965399), "3V3_DAC": (3.302194, 0.00006105),
+             "3V3_ADC": (3.304026, 0.00018315), "0V8_AON": (0.7994132, 0.00299145), "HDMI": (5.18982, 0.0306471)}
+    assert got["pmic_total_w"] == pytest.approx(sum(v * a for v, a in rails.values()), abs=0.001)  # 약 2.08 W
+
+
+def test_pmic_absent_or_unknown_output(tmp_path):
+    assert ls.pmic("없는-명령") == {}
+    vc = fake_cmd(tmp_path, "vcgencmd", {"pmic_read_adc": 'error=2 error_msg="Invalid arguments"\n'})  # Pi 5 가 아닌 보드 모양
+    assert ls.pmic(vc) == {}
+
+
+def test_fan_prefers_pwmfan_and_none_without_fan(tmp_path):
+    """번호가 아니라 이름으로 고른다 (11/09: 01·02·03 은 hwmon2, 04 는 hwmon1)."""
+    root = put_files(tmp_path / "root", {
+        "sys/class/hwmon/hwmon0/name": "cpu_thermal\n",
+        "sys/class/hwmon/hwmon1/name": "other\n", "sys/class/hwmon/hwmon1/fan1_input": "999\n",
+        "sys/class/hwmon/hwmon2/name": "pwmfan\n", "sys/class/hwmon/hwmon2/fan1_input": "3120\n",
+    })
+    assert ls.fan_rpm(root) == 3120
+    like_04 = put_files(tmp_path / "root04", {"sys/class/hwmon/hwmon1/name": "pwmfan\n",
+                                               "sys/class/hwmon/hwmon1/fan1_input": "0\n"})
+    assert ls.fan_rpm(like_04) == 0
+    assert ls.fan_rpm(tmp_path / "빈") is None
+
+
+def proc_stat(*cores):
+    """코어마다 (user, idle) → /proc/stat. 첫 줄은 합."""
+    line = lambda name, u, i: f"{name} {u} 0 0 {i} 0 0 0 0 0 0"
+    total = line("cpu ", sum(u for u, _ in cores), sum(i for _, i in cores))
+    return "\n".join([total] + [line(f"cpu{n}", u, i) for n, (u, i) in enumerate(cores)]) + "\nintr 1 2 3\n"
+
+
+def test_cpu_core_max_sees_one_busy_core(tmp_path):
+    """한 코어만 꽉 차면 전체 cpu_pct 는 25% 언저리지만 cpu_core_max_pct 는 100 이다."""
+    state = tmp_path / "state"
+    assert ls.cpu_core_max_pct(proc_stat((100, 900), (100, 900), (100, 900), (100, 900)), state) is None  # 첫 표본
+    later = proc_stat((200, 1800), (1100, 900), (200, 1800), (200, 1800))  # cpu1 만 1000 틱 내내 일했다
+    assert ls.cpu_core_max_pct(later, state) == 100.0
+    assert ls.cpu_pct(later, state) is None  # cpu.prev 는 따로라 아직 첫 표본
+
+
+def test_cpu_core_count_change_resets(tmp_path):
+    state = tmp_path / "state"
+    ls.cpu_core_max_pct(proc_stat((1, 1), (1, 1)), state)
+    assert ls.cpu_core_max_pct(proc_stat((5, 5), (5, 5), (5, 5)), state) is None
+
+
+def test_swap_used():
+    assert ls.swap_used_mb("SwapTotal:  2097136 kB\nSwapFree:   1048560 kB\n") == 1024  # 1048576 kB
+    assert ls.swap_used_mb("SwapTotal:  0 kB\nSwapFree:   0 kB\n") == 0
+    assert ls.swap_used_mb("MemTotal:  1 kB\n") is None
+
+
+DISKSTATS = """ 179       0 mmcblk0 11014 5585 1171748 25479 1745 938 {w} 53377 0 10432 78856 0 0 0 0 0 0
+ 179       1 mmcblk0p1 300 0 9000 100 2 0 {w} 10 0 50 110 0 0 0 0 0 0
+ 179       2 mmcblk0p2 10000 5585 1100000 25000 1700 938 {w} 53000 0 10000 78000 0 0 0 0 0 0
+ 254       0 zram0 69 0 552 0 9999 0 999999 0 0 0 0 0 0 0 0 0 0
+   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+"""
+
+
+def test_disk_write_rate_counts_whole_disk_only(tmp_path):
+    """mmcblk0 만 센다 (파티션·zram·loop 는 뺀다). 60초에 2048 섹터 = 1 MiB → 분당 1.0."""
+    state = tmp_path / "state"
+    root = put_files(tmp_path / "root", {"proc/diskstats": DISKSTATS.format(w=91761)})
+    assert ls.disk_write_mb_min(root, state, 1000.0) is None  # 첫 표본
+    put_files(root, {"proc/diskstats": DISKSTATS.format(w=91761 + 2048)})
+    assert ls.disk_write_mb_min(root, state, 1060.0) == 1.0
+    put_files(root, {"proc/diskstats": DISKSTATS.format(w=500)})
+    assert ls.disk_write_mb_min(root, state, 30.0) is None  # 재부팅: 가동 시간·카운터가 줄었다
+    assert ls.disk_write_mb_min(tmp_path / "빈", state, 90.0) is None
+
+
+def test_usb_audio(tmp_path):
+    root = put_files(tmp_path / "root", {"proc/asound/cards": ASOUND_CARDS})
+    assert ls.usb_audio(root) == 1
+    put_files(root, {"proc/asound/cards": ASOUND_NO_USB})
+    assert ls.usb_audio(root) == 0
+    put_files(root, {"proc/asound/cards": "--- no soundcards ---\n"})
+    assert ls.usb_audio(root) == 0
+    assert ls.usb_audio(tmp_path / "빈") is None
+
+
+SHOW_RUNNING = """LoadState=loaded
+ActiveState=active
+SubState=running
+NRestarts=66
+ExecMainStartTimestampMonotonic=94339332197
+"""
+
+
+def test_backend_unit_state_and_cron_env(tmp_path, monkeypatch):
+    """cron 처럼 XDG_RUNTIME_DIR 이 없어도 /run/user/<uid> 를 채워 부른다. 가동 시간은 systemd 와 같은 단조 시계로."""
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    calls = tmp_path / "calls"
+    sc = fake_cmd(tmp_path, "systemctl", {"--user": SHOW_RUNNING}, calls=calls)
+    got = ls.backend(tmp_path / "state", systemctl=sc, mono_now=94339.332197 + 312.4)
+    assert got == {"backend_state": "active/running", "backend_restarts": 66, "backend_up_s": 312}
+    [call] = called(calls)
+    assert call.startswith("systemctl --user show e111-backend.service -p LoadState")
+    assert call.endswith(f"XDG=/run/user/{os.getuid()}")
+
+
+def test_backend_waiting_to_restart_has_no_uptime(tmp_path):
+    show = SHOW_RUNNING.replace("active\n", "activating\n").replace("running", "auto-restart")
+    sc = fake_cmd(tmp_path, "systemctl", {"--user": show})
+    got = ls.backend(tmp_path / "state", systemctl=sc, mono_now=99999.0)
+    assert got == {"backend_state": "activating/auto-restart", "backend_restarts": 66}
+
+
+def test_backend_unit_missing(tmp_path):
+    """유닛이 없으면 (노트북, 손으로 띄운 회차) systemctl 은 rc=0 으로 not-found 를 준다. 칸을 빼야 한다."""
+    show = "LoadState=not-found\nActiveState=inactive\nSubState=dead\nNRestarts=0\nExecMainStartTimestampMonotonic=0\n"
+    sc = fake_cmd(tmp_path, "systemctl", {"--user": show})
+    assert ls.backend(tmp_path / "state", systemctl=sc) == {}
+    assert ls.backend(tmp_path / "state", systemctl="없는-명령") == {}
+
+
+def exited(code, status, cursor, us=US, unit="e111-backend.service"):
+    """사용자 관리자가 내는 'Main process exited' 항목 (11/10 노트북 systemd 255 의 필드)."""
+    return entry(f"{unit}: Main process exited, code={code}, status={status}/ABRT", cursor=cursor, us=us, prio="4",
+                 _SYSTEMD_UNIT="user@1000.service", _SYSTEMD_USER_UNIT="init.scope", USER_UNIT=unit,
+                 EXIT_CODE=code, EXIT_STATUS=str(status), MESSAGE_ID="98e322203f7a4ed290d09fe03c09fe15")
+
+
+def test_last_exit_comes_from_journal_and_sticks(tmp_path):
+    """종료 사유는 저널 줄에서 잡아 남긴다. 다음 분에 저널 줄이 없어도, 유닛이 다시 떠도 상태 줄에 남는다."""
+    root = put_files(tmp_path / "root", {"proc/loadavg": "0.5 0.4 0.3 1/200 999\n"})
+    status = lambda host, state: ls.read_status(host, state, root=root, vcgencmd="없는-명령", systemctl="없는-명령")
+    batch = [user_unit("접속: Success", cursor="c1"), exited("dumped", 6, "c2", us=US + 1),
+             exited("exited", 3, "c3", us=US + 2, unit="e111-kiosk.service")]  # 다른 유닛은 안 본다
+    day = datetime.date(2026, 11, 10)
+    ls.collect(tmp_path, "ssafy-01", journal=lambda c: batch, status=status, today=day)
+    ls.collect(tmp_path, "ssafy-01", journal=lambda c: [], status=status, today=day)
+    got = lines(tmp_path / "out" / "ssafy-01-2026-11-10.jsonl")
+    statuses = [g for g in got if g["kind"] == "status"]
+    assert [s["backend_last_exit"] for s in statuses] == ["SIGABRT", "SIGABRT"]
+    assert statuses[1]["backend_last_exit_ts"] == ls.iso_from_us(US + 1)
+    exits = [g["msg"] for g in got if g["kind"] == "log" and "Main process exited" in g["msg"]]
+    assert len(exits) == 2  # 관리자 줄은 로그 줄로도 그대로 올라간다 (대시보드 「백엔드 종료 기록」)
+
+    ls.collect(tmp_path, "ssafy-01", journal=lambda c: [exited("exited", 3, "c4", us=US + 9)], status=status, today=day)
+    assert lines(tmp_path / "out" / "ssafy-01-2026-11-10.jsonl")[-1]["backend_last_exit"] == "exit 3"
+
+
+def test_exit_label():
+    assert ls.exit_label("dumped", "6") == "SIGABRT"
+    assert ls.exit_label("killed", "9") == "SIGKILL"
+    assert ls.exit_label("exited", "1") == "exit 1"
+    assert ls.exit_label("killed", "200") == "signal 200"
+
+
+def test_status_without_any_207_source_keeps_old_fields(tmp_path):
+    """새 칸의 출처(vcgencmd·hwmon·diskstats·asound·systemctl)가 하나도 없으면 새 칸은 모두 빠지고 옛 칸은 그대로다."""
+    root = fake_root(tmp_path, "cpu  100 0 100 700 100 0 0 0 0 0")
+    got = ls.read_status("ssafy-02", tmp_path / "state", root=root, vcgencmd="없는-명령", systemctl="없는-명령")
+    new = {"pmic_ext5v_v", "pmic_core_v", "pmic_core_a", "pmic_core_w", "pmic_total_w", "fan_rpm", "cpu_core_max_pct",
+           "swap_used_mb", "disk_write_mb_min", "usb_audio", "backend_state", "backend_restarts", "backend_up_s",
+           "backend_last_exit", "backend_last_exit_ts"}
+    assert not new & got.keys()
+    assert {"temp_c", "load1", "mem_avail_mb", "arm_mhz", "uptime_s"} <= got.keys()
+
+
+def test_status_line_carries_207_fields(tmp_path):
+    """가짜 vcgencmd·/proc·/sys·systemctl 로 상태 줄을 두 번 낸다. 두 번째에 차분 칸까지 다 있다."""
+    vc = fake_cmd(tmp_path, "vcgencmd", {"pmic_read_adc": PMIC_OUT, "get_throttled": "throttled=0x0\n"})
+    sc = fake_cmd(tmp_path, "systemctl", {"--user": SHOW_RUNNING})
+    root = fake_root(tmp_path, "cpu  100 0 100 700 100 0 0 0 0 0")
+    put_files(root, {
+        "proc/stat": proc_stat((100, 900), (100, 900)),
+        "proc/meminfo": "MemTotal: 8000000 kB\nMemAvailable: 6144000 kB\nSwapTotal: 2097136 kB\nSwapFree: 2097136 kB\n",
+        "sys/class/hwmon/hwmon2/name": "pwmfan\n", "sys/class/hwmon/hwmon2/fan1_input": "0\n",
+        "proc/asound/cards": ASOUND_CARDS, "proc/diskstats": DISKSTATS.format(w=1000)})
+    state = tmp_path / "state"
+    ls.read_status("ssafy-01", state, root=root, vcgencmd=vc, systemctl=sc, mono_now=94400.0)
+    put_files(root, {"proc/stat": proc_stat((700, 1300), (200, 1800)),  # cpu0 60%, cpu1 10% → 전체 35%
+                     "proc/diskstats": DISKSTATS.format(w=1000 + 1024), "proc/uptime": "3660.55 1.0\n"})
+    got = ls.read_status("ssafy-01", state, root=root, vcgencmd=vc, systemctl=sc, mono_now=94400.0)
+    assert got["pmic_ext5v_v"] == pytest.approx(5.193, abs=0.001) and "pmic_total_w" in got
+    assert (got["fan_rpm"], got["swap_used_mb"], got["usb_audio"]) == (0, 0, 1)
+    assert (got["cpu_pct"], got["cpu_core_max_pct"]) == (35.0, 60.0)
+    assert got["disk_write_mb_min"] == 0.5
+    assert got["backend_restarts"] == 66 and got["backend_up_s"] == 60
+    assert got["throttled"] == "0x0"
+
+
+# ---------- 고정 제원 kind=spec (S15P31E111-207) ----------
+
+
+def fake_pi(tmp_path, boot="17aa881b-d464-4f6a-b2a1-1e2f3a4b5c6d", git="d936e3f develop"):
+    """11/09 ssafy-01 모양의 가짜 /proc·/sys·/boot 와 홈. 일련번호·MAC 칸을 일부러 넣어 둔다 (spec 에 안 실리는지 보려고)."""
+    root = put_files(tmp_path / "root", {
+        "proc/device-tree/model": b"Raspberry Pi 5 Model B Rev 1.1\x00",
+        "proc/device-tree/serial-number": b"afe38ad335706e9a\x00",
+        "proc/device-tree/chosen/power/max_current": (3000).to_bytes(4, "big"),
+        "proc/device-tree/chosen/power/usb_max_current_enable": (0).to_bytes(4, "big"),
+        "proc/device-tree/chosen/power/usb_over_current_detected": (0).to_bytes(4, "big"),
+        "proc/cpuinfo": "processor\t: 0\nRevision\t: d04171\nSerial\t\t: afe38ad335706e9a\nModel\t\t: Raspberry Pi 5\n",
+        "proc/meminfo": "MemTotal:        8251728 kB\nSwapTotal:       2097136 kB\n",
+        "proc/sys/kernel/osrelease": "6.18.50+rpt-rpi-2712\n",
+        "proc/sys/kernel/random/boot_id": boot + "\n",
+        "proc/asound/cards": ASOUND_CARDS,
+        "etc/os-release": 'PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nNAME="Debian GNU/Linux"\n',
+        "etc/debian_version": "13.7\n",
+        "boot/firmware/issue.txt": "Raspberry Pi reference 2026-10-06\nGenerated using pi-gen, …\n",
+        "sys/devices/system/cpu/cpu0/cpufreq/scaling_governor": "ondemand\n",
+        "sys/class/drm/card1-HDMI-A-1/status": "connected\n", "sys/class/drm/card1-HDMI-A-1/modes": "800x480\n640x480\n",
+        "sys/class/drm/card1-HDMI-A-2/status": "disconnected\n", "sys/class/drm/card1-HDMI-A-2/modes": "",
+        "sys/bus/usb/devices/usb3/idVendor": "1d6b\n",
+        "sys/bus/usb/devices/3-1/idVendor": "1b3f\n", "sys/bus/usb/devices/3-1/idProduct": "2008\n",
+        "sys/bus/usb/devices/3-1/product": "USB Audio Device\n", "sys/bus/usb/devices/3-1/bMaxPower": "100mA\n",
+        "sys/bus/usb/devices/3-1/serial": "SECRET-SERIAL\n",
+        "sys/bus/usb/devices/3-1:1.0/bInterfaceClass": "01\n",
+        "sys/block/mmcblk0/size": "120797184\n", "sys/block/mmcblk0/device/name": "SE064\n",
+        "sys/block/mmcblk0/device/date": "07/2024\n", "sys/block/zram0/size": "4194304\n",
+        "sys/class/net/wlan0/address": "98:fe:54:22:fa:e4\n",
+    })
+    home = put_files(tmp_path / "home", {
+        "e111/DEPLOYED": f"deployed_at=2026-11-04T16:56:20+0900\nfrom=ssafy@DESKTOP-SECRET\nsrc=/home/ssafy/orca/S15P31E111\n"
+                         f"paths=infra eval backend ai\ngit={git}\ndirty=0\n",
+        ".config/labwc/rc.xml": '<touch deviceName="ADS7846 Touchscreen" mapToOutput="HDMI-A-2" mouseEmulation="yes"/>\n',
+        "e111/venv-backend/pyvenv.cfg": "home = /usr/bin\nversion = 3.13.5\n",
+    })
+    vc = fake_cmd(tmp_path, "vcgencmd", {"version": VC_VERSION, "bootloader_version": VC_BOOTLOADER,
+                                          "bootloader_config": VC_BOOTCONF})
+    return root, home, vc
+
+
+def test_spec_line_fields(tmp_path):
+    root, home, vc = fake_pi(tmp_path)
+    got = ls.read_spec("ssafy-01", root=root, home=home, vcgencmd=vc, note="27W 어댑터")
+    assert got["kind"] == "spec" and got["host"] == "ssafy-01" and got["boot"] == "17aa881b"
+    assert got["model"] == "Raspberry Pi 5 Model B Rev 1.1" and got["revision"] == "d04171"
+    assert (got["ram_mb"], got["swap_total_mb"]) == (8058, 2047)
+    assert (got["os"], got["os_version"], got["image"]) == (
+        "Debian GNU/Linux 13 (trixie)", "13.7", "Raspberry Pi reference 2026-10-06")
+    assert got["kernel"] == "6.18.50+rpt-rpi-2712" and got["governor"] == "ondemand"
+    assert got["firmware"] == "2026/05/11 12:20:02 66f33f7e"
+    assert got["bootloader"] == "2026/05/11 12:20:02 66f33f7e"
+    assert (got["eeprom_psu_max_current"], got["eeprom_boot_order"], got["eeprom_power_off_on_halt"]) == (
+        "unset", "0xf461", "unset")
+    assert (got["psu_max_current_ma"], got["usb_max_current_enable"], got["usb_over_current_detected"]) == (3000, 0, 0)
+    assert got["storage"] == "mmcblk0 SE064 07/2024 57.6G"
+    assert got["sound_usb"] == "GeneralPlus USB Audio Device"
+    assert got["hdmi"] == "HDMI-A-1 800x480" and got["touch_output"] == "HDMI-A-2"
+    assert got["usb_devices"] == "3-1 1b3f:2008 USB Audio Device 100mA"
+    assert (got["battery"], got["power_note"]) == ("no_sensor", "27W 어댑터")
+    assert (got["backend_git"], got["backend_dirty"], got["backend_deployed_at"]) == (
+        "d936e3f develop", 0, "2026-11-04T16:56:20+0900")
+    assert got["backend_python"] == "3.13.5" and got["python"].count(".") == 2
+
+
+def test_spec_line_has_no_device_identifiers(tmp_path):
+    """일련번호·MAC·배포한 노트북 이름은 싣지 않는다."""
+    root, home, vc = fake_pi(tmp_path)
+    text = json.dumps(ls.read_spec("ssafy-01", root=root, home=home, vcgencmd=vc), ensure_ascii=False)
+    for secret in ("afe38ad335706e9a", "SECRET-SERIAL", "DESKTOP-SECRET", "98:fe:54", "/home/ssafy/orca"):
+        assert secret not in text
+
+
+def test_spec_line_on_bare_machine(tmp_path):
+    """아무것도 없으면 이름·시각·배터리 칸만 남는다. 빈 문자열이나 0 을 지어내지 않는다."""
+    got = ls.read_spec("ssafy-09", root=tmp_path / "빈", home=tmp_path / "빈집", vcgencmd="없는-명령")
+    assert set(got) - {"backend_git"} == {"ts", "host", "kind", "battery", "python"}
+
+
+def test_spec_once_per_boot_day_and_deploy(tmp_path):
+    """부팅 뒤 첫 실행에 한 줄. 같은 날 같은 부팅이면 다시 안 낸다. 날짜·배포 판·부팅이 바뀌면 다시 낸다."""
+    root, home, vc = fake_pi(tmp_path)
+    base = tmp_path / "base"
+    clock = {"now": datetime.datetime(2026, 11, 10, 9, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9)))}
+    spec = lambda host, state: ls.read_spec_if_due(host, state, root=root, home=home, vcgencmd=vc, now=clock["now"])
+
+    def run():
+        ls.collect(base, "ssafy-01", journal=lambda c: [], status=fake_status, spec=spec, today=clock["now"].date())
+        return [g["kind"] for g in lines(ls.out_file(base, "ssafy-01", clock["now"].date()))]
+
+    assert run() == ["status", "spec"]
+    assert run() == ["status", "spec", "status"]  # 같은 부팅·같은 날
+    put_files(home, {"e111/DEPLOYED": "git=5256bd8 develop\ndirty=0\n"})
+    assert run()[-2:] == ["status", "spec"]  # 새로 배포했다
+    clock["now"] += datetime.timedelta(days=1)
+    assert run() == ["status", "spec"]  # 다음 날 (새 파일)
+    put_files(root, {"proc/sys/kernel/random/boot_id": "99999999-0000-0000-0000-000000000000\n"})
+    assert run()[-2:] == ["status", "spec"]  # 다시 켰다
+    assert run()[-1] == "status"
+
+
+def test_sample_fields_are_what_the_readers_emit(tmp_path):
+    """대시보드 시험은 sample 의 칸 이름을 믿는다. 그 이름이 진짜 읽기 함수가 내는 이름과 같은지 여기서 본다."""
+    ls.sample(tmp_path / "s", ["ssafy-91"], minutes=40)
+    got = lines(next((tmp_path / "s").glob("*/*.jsonl")))
+    sample_status = set().union(*(g.keys() for g in got if g["kind"] == "status"))
+    [sample_spec] = [g for g in got if g["kind"] == "spec"]
+
+    root, home, vc = fake_pi(tmp_path)
+    assert set(sample_spec) == set(ls.read_spec("ssafy-91", root=root, home=home, vcgencmd=vc, note="메모"))
+
+    vc = fake_cmd(tmp_path, "vcgencmd", {"pmic_read_adc": PMIC_OUT, "get_throttled": "throttled=0x0\n"})
+    sc = fake_cmd(tmp_path, "systemctl", {"--user": SHOW_RUNNING})
+    put_files(root, {"proc/stat": proc_stat((1, 9), (1, 9)), "proc/meminfo": "MemAvailable: 1 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n",
+                     "proc/diskstats": DISKSTATS.format(w=1), "proc/uptime": "100.0 1.0\n",
+                     "sys/class/hwmon/hwmon2/name": "pwmfan\n", "sys/class/hwmon/hwmon2/fan1_input": "0\n"})
+    state = tmp_path / "state"
+    ls.note_backend_exit([exited("dumped", 6, "c1")], state)
+    ls.read_status("ssafy-91", state, root=root, vcgencmd=vc, systemctl=sc, mono_now=94400.0)
+    put_files(root, {"proc/stat": proc_stat((5, 15), (2, 18)), "proc/diskstats": DISKSTATS.format(w=9),
+                     "proc/uptime": "160.0 1.0\n"})
+    real = ls.read_status("ssafy-91", state, root=root, vcgencmd=vc, systemctl=sc, mono_now=94400.0)
+    new_in_sample = {k for k in sample_status if k.startswith(("pmic_", "fan_", "cpu_core", "swap_", "disk_write",
+                                                                 "usb_audio", "backend_"))}
+    assert len(new_in_sample) == 15 and new_in_sample <= set(real)
+
+
+def test_spec_failure_keeps_status_and_retries_a_day_later_warning_once(tmp_path, capsys):
+    """제원 읽기가 계속 실패해도 상태 줄은 남는다. 경고는 실패가 시작될 때 한 번, 다시 해 보는 것은 하루 뒤 (S15P31E111-207 리뷰)."""
+    calls = []
+    result = {"broken": True}
+
+    def spec(host, state):
+        calls.append(1)
+        if result["broken"]:
+            raise OSError("읽다 죽음")
+        return "k1", {"ts": "2026-11-10T09:00:00.000000+09:00", "host": host, "kind": "spec"}
+
+    t0 = datetime.datetime(2026, 11, 10, 9, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9)))
+    fail_file = tmp_path / "state" / "spec.fail"
+
+    def run(minutes):
+        now = t0 + datetime.timedelta(minutes=minutes)
+        ls.collect(tmp_path, "ssafy-01", journal=lambda c: [], status=fake_status, spec=spec, today=now.date(), now=now)
+        return [g["kind"] for g in lines(ls.out_file(tmp_path, "ssafy-01", now.date()))], capsys.readouterr().err
+
+    kinds, err = run(0)
+    assert kinds == ["status"] and "고정 제원을 못 읽었다" in err and len(calls) == 1
+    assert not (tmp_path / "state" / "spec.key").exists() and fail_file.exists()
+
+    for m in (1, 2, 60, 24 * 60 - 1):  # 하루 안에는 읽지도 경고하지도 않는다
+        kinds, err = run(m)
+        assert kinds[-1] == "status" and err == "" and len(calls) == 1, m
+
+    kinds, err = run(24 * 60)  # 하루 뒤 다시 해 본다. 또 실패해도 경고는 다시 남기지 않는다
+    assert len(calls) == 2 and err == "" and kinds[-1] == "status"
+
+    result["broken"] = False
+    kinds, err = run(48 * 60)  # 또 하루 뒤 성공하면 제원 줄을 내고 실패 기록을 지운다
+    assert len(calls) == 3 and kinds == ["status", "spec"] and not fail_file.exists()
+
+    result["broken"] = True
+    kinds, err = run(48 * 60 + 1)  # 새로 실패가 시작되면 다시 한 번 경고한다
+    assert len(calls) == 4 and "고정 제원을 못 읽었다" in err
+
+
+def test_spec_retry_due_ignores_a_broken_or_future_record(tmp_path):
+    now = datetime.datetime(2026, 11, 10, 9, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9)))
+    assert ls.spec_retry_due(tmp_path, now)  # 기록 없음
+    # 깨진 글, 시간대 없는 시각, 지금보다 뒤 시각(시계가 뒤로 돌아감)
+    for text in ("엉망\n", "2026-11-10T09:00:00\n", "2027-11-10T09:00:00+09:00\n"):
+        (tmp_path / "spec.fail").write_text(text)
+        assert ls.spec_retry_due(tmp_path, now), text
+    (tmp_path / "spec.fail").write_text("2026-11-10T08:00:00+09:00\n")
+    assert not ls.spec_retry_due(tmp_path, now)  # 한 시간 전 실패는 기다린다
+
+
 # ---------- 올리기·정리 ----------
 
 
@@ -295,6 +938,11 @@ def test_sample_uses_same_format(tmp_path):
     files = list((tmp_path / "ssafy-91").glob("ssafy-91-*.jsonl"))
     got = lines(files[0])
     kinds = {g["kind"] for g in got}
-    assert kinds == {"log", "status"}
+    assert kinds == {"log", "status", "spec"}
     assert all(g["host"] == "ssafy-91" for g in got)
     assert any(g.get("msg", "").startswith("보냄 #") for g in got)
+    assert all("wlan0_mac" in g for g in got if g["kind"] == "status")  # 「단말 주소」 표 확인용 (-183)
+    # -207: 표본도 새 칸을 싣는다. 대시보드 쿼리가 읽는 칸 이름과 같은지는 test_dashboard.py 가 본다
+    assert all({"pmic_ext5v_v", "cpu_core_max_pct", "usb_audio", "backend_restarts"} <= g.keys()
+               for g in got if g["kind"] == "status")
+    assert [g["kind"] for g in got].count("spec") == 1 and got[0]["kind"] == "spec"
