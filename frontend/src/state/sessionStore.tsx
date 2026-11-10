@@ -3,6 +3,7 @@ import type {
   ClientCommand,
   CommandRejected,
   ConnectionStatus,
+  EndReason,
   IncomingUtterance,
   Lang,
   ModeratorFloorState,
@@ -54,6 +55,12 @@ export interface AppState {
   suggestions: Suggestion[];
   session: SessionEvent | null;
   rejection: (CommandRejected & { receivedAt: number }) | null;
+  // 마지막으로 본 발언자 단말. 발언권 상태에는 끝난 단말 번호가 없어서 이 값으로 누가 끝났는지 안다.
+  // 화면 연결이 끊기면 null — 끊긴 동안 누가 말했는지 모른다
+  lastSpeaker: string | null;
+  // 마이크 열기 실패로 끝난 발언 안내 (S15P31E111-202). 참여자는 내 발언만, 진행자는 모든 발언이다.
+  // FAULT_NOTICE_MS 뒤나 다음 발언이 시작되면 지운다
+  faultNotice: { deviceNo: string; receivedAt: number } | null;
 
   // 화면의 "대화 신청" 버튼(계약 §7 참여자 명령)을 눌렀다는 낙관적 표시(계약 §8) — 백엔드가
   // floor.request/cancel을 아직 안 받아(NOT_YET) 서버 확인이 안 오므로 로컬에서 먼저 보여준다.
@@ -95,6 +102,8 @@ const initialState: AppState = {
   suggestions: [],
   session: null,
   rejection: null,
+  lastSpeaker: null,
+  faultNotice: null,
   localRequesting: false,
 };
 
@@ -105,6 +114,8 @@ const RECEIVING_HOLD_MS = 5000;
 // 밑줄 문장의 안전장치: suggest.done 이 이만큼 안 오면 덮개를 스스로 닫는다. 보류(3초)는 백엔드가 재고
 // done 은 늘 오지만, 안 오면 덮개가 화면을 계속 가린다 (done 을 모르는 백엔드 판 등)
 const SUGGEST_GIVEUP_MS = 15000;
+// 마이크 열기 실패 안내를 보이는 시간. 명령 거부 배너(3초)와 같다
+const FAULT_NOTICE_MS = 3000;
 
 type Action =
   | { kind: "SET_ROLE"; role: Role }
@@ -115,6 +126,7 @@ type Action =
   | { kind: "WS_CLOSE"; attempt: number }
   | { kind: "SERVER_EVENT"; event: ServerEvent }
   | { kind: "CLEAR_REJECTION" }
+  | { kind: "CLEAR_FAULT_NOTICE" }
   | { kind: "SET_LOCAL_REQUESTING"; value: boolean }
   | { kind: "END_RECEIVING_HOLD"; id: number }
   | { kind: "SUGGEST_TOUCH"; localId: string }
@@ -149,9 +161,13 @@ function reducer(state: AppState, action: Action): AppState {
         receivingHold: false,
         // 끊긴 동안 결정됐을 수 있고 그 suggest.done 은 못 받는다 — 고를 수 없는 덮개를 남기지 않는다
         suggestions: [],
+        // 끊긴 동안 다른 단말이 말했을 수 있다 — 다시 붙어 받은 device_fault 를 엉뚱한 단말로 안내하지 않는다
+        lastSpeaker: null,
       };
     case "CLEAR_REJECTION":
       return { ...state, rejection: null };
+    case "CLEAR_FAULT_NOTICE":
+      return { ...state, faultNotice: null };
     case "SET_LOCAL_REQUESTING":
       return { ...state, localRequesting: action.value };
     case "END_RECEIVING_HOLD":
@@ -182,7 +198,32 @@ function backToSetup(state: AppState): AppState {
     suggestions: [],
     localRequesting: false,
     rejection: null,
+    faultNotice: null,
   };
+}
+
+// 방금 마이크 열기 실패(device_fault)로 끝난 발언의 단말. 아니면 null.
+// lastEndReason 은 다음 발언이 시작될 때까지 같은 값으로 거듭 온다 (backend/device/screen_ws.py:458-465) —
+// device_fault 로 바뀌는 순간만 본다. 끝난 단말은 마지막으로 본 발언자다. 못 봤으면(막 붙었다) 안내하지 않는다
+function faultEnded(before: EndReason | undefined, after: EndReason | undefined, lastSpeaker: string | null) {
+  if (after !== "device_fault" || before === "device_fault") return null;
+  return lastSpeaker;
+}
+
+// 발언권 상태 하나를 받은 뒤의 발언자 기억과 안내. show 는 안내할 단말인가 (참여자는 나만, 진행자는 모두)
+function trackFault(
+  state: AppState,
+  before: EndReason | undefined,
+  after: { currentSpeaker: { deviceNo: string } | null; lastEndReason?: EndReason },
+  show: (deviceNo: string) => boolean,
+): Pick<AppState, "lastSpeaker" | "faultNotice"> {
+  if (after.currentSpeaker) {
+    // 새 발언이 시작됐다 — 지난 안내는 지운다
+    return { lastSpeaker: after.currentSpeaker.deviceNo, faultNotice: null };
+  }
+  const ended = faultEnded(before, after.lastEndReason, state.lastSpeaker);
+  const faultNotice = ended && show(ended) ? { deviceNo: ended, receivedAt: Date.now() } : state.faultNotice;
+  return { lastSpeaker: state.lastSpeaker, faultNotice };
 }
 
 function updateSuggestion(state: AppState, localId: string, patch: Partial<Suggestion>): AppState {
@@ -245,21 +286,27 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
       //    화면(ParticipantScreen)이 currentSpeaker를 직접 보고 그 순간만 수신 화면으로 가리며,
       //    말하기가 끝나 currentSpeaker가 다시 null이 되면 "요청 중" 표시가 저절로 돌아온다
       const p = event.payload;
+      // lastEndReason 은 누구 발언이든 온다 — 참여자 화면은 내 발언이 끝난 것만 안내한다
+      const fault = trackFault(state, state.participantFloor.lastEndReason, p, (no) => no === state.deviceNo);
       return {
         ...state,
         participantFloor: p,
         localRequesting: p.status === "idle" ? state.localRequesting : false,
+        ...fault,
       };
     }
     case "floor.state.moderator": {
       // 참여자가 말하다 멈췄으면 잠시 수신 화면을 유지한다 — 진행자 본인 발언이 끝난 것은 해당 없다
       const before = state.moderatorFloor.currentSpeaker;
       const participantEnded = before?.role === "participant" && !event.payload.currentSpeaker;
+      // 진행자는 참여자 발언과 본인 발언 모두 안내한다
+      const fault = trackFault(state, state.moderatorFloor.lastEndReason, event.payload, () => true);
       return {
         ...state,
         moderatorFloor: event.payload,
         moderatorFloorSynced: true,
         ...(participantEnded && { receivingHold: true, receivingHoldId: state.receivingHoldId + 1 }),
+        ...fault,
       };
     }
     case "connection.status": {
@@ -371,6 +418,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => dispatch({ kind: "CLEAR_REJECTION" }), 3000);
     return () => clearTimeout(timer);
   }, [state.rejection]);
+
+  // 마이크 열기 실패 안내도 같은 식으로 스스로 지운다. 새 안내가 오면 receivedAt 이 달라 처음부터 다시 잰다
+  useEffect(() => {
+    if (!state.faultNotice) return;
+    const timer = setTimeout(() => dispatch({ kind: "CLEAR_FAULT_NOTICE" }), FAULT_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [state.faultNotice]);
 
   const value: SessionContextValue = {
     state,

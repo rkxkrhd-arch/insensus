@@ -27,7 +27,16 @@ export interface DeviceInfo {
 
 export type ParticipantFloorStatus = "session_idle" | "idle" | "requesting" | "speaking" | "disconnected";
 
-export type EndReason = "self" | "timeout" | "moderator" | "barge_in" | "disconnect" | "session_end";
+// device_fault = 마이크를 못 열어 스스로 반납했다 (backend/contract/events.py EndReason, S15P31E111-202).
+// 끝난 단말 번호는 안 실려 온다 — 화면이 마지막으로 본 발언자로 안다 (sessionStore faultEnded)
+export type EndReason =
+  | "self"
+  | "timeout"
+  | "moderator"
+  | "barge_in"
+  | "disconnect"
+  | "session_end"
+  | "device_fault";
 
 export interface ParticipantFloorState {
   status: ParticipantFloorStatus;

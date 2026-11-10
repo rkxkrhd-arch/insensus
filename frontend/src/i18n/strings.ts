@@ -100,6 +100,11 @@ const KO = {
   suggestFor: (heard: string) => `「${heard}」 후보:`,
   suggestKeep: "그대로",
 
+  // 마이크 열기 실패로 발언이 끝났다 (device_fault). 첫 줄은 역할별, 둘째 줄은 같다
+  faultMine: "마이크를 열지 못했습니다",
+  faultEnded: (deviceNo: string) => `${deviceNo} 마이크 문제로 발언이 끝났습니다`,
+  faultCheckMic: "마이크(USB 오디오) 연결을 확인하세요",
+
   rejectReason: (reason: RejectReason) => REJECT_REASON_KO[reason],
 };
 
@@ -165,6 +170,10 @@ const EN: typeof KO = {
   suggestSending: "Sending your choice",
   suggestFor: (heard) => `"${heard}":`,
   suggestKeep: "Keep",
+
+  faultMine: "Couldn't open the microphone",
+  faultEnded: (deviceNo) => `${deviceNo}: speech ended (mic problem)`,
+  faultCheckMic: "Check the mic (USB audio) connection",
 
   rejectReason: (reason) => REJECT_REASON_EN[reason],
 };

@@ -241,6 +241,26 @@ def test_panel_works_without_a_version_file(dist):
     run(dist, scenario)
 
 
-def test_there_are_eleven_states_and_the_first_one_exists():
-    assert len(server.STATES) == 11
+def test_mic_fault_states_send_the_speech_start_before_its_device_fault_end():
+    # 화면은 lastEndReason 이 device_fault 로 바뀌는 순간과 그 직전 발언자로 안내한다 (sessionStore faultEnded).
+    # 발언 시작 없이 끝만 보내면 화면이 누구 발언인지 몰라 안내하지 않는다
+    def floors_of(name, kind):
+        return [e["payload"] for e in server.STATES[name] if e["type"] == kind]
+
+    participant = floors_of("참여자 마이크 실패", "floor.state.participant")
+    assert participant[0]["status"] == "speaking"
+    assert participant[0]["currentSpeaker"] == {"deviceNo": server.PARTICIPANT_NO}
+    assert "lastEndReason" not in participant[0]
+    assert participant[-1]["currentSpeaker"] is None
+    assert participant[-1]["lastEndReason"] == "device_fault"
+
+    moderator = floors_of("진행자 참여자 마이크 실패", "floor.state.moderator")
+    assert moderator[0]["currentSpeaker"] == {"deviceNo": server.PARTICIPANT_NO, "role": "participant"}
+    assert "lastEndReason" not in moderator[0]
+    assert moderator[-1]["currentSpeaker"] is None
+    assert moderator[-1]["lastEndReason"] == "device_fault"
+
+
+def test_there_are_thirteen_states_and_the_first_one_exists():
+    assert len(server.STATES) == 13
     assert server.FIRST_STATE in server.STATES

@@ -90,6 +90,15 @@ def _moderator(*floor_args, said=None, **floor_extra):
     return events + ([said] if said else [])
 
 
+def _faulted(role, *floors):
+    """마이크 열기 실패 반납 (S15P31E111-202). 발언권 상태 여럿을 차례로 민다.
+
+    화면은 lastEndReason 이 device_fault 로 바뀌는 순간과 그 직전 발언자로 안내한다. 끝난 단말 번호는
+    안 실려 온다 (screen_ws.py _participant_message · _moderator_message). 그래서 발언 시작을 먼저 보낸다
+    """
+    return [device_info(role), *floors, connection()]
+
+
 QUEUE = [{"deviceNo": PARTICIPANT_NO, "waitingSec": 12}, {"deviceNo": OTHER_NO, "waitingSec": 4}]
 
 # 상태 이름 → 그 상태에서 화면이 받는 메시지. 패널의 버튼 순서가 이 순서다
@@ -102,6 +111,13 @@ STATES = {
     ),
     "참여자 수신 중": _participant("idle", MODERATOR_NO, said=utterance(MODERATOR_NO, "모니터를 잘 보세요.")),
     "참여자 연결 끊김": _participant("disconnected", status="lost"),
+    # 승인 → 단말이 스스로 대기로 돌림(진행자 확인 전, control/device_link.py _give_up) → 진행자 확인
+    "참여자 마이크 실패": _faulted(
+        "participant",
+        participant_floor("speaking", PARTICIPANT_NO),
+        participant_floor("idle", PARTICIPANT_NO),
+        participant_floor("idle", lastEndReason="device_fault"),
+    ),
     "진행자 세션 전": _moderator("none"),
     "진행자 세션 중": _moderator(),
     "진행자 대기열 2명": _moderator(queue=QUEUE),
@@ -113,6 +129,11 @@ STATES = {
     "진행자 본인 발언": _moderator(
         speaker={"deviceNo": MODERATOR_NO, "role": "moderator", "silenceSec": 3},
         recognizedText="진행자 공지입니다.",
+    ),
+    "진행자 참여자 마이크 실패": _faulted(
+        "moderator",
+        moderator_floor(speaker={"deviceNo": PARTICIPANT_NO, "role": "participant"}, queue=QUEUE[1:]),
+        moderator_floor(queue=QUEUE[1:], lastEndReason="device_fault"),
     ),
 }
 FIRST_STATE = "참여자 대기"
