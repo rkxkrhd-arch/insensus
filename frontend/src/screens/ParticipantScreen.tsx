@@ -4,6 +4,7 @@ import { StatusBanner } from "../components/StatusBanner";
 import { FooterBar } from "../components/FooterBar";
 import { Button } from "../components/Button";
 import { DragScroll } from "../components/DragScroll";
+import { SuggestText } from "../components/SuggestOverlay";
 import { effectiveParticipantStatus, useSession } from "../state/sessionStore";
 import { useT } from "../i18n/useT";
 import { displayedText, translationState } from "../state/utterance";
@@ -238,7 +239,8 @@ function SpeakingBody() {
         {/* 받아 적은 글이 길면 드래그로 스크롤한다. 「인식 중」 표시는 상자 밖이라 위에 남는다 */}
         <DragScroll className="participant-screen__live" follow={recognizedText}>
           <p className="participant-screen__original participant-screen__original--live">
-            {recognizedText}
+            {/* 교정이 켜져 있으면 의심 단어에 밑줄만 보이고, 누르면 후보 창이 뜬다 (SuggestOverlay). 꺼져 있으면 그냥 글 */}
+            <SuggestText text={recognizedText ?? ""} />
             <span className="participant-screen__cursor" />
           </p>
         </DragScroll>

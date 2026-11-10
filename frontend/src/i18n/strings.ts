@@ -106,6 +106,8 @@ const KO = {
   suggestSending: "고른 글로 보냅니다",
   suggestFor: (heard: string) => `「${heard}」 후보:`,
   suggestKeep: "그대로",
+  suggestFix: (n: number) => `밑줄 ${n}건 고치기`,
+  suggestClose: "닫기",
 
   // 마이크 열기 실패로 발언이 끝났다 (device_fault). 첫 줄은 역할별, 둘째 줄은 같다
   faultMine: "마이크를 열지 못했습니다",
@@ -183,6 +185,8 @@ const EN: typeof KO = {
   suggestSending: "Sending your choice",
   suggestFor: (heard) => `"${heard}":`,
   suggestKeep: "Keep",
+  suggestFix: (n) => `Fix ${n} underline${n === 1 ? "" : "s"}`,
+  suggestClose: "Close",
 
   faultMine: "Couldn't open the microphone",
   faultEnded: (deviceNo) => `${deviceNo}: speech ended (mic problem)`,
