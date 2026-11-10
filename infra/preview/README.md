@@ -7,7 +7,7 @@ develop 의 화면 앱을 단말 없이 주소 하나로 본다. (S15P31E111-181
 
 | 주소 | 내용 |
 |---|---|
-| https://k15e111.p.ssafy.io/__panel | 패널. 상태 버튼 11개와 V1·V2 화면 |
+| https://k15e111.p.ssafy.io/__panel | 패널. 상태 버튼 13개와 V1·V2 화면 |
 | https://k15e111.p.ssafy.io/ | V1 (단말 기본 화면) |
 | https://k15e111.p.ssafy.io/v2.html | V2 |
 | https://k15e111.p.ssafy.io/grafana/ | Grafana. 그대로다 (`infra/monitoring`) |
@@ -21,7 +21,7 @@ develop 의 화면 앱을 단말 없이 주소 하나로 본다. (S15P31E111-181
 
 | 파일 | 하는 일 |
 |---|---|
-| `server.py` | 번들을 내주고, 상태 11개를 `/ws` 로 민다. 화면이 보낸 명령은 로그에 적고 버린다 |
+| `server.py` | 번들을 내주고, 상태 13개를 `/ws` 로 민다. 화면이 보낸 명령은 로그에 적고 버린다 |
 | `compose.yaml`, `Dockerfile` | 127.0.0.1 에만 여는 컨테이너. 코드와 번들은 읽기만 한다 |
 | `tests/` | 가짜 서버 테스트. `.venv/bin/python -m pytest infra/preview -q` |
 
