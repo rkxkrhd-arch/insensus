@@ -30,7 +30,7 @@ lint:
 # ---------- 1.5 백엔드 단위 시험 (모든 MR) ----------
 # backend/*/tests 와 infra/monitoring(e111-logship, -142) 의 pytest 를 MR 마다 돌린다. 시험은 PortAudio·journald 없이 돈다(10/29 python:3.13-slim 확인).
 # rsync 만 apt 로 넣는다: test_logship 의 --append-verify 시험이 실제 rsync 를 로컬 폴더로 돌린다.
-# infra/scripts/tests(wifi_profiles.sh, -62)는 가짜 nmcli 로 돈다. root 에서는 "root 아니면 멈춤" 시험 1개만 건너뛴다(11/06 python:3.13-slim root 확인).
+# infra/scripts/tests 는 아래 test-infra 잡이 돌린다 (-213).
 test-backend:
   stage: test
   image: python:3.13-slim
@@ -39,7 +39,7 @@ test-backend:
     - rsync --version | sed -n 1p
     - pip install -q -r backend/requirements-dev.txt
   script:
-    - python -m pytest backend eval/asr/test_metrics.py infra/monitoring infra/scripts/tests -q --junitxml=junit-backend.xml
+    - python -m pytest backend eval/asr/test_metrics.py infra/monitoring -q --junitxml=junit-backend.xml
   artifacts:
     when: always
     reports:
@@ -47,6 +47,32 @@ test-backend:
     expire_in: 1 week
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 1.55 infra/scripts 시험 (infra/scripts 를 바꾼 MR, develop) ----------
+# 따로 뗀 이유(-213): 이 시험은 진짜 bash 프로세스·신호·타이머를 기다려 느리다. test-backend 에 넣었을 때(-62) 그 잡이 약 95초에서 약 500초가 됐다.
+# MR 에서는 infra/scripts 가 바뀔 때만 돌고, develop 에서는 늘 돈다. 이 파일만 바꾼 MR 의 실수는 develop 파이프라인이 잡는다.
+# needs: [] 로 lint 를 기다리지 않고 test-backend 와 함께 돈다.
+# 시험은 가짜 nmcli·systemctl 로 돈다. root 에서는 "root 아니면 멈춤" 시험만 건너뛴다(11/06 python:3.13-slim root 확인).
+# procps: touch_map.sh(-69, !120)와 그 시험이 pgrep 을 부른다. slim 에는 pgrep 이 없다.
+test-infra:
+  stage: test
+  image: python:3.13-slim
+  needs: []
+  before_script:
+    - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends procps >/dev/null
+    - pgrep -V
+    - pip install -q -r backend/requirements-dev.txt
+  script:
+    - python -m pytest infra/scripts/tests -q --junitxml=junit-infra.xml
+  artifacts:
+    when: always
+    reports:
+      junit: junit-infra.xml
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [infra/scripts/**/*]
     - if: $CI_COMMIT_BRANCH == "develop"
 
 # ---------- 1.6 화면 앱 lint·build (모든 MR, develop) ----------
