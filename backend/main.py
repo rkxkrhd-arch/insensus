@@ -15,7 +15,7 @@
 #   ⚠️ 대신 **화면 앱이 /ws 로 붙는다** (S15P31E111-163). /screen 으로 치던 승인·회수·세션을
 #      화면 앱이 보낸다 - 가짜 B 판에는 그 자리가 없고, 이 판에만 선다
 #   ⚠️ 설정 저장 · 대화 기록 내보내기 REST(/api/*, device/rest_api.py, S15P31E111-194)도 이 판에만 선다.
-#      저장한 역할 · 언어는 **다시 띄운 뒤부터** 적용된다
+#      저장한 역할은 **다시 띄운 뒤부터** 적용된다. 언어는 **바로** 걸린다 (S15P31E111-203, 발언 중이면 다음 발언부터)
 #   ⚠️ 받아 적는 모델(interp)이 있어야 뜬다. backend/requirements.txt 에는 없다 - 저장소의 ai/src 를
 #      경로에 끼워 쓴다 (device/asr_in.py 머리). 못 들이면 **단말이 뜨기 전에** 멈춘다
 #   모델 프로필은 --play 와 **같은** INTERP_PROFILE 을 본다. 깃발로 따로 가르지 않는다 -
@@ -121,6 +121,12 @@ def parse_args(argv=None):
     args.voice = from_file.get("voice")
     # 명령 인자로 받은 role · lang. 설정 파일보다 앞서므로 화면에서 저장해도 적용되지 않는 칸이다 (device/rest_api.py RestApi)
     args.pinned = given_args(argv)
+    for name in sorted(args.pinned):
+        if from_file.get(name) not in (None, getattr(args, name)):
+            # 화면에서 저장한 값이 파일에 있는데 인자가 이겼다 (-203). 다시 띄운 뒤 「화면에서 고른 언어가 풀렸다」를
+            # 단말 로그에서 바로 찾게 한 줄 남긴다. 순서 자체는 그대로다 (control/settings.py apply_config)
+            node.err(f"주의: 명령 인자 --{name} {getattr(args, name)} 가 설정 파일의 {name} {from_file[name]} 보다 앞선다. "
+                     "화면에서 고른 값을 쓰려면 backend.env 의 E111_BACKEND_ARGS 에서 인자를 뺀다")
     return args
 
 
@@ -205,7 +211,8 @@ def _device(args, log=None):
 
     source = WavSource(args.mic_wav, realtime=True) if args.mic_wav is not None else DeviceSource()
     # ⚠️ 번역기는 **늘** 만든다. --play 는 이어폰만 가른다 (머리 --play). 합성기는 그때만 만든다
-    mt, tts, glossary, suggester, split = _models(play=args.play, lang=args.lang)
+    # 밑줄 찾는 것은 받을 수 있는 언어마다 만든다 - 화면에서 언어를 바꾸면 그 언어 것을 쓴다 (-203)
+    mt, tts, glossary, suggesters, split = _models(play=args.play, langs=FIELDS["lang"][1])
     # 목소리 (설정 화면 → device.json voice). 내가 보내는 문장에 실려 **듣는 단말**이 이 목소리로 낸다 (device_b.py VOICE_SID).
     # 없으면 안 싣는다 - 듣는 쪽 설정이나 기본 목소리(F1). 켠 뒤에도 /api/config 로 바뀐다 (_routes)
     voice = args.voice
@@ -223,7 +230,7 @@ def _device(args, log=None):
     args.session_log_path = session_log.path if session_log is not None else None
     # device_no · role · configured 는 **화면에 내리는 값**이다 (계약 §5-1 device.info). A 는 제 것을 따로 안다
     return DeviceB(source, transcriber=transcriber, lang=args.lang,
-                   mt=mt, tts=tts, glossary=glossary, suggester=suggester, split=split, sink=sink,
+                   mt=mt, tts=tts, glossary=glossary, suggesters=suggesters, split=split, sink=sink,
                    device_no=args.name, role=args.role, configured=args.configured, session_log=session_log,
                    buttons=GpioInput if args.gpio else None,  # 버튼 핀은 진짜 B 가 start() 에서 연다 (-205)
                    voice=voice, log=log)
@@ -249,12 +256,12 @@ def _session_log(path):
     return log
 
 
-def _models(*, play, lang):
+def _models(*, play, langs):
     """번역기·합성기·용어집·의심 단어 찾기·구 나누기를 만든다. 아직 load() 전이다 - 올리는 것은 DeviceB 의 스레드들이다.
 
-    의심 단어 찾기(S15P31E111-191)는 번역기와 **같은 용어집 파일**(mt.glossary)로 이 단말 언어(lang)에 맞춰 만든다.
-    언어가 없으면 안 만든다 - 받아 적기도 꺼지는 회차다 (device_b.py start). 못 만들면 밑줄과 보류가
-    같이 꺼진다 (device_b.py _suspects).
+    의심 단어 찾기(S15P31E111-191)는 번역기와 **같은 용어집 파일**(mt.glossary)로 받을 수 있는 언어(langs)마다
+    만든다 - {언어: 찾는 것}. 화면에서 언어를 바꾸면 다시 띄우지 않고 그 언어 것을 쓴다 (S15P31E111-203).
+    한 언어 것을 못 만들면 그 언어 문장만 밑줄과 보류 없이 간다 (device_b.py _suspects).
 
     ⚠️ **번역기는 늘 만들고 합성기는 play 일 때만 만든다** (S15P31E111-178). 받은 발화의 번역 자막은
        이어폰이 없어도 화면에 떠야 한다. 번역기를 여기서 안 만들면 DeviceB 의 재생 스레드가 아예 안 서서,
@@ -284,15 +291,15 @@ def _models(*, play, lang):
     node.err(f"모델: 번역 {mt.name} · 합성 {tts.name if tts is not None else '없음(--play 가 없다)'} "
              f"(INTERP_PROFILE={os.environ.get('INTERP_PROFILE') or '없음, 전부 목'})")
     glossary_path = config.path("mt.glossary")
-    suggester = None
-    if lang is not None:
+    suggesters = {}
+    for lang in langs:
         try:
-            suggester = load_suggester(lang, [glossary_path])
+            suggesters[lang] = load_suggester(lang, [glossary_path])
         except Exception as exc:
             # ⚠️ 밑줄 때문에 단말이 못 뜨면 안 된다. 못 만들면 밑줄 없이 바로 보낸다 (device_b.py _suspects).
             #    용어집 항목 모양이 틀리면 load_suggester 는 예외를 내는데 번역기 쪽 Glossary.load 는 지나갈 수 있다
-            node.err(f"의심 단어 찾기를 못 만들었다 ({exc!r}). 밑줄 없이 뜬다")
-    return mt, tts, Glossary.load(glossary_path), suggester, split_clauses
+            node.err(f"의심 단어 찾기를 못 만들었다 ({lang}: {exc!r}). 그 언어 문장은 밑줄 없이 간다")
+    return mt, tts, Glossary.load(glossary_path), suggesters, split_clauses
 
 
 def _routes(args, device):
@@ -300,7 +307,8 @@ def _routes(args, device):
 
     둘 다 진짜 B 회차에만 선다. 화면 앱은 /ws 가 없으면 못 쓰고, 저장 뒤 device.info 를 다시 보낼 곳도
     device.screen 이라서다.
-    ⚠️ 저장한 role · lang 은 **다시 띄운 뒤부터** 적용된다 (device/rest_api.py 머리)
+    ⚠️ 저장한 role 은 **다시 띄운 뒤부터** 적용된다. lang 은 device.set_lang 으로 **바로** 건다 (device/rest_api.py 머리,
+       S15P31E111-203). A 에는 B 가 LangChanged 로 알린다
     """
     from device.rest_api import RestApi
 
@@ -309,7 +317,7 @@ def _routes(args, device):
                   role=args.role, lang=args.lang, roles=FIELDS["role"][1], langs=FIELDS["lang"][1],
                   app_version=APP_VERSION, screen=device.screen, log_path=args.session_log_path,
                   pinned=args.pinned, voices=FIELDS["voice"][1], voice=args.voice,
-                  apply_voice=device.set_voice)
+                  apply_voice=device.set_voice, on_lang=device.set_lang)
 
     def attach(app):
         device.screen.attach(app)

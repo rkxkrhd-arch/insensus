@@ -110,7 +110,7 @@ class Screen:
 def make(hold_s=3.0, *, suggester=None, picked=None):
     asr, source, ctl = FakeAsr(), MockSource(), Control()
     b = DeviceB(source, transcriber=asr, lang="ko", hold_s=hold_s, picked=picked,
-                suggester=suggester if suggester is not None else FakeSuggester())
+                suggesters={"ko": suggester if suggester is not None else FakeSuggester()})
     b.screen = Screen()
     b.screen.lock = b._out_lock
     b.start(ctl)
@@ -569,7 +569,7 @@ def test_close_sends_held_sentences_as_is_and_in_order():
 def test_a_late_sentence_after_close_comes_after_the_held_one():
     """끝내며 asr.stop() 이 내는 늦은 문장(D-32)이 보류 문장을 앞지르면 안 된다."""
     asr, source, ctl = FakeAsr(say_on_stop=[GOOD]), MockSource(), Control()
-    b = DeviceB(source, transcriber=asr, lang="ko", hold_s=3.0, suggester=FakeSuggester())
+    b = DeviceB(source, transcriber=asr, lang="ko", hold_s=3.0, suggesters={"ko": FakeSuggester()})
     b.screen = Screen()
     b.start(ctl)
     b.handle(MicOpen(1, 20.0))
@@ -683,7 +683,7 @@ def test_done_after_the_screen_server_closed_is_dropped_quietly():
 def run_with_a(end_kind, end_reason, hold_s=0.3):
     """보류해 둔 사이 발언이 끝난다. 타이머가 보낸 뒤 A 가 MQTT 로 낸 문장을 돌려준다."""
     asr, source, client = FakeAsr(), MockSource(), FakeClient()
-    b = DeviceB(source, transcriber=asr, lang="ko", suggester=FakeSuggester(), hold_s=hold_s)
+    b = DeviceB(source, transcriber=asr, lang="ko", suggesters={"ko": FakeSuggester()}, hold_s=hold_s)
     b.screen = Screen()  # 붙은 화면이 있어야 보류한다 (ScreenServer.attached)
     node = Node(ME)
 

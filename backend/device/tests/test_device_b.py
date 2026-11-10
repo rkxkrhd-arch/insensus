@@ -23,6 +23,7 @@ from contract.events import (
     DeviceStatus,
     EndReason,
     FaultKind,
+    LangChanged,
     MicClose,
     MicOpen,
     Play,
@@ -2794,3 +2795,121 @@ def test_the_device_starts_without_buttons_when_the_pins_cannot_open(pinned, cap
         b.handle(DeviceState(DeviceStatus.IDLE, False, None))  # 못 연 채로 상태가 와도 예외가 없다
     finally:
         b.close()
+
+
+# --- 화면에서 언어 바꾸기 (S15P31E111-203) ------------------------------------
+#
+# 2026-11-09 17:02 실기기: 화면에서 고른 언어가 백엔드에 안 닿아, 한국어 발화가 en 꼬리표로 나갔다.
+# set_lang 은 화면 앱의 PUT /api/config 가 부른다 (device/rest_api.py). 여기서는 B 안만 본다 -
+# A 까지 잇는 것은 backend/tests/test_device_b_end_to_end.py 가 본다.
+
+
+def test_a_new_language_is_used_from_the_next_turn_not_the_open_one(speaking):
+    """발언 중에 바꾸면 **그 발언은 옛 언어로 끝나고** 다음 발언부터 새 언어로 받아 적는다."""
+    b, source, asr, control = speaking(lang="en")
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.running and asr.lang == "en")
+
+    assert b.set_lang("ko") is True
+    asr.say("이 발언은 en 으로 열렸다.")
+    b.handle(MicClose(EndReason.SELF))
+    assert wait_until(lambda: not source.running)
+    b.handle(MicOpen(2, 10.0))
+    assert wait_until(lambda: source.running and asr.lang == "ko"), f"다음 발언의 언어: {asr.lang}"
+    asr.say("이 발언은 ko 다.")
+
+    assert [(m.turn, m.lang) for m in control.of(Spoken)] == [(1, "en"), (2, "ko")]
+    assert control.of(LangChanged) == [LangChanged("ko")]
+    assert b.screen.lang == "ko"  # device.info 는 부른 쪽(PUT)이 mark_configured 로 보낸다 (set_lang 독스트링)
+
+
+def test_a_turn_granted_before_the_change_keeps_its_language_while_the_model_loads(speaking):
+    """승인(MicOpen)을 받은 뒤 모델을 올리는 동안 바꿔도 그 발언은 받은 때의 언어다 - 이미 발언 중이다."""
+    asr = FakeAsr(load_s=0.3)
+    b, source, _, _ = speaking(asr, lang="en")
+    b.handle(MicOpen(1, 10.0))
+    b.set_lang("ko")  # 작업 스레드는 아직 모델을 올리는 중이다
+
+    assert wait_until(lambda: source.running)
+    assert asr.lang == "en"
+
+
+def test_the_same_language_is_not_a_change(speaking):
+    b, _, _, control = speaking(lang="ko")
+
+    assert b.set_lang("ko") is False
+    assert control.of(LangChanged) == []
+
+
+def test_a_new_language_retargets_only_the_plays_received_after_it(started):
+    """도착 언어는 **받은 때** 정한다. 바꾸기 전에 받아 번역을 기다리던 발화는 옛 언어로 옮긴다.
+
+    ⚠️ 옮길지(translate)는 A 가 받은 때 내 언어로 판정했다. 꺼낼 때 도착 언어를 읽으면 그사이 바꾼 회차에
+       판정과 어긋난다 - en 으로 바꾼 뒤 en 발화를 en→en 으로 옮기게 된다.
+    """
+    gate = threading.Event()
+
+    class GatedTranslator(EchoTranslator):
+        def translate(self, text, src, tgt, glossary=None):
+            assert gate.wait(WAIT_S), "신호를 못 받았다"
+            yield from super().translate(text, src, tgt, glossary)
+
+    b, mt, tts, _, _ = playing(started, lang="ko", mt=GatedTranslator())
+    b.handle(play(index=1, lang="en", text="first.", translate=True))   # 옮기는 중 (막혀 있다)
+    b.handle(play(index=2, lang="en", text="second.", translate=True))  # 줄에서 기다린다
+    b.set_lang("en")
+    b.handle(play(index=3, lang="ko", text="셋째.", translate=True))    # 바꾼 뒤에 받았다 (A 가 en 으로 판정)
+    gate.set()
+    assert wait_until(lambda: len(tts.calls) == 3)
+
+    assert [(c[1], c[2]) for c in mt.calls] == [("en", "ko"), ("en", "ko"), ("ko", "en")]
+    assert [c[1] for c in tts.calls] == ["ko", "ko", "en"]
+
+
+def test_a_play_judged_untranslated_before_a_hears_of_the_change_is_spoken_in_its_own_language(started):
+    """B 는 바꿨고 A 는 아직 LangChanged 를 못 받았다 (계약 LangChanged 「순서」의 틈). A 가 옛 언어 en 으로
+    「같은 말, 안 옮김」이라 판정한 en 발화는 원문 언어 en 으로 소리 낸다 - 내 새 언어 ko 로 읽으면 영어 글을 한국어 목소리로 읽는다.
+    """
+    b, mt, tts, _, _ = playing(started, lang="en")
+    b.set_lang("ko")
+    b.handle(play(lang="en", text="Still English.", translate=False))
+    assert wait_until(lambda: tts.calls)
+
+    assert mt.calls == []
+    assert tts.calls == [("Still English.", "en")]
+
+
+class LangSuggester:
+    """아무것도 의심하지 않는다. 어느 언어 것이 어느 문장에 불렸는지만 calls 에 남긴다."""
+
+    def __init__(self, lang, calls):
+        self.lang, self.calls = lang, calls
+
+    def suggest(self, text):
+        self.calls.append((self.lang, text))
+        return []
+
+
+def test_the_underline_uses_the_suggester_of_the_language_the_sentence_was_heard_in(speaking):
+    """밑줄 찾는 것은 언어마다 하나다 (-203). 받아 적은 문장의 언어 것을 쓴다 - 바꾼 뒤 다음 발언은 새 언어 것."""
+    calls = []
+    asr, source, control = FakeAsr(), MockSource(), Control()
+    b = DeviceB(source, transcriber=asr, lang="en", hold_s=3.0,
+                suggesters={"ko": LangSuggester("ko", calls), "en": LangSuggester("en", calls)})
+    b.screen.attached = lambda: True  # 고를 화면이 붙어 있어야 찾는다 (_suspects)
+    b.start(control)
+    try:
+        b.handle(MicOpen(1, 10.0))
+        assert wait_until(lambda: source.running)
+        asr.say("Hello.")
+        b.set_lang("ko")
+        asr.say("Still English.")  # 발언 1 은 en 으로 열렸다
+        b.handle(MicClose(EndReason.SELF))
+        assert wait_until(lambda: not source.running)
+        b.handle(MicOpen(2, 10.0))
+        assert wait_until(lambda: source.running and asr.lang == "ko")
+        asr.say("안녕하세요.")
+    finally:
+        b.close()
+
+    assert calls == [("en", "Hello."), ("en", "Still English."), ("ko", "안녕하세요.")]

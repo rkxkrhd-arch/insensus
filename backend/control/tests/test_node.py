@@ -20,6 +20,7 @@ import control.node as node_mod
 from contract.events import (
     CommandResult,
     DeviceStatus,
+    LangChanged,
     Play,
     RejectReason,
     ScreenGrant,
@@ -193,6 +194,32 @@ def test_받은_발화를_판정대로_찍는다(capsys):
     out, err = capsys.readouterr()
     assert out.splitlines() == ["[ssafy-01] 출구는 어디에 있나요?"]
     assert err.splitlines() == [STARTED, "버림: duplicate", "버림: other_session", "버림: JSON 아님"]
+
+
+def test_화면에서_바꾼_언어는_다음에_받는_발화의_번역_판정부터_쓴다(capsys):
+    # S15P31E111-203. B 가 LangChanged 를 올리면 A 의 내 언어(receive_filter #7)가 바뀐다. 가짜 B 는 옮길 때 「번역」을 붙여 찍는다
+    def from_paho(put, paho):
+        paho.on_message(paho, None, fake_message(payload_of(index=1)))  # ko 발화, 내 언어 en → 옮긴다
+        put((FROM_B, LangChanged("ko")))
+        paho.on_message(paho, None, fake_message(payload_of(index=2)))  # 내 언어 ko → 그대로
+        put((STOP, None))
+
+    node = node_in(SPEAKING, lang="en")
+    run_consume(from_paho, node, FakeClient())
+
+    out, err = capsys.readouterr()
+    assert out.splitlines() == ["[ssafy-01] 출구는 어디에 있나요? (번역 ko→en)", "[ssafy-01] 출구는 어디에 있나요?"]
+    assert "언어: en → ko (다음에 받는 발화부터)" in err.splitlines()
+    assert node.lang == "ko"
+
+
+def test_모르는_언어는_버리고_내_언어를_그대로_둔다(capsys):
+    # 값 검사는 만드는 쪽(B 의 PUT)이 한다. 여기까지 오면 B 쪽 잘못이라 한 줄 남기고 버린다
+    node = node_in(SPEAKING, lang="en")
+    run_consume(feed((FROM_B, LangChanged("fr"))), node, FakeClient())
+
+    assert node.lang == "en"
+    assert "버림: 모르는 언어 'fr'" in capsys.readouterr().err.splitlines()
 
 
 def test_입력이_끝나도_받기는_계속한다(capsys):

@@ -296,6 +296,7 @@ def test_the_rest_api_is_attached_with_the_mic_flag_and_saves_to_the_config_file
                     seen["log"] = r.status
             if device is not None:
                 seen["running_role"] = device.screen.role
+                seen["running_lang"] = (device._lang, device.screen.lang)  # 언어는 바로 걸린다 (S15P31E111-203)
                 seen["configured"] = device.screen.configured
                 device.close()
 
@@ -311,8 +312,31 @@ def test_the_rest_api_is_attached_with_the_mic_flag_and_saves_to_the_config_file
     assert with_mic["put"] == 200 and with_mic["log"] == 200
     assert with_mic["get"] == (200, {"deviceNo": "ssafy-02", "role": "moderator", "lang": "en", "langs": ["ko", "en"], "voice": None})
     assert (with_mic["running_role"], with_mic["configured"]) == ("participant", True)
+    assert with_mic["running_lang"] == ("en", "en"), "PUT 한 언어가 돌고 있는 단말에 안 걸렸다 (on_lang = device.set_lang)"
     saved = json.loads(config.read_text(encoding="utf-8"))
     assert (saved["schema"], saved["device_id"], saved["role"], saved["lang"]) == (1, "ssafy-02", "moderator", "en")
+
+
+def test_a_language_saved_from_the_screen_survives_a_restart_unless_an_argument_pins_it(tmp_path, capsys):
+    """화면에서 고른 언어는 설정 파일에 남아 다시 띄워도 돈다 (S15P31E111-203).
+    ⚠️ 명령 인자(--lang)가 있으면 시작할 때는 인자가 이긴다 (control/settings.py apply_config, -194 그대로).
+       그때는 한 줄 남긴다 - 다시 띄운 뒤 「화면에서 고른 언어가 풀렸다」를 단말 로그에서 찾게."""
+    from control.settings import read_config
+    from device.rest_api import write_config
+
+    config = tmp_path / "device.json"
+    write_config(config, "participant", "en", device_no="ssafy-02", app_version="0", read_config=read_config)
+
+    restarted = main.parse_args(["--config", str(config), "--common", str(tmp_path / "없음.json")])
+    assert (restarted.name, restarted.lang, restarted.configured) == ("ssafy-02", "en", True)
+    assert "앞선다" not in capsys.readouterr().err
+
+    pinned = main.parse_args(["--config", str(config), "--common", str(tmp_path / "없음.json"), "--lang", "ko"])
+    assert pinned.lang == "ko"
+    assert "명령 인자 --lang ko 가 설정 파일의 lang en 보다 앞선다" in capsys.readouterr().err
+
+    main.parse_args(["--config", str(config), "--common", str(tmp_path / "없음.json"), "--lang", "en"])
+    assert "앞선다" not in capsys.readouterr().err  # 같은 값이면 부딪힌 것이 아니다
 
 
 def test_mic_wav_stands_in_for_the_device(tmp_path, monkeypatch):
@@ -491,7 +515,7 @@ def test_a_broken_glossary_for_the_underline_does_not_stop_the_device(monkeypatc
 
     device = main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
 
-    assert device._suggester is None
+    assert device._suggesters == {}
     assert "의심 단어 찾기를 못 만들었다" in capsys.readouterr().err
 
 
@@ -504,8 +528,9 @@ def test_play_hands_the_models_to_device_b(monkeypatch, capsys):
     assert device._glossary == "용어집:경로:mt.glossary"
     assert device._split("한 구") == ["한 구"]
     assert device._lang == "ko"  # 옮길 때 도착 언어. 설정 파일·--lang 에서 온다
-    # 의심 단어 찾기는 번역기와 **같은 용어집 파일**을 이 단말 언어로 읽는다 (S15P31E111-191)
-    assert device._suggester == "밑줄:ko:경로:mt.glossary"
+    # 의심 단어 찾기는 번역기와 **같은 용어집 파일**을 읽는다 (S15P31E111-191).
+    # 받을 수 있는 언어마다 만든다 - 화면에서 언어를 바꾸면 그 언어 것을 쓴다 (S15P31E111-203)
+    assert device._suggesters == {"ko": "밑줄:ko:경로:mt.glossary", "en": "밑줄:en:경로:mt.glossary"}
     assert device._hold_s == 5.0, "단말 기본값은 보류 5초다 (S15P31E111-201 에서 켰다)"
     assert not device._mt.is_ready  # 여기서 올리지 않는다. 올리는 것은 각 스레드다
     assert "모델: 번역 fake · 합성 fake" in capsys.readouterr().err

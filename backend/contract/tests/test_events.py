@@ -27,6 +27,7 @@ from contract.events import (
     EndReason,
     FaultKind,
     FloorView,
+    LangChanged,
     MicClose,
     MicOpen,
     Play,
@@ -87,6 +88,7 @@ SAMPLES = {
     ScreenSessionEnd: {},
     ScreenToggle: {"turn": 3},
     CommandResult: {"command": ScreenGrant("ssafy-03"), "accepted": False, "reason": RejectReason.NOT_IN_QUEUE},
+    LangChanged: {"lang": "en"},
 }
 
 # 사건이 아니라 사건 안에 드는 값. 방향 묶음에 넣지 않는다
@@ -172,8 +174,8 @@ def test_button_press_without_values_is_the_physical_button():
     assert ButtonPress().intent is None and ButtonPress().turn is None
 
 
-def test_button_press_and_fault_go_to_control():
-    for cls in (ButtonPress, DeviceFault):
+def test_button_press_fault_and_lang_go_to_control():
+    for cls in (ButtonPress, DeviceFault, LangChanged):
         assert isinstance(cls(**SAMPLES[cls]), ToControl), cls.__name__
 
 

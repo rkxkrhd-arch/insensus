@@ -3,17 +3,25 @@
 #   GET  /api/config   {deviceNo, role, lang, langs, voice} — 다시 띄우면 돌 값 (명령 인자 > 파일 > 지금 값, RestApi.current)
 #   PUT  /api/config   {role?, lang?, voice?} → 200 (GET 과 같은 모양) · 400 (깨진 JSON · 틀린 값 · 아는 칸 없음) · 500 (못 읽거나 못 썼다)
 #                      빠진 칸은 지금 값(current)을 쓴다. voice 는 저장하고 **바로** 합성기에 적용한다 (apply_voice) —
-#                      role · lang 과 달리 다시 띄울 필요가 없다. 여성 · 남성 → 번호 표는 device/device_b.py VOICE_SID
+#                      role 과 달리 다시 띄울 필요가 없다. lang 도 바로 건다 (on_lang, 아래 「언어는 바로 건다」).
+#                      여성 · 남성 → 번호 표는 device/device_b.py VOICE_SID
 #   GET  /api/log      {sessions: [...], lines: [...]}.  ?session=<세션 번호> 면 그 세션만
 #
 # 길은 화면 WS 계약 v3 §7 이다.  WebSocket 은 요청-응답 짝이 없어서 「저장 실패」를 돌려주기 어렵다.
 # 화면의 Join 이 저장을 겸한다 — 설정 화면 → Join → PUT → 200 이면 참여자 · 진행자 화면.
 #
-# ⚠️ 저장은 파일에만 한다.  돌고 있는 백엔드에는 **다시 띄운 뒤부터** 적용된다.
+# ⚠️ 역할은 파일에만 저장한다.  돌고 있는 백엔드에는 **다시 띄운 뒤부터** 적용된다.
 #    백엔드는 device.json 을 시작할 때만 읽고(control/settings.py apply_config), 역할이 바뀌면
 #    A 의 발언권 판정 · 브로커 접속이 통째로 달라진다.  누가 다시 띄울지는 이 스토리 밖이다.
-#    그래서 저장 뒤 화면에 다시 보내는 device.info 는 configured 만 true 로 바꾸고
-#    role · lang 은 **지금 돌고 있는 값** 그대로다 (2026-11-09 결정).  저장한 값은 GET 으로 보인다 (명령 인자로 받은 칸은 빼고).
+#    그래서 저장 뒤 화면에 다시 보내는 device.info 의 role 은 **지금 돌고 있는 값** 그대로다 (2026-11-09 결정).
+#    저장한 값은 GET 으로 보인다 (명령 인자로 받은 칸은 빼고).
+# ⚠️ 언어는 저장하고 **바로 건다** (S15P31E111-203, on_lang = DeviceB.set_lang).  받아 적기 · 옮기기 · 합성 모델이
+#    두 언어를 이미 올려 두어서 다시 띄울 까닭이 없다.  발언 중이면 다음 발언부터다 (device_b.py set_lang).
+#    device.info 의 lang 은 새 값, configured 는 true 다.
+#    명령 인자(--lang)와 부딪히면: 돌고 있는 동안은 **화면이 고른 값**이 이긴다 - 사람이 마지막으로 고른 값이다.
+#    다시 띄우면 **명령 인자**가 이긴다 (apply_config, -194 그대로).  그래서 단말은 backend.env 에 --lang 을 두지 않는다.
+#    ⚠️ infra/systemd/e111-backend.service:20 의 예가 --lang en 이다.  그대로 두면 다시 띄울 때 화면에서 고른 언어가 풀린다.
+#    그때는 PUT 때와 시작할 때 경고 한 줄씩 남는다 (아래 _put_config · main.py parse_args).
 #
 # 설정 파일 쓰기 규칙은 infra/device-config.md §3 이다.
 #   규칙 3  같은 폴더에 device.json.tmp → fsync → os.replace.  바꿔 넣은 이름도 남게 폴더까지 fsync 한다
@@ -189,10 +197,15 @@ class RestApi:
                                그 칸은 파일에 저장해도 다시 띄운 뒤에 적용되지 않는다 — GET 은 인자 값을 보이고,
                                PUT 은 저장은 하되 경고를 남긴다.  단말 유닛은 backend.env 의 E111_BACKEND_ARGS 로
                                인자를 받을 수 있다 (infra/systemd/e111-backend.service:20 의 예가 --lang en)
+                               ⚠️ 언어는 인자로 받았어도 on_lang 으로 **지금** 건다 (머리 「언어는 바로 건다」).
+                               그래서 role · lang 은 「시작할 때 값」이다 — 바꾼 뒤 지금 언어는 device.info 가 보인다
+    on_lang                    저장한 언어를 지금 돌고 있는 단말에 거는 함수 (DeviceB.set_lang, S15P31E111-203).
+                               **루프 스레드**에서 부른다.  None 이면 저장만 한다
     """
 
     def __init__(self, *, config_path, read_config, device_no, role, lang, roles, langs, app_version,
-                 screen=None, log_path=None, pinned=(), voices=(), voice=None, apply_voice=None):
+                 screen=None, log_path=None, pinned=(), voices=(), voice=None, apply_voice=None,
+                 on_lang=None):
         self.config_path = Path(config_path)
         self._read_config = read_config
         self.device_no = device_no
@@ -207,6 +220,7 @@ class RestApi:
         self.voices = tuple(voices)
         self.voice = voice
         self._apply_voice = apply_voice
+        self._on_lang = on_lang
 
     def attach(self, app):
         """화면 앱 서버에 /api/* 를 단다.  /ws 와 같은 자리에서 한 번.
@@ -266,7 +280,7 @@ class RestApi:
         if wrote and voice_only:
             _log.info("설정 저장: voice=%s (%s)", voice, self.config_path)
         elif wrote:
-            _log.info("설정 저장: role=%s lang=%s voice=%s (%s). role · lang 은 다시 띄운 뒤부터 적용된다",
+            _log.info("설정 저장: role=%s lang=%s voice=%s (%s). 언어 · 목소리는 지금 걸고, 역할은 다시 띄운 뒤부터 적용된다",
                       role, lang, voice, self.config_path)
         if voice is not None:
             self.voice = voice
@@ -276,9 +290,18 @@ class RestApi:
                     if name in self.pinned and getattr(self, name) != value]
         if shadowed:
             # 저장은 한다 — 인자를 빼고 다시 띄우면 적용된다.  답의 몸통(current)이 인자 값을 보이므로 화면도 알 수 있다
-            _log.warning("명령 인자 %s 가 설정 파일보다 앞선다. 저장한 값은 다시 띄워도 적용되지 않는다", " · ".join(shadowed))
+            # 언어는 아래에서 지금 걸리지만 다시 띄우면 인자 값으로 돌아간다 (머리 「언어는 바로 건다」)
+            _log.warning("명령 인자 %s 가 설정 파일보다 앞선다. 다시 띄우면 인자 값으로 돈다 - "
+                         "화면에서 고른 값을 남기려면 backend.env 의 E111_BACKEND_ARGS 에서 인자를 뺀다",
+                         " · ".join(shadowed))
+        # ⚠️ 저장에 **성공한 뒤에만** 건다.  못 썼으면(500) 화면은 「저장 실패」를 보이는데 언어만 바뀌어 있으면 안 된다.
+        #    파일이 이미 같은 값이라 안 썼어도(wrote=False) 건다 — 인자로 다른 언어가 돌고 있을 수 있다
+        # ⚠️ **lang 칸이 왔을 때만** 건다.  빠진 칸은 current() 로 채우는데, 인자로 받은 언어면 그것은
+        #    「다시 띄운 뒤 값」이다.  역할만 보낸 PUT 이 화면에서 고른 지금 언어를 인자 값으로 되돌리면 안 된다
+        if "lang" in body and self._on_lang is not None:
+            self._on_lang(lang)
         if self.screen is not None and not voice_only:
-            self.screen.mark_configured()
+            self.screen.mark_configured()  # device.info 한 번. 위에서 건 언어를 싣는다
         return web.json_response(self.current())
 
     async def _get_log(self, request):

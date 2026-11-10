@@ -393,6 +393,7 @@ class ScreenServer:
     """화면 앱이 붙는 자리. 진짜 B 가 하나 들고 있는다.
 
     device_no · role · lang 은 이 단말의 설정이다 (main.py 의 --name · --role · --lang).
+    lang 은 화면에서 고르면 DeviceB.set_lang 이 바꾼다 (S15P31E111-203). device.info 에만 쓰인다.
     configured 는 role · lang 이 둘 다 인자나 설정 파일에서 왔나다 (device/configured.py, main.py 가 판정).
     ⚠️ 기본값이 False 다. 판정을 빠뜨린 자리를 「설정됨」으로 덮지 않으려고 그렇게 뒀다
     silence_elapsed 는 "지금 발언에서 무음이 몇 초 흘렀나"를 돌려주는 함수다. 재고 있지
@@ -587,8 +588,9 @@ class ScreenServer:
         이미 true 여도 보낸다 — PUT 에 대한 답을 화면이 WS 로도 한 번 받는 자리라서, 보내고 안 보내고가
         저장 전 값에 따라 갈리지 않게 했다.
 
-        ⚠️ role · lang 은 **안 바꾼다.**  저장한 값은 다시 띄운 뒤부터 적용되므로, 그 전까지 화면이 받는
+        ⚠️ role 은 **안 바꾼다.**  저장한 역할은 다시 띄운 뒤부터 적용되므로, 그 전까지 화면이 받는
            역할은 지금 돌고 있는 역할이다 (rest_api.py 머리, 2026-11-09 결정).
+           lang 은 바로 앞에서 DeviceB.set_lang 이 바꿨다 (S15P31E111-203). 이 device.info 가 새 언어를 싣는다.
         """
         self.configured = True
         self._send_all(self._device_info_message())

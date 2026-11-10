@@ -184,7 +184,9 @@
 # 그래서 먼저 **마이크 쪽과 재생 쪽이 무엇을 나눠 쓰나**를 셌다 — 훑어 보니 둘뿐이다.
 #
 #   _stopping   Event. close() 만 쓰고 다른 스레드는 읽기만 한다
-#   _lang       만들 때 정해지고 안 바뀐다. 마이크 쪽은 받아 적을 말의 언어, 재생 쪽은 도착 언어
+#   _lang       화면에서 바꿀 수 있다 (-203, set_lang). **루프 스레드만 읽고 쓴다.** 마이크 쪽은 받아 적을
+#               말의 언어, 재생 쪽은 도착 언어인데, 둘 다 루프 스레드가 지시를 받을 때 읽어 지시에 붙인다
+#               (MicOpen → _commands, Play → _Incoming.lang). 그래서 다른 스레드가 이 칸을 안 본다
 #   _voice      루프(set_voice)만 쓰고 _flush(받아 적는 쪽·타이머·루프) · _speak(이어폰) 는 읽기만 한다.
 #               참조 하나라 락이 없다 (-211)
 #
@@ -335,8 +337,8 @@ import time
 import uuid
 
 from contract.eventlog import EventLog, Stage, utt_key
-from contract.events import (ButtonPress, DeviceFault, DeviceState, FaultKind, MicClose, MicOpen, Play, SessionEnded,
-                             SessionStarted, SilenceReached, Spoken, StopPlay)
+from contract.events import (ButtonPress, DeviceFault, DeviceState, FaultKind, LangChanged, MicClose, MicOpen, Play,
+                             SessionEnded, SessionStarted, SilenceReached, Spoken, StopPlay)
 from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, SAMPLE_RATE, DeviceSource, MicInput
 from device.audio_out import CHANNELS, SAMPLE_WIDTH, CardGoneError, DeviceSink, EarOutput
@@ -460,6 +462,7 @@ class _Incoming:
     seq      화면이 이 발화의 원문 줄에 매긴 번호. 번역 자막이 **같은 번호**를 가리켜야 한다
              (screen_ws.py handle). 원문을 내리다 터진 회차에서는 None 이고, 그때는 자막을 안 보낸다
     received 받은 시각 (time.monotonic). 이어폰 스레드가 들리기까지의 지연을 잴 때 쓴다 (STALE_S)
+    lang     도착 언어. 루프 스레드가 받은 때 정한다 (-203). 재생 · 이어폰 스레드는 DeviceB._lang 을 안 읽는다
     cancel   끼어들기로 이 발화를 멈춰라. **발화마다 하나**다 - 객체에 하나 두면 그 사람의
              다음 발화까지 막힌다 (머리 조합표 ③)
     clauses  재생 스레드 → 이어폰 스레드. 구가 하나씩 들어오고 **None 이 끝**이다.
@@ -472,11 +475,13 @@ class _Incoming:
     cmd_ns   받은 시각 (time.monotonic_ns). play_start 줄의 from_cmd_ms 를 여기서 잰다. 꺼져 있으면 None
     """
 
-    __slots__ = ("play", "seq", "received", "cancel", "clauses", "session", "utt", "cmd_ns")
+    __slots__ = ("play", "seq", "received", "cancel", "clauses", "session", "utt", "cmd_ns", "lang")
 
-    def __init__(self, play, seq, session=None, utt=None, cmd_ns=None):
+    def __init__(self, play, seq, session=None, utt=None, cmd_ns=None, lang=None):
         self.play = play
         self.seq = seq
+        # 도착 언어. 옮기면 받은 때의 내 언어, 안 옮기면 원문 언어 (DeviceB.handle). None 이면 내 언어를 모른다
+        self.lang = lang
         self.session = session  # 받은 때의 세션 번호. 번역문 행이 이 번호로 남는다 (session_log.py 머리)
         self.utt, self.cmd_ns = utt, cmd_ns
         self.received = time.monotonic()  # 루프 스레드가 handle(Play) 에서 만든다 - 그때가 받은 때다
@@ -497,8 +502,12 @@ class DeviceB:
     노트북 시험에서는 WavSink 를 만드는 함수를 준다. 함수인 이유: 표본율을 합성 모델을 올린 뒤에야 안다.
     lang 은 이 단말 사용자의 언어다. **두 쪽이 같이 쓴다** - 받아 적는 쪽에 넘기는 말의 언어이고
     (Spoken.lang 으로 돌아온다), 받은 발화를 옮길 때는 도착 언어다 (설정 파일 D-33, main.py 가 준다).
+    화면에서 고르면 다시 띄우지 않고 바뀐다 (set_lang, S15P31E111-203). 받아 적기는 다음 발언부터,
+    옮기기는 다음에 받는 발화부터다.
     device_no · role · configured 는 화면에 내리는 값이라 ScreenServer 에 그대로 넘긴다 (device.info).
-    suggester 는 의심 단어를 찾는 것(interp.asr.suggest.Suggester)이고, hold_s 초 동안 보내기를 보류한다.
+    suggesters 는 언어 → 의심 단어를 찾는 것(interp.asr.suggest.Suggester) 사전이다. 받아 적힌 문장의 언어로
+    고른다 - 화면에서 언어를 바꾸면 그 언어 것이 쓰인다 (-203). 의심 단어가 있으면 hold_s 초 동안 보내기를 보류한다.
+    그 언어 것이 없으면 그 언어 문장은 밑줄 없이 바로 간다.
     hold_s 가 0 이면 밑줄 기능이 꺼진다. picked 는 후보를 고르면 (들은 말, 고른 용어, 언어) 로 불린다 -
     **루프 스레드**에서 불리니 오래 걸리는 일을 하면 안 된다 (머리 "-191").
     session_log 는 대화 기록(device/session_log.py SessionLog)이다. 안 주면 기록하지 않는다.
@@ -506,7 +515,7 @@ class DeviceB:
     """
 
     def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
-                 suggester=None, hold_s=HOLD_S, picked=None,
+                 suggesters=None, hold_s=HOLD_S, picked=None,
                  split=None, sink=None, fill_first=True, device_no=None, role=None,
                  configured=False, session_log=None, buttons=None, voice=None, log=None):
         self._source = source if source is not None else DeviceSource()
@@ -617,8 +626,9 @@ class DeviceB:
         self.screen = ScreenServer(device_no, role, lang, configured=configured,
                                    silence_elapsed=lambda: self._silence.elapsed_s, log=self._log)
         # 오인식 밑줄 (S15P31E111-191). _outbox · _held · _out_closed 와 문장마다 붙은 타이머는
-        # _out_lock 을 잡고서만 만진다 (머리 "-191" 조합표 ④). suggester · hold_s · picked 는 만들 때 정해지고 안 바뀐다
-        self._suggester = suggester
+        # _out_lock 을 잡고서만 만진다 (머리 "-191" 조합표 ④). suggesters · hold_s · picked 는 만들 때 정해지고 안 바뀐다
+        # ⚠️ 언어마다 하나씩 들고 있는다 (-203). 화면에서 언어를 바꿔도 새로 만들지 않는다 - 용어집을 다시 읽는 일이 없다
+        self._suggesters = dict(suggesters or {})
         self._hold_s = hold_s
         self._picked = picked if picked is not None else _log_pick
         self._suggest_gate = LogGate()  # 「suggest() 에서 예외가 발생했다」. 문장마다 쌓이지 않게
@@ -726,7 +736,9 @@ class DeviceB:
             case MicOpen():
                 # ⚠️ 세션 번호를 **여기서**(루프 스레드, 받은 때) 붙인다. 작업 스레드가 꺼낼 때 읽으면 그사이
                 #    세션이 끝나거나 바뀔 수 있다 - 모델을 올리는 동안(파이 3.6~8.9초) 지시가 큐에서 기다린다
-                self._commands.put((event, self._session()))
+                # ⚠️ 받아 적을 언어도 여기서 붙인다 (-203). 발언권을 받은 뒤 화면에서 언어를 바꿔도 이 발언은
+                #    받은 때의 언어로 받아 적는다 - 「발언 중이면 다음 발언부터」다
+                self._commands.put((event, self._session(), self._lang))
             case MicClose():
                 self._commands.put(event)
             case SessionStarted(session_id):
@@ -754,7 +766,10 @@ class DeviceB:
                     self._close_subtitle(event, seq, stopped=False)
                     self._log.event(Stage.DROPPED, utt, reason="no_mt")
                 else:
-                    self._hand(self._plays_ready, self._plays, _Incoming(event, seq, session, utt, cmd_ns))
+                    # 도착 언어를 **받은 때** 정한다 (-203). 옮길지(translate)는 A 가 받은 때의 내 언어로 판정했다.
+                    # 재생 스레드가 꺼낼 때 읽으면, 그사이 화면에서 언어를 바꾼 회차에 판정과 도착 언어가 어긋난다
+                    lang = self._lang if event.translate else event.lang
+                    self._hand(self._plays_ready, self._plays, _Incoming(event, seq, session, utt, cmd_ns, lang=lang))
             case StopPlay(sender):
                 # 끼어들기. 루프 스레드에서 멈춤 표를 세우고 래퍼에 전하기만 한다.
                 # ⚠️ **여기도 경계를 세운다.** 이 안에서 이어폰·래퍼를 건드리는데, 올려 보내면
@@ -772,6 +787,30 @@ class DeviceB:
                 self._status = status
             case _:
                 pass  # 나머지는 위 화면 서버가 받았다
+
+    def set_lang(self, lang):
+        """화면에서 고른 언어로 바꾼다 (S15P31E111-203). **루프 스레드**에서 불린다. 바꿨으면 True.
+
+        부르는 곳은 화면 앱의 PUT /api/config 하나다 (device/rest_api.py, main.py 가 잇는다). 값 검사는 거기서 한다.
+        계약의 셋(start · handle · close) 밖이다 - A 가 아니라 화면 쪽이 부른다. 화면 서버(screen)와 같은 자리다.
+
+          받아 적기     다음 MicOpen 부터. 열린 발언은 받은 때의 언어로 끝난다 (handle)
+          옮기기 · 소리  다음에 받는 Play 부터. 이미 받은 발화는 받은 때의 도착 언어로 끝난다 (_Incoming.lang)
+          A            LangChanged 를 올린다. A 가 받은 발화의 번역 판정을 이 언어로 바꾼다 (control/node.py on_lang)
+          화면          device.info 의 lang. ⚠️ 여기서 안 보낸다 - 부른 쪽(PUT)이 바로 뒤에 mark_configured 로
+                       device.info 를 한 번 보낸다. 여기서도 보내면 저장 한 번에 device.info 가 둘 간다
+
+        모델은 다시 안 올린다. 받아 적기(SenseVoice)는 두 언어를 켤 때 다 올리고, 번역(quickmt)은 두 방향을,
+        합성(Supertonic)은 모델 하나로 두 언어를 낸다 (ai/config/default.yaml asr.langs · mt.quickmt.preload).
+        밑줄 찾는 것도 언어마다 만들어 둔다 (suggesters).
+        """
+        if lang == self._lang:
+            return False
+        _log.info("언어를 바꾼다: %s → %s. 받아 적기는 다음 발언부터, 옮기기는 다음에 받는 발화부터", self._lang, lang)
+        self._lang = lang
+        self.screen.lang = lang
+        self._send(LangChanged(lang))
+        return True
 
     def close(self):
         """끝낼 때 한 번. 작업 스레드를 세우고 마이크를 닫는다. 재생·이어폰 스레드가 있으면 그것도 세운다.
@@ -905,12 +944,12 @@ class DeviceB:
                 self._send(DeviceFault(FaultKind.STT_LOAD, None))
             return
         match command:
-            case (MicOpen(turn, silence_limit_s), session):
-                self._open_mic(turn, silence_limit_s, session)
+            case (MicOpen(turn, silence_limit_s), session, lang):
+                self._open_mic(turn, silence_limit_s, session, lang)
             case MicClose(reason):
                 self._stop_mic(reason.value)
 
-    def _open_mic(self, turn, silence_limit_s, session=None):
+    def _open_mic(self, turn, silence_limit_s, session, lang):
         # ⚠️ 가르는 축은 **「마이크가 열려 있나」가 아니라 「발언을 쥐고 있나」**다.
         #    여는 데 실패하면 마이크는 안 열렸는데 받아 적는 쪽은 돌고 있다(그쪽을 먼저 시작한다).
         #    is_open 으로 가르면 그 회차에서 앞 개방을 안 닫고 _turn 만 덮어써서, 앞 발언의
@@ -945,7 +984,7 @@ class DeviceB:
         # ⚠️ 받아 적는 쪽을 **마이크보다 먼저** 시작한다. 반대로 하면 첫 블록이 start() 전에
         #    도착해 버려진다 (AsrInput.feed)
         if self._asr is not None:
-            self._asr.start(self._lang, self._on_text)
+            self._asr.start(lang, self._on_text)  # lang 은 handle 이 MicOpen 을 받은 때의 것이다
         started = time.monotonic()
         try:
             self._mic.open()  # 실패하면 예외가 올라간다. _work 가 받아 적는다
@@ -1315,8 +1354,9 @@ class DeviceB:
            한 발화의 번역이 다 끝나는 시각이 0.772초 ↔ 5.710초로 갈린 자리가 여기다 (머리).
         """
         play = item.play
-        # 도착 언어. 옮기면 내 언어, 안 옮기면 원문 언어 그대로 (같은 말이라 A 가 translate=False 로 줬다)
-        lang = self._lang if play.translate else play.lang
+        # 도착 언어. 옮기면 내 언어, 안 옮기면 원문 언어 그대로 (같은 말이라 A 가 translate=False 로 줬다).
+        # handle 이 받은 때 정했다 (_Incoming.lang)
+        lang = item.lang
         if lang is None:
             _log.error("내 언어를 모른다 (lang 을 안 받았다). 옮겨야 하는 발화를 버린다: [%s] %s", play.sender,
                        self._shown(play.text))
@@ -1540,7 +1580,7 @@ class DeviceB:
             self._log.event(Stage.DROPPED, item.utt, reason="not_ready")
             return
         self._drop_gate.clear()
-        lang = self._lang if play.translate else play.lang
+        lang = item.lang  # 재생 스레드가 옮긴 그 언어다 (_play)
         # 목소리: **말한 사람이 고른 것**(Play.voice) → 없으면 내 설정 → 그것도 없으면 합성기 기본값. 발화마다 고르므로
         # 진행자가 남성, 참여자가 여성을 골랐으면 듣는 쪽에서 둘이 다른 목소리로 들린다. 합성기는 구마다 voice 를 읽는다
         # (interp.tts.supertonic _generate) - 이어폰 스레드만 쓰는 자리라 락이 없다
@@ -1702,7 +1742,7 @@ class DeviceB:
         local_id = uuid.uuid4().hex
         if self._tracing:
             self._trace_spoken(turn, session, lang, text, local_id)  # ⚠️ A 에 넘기기(_flush) 전에 적는다
-        suspects = self._suspects(text)
+        suspects = self._suspects(text, lang)
         with self._out_lock:
             if self._out_closed:
                 suspects = None  # 끝내는 중이다. 화면이 닫혀 고를 사람이 없다 (머리 "-191" 조합표 ④)
@@ -1749,19 +1789,23 @@ class DeviceB:
 
     # ---- 오인식 밑줄 (S15P31E111-191, 머리 "-191") ----
 
-    def _suspects(self, text):
+    def _suspects(self, text, lang):
         """의심 단어 목록. 없거나 기능이 꺼져 있거나 붙은 화면이 없으면 None. **받아 적는 쪽의 작업 스레드**에서 불린다.
+
+        lang 은 이 문장을 받아 적은 언어다 - 그 언어의 찾는 것을 쓴다 (-203). 발언 중에 화면에서 언어를 바꿔도
+        이 발언의 문장은 받아 적은 언어 그대로라 어긋나지 않는다.
 
         노트북 중앙 0.37 ms · 최대 1.9 ms 라 이 스레드에서 불러도 된다 (2026-11-08, 1400회).
         ⚠️ 예외가 발생해도 문장을 잃지 않는다 - 밑줄 없이 그대로 보낸다.
         """
-        if self._suggester is None or self._hold_s <= 0:
+        suggester = self._suggesters.get(lang)
+        if suggester is None or self._hold_s <= 0:
             return None
         if not self.screen.attached():
             # 고를 사람이 없다 (화면 앱이 아직 안 붙었다 · 끊겼다). 붙잡아 봐야 늦게 나갈 뿐이다 (머리 "-201")
             return None
         try:
-            suspects = self._suggester.suggest(text)
+            suspects = suggester.suggest(text)
         except Exception:
             if self._suggest_gate.fail():
                 _log.exception("의심 단어를 찾다 예외가 발생했다. 밑줄 없이 보낸다: %s", self._shown(text))

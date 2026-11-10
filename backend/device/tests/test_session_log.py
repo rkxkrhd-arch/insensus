@@ -211,7 +211,7 @@ def make(tmp_path, *, session="s-1", asr=None, hold_s=3.0, mt_pieces=("Hello.",)
     asr, source, ctl = asr or FakeAsr(), MockSource(), Control()
     mt = MockTranslator(list(mt_pieces))
     b = DeviceB(source, transcriber=asr, lang="ko", mt=mt, split=split, hold_s=hold_s,
-                suggester=FakeSuggester(), session_log=log, device_no="ssafy-03")
+                suggesters={"ko": FakeSuggester()}, session_log=log, device_no="ssafy-03")
     b.screen = SubtitleScreen()
     b.start(ctl)
     if session is not None:
