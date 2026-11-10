@@ -139,7 +139,7 @@ hostname -I        # 이 주소(192.168.30.xxx)로 노트북에서 SSH 한다
 - 이름(`ssafy-03.local`)으로는 찾아지지 않았다(SSAFY 망이 mDNS를 막는 것으로 보인다). 안 붙으면 Pi 화면에서 `hostname -I`를 다시 본다.
 - 주소 임대는 24시간(`dhcp_lease_time = 86400`)이다. 켜 둔 동안에는 Pi가 알아서 연장해 같은 주소가 유지되고, 10/19에 세 대를 전원을 뽑았다 다시 꽂았을 때도 같은 주소로 돌아왔다(1번 `.58`, 2번 `.84`, 3번 `.94`). 하루 넘게 꺼 두면 다른 기기가 그 주소를 가져가 바뀔 수 있다.
 - WSL에서도 `SSAFY_202`의 Pi에 바로 닿는다(핫스팟 `172.20.10.x`에서는 안 됐다). WSL에서 쓰려면 Windows의 `id_ed25519_e111`을 `~/.ssh/`에 복사하고 권한을 600으로 둔다.
-- Pi에는 `PELIKAN`과 `SSAFY_202`가 둘 다 자동 연결(우선순위 같음)로 저장된다. **시연 이미지에서는 `SSAFY_202` 접속 정보를 지운다**(N-01 완전 오프라인): `sudo nmcli connection delete SSAFY_202`
+- Pi에는 `PELIKAN`과 `SSAFY_202`가 둘 다 자동 연결(우선순위 같음)로 저장된다. **운용 이미지에서는 지우지 않고 자동 연결만 끈다**(D-73, N-01 완전 오프라인): `bash offline_lockdown.sh apply --profiles`. [offline-lockdown.md](offline-lockdown.md) §5
 
 **Wi-Fi 절전 끄기 (10/19, 1·2호기 적용)**
 

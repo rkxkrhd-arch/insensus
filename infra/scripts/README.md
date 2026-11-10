@@ -183,3 +183,13 @@ infra/scripts/tests/test_selfnet.py  가짜 nmcli·systemctl·hotspot_offline.sh
 - 끝내기: 시간표대로 T+F+2~3 에 SSAFY_202 로 돌아온다. 일찍 끝내려면 `sudo bash selfnet.sh off`(참여자 먼저). 도는 실행이 있으면 `on` 은 멈춘다.
 - 시나리오가 SIGKILL 로 죽어 백업이 남아도 되돌린다: 시나리오가 시작할 때 사용자 유닛 `e111-selfnet-restore.service` 를 두고, T+F+12 타이머와 다음 부팅(백엔드보다 먼저)에서 `restore --auto` 를 부른다. 전환 뒤 누가 backend.env 를 고쳤으면(sha256 다름) 덮지 않고 알린다. 손으로는 `bash selfnet.sh restore`.
 - 시험 중에는 화면에서 역할·언어를 바꾸지 않는다. T+4·끝날 때 백엔드 재시작이 저장된 role·lang 을 적용해, 망과 백엔드 역할이 어긋난다.
+
+## 11/06 추가 — 외부 접속 차단 (-65, WP-129, T-OPS-02)
+```
+infra/scripts/offline_lockdown.sh     시간 동기·apt 타이머·업데이트 알림·Pi Connect·VNC·연결성 검사·로그 운반기를 끈다. plan(기본)·apply·status·revert, --profiles 는 D-73. idempotent
+infra/scripts/offline_capture.sh      tcpdump·ss·journalctl 로 외부 접속 시도를 잡는다. run N(지금부터) · arm N(다음 부팅, 망보다 먼저) · filter
+infra/scripts/offline_judge.py        캡처 폴더 판정: 0 통과 · 1 실패 · 2 판정 불가(캡처를 믿을 수 없음). 표준 라이브러리만
+infra/scripts/kiosk.sh                Chromium 이 화면 앱 주소 밖의 이름을 풀지 않게 했다(--host-resolver-rules)
+infra/scripts/tests/                  가짜 명령(fake_system.py)으로 도는 시험. .venv/bin/python -m pytest infra/scripts/tests -q
+infra/offline-lockdown.md             왜 끄는가, Chromium 실측, Pi 에서 재는 절차, D-73 방침, 시계 영향
+```
