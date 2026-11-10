@@ -138,7 +138,7 @@ boot_id() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
 payload_alive() {   # 시나리오가 이 부팅에서 아직 도나. 다른 부팅의 pid 는 다른 프로세스일 수 있어 boot_id 도 본다
   local pid bid
   [ -r "$PIDF" ] || return 1
-  read -r pid bid <"$PIDF"
+  read -r pid bid _ <"$PIDF"   # 셋째 칸은 전환 전 백엔드 상태 (payload_setup)
   [ -n "$pid" ] && [ "$bid" = "$(boot_id)" ] && alive "$pid"
 }
 
@@ -241,35 +241,53 @@ do_on() {
   exec bash "$HO" "$mode" --at "$AT" --for "$FOR" ${NOREBOOT:+--no-reboot} -- bash "$SELF" payload --for "$FOR"
 }
 
-payload_end() {   # 되돌리기. 백업이 없으면(바꾸기 전에 신호가 왔으면) backend.env 는 그대로다
+payload_end() {   # 되돌리기(본 셸의 trap). 백업이 없으면(바꾸기 전에 신호가 왔으면) backend.env 는 그대로다
+  trap '' TERM INT   # 되돌리는 동안 또 오는 신호는 버린다: 아래 $(...) 를 파싱하는 도중 trap 이 다시 돌면 bash 5.2 가 깨진다
+  # 바꾸기(자식)가 끝나거나 죽을 때까지 기다린다: 도는 중에 되돌리면 자식이 그 뒤에 다시 바꾼다. SETUP=$! 직전 신호는 $! 로 찾는다
+  local s="${SETUP:-${!:-}}" pid bid was=""
+  [ -z "$s" ] || wait "$s" 2>/dev/null
+  [ -r "$PIDF" ] && read -r pid bid was <"$PIDF"
   log "끝내라는 신호 → 되돌림"
   restore_env
   # 되돌릴 것이 없었어도 다시 띄운다: 끝 상태를 「전환 전처럼 돈다」 한 가지로 둔다 (!114 리뷰 막지 않는 것 2)
-  if [ "$WAS" = active ]; then restart_backend restart; else restart_backend stop; fi
+  # was 가 비었으면 재기 전에 신호가 왔다 → 띄운 채로 둔다
+  if [ "${was:-active}" = active ]; then restart_backend restart; else restart_backend stop; fi
   rm -f "$PIDF"
   exit 0
 }
 
-do_payload() {   # hotspot_offline.sh 가 T+4 에 사용자 권한으로 부른다. T+F+1 의 SIGTERM 을 받으면 10초 안에 되돌리고 끝낸다
-  local host="${E111_BROKER:-10.42.0.1}" f=30
-  [ "${1:-}" != --for ] || f="${2:-30}"
-  case "$f" in ''|*[!0-9]*) f=30 ;; esac
-  # 신호 처리를 먼저 건다: 바꾸는 도중에 신호가 와도 bash 는 그 명령이 끝난 뒤 trap 을 돌려 되돌린다
-  WAS=active   # 재기 전에 신호가 오면 백엔드를 띄운 채로 둔다
-  trap payload_end TERM INT
-  # pid 를 먼저 적는다: 지난 실행의 복원 타이머가 백업·전환 사이에 울려도 「아직 돈다」로 보고 손대지 않게
-  mkdir -p "$CONF"
-  printf '%s %s\n' "$$" "$(boot_id)" >"$PIDF"
-  WAS="$(as_user systemctl --user is-active "$UNIT" 2>/dev/null)"
+payload_setup() {   # payload_setup <주소> <분>: do_payload 의 자식 셸에서 돈다. trap 이 없어 그룹 신호를 받으면 그냥 죽는다(되돌리기는 본 셸 몫)
+  local host="$1" f="$2" bid was
+  bid="$(boot_id)"
+  # pid 를 먼저 적는다: 지난 실행의 복원 타이머가 백업·전환 사이에 울려도 「아직 돈다」로 보고 손대지 않게. $$ 는 본 셸 pid
+  printf '%s %s\n' "$$" "$bid" >"$PIDF"
+  was="$(as_user systemctl --user is-active "$UNIT" 2>/dev/null)"
+  printf '%s %s %s\n' "$$" "$bid" "${was:--}" >"$PIDF"   # 셋째 칸: 끝날 때 다시 띄울지 멈출지 (payload_end)
   if backup_left; then log "백업이 이미 있다 → 그대로 두고 쓴다 (지난 실행이 못 되돌린 것)"
   elif [ -e "$BENV" ]; then cp -p "$BENV" "$ORIG"
   else : >"$ABSENT"; fi
   set_host "$host" || die "backend.env 를 못 바꿨다"
   env_sum >"$SUM"
-  log "백엔드 브로커 → $(effective_host) (전: $UNIT ${WAS:-?})"
+  log "백엔드 브로커 → $(effective_host) (전: $UNIT ${was:-?})"
   restart_backend restart
   # 시간표(hotspot_offline.sh): 지금 T+4, 끝냄 T+F+1, 복귀 보증 T+F+10. 그 2분 뒤 = T+F+12. HOTSPOT_MINUTE 는 시험용 1분 길이
   arm_restore $(( (f - 4 + 12) * ${HOTSPOT_MINUTE:-60} ))
+}
+
+do_payload() {   # hotspot_offline.sh 가 T+4 에 사용자 권한으로 부른다. T+F+1 의 SIGTERM 을 받으면 10초 안에 되돌리고 끝낸다
+  local host="${E111_BROKER:-10.42.0.1}" f=30 rc
+  [ "${1:-}" != --for ] || f="${2:-30}"
+  case "$f" in ''|*[!0-9]*) f=30 ;; esac
+  mkdir -p "$CONF"
+  # 신호 처리를 먼저 걸고, 바꾸는 일은 자식 셸에 맡긴다. 본 셸은 끝날 때까지 wait 만 한다($(...) 를 펼치지 않는다):
+  # bash 5.2 는 $(...) 를 파싱하는 도중에 trap 이 돌면 파서가 깨져 trap 이 「unexpected EOF while looking for matching `)'」
+  # 로 실패한다 → rc 1 로 끝나거나 신호를 잃고 계속 돈다. 어느 쪽이든 backend.env 가 10.42.0.1 로 남는다 (5.3 은 안 깨진다)
+  trap payload_end TERM INT
+  payload_setup "$host" "$f" & SETUP=$!
+  wait "$SETUP"; rc=$?
+  # 바꾸기 실패(die, rc 1~128)면 지금과 같이 백업을 남기고 끝낸다 → status 경고, restore.
+  # >128 은 자식이 신호로 죽은 것(hotspot_offline 은 그룹째 SIGTERM): 본 셸에도 온 신호라 trap 이 되돌린다
+  [ "$rc" -eq 0 ] || [ "$rc" -gt 128 ] || exit "$rc"
   while :; do sleep 5 & wait $!; done
 }
 
