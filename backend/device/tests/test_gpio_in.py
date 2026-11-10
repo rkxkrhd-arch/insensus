@@ -116,7 +116,7 @@ def test_회전과_누름이_서로_다른_사건이다(rig):
 
     assert events.rotations == [+1, +1]
     assert len(events.selects) == 1
-    assert events.presses == []  # 다이얼 누름은 아케이드 버튼이 아니다 (D-97)
+    assert events.presses == []  # 다이얼 누름은 버튼(택트 스위치)이 아니다 (D-97)
 
 
 # --- 버튼 ------------------------------------------------------------------

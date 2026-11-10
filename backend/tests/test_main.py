@@ -321,13 +321,45 @@ def test_mic_wav_without_the_flag_says_so(tmp_path, capsys):
     assert "--mic 과 같이 줘야" in capsys.readouterr().err
 
 
-def test_mic_with_gpio_says_the_buttons_are_not_attached(capsys, monkeypatch):
-    """버튼은 가짜 B 에만 붙는다(node.run 의 buttons). 이 객체에 얹는 것은 다른 스토리다."""
+def test_mic_with_gpio_hands_the_buttons_to_the_real_b(capsys, monkeypatch):
+    """--mic 과 --gpio 를 같이 주면 버튼은 진짜 B 가 쥔다 (S15P31E111-205). 「안 붙는다」 줄은 없어졌다."""
     fake_interp(monkeypatch)
     device = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--gpio"]))
 
     assert device is not None
-    assert "버튼이 안 붙는다" in capsys.readouterr().err
+    assert device._make_buttons is GpioInput
+    assert "버튼이 안 붙는다" not in capsys.readouterr().err
+
+
+def test_mic_without_gpio_opens_no_pins(monkeypatch):
+    """--gpio 가 없으면 진짜 B 도 핀을 안 연다."""
+    fake_interp(monkeypatch)
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
+
+    assert device._make_buttons is None
+
+
+def test_with_the_mic_the_buttons_are_not_handed_to_node_too(tmp_path, monkeypatch):
+    """진짜 B 회차면 node.run 에 buttons 를 안 넘긴다. 버튼은 진짜 B 가 쥔다.
+
+    ⚠️ 넘겨도 핀이 두 번 열리지는 않는다 - node.run 은 device 를 받으면 가짜 B 를 안 만들고 buttons 를 안 쓴다
+    (control/node.py run). 「버튼을 누가 쥐나」를 main.py 에서 한 곳으로 보이게 하려는 조건이다.
+    """
+    fake_interp(monkeypatch)
+    args = main.parse_args(["--name", "ssafy-02", "--mic", "--gpio", "--bundle", str(tmp_path / "없는-번들"),
+                            "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port())])
+    seen = {}
+
+    async def fake_run(_got, device=None, buttons=None):
+        seen["device"], seen["buttons"] = device, buttons
+        if device is not None:
+            device.close()  # 대화 기록 스레드를 거둔다 (start 전이라 핀은 안 열렸다)
+
+    monkeypatch.setattr(main.node, "run", fake_run)
+    asyncio.run(main._run(args))
+
+    assert seen["device"] is not None and seen["device"]._make_buttons is GpioInput
+    assert seen["buttons"] is None
 
 
 def test_the_mic_flag_says_typing_does_nothing(tmp_path, capsys, monkeypatch):
@@ -353,14 +385,14 @@ def test_printed_lines_carry_no_warning_emoji(tmp_path, capsys, monkeypatch):
     """
     fake_interp(monkeypatch)
     wav = str(write_wav(tmp_path / "ko.wav"))
-    # ⚠️ 여섯 줄이 **서로 다른 깃발 조합**에서 찍힌다. 한 번만 부르면 몇 줄을 안 지나간다
+    # ⚠️ 다섯 줄이 **서로 다른 깃발 조합**에서 찍힌다. 한 번만 부르면 몇 줄을 안 지나간다
     main._device(main.parse_args(["--name", "ssafy-02", "--mic-wav", wav]))          # --mic 없이 (1)
-    main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--gpio"]))         # 버튼 · --play 없음 · 치는 글 (3)
+    main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--gpio"]))         # --play 없음 · 치는 글 (2)
     main._device(main.parse_args(["--name", "ssafy-02", "--play-wav", wav]))         # --play 없이 --play-wav (1)
     main._device(main.parse_args(["--name", "ssafy-02", "--play"]))                  # --mic 없이 --play (1)
     적은줄 = capsys.readouterr().err
 
-    assert 적은줄.count("주의:") == 6, f"여섯 줄을 다 안 지나갔다: {적은줄}"
+    assert 적은줄.count("주의:") == 5, f"다섯 줄을 다 안 지나갔다: {적은줄}"
     assert "⚠️" not in 적은줄, f"찍는 글에 ⚠️ 가 들어갔다: {적은줄}"
 
 

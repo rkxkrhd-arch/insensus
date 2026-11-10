@@ -6,7 +6,8 @@
 #   ⚠️ **윈도에서는 이 파일이 안 뜬다** — 깃발과 상관없이 그렇다. node.run 이 부르는
 #      loop.add_signal_handler 를 윈도 asyncio 가 안 갖는다 (device_b.py 머리에 자세히)
 #
-# --gpio: 아케이드 버튼(device/gpio_in.py)을 가짜 B 에 붙인다. 누름은 친 /btn 과 같은 길로 간다(fake_b.py). 기본은 꺼짐
+# --gpio: 버튼(택트 스위치, device/gpio_in.py)을 붙인다. 가짜 B 면 누름이 친 /btn 과 같은 길로 가고(fake_b.py),
+#         --mic 이면 진짜 B 가 핀을 열어 누름을 ButtonPress 로 A 에 보낸다(device_b.py). 기본은 꺼짐
 # --mic: 진짜 단말 입출력 객체(device/device_b.py)를 붙인다. 발언권을 받으면 마이크가 실제로 열리고,
 #        받아 적은 문장이 발화로 나간다. 무음이 한도에 닿으면 발언권을 반납한다. 기본은 꺼짐
 #   ⚠️ 깃발을 안 주면 지금까지와 **완전히 같게** 가짜 B 로 돈다. 팀 시험 시나리오는 그 길을 쓴다
@@ -75,7 +76,7 @@ class FieldsFormatter(logging.Formatter):
 
 def parse_args(argv=None):
     extra = argparse.ArgumentParser(add_help=False)
-    extra.add_argument("--gpio", action="store_true", help="아케이드 버튼을 붙인다. 기본은 꺼짐")
+    extra.add_argument("--gpio", action="store_true", help="버튼(택트 스위치)을 붙인다. 기본은 꺼짐")
     extra.add_argument(
         "--mic",
         action="store_true",
@@ -148,10 +149,6 @@ def _device(args):
         #    멀쩡히 뜬 뒤 **첫 발언권 승인 때** 작업 스레드에서 예외가 발생하고, 그 회차는
         #    발언 내내 마이크가 안 열린 채 돈다 - A 는 열린 줄로 안다. 띄우는 자리에서 막는다
         raise SystemExit(f"--mic-wav 로 준 파일이 없다: {args.mic_wav}")
-    if args.gpio:
-        # 버튼은 가짜 B 에만 붙는다(node.run 의 buttons 는 가짜 B 가 받는다). 버튼을 이 객체에
-        # 얹는 것은 다른 스토리다. 조용히 안 붙으면 "눌러도 안 먹는다"를 핀부터 의심하게 된다
-        node.err("주의: --mic 과 --gpio 를 같이 줬다. 버튼은 가짜 B 에만 붙는다 - 이번 회차에서는 버튼이 안 붙는다")
     if not args.play:
         # 조용히 지나가면 「왜 소리가 안 나나」를 이어폰·카드부터 의심하게 된다.
         # ⚠️ 「버린다」가 아니다 (S15P31E111-178). 번역은 그대로 돌고 자막은 화면에 뜬다
@@ -218,7 +215,8 @@ def _device(args):
     # device_no · role · configured 는 **화면에 내리는 값**이다 (계약 §5-1 device.info). A 는 제 것을 따로 안다
     return DeviceB(source, transcriber=transcriber, lang=args.lang,
                    mt=mt, tts=tts, glossary=glossary, suggester=suggester, split=split, sink=sink,
-                   device_no=args.name, role=args.role, configured=args.configured, session_log=session_log)
+                   device_no=args.name, role=args.role, configured=args.configured, session_log=session_log,
+                   buttons=GpioInput if args.gpio else None)  # 버튼 핀은 진짜 B 가 start() 에서 연다 (-205)
 
 
 def _session_log(path):
@@ -324,7 +322,8 @@ async def _run(args):
     server = await httpd.start(args.bundle, args.http_port, args.healthz, device_id=args.name,
                                ws=_routes(args, device) if device is not None else None)
     try:
-        await node.run(args, device=device, buttons=GpioInput if args.gpio else None)
+        # 진짜 B 회차면 버튼은 DeviceB 가 쥔다 (_device). node.run 의 buttons 는 가짜 B 가 받으므로 그 회차에만 넘긴다
+        await node.run(args, device=device, buttons=GpioInput if args.gpio and device is None else None)
     finally:
         await server.cleanup()  # node 가 끝난 뒤에 닫는다
 

@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from contract.events import (
+    ButtonPress,
     DeviceFault,
     DeviceState,
     DeviceStatus,
@@ -33,6 +34,7 @@ from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, WavSource
 from device.audio_out import CardGoneError, DeviceSink
 from device import device_b
 from device.device_b import DeviceB
+from device.gpio_in import GpioInput, GpioPins, MockDial
 
 WAIT_S = 3.0  # 조건이 설 때까지 기다리는 한도. 느린 기계에서도 넉넉하다
 
@@ -2619,3 +2621,137 @@ def test_a_broken_screen_does_not_stop_the_device_from_closing(caplog):
 
     assert wait_until(lambda: source.stops == 1), "화면이 터지면서 마이크가 열린 채 남았다"
     assert [r for r in caplog.records if "화면을 닫다 예외가 발생했다" in r.getMessage()]
+
+
+# --- 물리 버튼 (S15P31E111-205) ------------------------------------------------
+# 핀은 gpiozero 의 mock 핀(MockFactory)이다. mock 핀은 민 스레드에서 콜백을 부른다 (test_main.py).
+# 시계는 시험이 쥔다 - 상태가 바뀐 직후 0.3초(GpioTiming.settle_s)를 시험이 넘긴다.
+
+
+@pytest.fixture
+def pinned():
+    from gpiozero.pins.mock import MockFactory
+
+    factory = MockFactory()  # ⚠️ 시험마다 새로 (test_gpio_in.py factory)
+    pins = GpioPins()
+    rig = SimpleNamespace(factory=factory, pins=pins, dial=MockDial(pins, factory=factory),
+                          clock=[1000.0], made=[])
+
+    def buttons(**callbacks):
+        rig.made.append(GpioInput(pins=pins, pin_factory=factory, now=lambda: rig.clock[0], **callbacks))
+        return rig.made[-1]
+
+    rig.buttons = buttons
+    yield rig
+    factory.close()
+
+
+def test_a_physical_press_reaches_a_as_one_button_press_without_intent(pinned):
+    control = Control()
+    b = DeviceB(MockSource(), buttons=pinned.buttons)
+    b.start(control)
+    try:
+        assert pinned.made[0].is_open and pinned.made[0].missing == ()
+        assert control.of(ButtonPress) == []  # 대조군 - 누르기 전에는 0
+        pinned.dial.press(pinned.pins.button)
+        assert wait_until(lambda: control.of(ButtonPress))
+        assert control.of(ButtonPress) == [ButtonPress()]
+        assert control.of(ButtonPress)[0].intent is None  # 물리 버튼 - 뜻은 A 가 상태로 정한다
+    finally:
+        b.close()
+
+
+def test_the_dial_does_not_reach_a(pinned):
+    """다이얼 콜백은 안 넘긴다 (화면으로 보내는 것은 S15P31E111-206). 돌리고 눌러도 A 에 아무것도 안 간다."""
+    control = Control()
+    b = DeviceB(MockSource(), buttons=pinned.buttons)
+    b.start(control)
+    try:
+        pinned.dial.turn(+2)
+        pinned.dial.press(pinned.pins.dial_switch)
+        pinned.dial.press(pinned.pins.button)  # 뒤에 하나를 더 보내 앞의 것이 처리된 것으로 읽는다
+        assert wait_until(lambda: control.of(ButtonPress))
+        assert control.events == [ButtonPress()]
+    finally:
+        b.close()
+
+
+def test_a_press_right_after_a_state_change_is_blocked_for_0_3_s(pinned):
+    control = Control()
+    b = DeviceB(MockSource(), buttons=pinned.buttons)
+    b.start(control)
+    try:
+        gpio = pinned.made[0]
+        b.handle(DeviceState(DeviceStatus.IDLE, False, None))  # 상태가 바뀌었다 - 0.3초 막는다
+        pinned.dial.press(pinned.pins.button)
+        assert gpio.blocked == 1 and control.of(ButtonPress) == []
+        pinned.clock[0] += 0.31  # 0.3초가 지났다
+        pinned.dial.press(pinned.pins.button)
+        assert wait_until(lambda: len(control.of(ButtonPress)) == 1)
+        # ⚠️ 통과한 누름도 0.3초 창을 연다 (연타가 둘이 되지 않게, gpio_in.py _PressGate). 그 창을 먼저 넘긴다
+        pinned.clock[0] += 0.31
+        b.handle(DeviceState(DeviceStatus.IDLE, True, None))  # 같은 상태 - 다시 막지 않는다
+        pinned.dial.press(pinned.pins.button)
+        assert wait_until(lambda: len(control.of(ButtonPress)) == 2)
+        assert gpio.blocked == 1
+    finally:
+        b.close()
+
+
+def test_close_releases_the_button_pins(pinned):
+    control = Control()
+    b = DeviceB(MockSource(), buttons=pinned.buttons)
+    b.start(control)
+    gpio = pinned.made[0]
+    b.close()
+    assert not gpio.is_open
+    pinned.dial.press(pinned.pins.button)  # 해제한 뒤 누름은 아무 데도 안 간다
+    assert control.of(ButtonPress) == []
+    again = GpioInput(pins=pinned.pins, pin_factory=pinned.factory)  # 점유 오류 없이 다시 잡힌다
+    try:
+        assert again.open() is True
+    finally:
+        again.close()
+
+
+def test_start_twice_opens_the_pins_once(pinned):
+    b = DeviceB(MockSource(), buttons=pinned.buttons)
+    b.start(Control())
+    b.start(Control())
+    try:
+        assert len(pinned.made) == 1
+    finally:
+        b.close()
+
+
+def test_without_buttons_no_pins_are_opened():
+    b = DeviceB(MockSource())
+    b.start(Control())
+    try:
+        assert b._buttons is None
+    finally:
+        b.close()
+
+
+def test_the_device_starts_without_buttons_when_the_pins_cannot_open(pinned, caplog):
+    """핀 공장이 핀을 못 준다 - 배포 venv 에 lgpio 가 없을 때 단말이 이 길로 온다. 예외 없이 뜨고 닫힌다."""
+
+    class BoomFactory(type(pinned.factory)):
+        def pin(self, *args, **kwargs):
+            raise RuntimeError("핀 공장이 핀을 못 준다")
+
+    made = []
+
+    def buttons(**callbacks):
+        made.append(GpioInput(pin_factory=BoomFactory(), **callbacks))
+        return made[-1]
+
+    b = DeviceB(MockSource(), buttons=buttons)
+    with caplog.at_level(logging.ERROR, logger="device.gpio_in"):
+        b.start(Control())
+    try:
+        assert made[0].is_open is False
+        assert made[0].missing == ("버튼", "다이얼", "다이얼 누름")
+        b.handle(DeviceState(DeviceStatus.IDLE, False, None))  # 못 연 채로 상태가 와도 예외가 없다
+    finally:
+        b.close()
