@@ -150,9 +150,9 @@ def feed(*events):
     return from_threads
 
 
-def said(text, turn, lang="ko"):
+def said(text, turn, lang="ko", voice=None):
     """B 가 넘긴 보낼 발화 사건."""
-    return FROM_B, Spoken(turn, lang, text, "l-1")
+    return FROM_B, Spoken(turn, lang, text, "l-1", voice)
 
 
 def test_paho_스레드에서_온_메시지를_루프_스레드에서_거른다(monkeypatch):
@@ -235,7 +235,7 @@ def test_floor_state_로_세션이_바뀌면_중복_기억을_비운다():
 def test_끼어들기로_끝난_발언의_늦은_발화는_버린다():
     # -120 #4·#5: floor_state 로 발언 기억을 채운다
     node = node_in(state_of(speaker="ssafy-03", turn=1, kind=Kind.GRANT, device="ssafy-03"))
-    assert node.receive(payload_of(sender="ssafy-03")) == (Play("ssafy-03", 1, 1, "ko", "출구는 어디에 있나요?", False), None)
+    assert node.receive(payload_of(sender="ssafy-03")) == (Play("ssafy-03", 1, 1, "ko", "출구는 어디에 있나요?", False, None), None)
     node.take_state(state_of(speaker=MOD, turn=2, kind=Kind.REVOKE, device="ssafy-03", reason=Reason.BARGE_IN, seq=2))
     assert node.receive(payload_of(sender="ssafy-03", index=2)) == (None, "버림: barge_in")
     assert node.receive(payload_of(sender="ssafy-04", turn=2)) == (None, "버림: not_speaker 발언자 ssafy-01")
@@ -243,7 +243,7 @@ def test_끼어들기로_끝난_발언의_늦은_발화는_버린다():
 
 def test_발언권_상태보다_먼저_온_발화는_B_에_넘기고_표준_오류에_남긴다():
     node = node_in()  # 세션 시작. 발언 0, 발언자 없음
-    play = Play("ssafy-01", 1, 1, "ko", "출구는 어디에 있나요?", False)
+    play = Play("ssafy-01", 1, 1, "ko", "출구는 어디에 있나요?", False, None)
     assert node.receive(payload_of()) == (play, "발언 1 이 발언권 상태보다 먼저 옴")
 
 
@@ -259,6 +259,28 @@ def test_발언_중이면_친_줄마다_발화를_보내고_발언_번호는_flo
         ("ssafy-01", SESSION, 3, 2, "en", "둘"),
     ]
     assert capsys.readouterr().err.splitlines() == [STARTED, "보냄 #1: 하나", "보냄 #2: 둘"]
+
+
+def test_단말의_목소리_설정은_발화에_실려_나가고_없으면_칸이_없다(capsys):
+    """Spoken.voice → utterance.voice. 듣는 단말이 이 목소리로 낸다. None 이면 §4.6 의 10개 그대로다 (옛 단말과 같은 모양)."""
+    node = node_in(state_of(speaker="ssafy-01", turn=3), name="ssafy-01")
+    client = FakeClient()
+    run_consume(feed(said("하나", 3, voice="male"), said("둘", 3)), node, client)
+
+    sent = client.sent("e111/v1/utterance/ssafy-01")
+    assert [m.get("voice") for m in sent] == ["male", None]
+    assert "voice" not in sent[1]
+
+
+@pytest.mark.parametrize(("sent", "got"), [("male", "male"), ("female", "female"), (None, None), ("robot", None), (3, None)])
+def test_받은_발화의_목소리는_아는_값만_Play_에_싣는다(sent, got):
+    """모르는 값·없는 칸은 None - 듣는 단말 설정으로 낸다 (receive_filter 는 모르는 필드를 버리지 않는다)."""
+    node = node_in(state_of(speaker="ssafy-03", turn=1, kind=Kind.GRANT, device="ssafy-03"))
+    msg = make_utterance("ssafy-03", SESSION, 1, 1, "ko", "출구는 어디에 있나요?")
+    if sent is not None:
+        msg["voice"] = sent
+    play, _ = node.receive(json.dumps(msg, ensure_ascii=False).encode())
+    assert play == Play("ssafy-03", 1, 1, "ko", "출구는 어디에 있나요?", False, got)
 
 
 def test_발언_번호가_바뀌면_발화_번호를_1부터_다시_센다():

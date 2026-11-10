@@ -648,7 +648,7 @@ def test_an_incoming_utterance_reaches_the_screen():
     async def scenario(run, session):
         async with await run.open(session) as ws:
             await take(ws)
-            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="hello", translate=True))
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="hello", translate=True, voice=None))
             return await take(ws)
 
     got = serve(server(), scenario)
@@ -663,7 +663,7 @@ def test_an_utterance_in_my_own_language_says_no_translation_is_coming():
     async def scenario(run, session):
         async with await run.open(session) as ws:
             await take(ws)
-            run.push(Play(sender=OTHER, turn=3, index=0, lang="ko", text="안녕하세요", translate=False))
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="ko", text="안녕하세요", translate=False, voice=None))
             return await take(ws)
 
     got = serve(server(), scenario)
@@ -673,8 +673,8 @@ def test_an_utterance_in_my_own_language_says_no_translation_is_coming():
 def test_handle_gives_back_the_seq_it_put_on_the_utterance():
     """⚠️ B 가 이 값을 쥐고 있다가 번역문에 그대로 싣는다 (device_b.py _Incoming). 발화가 아니면 None 이다."""
     screen = server()
-    assert screen.handle(Play(sender=OTHER, turn=3, index=0, lang="en", text="one", translate=True)) == 1
-    assert screen.handle(Play(sender=OTHER, turn=3, index=1, lang="en", text="two", translate=True)) == 2
+    assert screen.handle(Play(sender=OTHER, turn=3, index=0, lang="en", text="one", translate=True, voice=None)) == 1
+    assert screen.handle(Play(sender=OTHER, turn=3, index=1, lang="en", text="two", translate=True, voice=None)) == 2
     assert screen.handle(MicOpen(3, 10.0)) is None
 
 
@@ -684,7 +684,7 @@ def test_the_translation_follows_clause_by_clause_under_the_same_seq():
     async def scenario(run, session):
         async with await run.open(session) as ws:
             await take(ws)
-            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="Hello, everyone.", translate=True))
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="Hello, everyone.", translate=True, voice=None))
             seq = 1
             run.server.translated(seq, "안녕하세요,", False)
             run.server.translated(seq, "안녕하세요, 여러분.", False)
@@ -710,7 +710,7 @@ def test_a_translation_cut_by_a_barge_in_says_so():
     async def scenario(run, session):
         async with await run.open(session) as ws:
             await take(ws)
-            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="Please stop.", translate=True))
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="Please stop.", translate=True, voice=None))
             run.server.translated(1, "", True, stopped=True)
             return await take(ws, 2)
 
@@ -725,7 +725,7 @@ def test_a_translation_without_a_seq_is_dropped():
         async with await run.open(session) as ws:
             await take(ws)
             run.server.translated(None, "어디에도 안 붙는다", True)
-            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="뒤의 것", translate=False))
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="뒤의 것", translate=False, voice=None))
             return await take(ws)
 
     got = serve(server(), scenario)
@@ -739,7 +739,7 @@ def test_the_envelope_carries_the_contract_version():
     async def scenario(run, session):
         async with await run.open(session) as ws:
             await take(ws)
-            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="hello", translate=True))
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="hello", translate=True, voice=None))
             run.server.translated(1, "안녕", True)
             return await take(ws, 2)
 
@@ -753,7 +753,7 @@ def test_a_participant_device_cannot_tell_the_senders_role():
     async def scenario(run, session):
         async with await run.open(session) as ws:
             await take(ws)
-            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="hello", translate=True))
+            run.push(Play(sender=OTHER, turn=3, index=0, lang="en", text="hello", translate=True, voice=None))
             return await take(ws)
 
     got = serve(server(role=PARTICIPANT), scenario)

@@ -397,7 +397,7 @@ def test_other_events_are_ignored(started):
     """재생·단말 상태는 다른 스토리다. 받아도 예외가 발생하지 않는다."""
     b, source = started()
 
-    b.handle(Play("ssafy-01", 1, 0, "ko", "안녕하세요", True))
+    b.handle(Play("ssafy-01", 1, 0, "ko", "안녕하세요", True, None))
     b.handle(DeviceState(DeviceStatus.IDLE, False, None))
     b.handle(MicOpen(1, 10.0))  # 뒤의 것이 처리되면 앞의 것도 지나갔다
 
@@ -747,9 +747,12 @@ class MockSynthesizer(BareModel):
         self.trace, self.calls = trace if trace is not None else [], []
         self.chunks, self.delay = chunks, delay
         self.cancelled = False
+        self.voice = 0  # 기본 목소리 번호 (Supertonic 래퍼처럼 구마다 읽는다). voices 에 구마다 그때 값을 적는다
+        self.voices = []
 
     def synthesize(self, text, lang):
         self.calls.append((text, lang))
+        self.voices.append(self.voice)
         self.trace.append(f"tts:{text}")
         for _ in range(self.chunks):
             if self.cancelled:
@@ -807,7 +810,7 @@ def playing(started, *, pieces=(), lang="ko", trace=None, **models):
 
 
 def play(sender="ssafy-03", turn=1, index=1, lang="en", text="Hello.", translate=True):
-    return Play(sender, turn, index, lang, text, translate)
+    return Play(sender, turn, index, lang, text, translate, None)
 
 
 def test_an_untranslated_play_goes_straight_to_the_synthesizer(started, caplog):
@@ -821,6 +824,41 @@ def test_an_untranslated_play_goes_straight_to_the_synthesizer(started, caplog):
     assert tts.calls == [("안녕하세요.", "ko"), ("반갑습니다.", "ko")]
     assert sink.pull(1 << 20)[: 2 * 12] == b"\x01\x00" * 12  # 통에 든 것이 장치로 나간다 (6글자 + 6글자)
     assert "(ko→ko, 그대로): 구 2개" in caplog.text
+
+
+@pytest.mark.parametrize(("play_voice", "my_voice", "sid"), [
+    ("male", "female", 8),   # 말한 사람이 고른 것이 먼저다
+    (None, "female", 2),     # 안 실려 왔으면(옛 단말) 내 설정
+    (None, None, 0),         # 아무도 안 골랐으면 합성기 기본값
+], ids=["speaker", "mine", "default"])
+def test_the_voice_is_the_speakers_then_mine_then_the_synthesizers_default(started, play_voice, my_voice, sid):
+    b, _, tts, _, _ = playing(started, voice=my_voice)
+    b.handle(Play("ssafy-03", 1, 1, "ko", "안녕하세요. 반갑습니다.", False, play_voice))
+    assert wait_until(lambda: len(tts.calls) == 2)
+    assert tts.voices == [sid, sid]
+
+
+def test_each_play_picks_its_own_voice(started):
+    """진행자(남성)와 참여자(여성)가 번갈아 말하면 같은 이어폰에서 둘이 다른 목소리로 들린다."""
+    b, _, tts, _, _ = playing(started)
+    b.handle(Play("ssafy-01", 1, 1, "ko", "안녕하세요.", False, "male"))
+    b.handle(Play("ssafy-03", 2, 1, "ko", "반갑습니다.", False, "female"))
+    b.handle(Play("ssafy-04", 3, 1, "ko", "네.", False, None))
+    assert wait_until(lambda: len(tts.calls) == 3)
+    assert tts.voices == [8, 2, 0]
+
+
+def test_a_sentence_i_say_carries_my_voice_and_set_voice_changes_the_next_one(speaking):
+    """Spoken.voice = 내 설정. 설정 화면에서 바꾸면 다음 문장부터다 (set_voice)."""
+    b, source, asr, control = speaking(voice="female")
+    b.handle(MicOpen(1, 10.0))
+    assert wait_until(lambda: source.running)
+    asr.say("하나")
+    assert wait_until(lambda: any(isinstance(e, Spoken) for e in control.events))
+    b.set_voice("male")
+    asr.say("둘")
+    assert wait_until(lambda: sum(isinstance(e, Spoken) for e in control.events) == 2)
+    assert [(e.text, e.voice) for e in control.events if isinstance(e, Spoken)] == [("하나", "female"), ("둘", "male")]
 
 
 def test_a_translated_play_is_split_into_clauses_for_the_ear(started):
@@ -1797,11 +1835,11 @@ def speaking():
     """받아 적는 쪽까지 붙인 DeviceB. (b, source, asr, control) 을 준다."""
     made = []
 
-    def make(asr=None, source=None, control=None, lang="ko"):
+    def make(asr=None, source=None, control=None, lang="ko", **kw):
         source = source if source is not None else MockSource()
         asr = asr if asr is not None else FakeAsr()
         control = control if control is not None else Control()
-        b = DeviceB(source, transcriber=asr, lang=lang)
+        b = DeviceB(source, transcriber=asr, lang=lang, **kw)
         b.start(control)
         made.append(b)
         return b, source, asr, control
@@ -2331,7 +2369,7 @@ def test_a_play_arriving_while_stopping_is_not_spoken(started):
     assert wait_until(lambda: tts.is_ready)
 
     b._stopping.set()  # close() 가 서는 그 순간을 만든다
-    b.handle(Play("ssafy-01", 1, 0, "en", "hello", True))
+    b.handle(Play("ssafy-01", 1, 0, "en", "hello", True, None))
     b.handle(MicOpen(1, 10.0))  # 뒤의 것이 지나가면 앞의 것도 지나갔다 (FIFO)
     time.sleep(0.2)
 

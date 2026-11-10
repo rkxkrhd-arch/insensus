@@ -232,6 +232,10 @@ class Play:
     # B 가 다시 비교하지 않는다. 비교하는 곳이 둘이면 둘이 다른 답을 낼 수 있다.
     translate: bool
 
+    # 말한 사람이 고른 합성 목소리 ("female" / "male", control/settings.py VOICES). utterance 의 voice 칸 그대로.
+    # 없으면(옛 단말 · 안 고름) None - 기본값은 없다(계약 규칙), 만드는 쪽이 늘 넣는다. B 는 제 설정, 그것도 없으면 기본 목소리로 낸다 (device_b.py _speak).
+    voice: str | None
+
     # 세션 ID 는 싣지 않는다. SRS IF-C08 에는 있고 5절에는 없다.
     # B 가 세션 로그에 쓸 세션 ID 는 SessionStarted 로 받는다.
 
@@ -454,6 +458,10 @@ class Spoken:
     # 이번에는 local_id 를 싣는 것만 한다(안건 ④). 로그 함수 모양과 stage 이름은 contract/ 에,
     # 파일 쓰기는 B 쪽에 두는 쪽으로 -55 에서 정한다.
     local_id: str
+
+    # 이 단말 사용자가 설정 화면에서 고른 합성 목소리 ("female" / "male"). 듣는 단말이 이 목소리로 낸다.
+    # 안 골랐으면 None. A 는 고치지 않고 utterance 의 voice 칸에 싣는다 (None 이면 칸을 안 만든다, pub.py).
+    voice: str | None
 
 
 @dataclass(frozen=True)

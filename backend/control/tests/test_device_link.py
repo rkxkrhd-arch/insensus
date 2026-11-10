@@ -128,7 +128,7 @@ def moderator():
 
 
 def said(text, turn, lang="ko"):
-    return FROM_B, Spoken(turn, lang, text, "l-1")
+    return FROM_B, Spoken(turn, lang, text, "l-1", None)
 
 
 def run(node, *events, b=None, limit=LIMIT, from_threads=None):
@@ -451,7 +451,7 @@ def test_받은_발화는_B에_재생_지시로_넘기고_언어가_다르면_�
     node = Node(ME, lang="ko")
     node.take_state(json.loads(state(1, speaker=MOD, turn=1)[1]))
     b, _ = run(node, utterance(MOD, "en", 1), utterance(MOD, "ko", 2), utterance(ME, "ko", 1))
-    assert b.of(Play) == [Play(MOD, 1, 1, "en", "x", True), Play(MOD, 1, 2, "ko", "x", False)]  # 자기 발화는 없다
+    assert b.of(Play) == [Play(MOD, 1, 1, "en", "x", True, None), Play(MOD, 1, 2, "ko", "x", False, None)]  # 자기 발화는 없다
 
 
 def test_끊김으로_회수된_발언의_문장이_재접속_뒤에_와도_재생하지_않는다(capsys):
@@ -466,7 +466,7 @@ def test_끊김으로_회수된_발언의_문장이_재접속_뒤에_와도_재�
         state(3, turn=1),  # 그 단말이 다시 붙어 진행자가 상태를 다시 알렸다
         utterance(2),
     )
-    assert b.of(Play) == [Play(OTHER, 1, 1, "ko", "x", False)]
+    assert b.of(Play) == [Play(OTHER, 1, 1, "ko", "x", False, None)]
     assert "버림: disconnect" in capsys.readouterr().err.splitlines()
 
 
@@ -609,7 +609,7 @@ def test_B_입구는_루프_밖_여러_스레드에서_불러도_루프_스레�
     def from_threads(put, to_control):
         def asr(n):
             for i in range(25):
-                to_control(Spoken(1, "ko", f"{n}-{i}", f"{n}-{i}"))
+                to_control(Spoken(1, "ko", f"{n}-{i}", f"{n}-{i}", None))
 
         workers = [threading.Thread(target=asr, args=(n,), name=f"asr-{n}") for n in range(4)]
         for w in workers:

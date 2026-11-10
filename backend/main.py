@@ -115,6 +115,8 @@ def parse_args(argv=None):
     #    합치기 전 값 둘(argv · 파일)로 다시 본다. 파일은 한 번 더 읽는다 - 깨졌다는 줄은 apply_config 가 이미 냈다
     from_file, _ = read_config(args.config)
     args.configured = is_configured(argv, from_file)
+    # 저장된 목소리 (설정 화면 → device.json voice, 없으면 None). 여기서 한 번 읽어 진짜 B 와 REST 에 넘긴다 (-211)
+    args.voice = from_file.get("voice")
     # 명령 인자로 받은 role · lang. 설정 파일보다 앞서므로 화면에서 저장해도 적용되지 않는 칸이다 (device/rest_api.py RestApi)
     args.pinned = given_args(argv)
     return args
@@ -164,7 +166,7 @@ def _device(args):
 
     from device.asr_in import make_transcriber
     from device.audio_in import DeviceSource, WavSource
-    from device.device_b import DeviceB
+    from device.device_b import VOICE_SID, DeviceB
 
     # device/ 의 로그를 표준 오류로 낸다. 안 하면 info 가 안 보여서 「블록 몇 개가 왔나」를 못 본다.
     # ⚠️ root 가 아니라 device 로거에만 단다. 깃발을 안 준 회차의 출력을 건드리지 않으려고.
@@ -202,6 +204,11 @@ def _device(args):
     source = WavSource(args.mic_wav, realtime=True) if args.mic_wav is not None else DeviceSource()
     # ⚠️ 번역기는 **늘** 만든다. --play 는 이어폰만 가른다 (머리 --play). 합성기는 그때만 만든다
     mt, tts, glossary, suggester, split = _models(play=args.play, lang=args.lang)
+    # 목소리 (설정 화면 → device.json voice). 내가 보내는 문장에 실려 **듣는 단말**이 이 목소리로 낸다 (device_b.py VOICE_SID).
+    # 없으면 안 싣는다 - 듣는 쪽 설정이나 기본 목소리(F1). 켠 뒤에도 /api/config 로 바뀐다 (_routes)
+    voice = args.voice
+    if voice is not None:
+        node.err(f"내 목소리: {voice} (듣는 단말에서 번호 {VOICE_SID[voice]})")
     # 표본율은 합성 모델을 올린 뒤에야 알아서, 이어폰은 만드는 함수로 넘긴다 (device_b.py)
     sink = None
     if args.play_wav is not None:
@@ -216,7 +223,8 @@ def _device(args):
     return DeviceB(source, transcriber=transcriber, lang=args.lang,
                    mt=mt, tts=tts, glossary=glossary, suggester=suggester, split=split, sink=sink,
                    device_no=args.name, role=args.role, configured=args.configured, session_log=session_log,
-                   buttons=GpioInput if args.gpio else None)  # 버튼 핀은 진짜 B 가 start() 에서 연다 (-205)
+                   buttons=GpioInput if args.gpio else None,  # 버튼 핀은 진짜 B 가 start() 에서 연다 (-205)
+                   voice=voice)
 
 
 def _session_log(path):
@@ -298,7 +306,8 @@ def _routes(args, device):
     api = RestApi(config_path=args.config, read_config=read_config, device_no=args.name,
                   role=args.role, lang=args.lang, roles=FIELDS["role"][1], langs=FIELDS["lang"][1],
                   app_version=APP_VERSION, screen=device.screen, log_path=args.session_log_path,
-                  pinned=args.pinned)
+                  pinned=args.pinned, voices=FIELDS["voice"][1], voice=args.voice,
+                  apply_voice=device.set_voice)
 
     def attach(app):
         device.screen.attach(app)

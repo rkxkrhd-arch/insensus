@@ -464,7 +464,7 @@ def test_같은_발언의_장치_실패가_두_번_와도_반납은_한_번이�
 
 def test_장치_실패_반납_뒤_온_마지막_문장은_보낸다():
     # D-32: 반납이면 닫을 때 하던 문장을 보낸다
-    b, client = run(Node(ME), SPEAKING, (FROM_B, DeviceFault(FaultKind.MIC_OPEN, 5)), (FROM_B, Spoken(5, "ko", "마지막 문장", "l-1")))
+    b, client = run(Node(ME), SPEAKING, (FROM_B, DeviceFault(FaultKind.MIC_OPEN, 5)), (FROM_B, Spoken(5, "ko", "마지막 문장", "l-1", None)))
     assert [m["text"] for m in client.sent(MINE)] == ["마지막 문장"]
 
 
@@ -474,7 +474,7 @@ def test_장치_실패로_끝난_발언의_문장은_다른_단말이_재생한�
     grant = state(1, speaker=ME, kind=Kind.GRANT, device=ME)
     released = state(2, kind=Kind.RELEASE, device=ME, reason=EndReason.DEVICE_FAULT)
     b, _ = run(Node(OTHER), grant, released, (RECEIVED, late))
-    assert b.of(Play) == [Play(ME, 5, 1, "ko", "마지막 문장", False)]
+    assert b.of(Play) == [Play(ME, 5, 1, "ko", "마지막 문장", False, None)]
 
 
 def test_진행자_자기_장치_실패는_바로_반납하고_화면에_사유를_넘긴다():

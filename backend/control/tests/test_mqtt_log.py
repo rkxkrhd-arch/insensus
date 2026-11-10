@@ -57,7 +57,7 @@ def say(node, client, local_id="l-1", text="출구는 어디에 있나요?"):
     """B 가 Spoken 하나를 넘긴 것처럼 on_device 를 부른다. 발언 중이면 link.start 에서 마이크가 열린다."""
     link = DeviceLink(node, NullB())
     link.start(lambda event: None)
-    on_device(node, client, link, Spoken(node.view.turn, node.lang, text, local_id))
+    on_device(node, client, link, Spoken(node.view.turn, node.lang, text, local_id, None))
 
 
 def logged_node(name, speaker=OTHER):

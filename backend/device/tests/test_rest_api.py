@@ -50,10 +50,11 @@ def save(path, role, lang):
     return write_config(path, role, lang, device_no=ME, app_version=VERSION, read_config=settings.read_config)
 
 
-def api(config, *, screen=None, log_path=None, role=PARTICIPANT, lang="ko", pinned=()):
+def api(config, *, screen=None, log_path=None, role=PARTICIPANT, lang="ko", pinned=(), voice=None, apply_voice=None):
     return RestApi(config_path=config, read_config=settings.read_config, device_no=ME, role=role, lang=lang,
                    roles=settings.FIELDS["role"][1], langs=settings.FIELDS["lang"][1], app_version=VERSION,
-                   screen=screen, log_path=log_path, pinned=pinned)
+                   screen=screen, log_path=log_path, pinned=pinned,
+                   voices=settings.FIELDS["voice"][1], voice=voice, apply_voice=apply_voice)
 
 
 def serve(rest, scenario, *, bundle=None, screen=None):
@@ -114,6 +115,14 @@ def run(rest, *requests, **kw):
 def test_schema_matches_the_reader():
     from device import rest_api
     assert rest_api.SCHEMA == settings.SCHEMA
+
+
+def test_the_voice_names_match_the_number_table():
+    """설정이 받는 목소리 이름(control/settings.py VOICES)과 번호표(device/device_b.py VOICE_SID)는 같아야 한다.
+    한쪽만 늘리면 PUT 은 받는데 main 이 켤 때 VOICE_SID[voice] 에서 KeyError 로 멈춘다 (!125 리뷰)."""
+    from device.device_b import VOICE_SID
+
+    assert set(settings.FIELDS["voice"][1]) == set(VOICE_SID)
 
 
 def test_save_writes_role_and_lang_and_keeps_schema_device_id_and_unknown_keys(tmp_path):
@@ -326,7 +335,7 @@ def test_get_config_reads_the_file_and_lists_langs(tmp_path):
     path = configured_file(tmp_path / "device.json", MODERATOR, "en")
     [(status, body)] = run(api(path), ("GET", CONFIG, {}))
     assert status == 200
-    assert body == {"deviceNo": ME, "role": MODERATOR, "lang": "en", "langs": list(settings.FIELDS["lang"][1])}
+    assert body == {"deviceNo": ME, "role": MODERATOR, "lang": "en", "langs": list(settings.FIELDS["lang"][1]), "voice": None}
 
 
 def test_get_config_fills_missing_fields_with_the_running_values(tmp_path):
@@ -351,7 +360,7 @@ def test_put_saves_and_get_reads_it_back(tmp_path):
     {"json": ["moderator", "en"]},
     {"json": {"role": "boss", "lang": "en"}},
     {"json": {"role": MODERATOR, "lang": "fr"}},
-    {"json": {"role": MODERATOR}},
+    {"json": {}},   # 아는 칸이 하나도 없다. role 만 보내는 것은 이제 된다 (lang 은 지금 값) — 목소리만 바꾸는 PUT 과 같은 규칙
 ])
 def test_bad_put_is_400_and_does_not_touch_the_file(tmp_path, opts):
     path = configured_file(tmp_path / "device.json")
@@ -611,3 +620,82 @@ def test_log_reads_while_the_session_log_keeps_writing(tmp_path):
     assert counts == sorted(counts)
     assert counts[-1] > 0
     assert len(read_log(path, "s1")["lines"]) >= counts[-1]
+
+
+# ---------------- 합성 목소리 (설정 화면 → voice, 바로 적용) ----------------
+
+
+def test_put_voice_alone_saves_applies_at_once_and_get_reads_it_back(tmp_path):
+    path = configured_file(tmp_path / "device.json", role=MODERATOR, lang="en")
+    applied = []
+    got = run(api(path, role=MODERATOR, lang="en", apply_voice=applied.append),
+              ("PUT", CONFIG, {"json": {"voice": "male"}}), ("GET", CONFIG, {}))
+    assert got[0][0] == 200 and got[0][1]["voice"] == "male"
+    assert (got[0][1]["role"], got[0][1]["lang"]) == (MODERATOR, "en")   # 안 보낸 칸은 지금 값 그대로
+    assert got[1][1]["voice"] == "male"
+    assert applied == ["male"]                                            # 저장 직후 합성기에 넣었다
+    assert settings.read_config(path)[0]["voice"] == "male"              # 다시 띄워도 읽힌다
+    assert settings.read_config(path)[0]["role"] == MODERATOR            # role · lang 은 안 건드렸다
+
+
+def test_put_voice_alone_on_a_first_boot_device_leaves_role_lang_and_configured_alone(tmp_path):
+    """설정 화면에서 목소리만 바꿨다 (화면은 바꿀 때마다 PUT {voice}). role · lang 은 Join 이 정한다 - 파일에도 화면에도
+    안 건드린다 (!125 리뷰). 안 그러면 첫 부팅 단말이 다음 부팅부터 configured 가 되고, 설정 화면에서 고른 역할·언어가
+    돌고 있는 값으로 되돌아간다."""
+    path = first_boot(tmp_path / "device.json")
+    screen = ScreenServer(ME, PARTICIPANT, "ko", configured=False)
+
+    async def scenario(call, session, base):
+        async with session.ws_connect(base + "/ws") as ws:
+            await _device_infos(ws)
+            status, _body = await call("PUT", CONFIG, json={"voice": "male"})
+            return status, await _device_infos(ws)
+
+    status, after = serve(api(path, screen=screen), scenario, screen=screen)
+    got, problem = settings.read_config(path)
+    assert status == 200 and problem is None
+    assert got == {"name": ME, "voice": "male"}   # role · lang 은 파일에 안 생겼다 - 다음 부팅도 설정 화면
+    assert after == []                            # configured=true 인 device.info 를 안 보냈다 - 화면의 role · lang 을 안 덮는다
+
+
+def test_get_without_a_saved_voice_shows_the_running_value(tmp_path):
+    path = first_boot(tmp_path / "device.json")
+    [(_, body)] = run(api(path, voice="female"), ("GET", CONFIG, {}))
+    assert body["voice"] == "female"
+    [(_, body)] = run(api(path), ("GET", CONFIG, {}))
+    assert body["voice"] is None
+
+
+def test_put_role_and_lang_without_voice_keeps_the_saved_voice(tmp_path):
+    path = configured_file(tmp_path / "device.json", voice="male")
+    applied = []
+    [(status, body)] = run(api(path, apply_voice=applied.append), ("PUT", CONFIG, {"json": {"role": MODERATOR, "lang": "en"}}))
+    assert status == 200 and body["voice"] == "male"
+    assert applied == []                                                  # 안 보낸 목소리는 다시 적용하지 않는다
+    assert settings.read_config(path)[0]["voice"] == "male"
+
+
+@pytest.mark.parametrize("body", [{"voice": "robot"}, {"voice": 2}, {"color": "red"}])
+def test_put_with_a_bad_voice_or_no_known_field_is_400(tmp_path, body):
+    path = configured_file(tmp_path / "device.json")
+    [(status, got)] = run(api(path), ("PUT", CONFIG, {"json": body}))
+    assert status == 400 and "error" in got
+
+
+def test_a_broken_voice_in_the_file_is_a_read_problem_like_any_other_field(tmp_path):
+    path = configured_file(tmp_path / "device.json", voice="soprano")
+    got, problem = settings.read_config(path)
+    assert got == {} and "voice" in problem
+
+
+def test_device_b_set_voice_keeps_the_name_for_the_next_sentence_and_leaves_the_synthesizer_alone():
+    """목소리는 **듣는 단말**이 낸다. 내 합성기 번호를 바꾸는 게 아니라 다음 문장에 실을 이름을 바꾼다 (device_b.py _speak)."""
+    from types import SimpleNamespace
+
+    from device.device_b import DeviceB
+
+    tts = SimpleNamespace(voice=0)
+    b = SimpleNamespace(_tts=tts, _voice=None)
+    DeviceB.set_voice(b, "male")
+    assert (b._voice, tts.voice) == ("male", 0)
+    DeviceB.set_voice(SimpleNamespace(_tts=None, _voice="male"), "female")  # --play 없는 단말에서도 뜻이 있다
