@@ -43,6 +43,13 @@ const KO = {
   hostDetected: "진행자 단말 감지됨",
   hostSearching: "진행자 단말 찾는 중",
   join: "입장 · Join",
+  // 설정 화면 반 줄 둘 (S15P31E111-209). 반 줄이라 이름은 짧게 — 문장 교정 = 오인식 밑줄 고르기
+  setupSuggest: "교정",
+  setupVoice: "목소리",
+  setupOn: "켬",
+  setupOff: "끔",
+  setupFemale: "여성",
+  setupMale: "남성",
   leave: "나가기",
   devicesChip: (n: number) => `단말 ${n}대`,
 
@@ -114,6 +121,12 @@ const EN: typeof KO = {
   hostDetected: "Host device detected",
   hostSearching: "Looking for the host device",
   join: "Join",
+  setupSuggest: "Fix",
+  setupVoice: "Voice",
+  setupOn: "On",
+  setupOff: "Off",
+  setupFemale: "Female",
+  setupMale: "Male",
   leave: "Leave",
   devicesChip: (n) => `${n} device${n === 1 ? "" : "s"}`,
 

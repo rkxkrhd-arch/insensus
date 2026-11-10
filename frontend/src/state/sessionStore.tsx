@@ -62,11 +62,19 @@ export interface AppState {
   // FAULT_NOTICE_MS 뒤나 다음 발언이 시작되면 지운다
   faultNotice: { deviceNo: string; receivedAt: number } | null;
 
+  // 설정 화면에서 고르는 값 둘 (S15P31E111-209). 백엔드가 아직 안 받아(PUT /api/config 는 role·lang 만)
+  // 화면에만 남는다 — 새로 띄우면 기본값으로 돌아간다.
+  // suggestEnabled 가 false 면 밑줄 덮개를 띄우지 않고 그 문장을 바로 「그대로」 보낸다 (아래 효과)
+  suggestEnabled: boolean;
+  ttsVoice: TtsVoice;
+
   // 화면의 "대화 신청" 버튼(계약 §7 참여자 명령)을 눌렀다는 낙관적 표시(계약 §8) — 백엔드가
   // floor.request/cancel을 아직 안 받아(NOT_YET) 서버 확인이 안 오므로 로컬에서 먼저 보여준다.
   // 서버가 실제로 requesting/speaking을 보내주면(지원되는 날) 그 값이 이 플래그를 덮는다
   localRequesting: boolean;
 }
+
+export type TtsVoice = "female" | "male";
 
 export interface Suggestion {
   localId: string;
@@ -104,6 +112,8 @@ const initialState: AppState = {
   rejection: null,
   lastSpeaker: null,
   faultNotice: null,
+  suggestEnabled: true,
+  ttsVoice: "female",
   localRequesting: false,
 };
 
@@ -120,6 +130,8 @@ const FAULT_NOTICE_MS = 3000;
 type Action =
   | { kind: "SET_ROLE"; role: Role }
   | { kind: "SET_LANG"; lang: Lang }
+  | { kind: "SET_SUGGEST_ENABLED"; value: boolean }
+  | { kind: "SET_TTS_VOICE"; voice: TtsVoice }
   | { kind: "JOIN" }
   | { kind: "LEAVE" }
   | { kind: "WS_OPEN" }
@@ -140,6 +152,10 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, role: action.role };
     case "SET_LANG":
       return { ...state, lang: action.lang };
+    case "SET_SUGGEST_ENABLED":
+      return { ...state, suggestEnabled: action.value };
+    case "SET_TTS_VOICE":
+      return { ...state, ttsVoice: action.voice };
     case "JOIN":
       return { ...state, phase: "session" };
     case "LEAVE":
@@ -339,6 +355,8 @@ interface SessionContextValue {
   state: AppState;
   setRole: (role: Role) => void;
   setLang: (lang: Lang) => void;
+  setSuggestEnabled: (value: boolean) => void;
+  setTtsVoice: (voice: TtsVoice) => void;
   join: () => void;
   leave: () => void; // 나가기 버튼. 진행자는 세션을 끝내고, 참여자는 이 단말만 설정 화면으로 간다
   sendCommand: (cmd: ClientCommand) => void;
@@ -412,6 +430,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [firstSuggestion]);
 
+  // 문장 교정을 껐으면 밑줄 문장을 고를 사람이 없다 — 덮개 없이 바로 「그대로」 보낸다.
+  // 안 보내면 백엔드가 보류 시간 동안 상대에게 보내지 않고 기다린다
+  const firstUnchosen = state.suggestions.find((s) => s.chosen === null)?.localId;
+  useEffect(() => {
+    if (state.suggestEnabled || !firstUnchosen) return;
+    socketRef.current?.send({ type: "suggest.keep", payload: { localId: firstUnchosen } });
+    dispatch({ kind: "SUGGEST_CHOOSE", localId: firstUnchosen, chosen: "keep" });
+  }, [state.suggestEnabled, firstUnchosen]);
+
   // 명령 거부 배너는 3초 이상 보인 뒤 스스로 지운다 (계약 §7)
   useEffect(() => {
     if (!state.rejection) return;
@@ -430,6 +457,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     state,
     setRole: (role) => dispatch({ kind: "SET_ROLE", role }),
     setLang: (lang) => dispatch({ kind: "SET_LANG", lang }),
+    setSuggestEnabled: (value) => dispatch({ kind: "SET_SUGGEST_ENABLED", value }),
+    setTtsVoice: (voice) => dispatch({ kind: "SET_TTS_VOICE", voice }),
     join: () => {
       // 참여자는 진행자 단말이 감지됐을 때만 들어간다. 진행자는 자기가 진행자 단말이라 기다릴 것이 없다
       if (state.role !== "moderator" && !state.hostDetected) return;
