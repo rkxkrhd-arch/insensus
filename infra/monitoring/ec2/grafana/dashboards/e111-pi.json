@@ -56,19 +56,2013 @@
   "links": [],
   "panels": [
     {
-      "id": 1,
-      "type": "timeseries",
-      "title": "Pi 온도",
-      "description": "상태 줄 temp_c (thermal_zone0). 85°C 넘으면 세션을 멈춘다 (ops-guide 13장)",
+      "id": 101,
+      "type": "row",
+      "title": "한눈에",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 42,
+      "type": "stat",
+      "title": "연결 단말",
+      "description": "3분 안에 상태 줄을 올린 단말 / 시간 범위 안에 올린 단말. 하나라도 끊기면 빨강",
       "datasource": {
         "type": "loki",
         "uid": "e111-loki"
       },
       "gridPos": {
-        "h": 8,
+        "h": 3,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "interval": "1m",
+      "maxDataPoints": 300,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "(count(sum by (host) (count_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} [3m]))) or 0 * count(sum by (host) (count_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} [$__range])))) * 100 + count(sum by (host) (count_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} [$__range])))",
+          "legendFormat": "연결 단말",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "0 / 0",
+                  "color": "text",
+                  "index": 0
+                },
+                "1": {
+                  "text": "0 / 1",
+                  "color": "red",
+                  "index": 1
+                },
+                "101": {
+                  "text": "1 / 1",
+                  "color": "text",
+                  "index": 2
+                },
+                "2": {
+                  "text": "0 / 2",
+                  "color": "red",
+                  "index": 3
+                },
+                "102": {
+                  "text": "1 / 2",
+                  "color": "red",
+                  "index": 4
+                },
+                "202": {
+                  "text": "2 / 2",
+                  "color": "text",
+                  "index": 5
+                },
+                "3": {
+                  "text": "0 / 3",
+                  "color": "red",
+                  "index": 6
+                },
+                "103": {
+                  "text": "1 / 3",
+                  "color": "red",
+                  "index": 7
+                },
+                "203": {
+                  "text": "2 / 3",
+                  "color": "red",
+                  "index": 8
+                },
+                "303": {
+                  "text": "3 / 3",
+                  "color": "text",
+                  "index": 9
+                },
+                "4": {
+                  "text": "0 / 4",
+                  "color": "red",
+                  "index": 10
+                },
+                "104": {
+                  "text": "1 / 4",
+                  "color": "red",
+                  "index": 11
+                },
+                "204": {
+                  "text": "2 / 4",
+                  "color": "red",
+                  "index": 12
+                },
+                "304": {
+                  "text": "3 / 4",
+                  "color": "red",
+                  "index": 13
+                },
+                "404": {
+                  "text": "4 / 4",
+                  "color": "text",
+                  "index": 14
+                },
+                "5": {
+                  "text": "0 / 5",
+                  "color": "red",
+                  "index": 15
+                },
+                "105": {
+                  "text": "1 / 5",
+                  "color": "red",
+                  "index": 16
+                },
+                "205": {
+                  "text": "2 / 5",
+                  "color": "red",
+                  "index": 17
+                },
+                "305": {
+                  "text": "3 / 5",
+                  "color": "red",
+                  "index": 18
+                },
+                "405": {
+                  "text": "4 / 5",
+                  "color": "red",
+                  "index": 19
+                },
+                "505": {
+                  "text": "5 / 5",
+                  "color": "text",
+                  "index": 20
+                },
+                "6": {
+                  "text": "0 / 6",
+                  "color": "red",
+                  "index": 21
+                },
+                "106": {
+                  "text": "1 / 6",
+                  "color": "red",
+                  "index": 22
+                },
+                "206": {
+                  "text": "2 / 6",
+                  "color": "red",
+                  "index": 23
+                },
+                "306": {
+                  "text": "3 / 6",
+                  "color": "red",
+                  "index": 24
+                },
+                "406": {
+                  "text": "4 / 6",
+                  "color": "red",
+                  "index": 25
+                },
+                "506": {
+                  "text": "5 / 6",
+                  "color": "red",
+                  "index": 26
+                },
+                "606": {
+                  "text": "6 / 6",
+                  "color": "text",
+                  "index": 27
+                },
+                "7": {
+                  "text": "0 / 7",
+                  "color": "red",
+                  "index": 28
+                },
+                "107": {
+                  "text": "1 / 7",
+                  "color": "red",
+                  "index": 29
+                },
+                "207": {
+                  "text": "2 / 7",
+                  "color": "red",
+                  "index": 30
+                },
+                "307": {
+                  "text": "3 / 7",
+                  "color": "red",
+                  "index": 31
+                },
+                "407": {
+                  "text": "4 / 7",
+                  "color": "red",
+                  "index": 32
+                },
+                "507": {
+                  "text": "5 / 7",
+                  "color": "red",
+                  "index": 33
+                },
+                "607": {
+                  "text": "6 / 7",
+                  "color": "red",
+                  "index": 34
+                },
+                "707": {
+                  "text": "7 / 7",
+                  "color": "text",
+                  "index": 35
+                },
+                "8": {
+                  "text": "0 / 8",
+                  "color": "red",
+                  "index": 36
+                },
+                "108": {
+                  "text": "1 / 8",
+                  "color": "red",
+                  "index": 37
+                },
+                "208": {
+                  "text": "2 / 8",
+                  "color": "red",
+                  "index": 38
+                },
+                "308": {
+                  "text": "3 / 8",
+                  "color": "red",
+                  "index": 39
+                },
+                "408": {
+                  "text": "4 / 8",
+                  "color": "red",
+                  "index": 40
+                },
+                "508": {
+                  "text": "5 / 8",
+                  "color": "red",
+                  "index": 41
+                },
+                "608": {
+                  "text": "6 / 8",
+                  "color": "red",
+                  "index": 42
+                },
+                "708": {
+                  "text": "7 / 8",
+                  "color": "red",
+                  "index": 43
+                },
+                "808": {
+                  "text": "8 / 8",
+                  "color": "text",
+                  "index": 44
+                },
+                "9": {
+                  "text": "0 / 9",
+                  "color": "red",
+                  "index": 45
+                },
+                "109": {
+                  "text": "1 / 9",
+                  "color": "red",
+                  "index": 46
+                },
+                "209": {
+                  "text": "2 / 9",
+                  "color": "red",
+                  "index": 47
+                },
+                "309": {
+                  "text": "3 / 9",
+                  "color": "red",
+                  "index": 48
+                },
+                "409": {
+                  "text": "4 / 9",
+                  "color": "red",
+                  "index": 49
+                },
+                "509": {
+                  "text": "5 / 9",
+                  "color": "red",
+                  "index": 50
+                },
+                "609": {
+                  "text": "6 / 9",
+                  "color": "red",
+                  "index": 51
+                },
+                "709": {
+                  "text": "7 / 9",
+                  "color": "red",
+                  "index": 52
+                },
+                "809": {
+                  "text": "8 / 9",
+                  "color": "red",
+                  "index": 53
+                },
+                "909": {
+                  "text": "9 / 9",
+                  "color": "text",
+                  "index": 54
+                },
+                "10": {
+                  "text": "0 / 10",
+                  "color": "red",
+                  "index": 55
+                },
+                "110": {
+                  "text": "1 / 10",
+                  "color": "red",
+                  "index": 56
+                },
+                "210": {
+                  "text": "2 / 10",
+                  "color": "red",
+                  "index": 57
+                },
+                "310": {
+                  "text": "3 / 10",
+                  "color": "red",
+                  "index": 58
+                },
+                "410": {
+                  "text": "4 / 10",
+                  "color": "red",
+                  "index": 59
+                },
+                "510": {
+                  "text": "5 / 10",
+                  "color": "red",
+                  "index": 60
+                },
+                "610": {
+                  "text": "6 / 10",
+                  "color": "red",
+                  "index": 61
+                },
+                "710": {
+                  "text": "7 / 10",
+                  "color": "red",
+                  "index": 62
+                },
+                "810": {
+                  "text": "8 / 10",
+                  "color": "red",
+                  "index": 63
+                },
+                "910": {
+                  "text": "9 / 10",
+                  "color": "red",
+                  "index": 64
+                },
+                "1010": {
+                  "text": "10 / 10",
+                  "color": "text",
+                  "index": 65
+                },
+                "11": {
+                  "text": "0 / 11",
+                  "color": "red",
+                  "index": 66
+                },
+                "111": {
+                  "text": "1 / 11",
+                  "color": "red",
+                  "index": 67
+                },
+                "211": {
+                  "text": "2 / 11",
+                  "color": "red",
+                  "index": 68
+                },
+                "311": {
+                  "text": "3 / 11",
+                  "color": "red",
+                  "index": 69
+                },
+                "411": {
+                  "text": "4 / 11",
+                  "color": "red",
+                  "index": 70
+                },
+                "511": {
+                  "text": "5 / 11",
+                  "color": "red",
+                  "index": 71
+                },
+                "611": {
+                  "text": "6 / 11",
+                  "color": "red",
+                  "index": 72
+                },
+                "711": {
+                  "text": "7 / 11",
+                  "color": "red",
+                  "index": 73
+                },
+                "811": {
+                  "text": "8 / 11",
+                  "color": "red",
+                  "index": 74
+                },
+                "911": {
+                  "text": "9 / 11",
+                  "color": "red",
+                  "index": 75
+                },
+                "1011": {
+                  "text": "10 / 11",
+                  "color": "red",
+                  "index": 76
+                },
+                "1111": {
+                  "text": "11 / 11",
+                  "color": "text",
+                  "index": 77
+                },
+                "12": {
+                  "text": "0 / 12",
+                  "color": "red",
+                  "index": 78
+                },
+                "112": {
+                  "text": "1 / 12",
+                  "color": "red",
+                  "index": 79
+                },
+                "212": {
+                  "text": "2 / 12",
+                  "color": "red",
+                  "index": 80
+                },
+                "312": {
+                  "text": "3 / 12",
+                  "color": "red",
+                  "index": 81
+                },
+                "412": {
+                  "text": "4 / 12",
+                  "color": "red",
+                  "index": 82
+                },
+                "512": {
+                  "text": "5 / 12",
+                  "color": "red",
+                  "index": 83
+                },
+                "612": {
+                  "text": "6 / 12",
+                  "color": "red",
+                  "index": 84
+                },
+                "712": {
+                  "text": "7 / 12",
+                  "color": "red",
+                  "index": 85
+                },
+                "812": {
+                  "text": "8 / 12",
+                  "color": "red",
+                  "index": 86
+                },
+                "912": {
+                  "text": "9 / 12",
+                  "color": "red",
+                  "index": 87
+                },
+                "1012": {
+                  "text": "10 / 12",
+                  "color": "red",
+                  "index": 88
+                },
+                "1112": {
+                  "text": "11 / 12",
+                  "color": "red",
+                  "index": 89
+                },
+                "1212": {
+                  "text": "12 / 12",
+                  "color": "text",
+                  "index": 90
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 26
+        }
+      }
+    },
+    {
+      "id": 43,
+      "type": "stat",
+      "title": "최저 입력 전압",
+      "description": "단말들의 최근 입력 전압(EXT5V) 중 가장 낮은 값. 4.9 V 아래 빨강",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "interval": "1m",
+      "maxDataPoints": 300,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "min(last_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"pmic_ext5v_v\" | unwrap v | __error__=\"\" [5m]))",
+          "legendFormat": "최저 입력 전압",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "text",
+                "value": 4.9
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 26
+        }
+      }
+    },
+    {
+      "id": 44,
+      "type": "stat",
+      "title": "최고 온도",
+      "description": "단말들의 최근 온도 중 가장 높은 값. 70 °C 주황, 80 °C 빨강",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 12,
+        "y": 1
+      },
+      "interval": "1m",
+      "maxDataPoints": 300,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max(last_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"temp_c\" | unwrap v | __error__=\"\" [5m]))",
+          "legendFormat": "최고 온도",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 26
+        }
+      }
+    },
+    {
+      "id": 45,
+      "type": "stat",
+      "title": "백엔드 재시작 합",
+      "description": "단말별 백엔드 재시작 수(NRestarts)의 합. 1 이상 주황",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 18,
+        "y": 1
+      },
+      "interval": "1m",
+      "maxDataPoints": 300,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum(max by (host) (last_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"backend_restarts\" | unwrap v | __error__=\"\" [5m])))",
+          "legendFormat": "백엔드 재시작 합",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 26
+        }
+      }
+    },
+    {
+      "id": 46,
+      "type": "table",
+      "title": "단말 현황",
+      "description": "단말마다 마지막 상태 줄 한 줄. 3분 넘게 안 오면 끊김",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "{job=\"e111\", kind=\"status\", host=~\"$host\"} | json temp=\"temp_c\", volt=\"pmic_ext5v_v\", power=\"pmic_total_w\", cpu=\"cpu_core_max_pct\", mem=\"mem_avail_mb\", sound=\"usb_audio\", backend=\"backend_state\", restarts=\"backend_restarts\", ip=\"wlan0_ip\", signal=\"wlan0_signal_dbm\" | __error__=\"\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 5000
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels"
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "temp",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "volt",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "power",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "cpu",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "mem",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "sound",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "restarts",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "signal",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "host": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "temp": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "volt": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "power": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "cpu": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "mem": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "sound": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "backend": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "restarts": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "ip": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "signal": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "Time": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "max"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "_ago_ms",
+            "replaceFields": false,
+            "binary": {
+              "left": {
+                "fixed": "${__to}"
+              },
+              "operator": "-",
+              "right": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time (max)"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "마지막 수신 s",
+            "replaceFields": false,
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "_ago_ms"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "1000"
+              }
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "상태",
+            "replaceFields": false,
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "마지막 수신 s"
+                }
+              },
+              "operator": "*",
+              "right": {
+                "fixed": "1"
+              }
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "남은 메모리 GB",
+            "replaceFields": false,
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "mem (last)"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "1024"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "_ago_ms": true,
+              "Time (max)": true,
+              "mem (last)": true
+            },
+            "indexByName": {
+              "host": 0,
+              "상태": 1,
+              "마지막 수신 s": 2,
+              "temp (last)": 3,
+              "volt (last)": 4,
+              "power (last)": 5,
+              "cpu (last)": 6,
+              "남은 메모리 GB": 7,
+              "sound (last)": 8,
+              "backend (last)": 9,
+              "restarts (last)": 10,
+              "ip (last)": 11,
+              "signal (last)": 12
+            },
+            "renameByName": {
+              "host": "단말",
+              "temp (last)": "온도 °C",
+              "volt (last)": "입력 전압 V",
+              "power (last)": "전력 W",
+              "cpu (last)": "CPU 최대 %",
+              "sound (last)": "사운드카드",
+              "backend (last)": "백엔드",
+              "restarts (last)": "재시작",
+              "ip (last)": "IP",
+              "signal (last)": "Wi-Fi dBm"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "단말"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "상태"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "마지막 수신 s"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "온도 °C"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "입력 전압 V"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "전력 W"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU 최대 %"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "남은 메모리 GB"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사운드카드"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백엔드"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "재시작"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IP"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wi-Fi dBm"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "상태"
+            },
+            "properties": [
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사운드카드"
+            },
+            "properties": [
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백엔드"
+            },
+            "properties": [
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IP"
+            },
+            "properties": [
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "상태"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": -1000000000000000.0,
+                      "to": 180,
+                      "result": {
+                        "text": "ok",
+                        "color": "text",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 180.000001,
+                      "to": 1000000000000000.0,
+                      "result": {
+                        "text": "끊김",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "마지막 수신 s"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "온도 °C"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 70
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "입력 전압 V"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "text",
+                      "value": 4.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "전력 W"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU 최대 %"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "남은 메모리 GB"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사운드카드"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "연결",
+                        "color": "text",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "없음",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백엔드"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "active/running": {
+                        "text": "running",
+                        "color": "text",
+                        "index": 0
+                      },
+                      "activating/start": {
+                        "text": "starting",
+                        "color": "text",
+                        "index": 1
+                      },
+                      "activating/auto-restart": {
+                        "text": "auto-restart",
+                        "color": "orange",
+                        "index": 2
+                      },
+                      "inactive/dead": {
+                        "text": "stopped",
+                        "color": "orange",
+                        "index": 3
+                      },
+                      "failed/failed": {
+                        "text": "failed",
+                        "color": "red",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "재시작"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wi-Fi dBm"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "단말",
+            "desc": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 102,
+      "type": "row",
+      "title": "전원",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "panels": []
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "입력 전압·저전압",
+      "description": "PMIC 입력 전압(EXT5V) 구간 최솟값. 빨간 점선 4.9 V, 빨간 막대는 저전압 비트",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
         "w": 12,
         "x": 0,
-        "y": 0
+        "y": 12
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "min by (host) (min_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"pmic_ext5v_v\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} EXT5V",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"uv_now\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 저전압 비트",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "decimals": 2,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 4.9
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 저전압 비트$"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 60
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "off"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 저전압 비트$"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "코어·레일 합 전력",
+      "description": "실선 코어(VDD_CORE V×A), 점선 PMIC 레일 합(근사: USB·팬 5 V 빠짐)",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (avg_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"pmic_core_w\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 코어",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (avg_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"pmic_total_w\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 레일 합(근사)",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "decimals": 2,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 레일 합\\(근사\\)$"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 103,
+      "type": "row",
+      "title": "열·성능",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "온도·팬",
+      "description": "실선 온도, 점선 팬 rpm(오른쪽 축). 점선 70 °C 주황·80 °C 빨강",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 0,
+        "y": 23
       },
       "interval": "2m",
       "targets": [
@@ -79,7 +2073,18 @@
             "uid": "e111-loki"
           },
           "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"temp_c\" | unwrap v | __error__=\"\" [$__interval]))",
-          "legendFormat": "{{host}}",
+          "legendFormat": "{{host}} 온도",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"fan_rpm\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 팬",
           "queryType": "range",
           "editorMode": "code"
         }
@@ -87,80 +2092,10 @@
       "fieldConfig": {
         "defaults": {
           "unit": "celsius",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "thresholdsStyle": {
-              "mode": "line"
-            }
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
           },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 80
-              },
-              {
-                "color": "red",
-                "value": 85
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      }
-    },
-    {
-      "id": 2,
-      "type": "timeseries",
-      "title": "CPU 부하 (사용률 %)",
-      "description": "상태 줄 cpu_pct: 지난 실행(약 1분) 동안 CPU 를 쓴 비율. /proc/stat 차이",
-      "datasource": {
-        "type": "loki",
-        "uid": "e111-loki"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 0
-      },
-      "interval": "2m",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "e111-loki"
-          },
-          "expr": "max by (host) (avg_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"cpu_pct\" | unwrap v | __error__=\"\" [$__interval]))",
-          "legendFormat": "{{host}}",
-          "queryType": "range",
-          "editorMode": "code"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
@@ -170,39 +2105,323 @@
             "spanNulls": false,
             "stacking": {
               "mode": "none"
-            }
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 팬$"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "rotrpm"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "off"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "CPU%·코어 최대",
+      "description": "실선 가장 바쁜 코어의 1분 평균, 점선 전체 CPU 사용률",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 8,
+        "y": 23
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"cpu_core_max_pct\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 가장 바쁜 코어",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (avg_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"cpu_pct\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 전체",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
           },
           "min": 0,
           "max": 100
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 전체$"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         }
       }
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "throttled (지금 켜진 비트)",
-      "description": "vcgencmd get_throttled 의 '지금' 비트. 1 = 켜짐. 저전압이 한 번이라도 켜지면 전원부터 본다 (N-07)",
+      "title": "클럭·스로틀",
+      "description": "실선 클럭(구간 최솟값), 막대는 throttled 비트: 저전압·온도 빨강, 스로틀·클럭 주황",
       "datasource": {
         "type": "loki",
         "uid": "e111-loki"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 8
+        "h": 10,
+        "w": 8,
+        "x": 16,
+        "y": 23
       },
       "interval": "2m",
       "targets": [
@@ -249,11 +2468,26 @@
           "legendFormat": "{{host}} 온도 제한",
           "queryType": "range",
           "editorMode": "code"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "min by (host) (min_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"arm_mhz\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 클럭",
+          "queryType": "range",
+          "editorMode": "code"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "suffix: MHz",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
@@ -263,40 +2497,307 @@
             "spanNulls": false,
             "stacking": {
               "mode": "none"
-            }
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
           },
-          "min": 0,
-          "max": 1,
-          "decimals": 0
+          "min": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 저전압$"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 스로틀$"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 클럭 제한$"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 온도 제한$"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* (저전압|스로틀|클럭 제한|온도 제한)$"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         }
       }
     },
     {
+      "id": 104,
+      "type": "row",
+      "title": "메모리·저장",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      },
+      "panels": []
+    },
+    {
       "id": 4,
       "type": "timeseries",
-      "title": "남은 메모리",
-      "description": "상태 줄 mem_avail_mb (/proc/meminfo MemAvailable)",
+      "title": "남은 메모리 추이",
+      "description": "MemAvailable 구간 최솟값",
       "datasource": {
         "type": "loki",
         "uid": "e111-loki"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 8
+        "h": 10,
+        "w": 6,
+        "x": 0,
+        "y": 34
       },
       "interval": "2m",
       "targets": [
@@ -315,6 +2816,10 @@
       "fieldConfig": {
         "defaults": {
           "unit": "decmbytes",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
@@ -324,38 +2829,1571 @@
             "spanNulls": false,
             "stacking": {
               "mode": "none"
-            }
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
           },
           "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "스왑 사용",
+      "description": "zram 스왑 사용량. 0 이 아니면 메모리가 모자란 것이다",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 6,
+        "x": 6,
+        "y": 34
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"swap_used_mb\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "SD 쓰기",
+      "description": "저장 장치 쓰기량(MiB/분, 파티션·zram 제외, 운반기 쓰기 포함)",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 6,
+        "x": 12,
+        "y": 34
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"disk_write_mb_min\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: MB/분",
+          "decimals": 2,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "디스크 여유",
+      "description": "홈이 든 파일 시스템의 남은 공간, 구간 최솟값",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 6,
+        "x": 18,
+        "y": 34
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "min by (host) (min_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"disk_free_mb\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 105,
+      "type": "row",
+      "title": "오디오·백엔드",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "panels": []
+    },
+    {
+      "id": 40,
+      "type": "state-timeline",
+      "title": "사운드카드 연결",
+      "description": "USB 사운드카드. 연결 회색, 없음 빨강",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 0,
+        "y": 45
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "min by (host) (min_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"usb_audio\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "#6e7079",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "연결",
+                  "color": "#6e7079",
+                  "index": 0
+                },
+                "0": {
+                  "text": "없음",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 70,
+            "lineWidth": 0
+          }
         },
         "overrides": []
       },
       "options": {
+        "showValue": "never",
+        "rowHeight": 0.6,
+        "mergeValues": true,
+        "alignValue": "left",
         "legend": {
-          "displayMode": "list",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "백엔드 재시작 추이",
+      "description": "백엔드 재시작 수 누적. 사유는 「백엔드 상태」 표와 로그 row",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 8,
+        "y": 45
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"backend_restarts\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "오디오 이상",
+      "description": "백엔드 경고(이어폰·마이크·끊김) 횟수 합. 스트림을 닫을 때 찍혀 닫은 시각에 몰린다. --mic 회차만",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 16,
+        "y": 45
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (sum_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"이어폰 출력 이상\" | regexp \"이어폰 출력 이상 (?P<n>[0-9]+)회\" | unwrap n | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 이어폰 출력 이상",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (sum_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"마이크 입력 이상\" | regexp \"마이크 입력 이상 (?P<n>[0-9]+)회\" | unwrap n | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 마이크 입력 이상",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (sum_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"켜 있는 동안 소리가\" | regexp \"켜 있는 동안 소리가 (?P<n>[0-9]+)번 끊겼다\" | unwrap n | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 재생 끊김",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 마이크 입력 이상$"
+            },
+            "properties": [
+              {
+                "id": "custom.fillOpacity",
+                "value": 30
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 재생 끊김$"
+            },
+            "properties": [
+              {
+                "id": "custom.fillOpacity",
+                "value": 15
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "table",
+      "title": "백엔드 상태",
+      "description": "단말마다 백엔드 유닛 상태·가동 시간·마지막 종료",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 55
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "{job=\"e111\", kind=\"status\", host=~\"$host\"} | json usb_audio=\"usb_audio\", state=\"backend_state\", restarts=\"backend_restarts\", up=\"backend_up_s\", last_exit=\"backend_last_exit\", last_exit_ts=\"backend_last_exit_ts\" | __error__=\"\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 5000
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels"
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "up",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "restarts",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "last_exit_ts",
+                "destinationType": "time"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "host": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "usb_audio": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "state": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "restarts": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "up": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "last_exit": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "last_exit_ts": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "Time": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "max"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "host": 0,
+              "usb_audio (last)": 1,
+              "state (last)": 2,
+              "restarts (last)": 3,
+              "up (last)": 4,
+              "last_exit (last)": 5,
+              "last_exit_ts (last)": 6,
+              "Time (max)": 7
+            },
+            "renameByName": {
+              "host": "단말",
+              "usb_audio (last)": "USB 사운드카드",
+              "state (last)": "백엔드 상태",
+              "restarts (last)": "재시작 수",
+              "up (last)": "백엔드 가동",
+              "last_exit (last)": "마지막 종료",
+              "last_exit_ts (last)": "종료 시각",
+              "Time (max)": "마지막 시각"
+            },
+            "excludeByName": {
+              "usb_audio (last)": true
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 90,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "마지막 시각"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 150
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsIsoNoDateIfToday"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백엔드 가동"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "단말"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백엔드 상태"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "재시작 수"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "마지막 종료"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "종료 시각"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 150
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsIsoNoDateIfToday"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "단말",
+            "desc": false
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 106,
+      "type": "row",
+      "title": "네트워크",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 61
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "단말 주소",
+      "description": "단말마다 마지막 상태 줄의 망 칸. IP·MAC·SSID 는 wlan0",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 62
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "{job=\"e111\", kind=\"status\", host=~\"$host\"} | json ip=\"wlan0_ip\", mac=\"wlan0_mac\", ssid=\"wlan0_ssid\", signal=\"wlan0_signal_dbm\", mode=\"wlan0_mode\", eth_ip=\"eth0_ip\" | __error__=\"\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 5000
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels"
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "host": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "ip": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "mac": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "ssid": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "signal": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "mode": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "eth_ip": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "Time": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "max"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "host": 0,
+              "ip (last)": 1,
+              "mac (last)": 2,
+              "ssid (last)": 3,
+              "signal (last)": 4,
+              "mode (last)": 5,
+              "eth_ip (last)": 6,
+              "Time (max)": 7
+            },
+            "renameByName": {
+              "host": "단말",
+              "ip (last)": "IP",
+              "mac (last)": "MAC",
+              "ssid (last)": "SSID",
+              "signal (last)": "신호 (dBm)",
+              "mode (last)": "모드",
+              "eth_ip (last)": "유선 IP",
+              "Time (max)": "마지막 시각"
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 90,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "마지막 시각"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 150
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsIsoNoDateIfToday"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "단말"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IP"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MAC"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SSID"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "신호 (dBm)"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "모드"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "유선 IP"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 140
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "단말",
+            "desc": false
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "Wi-Fi 신호",
+      "description": "wlan0 신호 구간 최솟값. AP(진행자 핫스팟) 단말은 없다",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 0,
+        "y": 68
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "min by (host) (min_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"wlan0_signal_dbm\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: dBm",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            },
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
       }
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "단말별 접속·끊김",
-      "description": "백엔드(node.py) 표준 오류의 '접속:'·'끊김:'·'접속 실패:' 줄 수. 사람용 한 줄을 정규식으로 센다. -55 에서 JSON 로그가 정해지면 바꾼다",
+      "title": "접속·끊김",
+      "description": "백엔드 줄 「접속:」「끊김:」「접속 실패:」 횟수",
       "datasource": {
         "type": "loki",
         "uid": "e111-loki"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 16
+        "h": 10,
+        "w": 8,
+        "x": 8,
+        "y": 68
       },
       "interval": "1m",
       "targets": [
@@ -396,10 +4434,14 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "bars",
             "lineWidth": 1,
-            "fillOpacity": 60,
+            "fillOpacity": 90,
             "pointSize": 4,
             "showPoints": "never",
             "spanNulls": false,
@@ -407,37 +4449,112 @@
               "mode": "none"
             }
           },
-          "min": 0,
-          "decimals": 0
+          "min": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 접속$"
+            },
+            "properties": [
+              {
+                "id": "custom.fillOpacity",
+                "value": 20
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         }
       }
     },
     {
       "id": 6,
       "type": "timeseries",
-      "title": "MQTT 사건 수",
-      "description": "백엔드(node.py) 표준 오류의 '보냄 #N:'·'버림:' 줄 수. 정규식으로 센다. -55 에서 바꾼다",
+      "title": "MQTT 사건",
+      "description": "백엔드 줄 「보냄 #」「버림:」 횟수",
       "datasource": {
         "type": "loki",
         "uid": "e111-loki"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 16
+        "h": 10,
+        "w": 8,
+        "x": 16,
+        "y": 68
       },
       "interval": "1m",
       "targets": [
@@ -467,10 +4584,14 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "bars",
             "lineWidth": 1,
-            "fillOpacity": 60,
+            "fillOpacity": 90,
             "pointSize": 4,
             "showPoints": "never",
             "spanNulls": false,
@@ -478,36 +4599,125 @@
               "mode": "none"
             }
           },
-          "min": 0,
-          "decimals": 0
+          "min": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 보냄$"
+            },
+            "properties": [
+              {
+                "id": "custom.fillOpacity",
+                "value": 20
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         }
       }
     },
     {
-      "id": 7,
-      "type": "logs",
-      "title": "E111 로그 (e111-* · mosquitto)",
+      "id": 107,
+      "type": "row",
+      "title": "고정 제원",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 78
+      },
+      "panels": []
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "고정 제원표",
+      "description": "단말마다 최신 kind=spec 줄. 부팅·날짜·배포 때만 와서 7일을 본다",
       "datasource": {
         "type": "loki",
         "uid": "e111-loki"
       },
       "gridPos": {
-        "h": 12,
+        "h": 7,
         "w": 24,
         "x": 0,
-        "y": 24
+        "y": 79
       },
       "targets": [
         {
@@ -516,21 +4726,685 @@
             "type": "loki",
             "uid": "e111-loki"
           },
-          "expr": "{job=\"e111\", kind=\"log\", host=~\"$host\"}",
+          "expr": "{job=\"e111\", kind=\"spec\", host=~\"$host\"} | json model=\"model\", revision=\"revision\", ram=\"ram_mb\", os=\"os\", os_ver=\"os_version\", image=\"image\", kernel=\"kernel\", firmware=\"firmware\", bootloader=\"bootloader\", psu_ma=\"psu_max_current_ma\", eeprom_psu=\"eeprom_psu_max_current\", usb_limit=\"usb_max_current_enable\", storage=\"storage\", swap=\"swap_total_mb\", governor=\"governor\", sound=\"sound_usb\", hdmi=\"hdmi\", touch=\"touch_output\", usb=\"usb_devices\", battery=\"battery\", power_note=\"power_note\", git=\"backend_git\", deployed=\"backend_deployed_at\", dirty=\"backend_dirty\", python=\"python\", venv_python=\"backend_python\" | __error__=\"\"",
           "queryType": "range",
-          "editorMode": "code"
+          "editorMode": "code",
+          "maxLines": 5000
         }
       ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels"
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "host": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "model": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "revision": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "ram": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "os": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "os_ver": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "image": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "kernel": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "firmware": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "bootloader": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "psu_ma": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "eeprom_psu": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "usb_limit": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "storage": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "swap": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "governor": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "sound": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "hdmi": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "touch": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "usb": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "battery": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "power_note": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "git": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "deployed": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "dirty": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "python": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "venv_python": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "Time": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "max"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "host": 0,
+              "model (last)": 1,
+              "revision (last)": 2,
+              "ram (last)": 3,
+              "os (last)": 4,
+              "os_ver (last)": 5,
+              "image (last)": 6,
+              "kernel (last)": 7,
+              "firmware (last)": 8,
+              "bootloader (last)": 9,
+              "psu_ma (last)": 10,
+              "eeprom_psu (last)": 11,
+              "usb_limit (last)": 12,
+              "storage (last)": 13,
+              "swap (last)": 14,
+              "governor (last)": 15,
+              "sound (last)": 16,
+              "hdmi (last)": 17,
+              "touch (last)": 18,
+              "usb (last)": 19,
+              "battery (last)": 20,
+              "power_note (last)": 21,
+              "git (last)": 22,
+              "deployed (last)": 23,
+              "dirty (last)": 24,
+              "python (last)": 25,
+              "venv_python (last)": 26,
+              "Time (max)": 27
+            },
+            "renameByName": {
+              "host": "단말",
+              "model (last)": "모델",
+              "revision (last)": "리비전",
+              "ram (last)": "RAM (MB)",
+              "os (last)": "OS",
+              "os_ver (last)": "판",
+              "image (last)": "이미지",
+              "kernel (last)": "커널",
+              "firmware (last)": "펌웨어",
+              "bootloader (last)": "부트로더",
+              "psu_ma (last)": "전원 협상 (mA)",
+              "eeprom_psu (last)": "EEPROM PSU_MAX_CURRENT",
+              "usb_limit (last)": "USB 전류 한도 풂",
+              "storage (last)": "저장 장치",
+              "swap (last)": "스왑 (MB)",
+              "governor (last)": "조속기",
+              "sound (last)": "USB 사운드카드",
+              "hdmi (last)": "화면",
+              "touch (last)": "터치 묶음",
+              "usb (last)": "USB 장치",
+              "battery (last)": "배터리",
+              "power_note (last)": "전원 메모",
+              "git (last)": "배포 판",
+              "deployed (last)": "배포 시각",
+              "dirty (last)": "dirty",
+              "python (last)": "Python",
+              "venv_python (last)": "백엔드 Python",
+              "Time (max)": "마지막 시각"
+            },
+            "excludeByName": {
+              "revision (last)": true,
+              "governor (last)": true,
+              "swap (last)": true,
+              "python (last)": true
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 90,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "마지막 시각"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsIsoNoDateIfToday"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "단말"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "모델"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 225
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RAM (MB)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "OS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 210
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "판"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "이미지"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 255
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "커널"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 185
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "펌웨어"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 225
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "부트로더"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 225
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "전원 협상 (mA)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "EEPROM PSU_MAX_CURRENT"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "USB 전류 한도 풂"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 125
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "저장 장치"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "USB 사운드카드"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 210
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "화면"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "터치 묶음"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "USB 장치"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 260
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "배터리"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "전원 메모"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "배포 판"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "배포 시각"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dirty"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백엔드 Python"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          }
+        ]
+      },
       "options": {
-        "showTime": true,
-        "showLabels": false,
-        "showCommonLabels": false,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none",
-        "prettifyLogMessage": false
-      }
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "단말",
+            "desc": false
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "timeFrom": "7d"
+    },
+    {
+      "id": 108,
+      "type": "row",
+      "title": "로그",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 86
+      },
+      "panels": [
+        {
+          "id": 30,
+          "type": "logs",
+          "title": "백엔드 종료 기록",
+          "description": "백엔드 종료·재시작 관리자 줄 (Main process exited 등)",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 24,
+            "x": 0,
+            "y": 87
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "queryType": "range",
+              "editorMode": "code",
+              "expr": "{job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |~ \"Main process exited|Failed with result|Scheduled restart job\""
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending",
+            "enableLogDetails": true,
+            "dedupStrategy": "none",
+            "prettifyLogMessage": false
+          }
+        },
+        {
+          "id": 7,
+          "type": "logs",
+          "title": "E111 로그",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "gridPos": {
+            "h": 12,
+            "w": 24,
+            "x": 0,
+            "y": 94
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "{job=\"e111\", kind=\"log\", host=~\"$host\"}",
+              "queryType": "range",
+              "editorMode": "code"
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending",
+            "enableLogDetails": true,
+            "dedupStrategy": "none",
+            "prettifyLogMessage": false
+          },
+          "description": "e111-* 유닛과 mosquitto 의 저널 줄"
+        }
+      ]
     }
   ]
 }

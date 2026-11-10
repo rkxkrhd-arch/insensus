@@ -8,7 +8,7 @@
 ```
 단말 ssafy-NN (1분마다, 사용자 타이머 또는 cron)    EC2 (docker compose)
   journald: e111-*, mosquitto ─┐
-  상태: /proc, vcgencmd ───────┴─▶ ~/e111-logship/out/<단말>-<날짜>.jsonl
+  상태: /proc, vcgencmd, ip·iw ┴─▶ ~/e111-logship/out/<단말>-<날짜>.jsonl
                                       │ rsync --append-verify (EC2 에 닿을 때만. 끊기면 다음 분에)
                                       ▼
                                    /srv/e111-logs/<단말>/<단말>-<날짜>.jsonl
@@ -22,7 +22,7 @@
 | 파일 | 하는 일 |
 |---|---|
 | `pi/e111-logship` | 모으기(journald + 상태 한 줄 → 파일) · 올리기(rsync) · 정리. python3 표준 라이브러리만 쓴다 |
-| `pi/e111-logship.service`, `.timer` | 사용자 유닛. 켜지고 1분 뒤부터 1분마다. 설정 파일이 없으면 시작하지 않는다 |
+| `pi/e111-logship.service`, `.timer` | 사용자 유닛. 켜진 뒤 20·40·60초에 한 번씩, 그다음 1분마다. 설정 파일이 없으면 시작하지 않는다 |
 | `pi/logship.env.example` | 단말 설정 `~/.config/e111/logship.env` 의 빈 예시 |
 | `ec2/compose.yaml` | grafana 13.2.5 · loki 3.7.9 · alloy v1.20.1 (태그 고정) |
 | `ec2/loki.yaml` · `ec2/alloy.alloy` | 파일 저장·14일 보존 / jsonl 을 읽어 Loki 로 (단말 이름이 `host` 라벨) |
@@ -116,6 +116,8 @@ sudo loginctl enable-linger "$USER"   # 부팅 때도 돌게 한다 (사용자 �
 systemctl --user list-timers e111-logship.timer
 journalctl --user -u e111-logship -n 20
 ```
+
+유닛 파일은 복사본이라 저장소에서 바뀌어도(-183 타이머 등) 저절로 따라가지 않는다. 위 `cp`·`daemon-reload` 를 다시 하고 `systemctl --user restart e111-logship.timer` 한다.
 
 ```bash
 # 4b. 1분마다 돌게 한다: sudo 없이 사용자 crontab
@@ -257,8 +259,68 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 
 
 - `kind=log`: journald 한 줄. Loki 에는 `msg` 만 남고 `host`·`unit`·`level` 은 라벨, `boot`(부팅 ID 앞 8자)는 구조화 메타데이터다.
 - `kind=status`: 1분마다 상태 한 줄. `temp_c` `cpu_pct` `load1` `mem_avail_mb` `disk_free_mb` `arm_mhz` `uptime_s` `throttled` 와 throttled 비트(`uv_now` `thr_now` …). 못 읽은 칸은 빠진다.
+  망 칸(-183): `wlan0_ip` `wlan0_mac` `wlan0_mode`(managed·AP) `wlan0_ssid` `wlan0_freq_mhz` `wlan0_signal_dbm`, `eth0_ip` `eth0_mac`, 기본 경로 `gateway` `gateway_dev`.
+  `/sys/class/net`, `ip -j`, `/usr/sbin/iw` 에서 읽는다. 명령이 없거나 5초 안에 안 끝나면 그 칸만 빠진다.
+- `kind=spec`: 고정 제원 한 줄 (-207). 부팅 뒤 첫 실행, 날짜가 바뀐 뒤 첫 실행, 새로 배포한 뒤(`~/e111/DEPLOYED` 의 git 이 바뀜) 첫 실행에 낸다. 읽다 실패하면 경고를 한 번 남기고 하루 뒤에 다시 한다 (`state/spec.fail`). 아래 표.
 
-대시보드 `E111 단말 (개발용)` 패널: Pi 온도 · CPU 부하(사용률 %) · throttled(지금 켜진 비트) · 남은 메모리 · 단말별 접속·끊김 · MQTT 사건 수 · E111 로그.
+상태 줄에 -207 에서 더한 칸. 값을 못 읽으면 그 칸이 빠진다 (null 을 쓰지 않는다).
+
+| 칸 | 뜻 | 단위 | 출처 |
+|---|---|---|---|
+| `pmic_ext5v_v` | 5 V 입력 전압. 4.8 V 위에 있어야 하고 4.63 V 아래면 저전압 | V | `vcgencmd pmic_read_adc` `EXT5V_V` |
+| `pmic_core_v` · `pmic_core_a` · `pmic_core_w` | SoC 코어 전압·전류·전력(곱) | V · A · W | 같은 출력 `VDD_CORE_V` · `VDD_CORE_A` |
+| `pmic_total_w` | PMIC 레일마다 전압×전류의 합. **근사**: USB 장치·팬으로 가는 5 V 와 변환 손실이 빠져 단말 전체 전력보다 작다 | W | 같은 출력, `_V` 와 `_A` 가 둘 다 있는 12 레일 |
+| `fan_rpm` | 팬 회전수. 50°C 아래면 0. 칸이 없으면 팬 장치가 없다 | rpm | `/sys/class/hwmon/hwmon*/fan1_input` (이름 `pwmfan` 먼저) |
+| `cpu_core_max_pct` | 지난 실행 뒤(약 1분) 코어별 사용률 중 최대. 순간 최대가 아니라 가장 바쁜 코어의 1분 평균 | % | `/proc/stat` `cpuN` 차분, `state/cpu_cores.prev` |
+| `swap_used_mb` | 쓰는 스왑 (단말은 zram) | MiB | `/proc/meminfo` `SwapTotal - SwapFree` |
+| `disk_write_mb_min` | 지난 실행 뒤 저장 장치에 쓴 양. 통째 디스크만(파티션·zram·loop 제외). 이 운반기 쓰기도 들어간다 | MiB/분 | `/proc/diskstats` 쓴 섹터×512 차분, `state/disk.prev` |
+| `usb_audio` | USB 사운드카드가 있으면 1, 없으면 0 | 0/1 | `/proc/asound/cards` 에 `USB-Audio` |
+| `backend_state` | e111-backend 사용자 유닛 상태 (`active/running`, `activating/auto-restart` …) | 글 | `systemctl --user show -p ActiveState -p SubState` |
+| `backend_restarts` | systemd 가 다시 띄운 수. 손으로 stop·start 하면 0 부터 | 회 | 같은 명령 `NRestarts` |
+| `backend_up_s` | 이번에 뜬 뒤 지난 시간 (running 일 때만) | 초 | `ExecMainStartTimestampMonotonic` 과 단조 시계 |
+| `backend_last_exit` · `backend_last_exit_ts` | 저널에서 본 마지막 종료 사유 (`SIGABRT`, `exit 1`)와 그 시각. 다음 종료 전까지 남는다 | 글 · 시각 | 관리자 줄 `Main process exited` 의 `EXIT_CODE`·`EXIT_STATUS`, `state/backend_exit.json` |
+
+- 종료 사유를 `systemctl show` 의 `Result`·`ExecMainStatus` 로 읽지 않는 까닭: 유닛이 다시 뜨면 systemd 가 둘을 `success`·`0` 으로 지운다 (11/10 노트북 systemd 255 에서 확인). 백엔드는 6초 뒤 다시 뜨므로 1분 표본은 거의 늘 지워진 값을 본다.
+- `systemctl --user` 는 cron 에서 `XDG_RUNTIME_DIR` 이 없어 실패한다. 운반기가 `/run/user/<uid>` 로 채워 부른다.
+
+고정 제원 줄 칸: `boot`(부팅 ID 앞 8자, 로그 줄 `boot` 와 같다) `model` `revision`(보드 종류 코드) `ram_mb` `swap_total_mb` `os` `os_version` `image`(`/boot/firmware/issue.txt`) `kernel` `governor`
+`firmware`·`bootloader`(`vcgencmd version`·`bootloader_version` 의 날짜와 해시 앞 8자) `eeprom_psu_max_current` `eeprom_boot_order` `eeprom_power_off_on_halt`(`vcgencmd bootloader_config`, 없으면 `unset`)
+`psu_max_current_ma` `usb_max_current_enable` `usb_over_current_detected`(`/proc/device-tree/chosen/power/`, 부팅 때 펌웨어가 정한 값) `storage` `sound_usb` `hdmi`(연결된 출력과 해상도) `touch_output`(labwc `mapToOutput`)
+`usb_devices`(루트 허브 빼고 `포트 VID:PID 이름 선언 전류`) `battery`(`no_sensor`: 잔량·셀 전압 센서가 없다. PMIC `BATT_V` 는 공식 문서에 설명이 없고 Pi 5 외부 전지 단자는 RTC 용이라 쓰지 않는다) `power_note`(설정 `E111_POWER_NOTE`)
+`backend_git` `backend_deployed_at` `backend_dirty`(`~/e111/DEPLOYED`. 없으면 이 저장소의 `git rev-parse`) `python` `backend_python`(`~/e111/venv-backend/pyvenv.cfg`).
+일련번호·MAC·배포한 노트북 이름(`DEPLOYED` 의 `from`)은 싣지 않는다.
+
+대시보드 `E111 단말 (개발용)` 는 접을 수 있는 row 8개다. 위에서 아래로 (11/10 재배치, `tests/test_dashboard.py` 의 `LAYOUT` 이 정본):
+
+| row | 패널 |
+|---|---|
+| 한눈에 | KPI 4개: 연결 단말(2 / 3) · 최저 입력 전압 · 최고 온도 · 백엔드 재시작 합. 그 아래 「단말 현황」 표 (단말마다 한 줄: 상태 · 마지막 수신 s · 온도 · 입력 전압 · 전력 · CPU 최대 · 남은 메모리 · 사운드카드 · 백엔드 · 재시작 · IP · Wi-Fi) |
+| 전원 | 입력 전압·저전압 · 코어·레일 합 전력 |
+| 열·성능 | 온도·팬 · CPU%·코어 최대 · 클럭·스로틀 |
+| 메모리·저장 | 남은 메모리 추이 · 스왑 사용 · SD 쓰기 · 디스크 여유 |
+| 오디오·백엔드 | 사운드카드 연결 · 백엔드 재시작 추이 · 오디오 이상 · 백엔드 상태(표) |
+| 네트워크 | 단말 주소(표) · Wi-Fi 신호 · 접속·끊김 · MQTT 사건 |
+| 고정 제원 | 고정 제원표 (지난 7일 안 단말별 최신 spec) |
+| 로그 (기본 접힘) | 백엔드 종료 기록 · E111 로그 |
+
+- 디자인 규칙 (11/10 관제형 정리): **정상은 무채색, 이상만 주황·빨강.** 배경 칠하기 없음(stat 은 글자 색, 표 칸은 글자 색, 시계열 임계는 점선). 설명은 한 줄.
+- 「단말 현황」의 상태: 마지막 수신 = 화면 시간 끝(`${__to}`) − 마지막 상태 줄 시각. 180초 넘으면 끊김(빨강). 다른 칸은 마지막으로 올린 값이라 끊긴 단말은 옛 값이 남는다.
+- 「연결 단말」 KPI: 값 = 연결 수 × 100 + 전체 수를 매핑으로 「2 / 3」 글자로 보인다 (단말 12대까지). 하나라도 끊기면 빨강.
+- 임계 색: 입력 전압 4.9 V 아래 빨강, 온도 70°C 주황·80°C 빨강, 저전압 비트 빨강, 사운드카드 없음 빨강, 백엔드 재시작 1 이상 주황. 사운드카드 연결 타임라인의 「연결」만 회색 칸.
+- 단말 색 고정은 시계열에만: ssafy-01 초록 · 02 파랑 · 03 주황 · 04 보라. 한 패널에 두 값이면 둘째 값은 점선이다. 범례는 표(값 패널 last·min·max, 횟수 막대 합).
+
+「오디오 이상」은 백엔드 device 로거 경고 `이어폰 출력 이상 N회` · `마이크 입력 이상 N회` · `켜 있는 동안 소리가 N번 끊겼다` 의 N 을 더한다. 출력·입력을 닫을 때 한 번 찍히는 줄이라 닫은 시각에 몰려 보이고, 문구가 바뀌면 0 이 된다 (`tests/test_dashboard.py` 가 문구를 본다).
+
+### 단말 주소 보는 법 (-183)
+
+단말을 켜서 Wi-Fi 에 붙으면 1분쯤 안에 대시보드 「네트워크」 row 의 「단말 주소」 표에 그 단말 줄이 생긴다. 키보드·마우스를 꽂지 않고 여기서 IP 를 읽어 접속한다.
+
+- 단말마다 가장 최근 상태 줄 하나다. 고른 시간 범위(기본 6시간) 안에 올린 단말만 나온다. 화면은 1분마다 새로 고친다.
+- IP·MAC·SSID·신호·모드는 `wlan0`, 유선 IP 는 `eth0` 이다. 마지막 시각은 단말 시계다.
+- 마지막 시각이 2분 넘게 멈춰 있으면 단말이 꺼졌거나 EC2 에 못 올리고 있다. 그때 IP 는 마지막으로 올린 값이다.
+- 모드가 `managed` 인데 IP 가 비었으면 그 줄을 쓸 때 Wi-Fi 가 끊겨 있었다. `AP` 는 진행자 핫스팟이고(보통 `10.42.0.1`), 신호 칸은 비어 있다.
+- 이름과 시각만 있고 나머지가 다 비었으면 망 칸을 싣기 전 운반기다. `e111 deploy N` 으로 새 `infra/` 를 보낸다.
+- 켠 직후: 타이머는 부팅 뒤 20·40·60초에 한 번씩 돈다. cron(4b)으로 켰으면 첫 분 경계에 돈다.
 
 **접속·끊김과 MQTT 사건 수는 지금 사람이 읽는 한 줄을 정규식으로 센다.** 백엔드 `backend/control/node.py` 가 표준 오류에 내는
 `접속: …` · `끊김: …` · `접속 실패: …` · `보냄 #N: …` · `버림: …` 줄이다. 문구가 바뀌면 숫자가 0이 된다.
@@ -284,7 +346,11 @@ docker rm -f e111-nginx-test
 EC2_LOG_DIR=/tmp/e111-logs docker compose -f infra/monitoring/ec2/compose.yaml -p e111-logs-test down -v
 ```
 
-시험: `.venv/bin/python -m pytest infra/monitoring -q` (journald·vcgencmd·EC2 없이 돈다).
+시험: `.venv/bin/python -m pytest infra/monitoring -q` (journald·vcgencmd·EC2 없이 돈다). `tests/test_dashboard.py` 는 쿼리가 읽는 칸이 운반기 줄에 있는지도 본다.
+
+-207 에서 이 절차로 새 패널 쿼리를 Grafana `/api/ds/query` 로 하나씩 보내 값이 나오는 것과, 표 세 개(단말 주소·고정 제원표·백엔드 상태)가 화면에 채워지는 것을 봤다 (11/10, 표본 데이터).
+같은 날 row 재배치 뒤에도 모든 쿼리를 다시 보내고 전체 화면을 찍었다. 단말 이름을 `ssafy-01 ssafy-02 ssafy-03` 으로 주면 단말 색 고정도 보인다.
+새로 띄운 Grafana 의 첫 화면에 "Loki plugin failed" 가 한 번 떴고, 다시 열자 사라졌다.
 
 ## 이미지 버전
 

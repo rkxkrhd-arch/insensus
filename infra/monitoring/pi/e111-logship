@@ -13,7 +13,8 @@
 #
 # 흐름
 #   journalctl --after-cursor=<지난 커서> -o json   → 한 줄 JSON 으로 줄인다 (to_record)
-#   + 상태 한 줄 (온도·CPU·메모리·throttled)         → ~/e111-logship/out/<단말>-<날짜>.jsonl 끝에 붙인다
+#   + 상태 한 줄 (온도·CPU·메모리·throttled·망 주소·전원·팬·저장·백엔드)  → ~/e111-logship/out/<단말>-<날짜>.jsonl 끝에 붙인다
+#   + 부팅·날짜·배포 판이 바뀐 뒤 첫 실행이면 고정 제원 한 줄 (-207)
 #   커서는 파일에 붙이고 fsync 한 뒤에 저장한다. 그 사이에 죽으면 다음 번에 같은 줄을 한 번 더 읽는다 (잃지 않고, 겹칠 수 있다)
 #   rsync --append-verify → EC2 ${EC2_LOG_DIR}/<단말>/   파일은 끝에 붙이기만 하므로 늘어난 부분만 간다
 #   올리기에 성공한 크기를 기록해 두고, KEEP_DAYS 보다 오래되고 다 올라간 파일만 지운다
@@ -27,20 +28,34 @@
 #    "unit": "e111-backend.service", "level": "info", "boot": "7a4c0f17", "msg": "접속: Success"}
 #   {"ts": …, "host": …, "kind": "status", "temp_c": 51.2, "cpu_pct": 23.5, "load1": 0.8, "mem_avail_mb": 6012,
 #    "disk_free_mb": 41000, "arm_mhz": 2400, "uptime_s": 3600, "throttled": "0x0",
-#    "uv_now": 0, "cap_now": 0, "thr_now": 0, "soft_now": 0, "uv_seen": 0, "cap_seen": 0, "thr_seen": 0, "soft_seen": 0}
-#   값을 못 읽은 칸은 넣지 않는다 (null 대신 빠짐)
+#    "uv_now": 0, "cap_now": 0, "thr_now": 0, "soft_now": 0, "uv_seen": 0, "cap_seen": 0, "thr_seen": 0, "soft_seen": 0,
+#    "wlan0_ip": "192.168.30.58", "wlan0_mac": "98:fe:54:22:fa:e4", "wlan0_mode": "managed", "wlan0_ssid": "SSAFY_202",
+#    "wlan0_freq_mhz": 5180, "wlan0_signal_dbm": -47, "eth0_mac": "…", "gateway": "192.168.30.1", "gateway_dev": "wlan0"}
+#   값을 못 읽은 칸은 넣지 않는다 (null 대신 빠짐). 망 칸은 S15P31E111-183: eth0_ip 는 선을 꽂았을 때만,
+#   AP 모드(진행자 핫스팟)면 신호·게이트웨이가 없고, Wi-Fi 가 끊기면 wlan0_mode·MAC 만 남는다
+#   S15P31E111-207 에서 더한 상태 칸 (뜻·단위·출처는 infra/monitoring/README.md 「줄 형식과 대시보드」 표):
+#    "pmic_ext5v_v": 5.193, "pmic_core_v": 0.905, "pmic_core_a": 0.697, "pmic_core_w": 0.63, "pmic_total_w": 1.95,
+#    "fan_rpm": 0, "cpu_core_max_pct": 41.2, "swap_used_mb": 0, "disk_write_mb_min": 0.42, "usb_audio": 1,
+#    "backend_state": "active/running", "backend_restarts": 66, "backend_up_s": 312,
+#    "backend_last_exit": "SIGABRT", "backend_last_exit_ts": "2026-11-10T09:01:02.123456+09:00"
+#   {"ts": …, "host": …, "kind": "spec", "boot": "17aa881b", "model": "Raspberry Pi 5 Model B Rev 1.1", …}
+#    고정 제원. 부팅 뒤 첫 실행, 날짜가 바뀐 뒤 첫 실행, 배포 판(~/e111/DEPLOYED)이 바뀐 뒤 첫 실행에 한 줄 (같은 README 표)
 #
-# 의존성: python3 표준 라이브러리, journalctl, rsync, ssh. pip 설치 없음
+# 의존성: python3 표준 라이브러리, journalctl, rsync, ssh, ip(iproute2), /usr/sbin/iw, vcgencmd, systemctl. pip 설치 없음
+#   ip·iw 가 없거나 늦으면 망 칸만 빠진다. 다른 명령도 같다: 없거나 5초 안에 안 끝나면 그 칸만 빠진다
 
 import datetime
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
+import signal
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 CONF = Path(os.environ.get("E111_LOGSHIP_CONF") or Path.home() / ".config" / "e111" / "logship.env")
@@ -181,18 +196,24 @@ def read_text(path):
         return None
 
 
-def cpu_sample(root):
-    """/proc/stat 첫 줄 → (전체, 쉰 시간). 쉰 시간 = idle + iowait. guest 는 user 에 이미 들어 있어 뺀다."""
-    first = (read_text(root / "proc/stat") or "").splitlines()[:1]
+def cpu_times(line):
+    """/proc/stat 의 cpu 줄 하나 → (전체, 쉰 시간). 쉰 시간 = idle + iowait. guest 는 user 에 이미 들어 있어 뺀다.
+    iowait 까지 없는 줄이면 None."""
+    v = [int(x) for x in line.split()[1:9] if x.isdigit()]
+    return (sum(v), v[3] + v[4]) if len(v) >= 5 else None
+
+
+def cpu_sample(stat):
+    """/proc/stat 첫 줄(모든 코어 합) → (전체, 쉰 시간)."""
+    first = (stat or "").splitlines()[:1]
     if not first or not first[0].startswith("cpu "):
         return None
-    v = [int(x) for x in first[0].split()[1:9]]
-    return sum(v), v[3] + v[4]
+    return cpu_times(first[0])
 
 
-def cpu_pct(root, state_dir):
+def cpu_pct(stat, state_dir):
     """지난 실행 뒤로 CPU 를 쓴 비율(%). 처음 실행이면 None. 지난 표본은 state/cpu.prev 에 둔다."""
-    now = cpu_sample(root)
+    now = cpu_sample(stat)
     if now is None:
         return None
     prev_file = state_dir / "cpu.prev"
@@ -204,6 +225,35 @@ def cpu_pct(root, state_dir):
     if total <= 0:
         return None
     return round(100.0 * (total - idle) / total, 1)
+
+
+def cpu_core_max_pct(stat, state_dir):
+    """지난 실행 뒤로(약 1분) 코어마다 쓴 비율을 내고 그중 가장 높은 값(%). 처음 실행이면 None. 지난 표본은 state/cpu_cores.prev.
+    순간 최대가 아니라 「가장 바쁜 코어의 1분 평균」이다. 한 코어만 꽉 차는 일(전체 cpu_pct 로는 25%)을 가려 본다.
+    1분 안의 순간 값은 상주 표본기가 있어야 잡힌다. 이 프로그램은 1분에 한 번 돌고 끝나서 그렇게 하지 않는다 (비용, -207)."""
+    cores = {}
+    for line in (stat or "").splitlines():
+        name = line.split(" ", 1)[0]
+        times = cpu_times(line) if name.startswith("cpu") and name[3:].isdigit() else None
+        if times:
+            cores[name] = times
+    if not cores:
+        return None
+    prev_file = state_dir / "cpu_cores.prev"
+    prev = {}
+    for line in (read_text(prev_file) or "").splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[1].isdigit() and parts[2].isdigit():
+            prev[parts[0]] = (int(parts[1]), int(parts[2]))
+    write_atomic(prev_file, "".join(f"{n} {t} {i}\n" for n, (t, i) in cores.items()))
+    if prev.keys() != cores.keys():
+        return None  # 처음이거나 코어 수가 바뀌었다
+    pcts = []
+    for name, (total, idle) in cores.items():
+        dt, di = total - prev[name][0], idle - prev[name][1]
+        if dt > 0:
+            pcts.append(100.0 * (dt - di) / dt)
+    return round(max(pcts), 1) if pcts else None
 
 
 def throttled(vcgencmd):
@@ -221,19 +271,280 @@ def throttled(vcgencmd):
     return {"throttled": m.group(1), **{k: int(bool(n & bit)) for k, bit in THROTTLE_BITS.items()}}
 
 
-def read_status(host, state_dir, root=Path("/"), vcgencmd="vcgencmd", now=None):
+# 망 주소 (S15P31E111-183). 단말 IP 를 알려고 키보드·마우스를 꽂지 않게 상태 줄에 싣는다
+NET_IFACES = ("wlan0", "eth0")  # /sys/class/net 에 있는 것만. Pi 5 는 eth0 이 늘 있고, 선을 꽂아야 IP 가 생긴다
+CMD_TIMEOUT = 5  # 하위 명령 시한(초). vcgencmd 와 같다
+SBIN = "/usr/sbin:/sbin"  # 사용자 유닛·cron·일반 사용자의 PATH 에는 sbin 이 없다 (iw 는 /usr/sbin/iw)
+MAC_OK = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
+
+
+def command_out(argv, env=None):
+    """명령의 표준 출력. 명령이 없거나, 시한을 넘기거나, 0 이 아닌 값으로 끝나면 None."""
+    exe = shutil.which(argv[0], path=os.environ.get("PATH", os.defpath) + os.pathsep + SBIN)
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe, *argv[1:]], capture_output=True, encoding="utf-8", errors="replace",
+                             timeout=CMD_TIMEOUT, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout if out.returncode == 0 else None
+
+
+def json_list(argv):
+    """ip -j 처럼 JSON 목록을 내는 명령 → 목록 안의 dict 들. 못 읽으면 빈 목록."""
+    try:
+        got = json.loads(command_out(argv) or "[]")
+    except ValueError:
+        return []
+    return [x for x in got if isinstance(x, dict)] if isinstance(got, list) else []
+
+
+def ipv4_addrs(ip):
+    """ip -j -4 addr → {"wlan0": "192.168.30.58", …}. 인터페이스마다 첫 주소. IPv4 가 없는 인터페이스는 빠진다."""
+    got = {}
+    for link in json_list([ip, "-j", "-4", "addr", "show"]):
+        for a in link.get("addr_info") or []:
+            if isinstance(a, dict) and a.get("family") == "inet" and a.get("local"):
+                got.setdefault(link.get("ifname"), a["local"])
+    return got
+
+
+def default_route(ip):
+    """ip -j -4 route show default → {"gateway": …, "gateway_dev": …}. 여럿이면 metric 이 가장 작은 것. 없으면 빈 dict."""
+    routes = [r for r in json_list([ip, "-j", "-4", "route", "show", "default"]) if r.get("gateway")]
+    if not routes:
+        return {}
+    best = min(routes, key=lambda r: r["metric"] if isinstance(r.get("metric"), int) else 0)
+    return {"gateway": best["gateway"], "gateway_dev": best.get("dev")}
+
+
+def wifi(iw, ifname):
+    """iw dev <if> info → 모드·SSID·주파수. managed 면 iw dev <if> link 로 신호도.
+    AP 모드면 SSID·주파수는 info 에 있고 신호는 없다. 끊긴 managed 는 모드만 남는다."""
+    info = command_out([iw, "dev", ifname, "info"])
+    if info is None:
+        return {}  # iw 가 없거나 늦다. link 는 부르지 않는다 (시한을 두 번 쓰지 않게)
+    got = {}
+    for line in info.splitlines():
+        key, _, rest = line.strip().partition(" ")
+        if key == "type":
+            got["mode"] = rest  # managed, AP, …
+        elif key == "ssid":
+            got["ssid"] = rest
+        elif key == "channel":
+            m = re.search(r"\((\d+) MHz\)", rest)  # channel 36 (5180 MHz), width: …
+            if m:
+                got["freq_mhz"] = int(m.group(1))
+    if got.get("mode") == "managed":
+        for line in (command_out([iw, "dev", ifname, "link"]) or "").splitlines():
+            key, _, rest = line.strip().partition(": ")
+            m = re.match(r"-?\d+", rest)
+            if key == "SSID":
+                got.setdefault("ssid", rest)
+            elif key == "freq" and m:  # freq: 5180.0
+                got.setdefault("freq_mhz", int(m.group()))
+            elif key == "signal" and m:  # signal: -47 dBm
+                got["signal_dbm"] = int(m.group())
+    return got
+
+
+def net_info(root, ip="ip", iw="/usr/sbin/iw"):
+    """wlan0·eth0 의 IPv4·MAC, 무선이면 모드·SSID·주파수·신호, 그리고 기본 경로 게이트웨이. 못 읽은 칸은 뺀다."""
+    ifaces = [n for n in NET_IFACES if (root / "sys/class/net" / n).exists()]
+    if not ifaces:
+        return {}
+    addrs = ipv4_addrs(ip)
+    rec = {}
+    for n in ifaces:
+        sysdir = root / "sys/class/net" / n
+        mac = read_text(sysdir / "address")
+        rec[f"{n}_ip"] = addrs.get(n)
+        rec[f"{n}_mac"] = mac if mac and MAC_OK.fullmatch(mac) else None
+        if (sysdir / "phy80211").exists():  # 무선 인터페이스에만 있다
+            rec.update({f"{n}_{k}": v for k, v in wifi(iw, n).items()})
+    rec.update(default_route(ip))
+    return {k: v for k, v in rec.items() if v is not None}
+
+
+def meminfo_kb(meminfo, key):
+    m = re.search(rf"^{key}:\s+(\d+) kB", meminfo or "", re.M)
+    return int(m.group(1)) if m else None
+
+
+def swap_used_mb(meminfo):
+    """쓰는 스왑(MiB) = SwapTotal - SwapFree. 단말 스왑은 zram 2 GB 다 (11/09). 스왑이 없으면 0, 못 읽으면 None."""
+    total, free = meminfo_kb(meminfo, "SwapTotal"), meminfo_kb(meminfo, "SwapFree")
+    if total is None or free is None:
+        return None
+    return (total - free) // 1024
+
+
+# ---------- 전원·열·저장·오디오·백엔드 (S15P31E111-207) ----------
+
+# vcgencmd pmic_read_adc 한 줄: "  VDD_CORE_A current(7)=0.69653990A", "     EXT5V_V volt(24)=5.19250000V" (11/09 ssafy-01)
+PMIC_LINE = re.compile(r"^\s*(\w+)_([AV])\s+\w+\(\d+\)=(-?[\d.]+)[AV]\s*$", re.M)
+# 통째 디스크만 센다. 파티션(mmcblk0p2)을 같이 세면 두 번 들어가고, zram(메모리 스왑)·loop 는 저장소 쓰기가 아니다
+DISK_OK = re.compile(r"mmcblk\d+|nvme\d+n\d+|sd[a-z]+")
+SECTOR = 512  # /proc/diskstats 의 섹터 수는 장치의 실제 섹터 크기와 상관없이 512 B 단위다 (커널 문서 iostats)
+BACKEND_UNIT = "e111-backend.service"
+EXIT_CODES = ("exited", "killed", "dumped")  # journald 의 EXIT_CODE. killed·dumped 면 EXIT_STATUS 가 신호 번호다
+SYSTEMCTL_PROPS = ("LoadState", "ActiveState", "SubState", "NRestarts", "ExecMainStartTimestampMonotonic")
+
+
+def pmic(vcgencmd):
+    """vcgencmd pmic_read_adc → 입력 전압, 코어 전압·전류·전력, 레일 합 전력. Pi 5 만 된다. 못 읽으면 빈 dict.
+    pmic_total_w 는 PMIC 레일마다 전압×전류를 더한 **근사**다. USB 장치·팬으로 가는 5 V 와 PMIC 변환 손실이 빠져서
+    단말 전체 소비 전력보다 작다 (11/06 계획 5.2: 보드 전체 전력은 못 읽는다). 추세와 단말끼리 비교에 쓴다."""
+    out = command_out([vcgencmd, "pmic_read_adc"])
+    if not out:
+        return {}
+    volts, amps = {}, {}
+    for name, kind, value in PMIC_LINE.findall(out):
+        (amps if kind == "A" else volts)[name] = float(value)
+    rec = {}
+    if "EXT5V" in volts:
+        rec["pmic_ext5v_v"] = round(volts["EXT5V"], 3)
+    if "VDD_CORE" in volts and "VDD_CORE" in amps:
+        rec["pmic_core_v"] = round(volts["VDD_CORE"], 3)
+        rec["pmic_core_a"] = round(amps["VDD_CORE"], 3)
+        rec["pmic_core_w"] = round(volts["VDD_CORE"] * amps["VDD_CORE"], 3)
+    rails = volts.keys() & amps.keys()  # 전압과 전류가 둘 다 있는 레일. EXT5V·BATT 는 전압만 있어 빠진다
+    if rails:
+        rec["pmic_total_w"] = round(sum(volts[n] * amps[n] for n in rails), 3)
+    return rec
+
+
+def fan_rpm(root):
+    """팬 회전수. Pi 5 쿨러는 hwmon 이름이 pwmfan 이다. 번호는 단말마다 다르다 (11/09: 01·02·03 은 hwmon2, 04 는 hwmon1)
+    그래서 번호가 아니라 이름으로 고른다. 팬 장치가 없으면 None. 50°C 아래에서는 팬이 서서 0 이다. 0 만으로는 팬이 없는지 멈췄는지 못 가른다."""
+    files = sorted((root / "sys/class/hwmon").glob("hwmon*/fan1_input"))
+    files.sort(key=lambda p: read_text(p.parent / "name") != "pwmfan")  # pwmfan 을 앞으로
+    for f in files:
+        v = read_text(f)
+        if v and v.isdigit():
+            return int(v)
+    return None
+
+
+def disk_write_mb_min(root, state_dir, uptime):
+    """지난 실행 뒤로 저장 장치(SD·NVMe·USB 디스크)에 쓴 양, 분당 MB(MiB). /proc/diskstats 의 쓴 섹터 차분.
+    처음 실행과 재부팅 뒤 첫 실행은 None. 지난 표본은 state/disk.prev (가동 시간 초, 섹터). 이 프로그램이 붙인 줄도 들어간다."""
+    text = read_text(root / "proc/diskstats")
+    if text is None or uptime is None:
+        return None
+    rows = [f for f in (line.split() for line in text.splitlines()) if len(f) > 9 and DISK_OK.fullmatch(f[2])]
+    if not rows:
+        return None
+    sectors = sum(int(f[9]) for f in rows)
+    prev_file = state_dir / "disk.prev"
+    prev = (read_text(prev_file) or "").split()
+    write_atomic(prev_file, f"{uptime} {sectors}\n")
+    if len(prev) != 2:
+        return None
+    try:
+        dt, ds = uptime - float(prev[0]), sectors - int(prev[1])
+    except ValueError:
+        return None
+    if dt <= 0 or ds < 0:
+        return None  # 재부팅(가동 시간이 줄었다) 또는 장치가 바뀌었다
+    return round(ds * SECTOR / 1048576 / (dt / 60), 2)
+
+
+def usb_audio(root):
+    """USB 사운드카드가 꽂혀 있으면 1, 없으면 0. /proc/asound/cards 를 못 읽으면 None.
+    단말 카드는 GeneralPlus 1b3f:2008, 드라이버 이름 USB-Audio 로 나온다 (11/09 ssafy-01)."""
+    cards = read_text(root / "proc/asound/cards")
+    if cards is None:
+        return None
+    return int("USB-Audio" in cards)
+
+
+def user_env():
+    """systemctl --user 가 사용자 관리자에 닿게 하는 환경. cron 에는 XDG_RUNTIME_DIR 이 없어서
+    'Failed to connect to bus' 로 끝난다 (11/10 노트북 systemd 255 에서 env -i 로 확인)."""
+    env = dict(os.environ)
+    env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    return env
+
+
+def backend(state_dir, systemctl="systemctl", mono_now=None):
+    """e111-backend 사용자 유닛의 지금 상태·재시작 수·이번 가동 시간 + 저널에서 본 마지막 종료 사유.
+    ⚠️ 유닛이 다시 뜨면 systemd 가 Result·ExecMainStatus 를 success·0 으로 지운다 (11/10 노트북에서 os.abort() 유닛으로 확인).
+    1분에 한 번 보는 것으로는 종료 사유를 거의 놓쳐서, 종료 사유는 note_backend_exit 가 저널에서 남긴 것을 읽는다."""
+    rec = last_backend_exit(state_dir)
+    argv = [systemctl, "--user", "show", BACKEND_UNIT] + [a for p in SYSTEMCTL_PROPS for a in ("-p", p)]
+    out = command_out(argv, env=user_env())
+    props = dict(line.split("=", 1) for line in (out or "").splitlines() if "=" in line)
+    if props.get("LoadState") != "loaded":
+        return rec  # 유닛이 없다 (손으로 띄운 회차, 노트북) 또는 systemctl 을 못 불렀다
+    rec["backend_state"] = f"{props.get('ActiveState')}/{props.get('SubState')}"
+    if props.get("NRestarts", "").isdigit():
+        rec["backend_restarts"] = int(props["NRestarts"])  # Restart= 로 다시 띄운 수. 손으로 stop·start 하면 0 부터
+    start = props.get("ExecMainStartTimestampMonotonic", "")
+    if props.get("SubState") == "running" and start.isdigit() and int(start) > 0:
+        now = time.clock_gettime(time.CLOCK_MONOTONIC) if mono_now is None else mono_now  # systemd 와 같은 시계
+        rec["backend_up_s"] = max(0, int(now - int(start) / 1_000_000))
+    return rec
+
+
+def exit_label(code, status):
+    """journald EXIT_CODE·EXIT_STATUS → "SIGABRT" 또는 "exit 1"."""
+    if code == "exited":
+        return f"exit {status}"
+    try:
+        return signal.Signals(int(status)).name
+    except ValueError:
+        return f"signal {status}"
+
+
+def note_backend_exit(entries, state_dir):
+    """모은 저널 줄에서 백엔드의 마지막 종료를 찾아 state/backend_exit.json 에 남긴다. 없으면 그대로 둔다.
+    systemd 사용자 관리자가 'e111-backend.service: Main process exited, code=dumped, status=6/ABRT' 줄에
+    EXIT_CODE=dumped·EXIT_STATUS=6 필드를 붙인다 (11/10 노트북 systemd 255 에서 확인). 이 줄은 원래 모으는 줄이다."""
+    last = None
+    for e in entries:
+        if (unit_of(e) == BACKEND_UNIT and e.get("EXIT_CODE") in EXIT_CODES
+                and str(e.get("EXIT_STATUS", "")).isdigit() and e.get("__REALTIME_TIMESTAMP")):
+            last = e
+    if last:
+        got = {"backend_last_exit": exit_label(last["EXIT_CODE"], last["EXIT_STATUS"]),
+               "backend_last_exit_ts": iso_from_us(last["__REALTIME_TIMESTAMP"])}
+        write_atomic(state_dir / "backend_exit.json", json.dumps(got, ensure_ascii=False) + "\n")
+
+
+def last_backend_exit(state_dir):
+    try:
+        got = json.loads(read_text(state_dir / "backend_exit.json") or "{}")
+    except ValueError:
+        return {}
+    return {k: v for k, v in got.items() if k in ("backend_last_exit", "backend_last_exit_ts")} if isinstance(got, dict) else {}
+
+
+def part(rec, what, read):
+    """칸 묶음 하나를 읽어 붙인다. 예외가 나도 그 묶음만 빼고 상태 줄은 남긴다."""
+    try:
+        rec.update(read())
+    except Exception as e:
+        say(f"{what} 을(를) 못 읽었다 ({e!r}). 그 칸만 뺀다")
+
+
+def read_status(host, state_dir, root=Path("/"), vcgencmd="vcgencmd", ip="ip", iw="/usr/sbin/iw", now=None,
+                systemctl="systemctl", mono_now=None):
     rec = {"ts": (now or datetime.datetime.now().astimezone()).isoformat(timespec="microseconds"),
            "host": host, "kind": "status"}
     temp = read_text(root / "sys/class/thermal/thermal_zone0/temp")
     if temp and temp.lstrip("-").isdigit():
         rec["temp_c"] = round(int(temp) / 1000, 1)
-    rec["cpu_pct"] = cpu_pct(root, state_dir)
+    stat = read_text(root / "proc/stat")
+    rec["cpu_pct"] = cpu_pct(stat, state_dir)
     load = read_text(root / "proc/loadavg")
     if load:
         rec["load1"] = float(load.split()[0])
-    mem = re.search(r"^MemAvailable:\s+(\d+) kB", read_text(root / "proc/meminfo") or "", re.M)
-    if mem:
-        rec["mem_avail_mb"] = int(mem.group(1)) // 1024
+    meminfo = read_text(root / "proc/meminfo")
+    avail = meminfo_kb(meminfo, "MemAvailable")
+    if avail is not None:
+        rec["mem_avail_mb"] = avail // 1024
     try:
         st = os.statvfs(root / "home") if (root / "home").exists() else os.statvfs(root)
         rec["disk_free_mb"] = st.f_bavail * st.f_frsize // (1024 * 1024)
@@ -243,10 +554,208 @@ def read_status(host, state_dir, root=Path("/"), vcgencmd="vcgencmd", now=None):
     if khz and khz.isdigit():
         rec["arm_mhz"] = int(khz) // 1000
     up = read_text(root / "proc/uptime")
-    if up:
-        rec["uptime_s"] = int(float(up.split()[0]))
+    uptime = float(up.split()[0]) if up else None
+    if uptime is not None:
+        rec["uptime_s"] = int(uptime)
     rec.update(throttled(vcgencmd))
+    part(rec, "망 정보", lambda: net_info(root, ip, iw))  # 망 칸 하나 때문에 상태 줄 전체를 잃지 않는다
+    # S15P31E111-207
+    part(rec, "PMIC", lambda: pmic(vcgencmd))
+    part(rec, "열·CPU·저장", lambda: {
+        "fan_rpm": fan_rpm(root),
+        "cpu_core_max_pct": cpu_core_max_pct(stat, state_dir),
+        "swap_used_mb": swap_used_mb(meminfo),
+        "disk_write_mb_min": disk_write_mb_min(root, state_dir, uptime),
+        "usb_audio": usb_audio(root),
+    })
+    part(rec, "백엔드 유닛", lambda: backend(state_dir, systemctl, mono_now))
     return {k: v for k, v in rec.items() if v is not None}
+
+
+# ---------- 고정 제원 한 줄 kind=spec (S15P31E111-207) ----------
+# 일련번호·MAC 같은 단말 고유 값은 싣지 않는다 (MAC 은 상태 줄에 이미 있다). DEPLOYED 의 from(노트북 사용자@이름)·src 도 뺀다
+# 명령은 vcgencmd 셋(version·bootloader_version·bootloader_config)과 git 하나(DEPLOYED 가 없을 때만). 하루 한 번이라 비용은 작다
+
+EEPROM_KEYS = ("PSU_MAX_CURRENT", "BOOT_ORDER", "POWER_OFF_ON_HALT")  # 없으면 "unset" (EEPROM 기본값을 쓴다는 뜻)
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+
+def dt_u32(path):
+    """device tree 의 32비트 값(big endian). 못 읽으면 None."""
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return None
+    return int.from_bytes(raw[:4], "big") if len(raw) >= 4 else None
+
+
+def boot_id(root):
+    """부팅 ID 앞 8자. 로그 줄의 boot 칸(journald _BOOT_ID 앞 8자)과 같은 값이다."""
+    return (read_text(root / "proc/sys/kernel/random/boot_id") or "").replace("-", "")[:8] or None
+
+
+def vc_version(out):
+    """vcgencmd version·bootloader_version → "2026/05/11 12:20:02 66f33f7e" (첫 줄 날짜 + version 해시 앞 8자)."""
+    lines = [x.strip() for x in (out or "").splitlines() if x.strip()]
+    m = re.search(r"^version ([0-9a-f]+)", out or "", re.M)
+    return f"{lines[0]} {m.group(1)[:8]}" if lines and m else None
+
+
+def eeprom(out):
+    """vcgencmd bootloader_config → {"eeprom_psu_max_current": "5000", …}. 설정을 읽었는데 키가 없으면 "unset"."""
+    if not out:
+        return {}
+    conf = dict(line.strip().split("=", 1) for line in out.splitlines() if "=" in line and not line.startswith("#"))
+    return {f"eeprom_{k.lower()}": conf.get(k, "unset") for k in EEPROM_KEYS}
+
+
+def os_release(root):
+    m = re.search(r'^PRETTY_NAME="?([^"\n]*)"?', read_text(root / "etc/os-release") or "", re.M)
+    return m.group(1) if m else None
+
+
+def sound_usb(root):
+    """/proc/asound/cards 의 USB 사운드카드 이름. "GeneralPlus USB Audio Device". 없으면 "none".
+    카드마다 두 줄이다: ' 2 [Device ]: USB-Audio - USB Audio Device' 다음 줄에 'GeneralPlus … at usb-xhci-hcd.1-1, full speed'."""
+    text = read_text(root / "proc/asound/cards")
+    if text is None:
+        return None
+    lines = text.splitlines()
+    names = []
+    for i, line in enumerate(lines):
+        if re.match(r"\s*\d+ \[.*\]: USB-Audio - ", line) and i + 1 < len(lines):
+            names.append(lines[i + 1].strip().split(" at ", 1)[0])
+    return "; ".join(names) or "none"
+
+
+def hdmi(root):
+    """연결된 HDMI 출력과 첫 해상도. "HDMI-A-1 800x480". 연결된 것이 없으면 "none", DRM 이 없으면 None."""
+    outs = sorted((root / "sys/class/drm").glob("card*-HDMI-A-*"))
+    if not outs:
+        return None
+    got = []
+    for d in outs:
+        if read_text(d / "status") == "connected":
+            mode = (read_text(d / "modes") or "").splitlines()[:1]
+            got.append(" ".join([d.name.split("-", 1)[1], *mode]))
+    return "; ".join(got) or "none"
+
+
+def touch_output(home):
+    """labwc 가 터치를 묶은 출력. ~/.config/labwc/rc.xml 의 mapToOutput (11/09: 화면 포트와 어긋난 단말이 있었다)."""
+    m = re.search(r'mapToOutput="([^"]+)"', read_text(home / ".config/labwc/rc.xml") or "")
+    return m.group(1) if m else None
+
+
+def usb_devices(root):
+    """루트 허브를 뺀 USB 장치. "3-1 1b3f:2008 USB Audio Device 100mA; …". 일련번호는 읽지 않는다.
+    bMaxPower 는 장치가 선언한 최대값이다. 실제 소비가 아니다."""
+    base = root / "sys/bus/usb/devices"
+    if not base.is_dir():
+        return None
+    got = []
+    for d in sorted(base.iterdir()):
+        if ":" in d.name or d.name.startswith("usb") or not (d / "idVendor").exists():
+            continue  # 인터페이스(3-1:1.0)와 루트 허브(usb1)
+        words = [d.name, f"{read_text(d / 'idVendor')}:{read_text(d / 'idProduct')}",
+                 read_text(d / "product"), read_text(d / "bMaxPower")]
+        got.append(" ".join(w for w in words if w))
+    return "; ".join(got) or "none"
+
+
+def storage(root):
+    """저장 장치. "mmcblk0 SE064 07/2024 57.6G". 크기는 GiB (lsblk 와 같다)."""
+    got = []
+    for d in sorted((root / "sys/block").glob("*")):
+        if not DISK_OK.fullmatch(d.name):
+            continue
+        size = read_text(d / "size")
+        words = [d.name, read_text(d / "device/name"), read_text(d / "device/date"),
+                 f"{int(size) * 512 / 2**30:.1f}G" if size and size.isdigit() else None]
+        got.append(" ".join(w for w in words if w))
+    return "; ".join(got) or None
+
+
+def deployed(home):
+    """~/e111/DEPLOYED (infra/scripts/deploy.sh 가 쓴다) → 배포 판. git=d936e3f develop, dirty=0, deployed_at=…"""
+    conf = {}
+    for line in (read_text(home / "e111/DEPLOYED") or "").splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            conf[key.strip()] = value.strip()
+    got = {"backend_git": conf.get("git"), "backend_deployed_at": conf.get("deployed_at")}
+    if conf.get("dirty", "").isdigit():
+        got["backend_dirty"] = int(conf["dirty"])
+    return {k: v for k, v in got.items() if v is not None}
+
+
+def venv_python(home):
+    m = re.search(r"^version(?:_info)?\s*=\s*(\S+)", read_text(home / "e111/venv-backend/pyvenv.cfg") or "", re.M)
+    return m.group(1) if m else None
+
+
+def read_spec(host, root=Path("/"), home=None, vcgencmd="vcgencmd", note=None, now=None):
+    """고정 제원 한 줄. 못 읽은 칸은 뺀다 (상태 줄과 같다)."""
+    home = home or Path.home()
+    rec = {"ts": (now or datetime.datetime.now().astimezone()).isoformat(timespec="microseconds"),
+           "host": host, "kind": "spec", "boot": boot_id(root)}
+    meminfo = read_text(root / "proc/meminfo")
+    revision = re.search(r"^Revision\s*:\s*(\w+)", read_text(root / "proc/cpuinfo") or "", re.M)
+    ram = meminfo_kb(meminfo, "MemTotal")
+    swap = meminfo_kb(meminfo, "SwapTotal")
+    issue = (read_text(root / "boot/firmware/issue.txt") or "").splitlines()[:1]
+    power = root / "proc/device-tree/chosen/power"
+    rec.update({
+        "model": (read_text(root / "proc/device-tree/model") or "").strip("\x00") or None,
+        "revision": revision.group(1) if revision else None,  # d04171 = Pi 5 Rev 1.1, 8 GB. 보드 종류 값이다 (일련번호 아님)
+        "ram_mb": ram // 1024 if ram is not None else None,
+        "swap_total_mb": swap // 1024 if swap is not None else None,
+        "os": os_release(root),
+        "os_version": read_text(root / "etc/debian_version"),
+        "image": issue[0] if issue else None,
+        "kernel": read_text(root / "proc/sys/kernel/osrelease"),
+        "governor": read_text(root / "sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"),
+        "firmware": vc_version(command_out([vcgencmd, "version"])),
+        "bootloader": vc_version(command_out([vcgencmd, "bootloader_version"])),
+        # 전원 협상 결과(mA)와 USB 한도. 부팅 때 펌웨어가 정한 값이다 (11/09: 4대 모두 3000, usb_max_current_enable 0)
+        "psu_max_current_ma": dt_u32(power / "max_current"),
+        "usb_max_current_enable": dt_u32(power / "usb_max_current_enable"),
+        "usb_over_current_detected": dt_u32(power / "usb_over_current_detected"),
+        "storage": storage(root),
+        "sound_usb": sound_usb(root),
+        "hdmi": hdmi(root),
+        "touch_output": touch_output(home),
+        "usb_devices": usb_devices(root),
+        # 배터리: 단말에 잔량·셀 전압을 읽을 센서가 없다. PMIC 의 BATT_V 는 공식 문서에 설명이 없고, Pi 5 의 외부 전지 단자는
+        # RTC 용이라 배터리 값으로 쓰지 않는다 (11/06 계획 2.2)
+        "battery": "no_sensor",
+        "power_note": note,  # 사람이 쓰는 전원 구성 메모. logship.env 의 E111_POWER_NOTE (예: 27W 어댑터)
+        "python": platform.python_version(),
+        "backend_python": venv_python(home),
+    })
+    rec.update(eeprom(command_out([vcgencmd, "bootloader_config"])))
+    got = deployed(home)
+    if "backend_git" not in got:  # 배포 표시가 없으면 이 프로그램이 든 저장소의 커밋 (노트북에서 돌릴 때)
+        head = command_out(["git", "-C", str(SCRIPT_DIR), "rev-parse", "--short", "HEAD"])
+        if head and head.strip():
+            got["backend_git"] = f"{head.strip()} (git)"
+    rec.update(got)
+    return {k: v for k, v in rec.items() if v is not None}
+
+
+def spec_key(root, home, day):
+    """고정 제원 줄을 다시 낼지 가르는 열쇠: 부팅 ID · 날짜 · 배포 판. 셋 중 하나가 바뀌면 새 줄을 낸다. 파일만 읽는다."""
+    return " ".join([boot_id(root) or "-", day.isoformat(), deployed(home).get("backend_git", "-")])
+
+
+def read_spec_if_due(host, state_dir, root=Path("/"), home=None, vcgencmd="vcgencmd", note=None, now=None):
+    """낼 때가 되었으면 (열쇠, 고정 제원 줄), 아니면 None. 열쇠는 collect 가 줄을 붙인 뒤에 state/spec.key 에 남긴다."""
+    home = home or Path.home()
+    now = now or datetime.datetime.now().astimezone()
+    key = spec_key(root, home, now.date())
+    if read_text(state_dir / "spec.key") == key:
+        return None
+    return key, read_spec(host, root, home, vcgencmd, note, now)
 
 
 # ---------- 파일 ----------
@@ -282,8 +791,23 @@ def out_file(base, host, day):
     return base / "out" / f"{host}-{day.isoformat()}.jsonl"
 
 
-def collect(base, host, journal=read_journal, status=read_status, today=None):
-    """새 저널 줄 + 상태 한 줄을 오늘 파일에 붙인다. 붙인 줄 수를 돌려준다."""
+SPEC_RETRY = datetime.timedelta(days=1)  # 제원 읽기가 실패하면 하루 뒤에 다시 한다
+
+
+def spec_retry_due(state, now):
+    """제원 읽기를 해도 되면 True. 실패 기록 state/spec.fail(마지막 실패 시각)이 없거나 하루가 지났으면 해도 된다.
+    시계가 뒤로 돌아가 기록이 지금보다 뒤면 기다리지 않고 한다 (망 없는 단말은 시계를 나중에 맞춘다)."""
+    try:
+        last = datetime.datetime.fromisoformat(read_text(state / "spec.fail") or "")
+        return not datetime.timedelta(0) <= now - last < SPEC_RETRY
+    except (ValueError, TypeError):  # 기록이 없거나 깨졌으면 한다
+        return True
+
+
+def collect(base, host, journal=read_journal, status=read_status, spec=None, today=None, now=None):
+    """새 저널 줄 + 상태 한 줄 (+ 낼 때가 된 고정 제원 한 줄) 을 오늘 파일에 붙인다. 붙인 줄 수를 돌려준다.
+    spec(host, state) 은 (열쇠, 줄) 또는 None. 열쇠는 줄을 붙인 뒤에 남긴다. 붙이다 죽으면 다음 번에 다시 낸다.
+    spec 이 예외를 내면 시각을 state/spec.fail 에 남기고 하루 뒤에 다시 한다. 경고는 실패가 시작될 때 한 번만 남긴다."""
     state = base / "state"
     cursor_file = state / "cursor"
     cursor = read_text(cursor_file) or None
@@ -293,8 +817,25 @@ def collect(base, host, journal=read_journal, status=read_status, today=None):
         say(f"{e}. 상태 줄만 남긴다")  # 커서는 그대로라 다음 번에 이어 읽는다
         entries = []
     records = [r for r in (to_record(e, host) for e in entries) if r]
+    note_backend_exit(entries, state)  # 상태 줄의 backend_last_exit 가 이것을 읽는다
     records.append(status(host, state))
+    due = None
+    now = now or datetime.datetime.now().astimezone()
+    fail_file = state / "spec.fail"
+    if spec is not None and spec_retry_due(state, now):
+        try:
+            due = spec(host, state)
+        except Exception as e:  # 제원 한 줄 때문에 상태 줄을 잃지 않는다
+            if not fail_file.exists():  # 계속 실패해도 1분마다 같은 경고를 남기지 않는다
+                say(f"고정 제원을 못 읽었다 ({e!r}). 하루 뒤에 다시 한다")
+            write_atomic(fail_file, now.isoformat(timespec="seconds") + "\n")
+        else:
+            fail_file.unlink(missing_ok=True)
+    if due:
+        records.append(due[1])
     append_lines(out_file(base, host, today or datetime.date.today()), records)
+    if due:
+        write_atomic(state / "spec.key", due[0] + "\n")
     if entries:
         write_atomic(cursor_file, entries[-1]["__CURSOR"] + "\n")
     return len(records)
@@ -366,7 +907,24 @@ def sample(folder, hosts, minutes=90):
     로그 줄은 가짜 journald 항목을 to_record 에 넣어 만든다. 실제 운반과 같은 형식이 나온다."""
     now = datetime.datetime.now().astimezone().replace(second=0, microsecond=0)
     for i, host in enumerate(hosts):
-        records = []
+        start = now - datetime.timedelta(minutes=minutes)
+        # 고정 제원 (-207): 11/09 관측 값 모양. 홀수 번째 단말은 ssafy-04 처럼 16 GB·옛 부트로더·USB 사운드카드 없음
+        records = [{
+            "ts": start.isoformat(timespec="microseconds"), "host": host, "kind": "spec", "boot": "sample00",
+            "model": "Raspberry Pi 5 Model B Rev 1.1", "revision": "e04171" if i % 2 else "d04171",
+            "ram_mb": 16063 if i % 2 else 8058, "swap_total_mb": 2047, "os": "Debian GNU/Linux 13 (trixie)",
+            "os_version": "13.7", "image": "Raspberry Pi reference 2026-10-06", "kernel": "6.18.50+rpt-rpi-2712",
+            "governor": "ondemand", "firmware": "2026/05/11 12:20:02 66f33f7e",
+            "bootloader": "2025/06/13 10:00:00 1a2b3c4d" if i % 2 else "2026/05/11 12:20:02 66f33f7e",
+            "psu_max_current_ma": 3000, "usb_max_current_enable": 0, "usb_over_current_detected": 0,
+            "storage": "mmcblk0 SE064 07/2024 57.6G", "sound_usb": "none" if i % 2 else "GeneralPlus USB Audio Device",
+            "hdmi": "HDMI-A-1 800x480", "touch_output": "HDMI-A-2",
+            "usb_devices": "none" if i % 2 else "3-1 1b3f:2008 USB Audio Device 100mA", "battery": "no_sensor",
+            "power_note": "27W 어댑터", "python": "3.13.5", "backend_python": "3.13.5",
+            "eeprom_psu_max_current": "unset", "eeprom_boot_order": "0xf461", "eeprom_power_off_on_halt": "unset",
+            "backend_git": "d936e3f develop", "backend_deployed_at": "2026-11-04T16:56:20+0900", "backend_dirty": 0,
+        }]
+        restarts, up_since, last_exit = 0, minutes, {}
         for m in range(minutes, 0, -1):
             t = now - datetime.timedelta(minutes=m)
             us = int(t.timestamp()) * 1_000_000
@@ -375,19 +933,62 @@ def sample(folder, hosts, minutes=90):
                 lines.append((4, "버림: duplicate"))
             if m % 30 == 5 + i:
                 lines += [(6, "끊김: Unspecified error"), (6, "접속: Success")]
+            # 오디오 이상 (-207 대시보드). backend/main.py 의 device 로거 형식 그대로
+            stamp = f"{t:%Y-%m-%d %H:%M:%S},000 WARNING"
+            if m % 20 == 3 + i:
+                lines.append((4, f"{stamp} device.audio_out 이어폰 출력 이상 {1 + i}회 (그중 못 받은 것 1회, 누적 {m}회)"))
+            if m % 25 == 7:
+                lines.append((4, f"{stamp} device.audio_in 마이크 입력 이상 1회 (그중 유실 1회, 유실 누적 {m}회)"))
+            if m % 45 == 9 + i:
+                lines.append((4, f"{stamp} device.audio_out 켜 있는 동안 소리가 {2 + i}번 끊겼다"))
             for k, (prio, msg) in enumerate(lines):
                 entry = {"__REALTIME_TIMESTAMP": str(us + k * 1000), "PRIORITY": str(prio), "MESSAGE": msg,
                          "_SYSTEMD_UNIT": "user@1000.service", "_SYSTEMD_USER_UNIT": "e111-backend.service",
                          "_BOOT_ID": "sample0000000000"}
                 records.append(to_record(entry, host))
+            if i == 0 and m % 30 == 12:  # 백엔드가 죽고 다시 뜬다 (-207). 관리자 줄 모양은 11/10 노트북 systemd 255
+                entry = {"__REALTIME_TIMESTAMP": str(us + 9000), "PRIORITY": "4", "_BOOT_ID": "sample0000000000",
+                         "MESSAGE": f"{BACKEND_UNIT}: Main process exited, code=dumped, status=6/ABRT",
+                         "_SYSTEMD_UNIT": "user@1000.service", "_SYSTEMD_USER_UNIT": "init.scope",
+                         "USER_UNIT": BACKEND_UNIT, "EXIT_CODE": "dumped", "EXIT_STATUS": "6"}
+                records.append(to_record(entry, host))
+                restarts, up_since = restarts + 1, m
+                last_exit = {"backend_last_exit": "SIGABRT", "backend_last_exit_ts": iso_from_us(us + 9000)}
             hot = 1 if 40 <= m <= 45 and i == 0 else 0
+            low = 1 if 20 <= m <= 21 and i == 1 else 0  # 입력 전압이 떨어진 2분 (-207 전원 패널)
+            # 망: 짝수 번째 단말은 Wi-Fi 손님(45분 전에 주소가 바뀐다. 표가 최신 값을 고르는지 보려고), 홀수 번째는 AP(핫스팟)
+            mac = f"02:00:00:00:00:{i:02x}"
+            if i % 2:
+                net = {"wlan0_ip": "10.42.0.1", "wlan0_mac": mac, "wlan0_mode": "AP", "wlan0_ssid": "E111-TEST",
+                       "wlan0_freq_mhz": 2437}
+            else:
+                net = {"wlan0_ip": f"192.0.2.{10 + i if m <= 45 else 110 + i}", "wlan0_mac": mac,
+                       "wlan0_mode": "managed", "wlan0_ssid": "SSAFY_202", "wlan0_freq_mhz": 5180,
+                       "wlan0_signal_dbm": -45 - m % 7, "gateway": "192.0.2.1", "gateway_dev": "wlan0"}
+            net["eth0_mac"] = f"02:00:00:00:01:{i:02x}"
+            if i == 0 and m <= 15:  # 마지막 15분은 선을 꽂았다 (「단말 주소」 표의 유선 IP 칸, -207 시험이 잡은 빈칸)
+                net["eth0_ip"] = "198.51.100.7"
+            cpu = round(10 + (m * 17 + i * 23) % 70, 1)
+            temp = round(48 + i * 4 + (m % 13) * 0.7 + hot * 30, 1)
+            core_v, core_a = 0.72 + cpu / 400, round(0.4 + cpu / 25, 3)
             records.append({
                 "ts": (t + datetime.timedelta(seconds=30)).isoformat(timespec="microseconds"), "host": host,
-                "kind": "status", "temp_c": round(48 + i * 4 + (m % 13) * 0.7 + hot * 30, 1),
-                "cpu_pct": round(10 + (m * 17 + i * 23) % 70, 1), "load1": round(0.3 + (m % 5) * 0.4, 2),
+                "kind": "status", "temp_c": temp,
+                "cpu_pct": cpu, "load1": round(0.3 + (m % 5) * 0.4, 2),
                 "mem_avail_mb": 5200 - (m % 9) * 40, "disk_free_mb": 41000, "arm_mhz": 1500 if hot else 2400,
-                "uptime_s": (minutes - m) * 60 + 300, "throttled": "0x60006" if hot else "0x0",
-                **{k: int(hot and k in ("cap_now", "thr_now", "cap_seen", "thr_seen")) for k in THROTTLE_BITS},
+                "uptime_s": (minutes - m) * 60 + 300,
+                "throttled": "0x60006" if hot else "0x10001" if low else "0x0",
+                **{k: int(bool((hot and k in ("cap_now", "thr_now", "cap_seen", "thr_seen"))
+                               or (low and k in ("uv_now", "uv_seen")))) for k in THROTTLE_BITS},
+                **net,
+                # -207
+                "pmic_ext5v_v": 4.61 if low else round(5.19 - i * 0.04 - (m % 3) * 0.01, 3),
+                "pmic_core_v": round(core_v, 3), "pmic_core_a": core_a, "pmic_core_w": round(core_v * core_a, 3),
+                "pmic_total_w": round(core_v * core_a + 1.3, 3),
+                "fan_rpm": 0 if temp < 50 else int(2000 + (temp - 50) * 150), "cpu_core_max_pct": min(100.0, cpu * 2.5),
+                "swap_used_mb": 0, "disk_write_mb_min": round(0.2 + (m % 5) * 0.15, 2), "usb_audio": 0 if i % 2 else 1,
+                "backend_state": "active/running", "backend_restarts": restarts, "backend_up_s": (up_since - m) * 60 + 30,
+                **last_exit,
             })
         path = Path(folder) / host / f"{host}-{now.date().isoformat()}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -414,7 +1015,8 @@ def main(argv):
     conf = load_conf(CONF)
     host = device_name(conf)
     if cmd in ("run", "collect"):
-        n = collect(BASE, host)
+        note = conf.get("E111_POWER_NOTE") or None
+        n = collect(BASE, host, spec=lambda h, state: read_spec_if_due(h, state, note=note))
         say(f"{n}줄 남김 → {out_file(BASE, host, datetime.date.today())}")
     if cmd in ("run", "sync"):
         if sync(conf, BASE, host):
