@@ -44,7 +44,7 @@ export function SetupScreen() {
             setLang(state.lang === "ko" ? "en" : "ko");
           }}
         />
-        {/* 두 값 모두 백엔드가 아직 안 받는다 — 화면에만 남는다 (sessionStore suggestEnabled · ttsVoice) */}
+        {/* 교정은 화면에만 남고, 목소리는 백엔드에 저장돼 바로 바뀐다 (sessionStore suggestEnabled · ttsVoice) */}
         <li className="setup-screen__pair">
           <SetupRow
             compact

@@ -50,7 +50,8 @@ export interface AppState {
   // receivingHoldId는 발언이 끝날 때마다 오른다 — 앞 발언의 타이머가 뒤 발언의 유지를 일찍 끝내지 않게
   receivingHold: boolean;
   receivingHoldId: number;
-  // 고를 수 있는 밑줄 문장(자기 발화) — 오래된 것이 앞이고, 덮개(SuggestOverlay)는 맨 앞 하나를 띄운다.
+  // 고를 수 있는 밑줄 문장(자기 발화) — 오래된 것이 앞이다. 인식 중 글 안에 밑줄로 보이고(SuggestText), 밑줄이나
+  // 「밑줄 N건 고치기」를 누르면 그 문장의 후보 창(SuggestCard)이 뜬다.
   // suggest.done 이 오거나 화면 연결이 끊기면 빠진다
   suggestions: Suggestion[];
   session: SessionEvent | null;
@@ -62,11 +63,16 @@ export interface AppState {
   // FAULT_NOTICE_MS 뒤나 다음 발언이 시작되면 지운다
   faultNotice: { deviceNo: string; receivedAt: number } | null;
 
-  // 설정 화면에서 고르는 값 둘 (S15P31E111-209). 백엔드가 아직 안 받아(PUT /api/config 는 role·lang 만)
-  // 화면에만 남는다 — 새로 띄우면 기본값으로 돌아간다.
-  // suggestEnabled 가 false 면 밑줄 덮개를 띄우지 않고 그 문장을 바로 「그대로」 보낸다 (아래 효과)
+  // 설정 화면에서 고르는 값 둘 (S15P31E111-209).
+  // suggestEnabled 는 이 브라우저의 localStorage 에 남는다 (아래 SUGGEST_ENABLED_KEY). false 면 밑줄·후보 창을 그리지 않고
+  // 그 문장을 바로 「그대로」 보낸다 (아래 효과)
+  // ttsVoice 는 백엔드에 저장된다 — PUT /api/config {voice} 로 보내면 합성기에 바로 적용되고(다음 구부터) device.json 에 남는다.
+  // 연결되면 GET /api/config 의 값으로 맞춘다. 여성 = F3, 남성 = M4 (backend/device/device_b.py VOICE_SID)
   suggestEnabled: boolean;
   ttsVoice: TtsVoice;
+  // 후보 창이 열린 밑줄 문장과 그 안에서 고르던 밑줄 자리 (팀장 결정 11/10: 자동 덮개 대신 글 안 밑줄 + 눌렀을 때 창).
+  // 밑줄이나 「고치기」 버튼을 눌렀을 때만 연다. 그 문장이 결정되거나(suggest.done) 닫으면 null
+  suggestOpen: { localId: string; active: number } | null;
 
   // 화면의 "대화 신청" 버튼(계약 §7 참여자 명령)을 눌렀다는 낙관적 표시(계약 §8) — 백엔드가
   // floor.request/cancel을 아직 안 받아(NOT_YET) 서버 확인이 안 오므로 로컬에서 먼저 보여준다.
@@ -84,6 +90,18 @@ export interface Suggestion {
   // 이미 골랐다(후보 또는 그대로). 하나를 고르면 바로 결정되므로 나머지 밑줄도 더 못 고른다.
   // 덮개는 suggest.done 이 올 때까지 고른 글을 보여 준다
   chosen: { start: number; end: number; term: string } | "keep" | null;
+}
+
+// 교정 켬/끔은 이 브라우저의 localStorage 에 남긴다 — 새로고침 뒤에도 그대로다.
+// ⚠️ 단말 키오스크는 크롬 프로필이 tmpfs 라 재부팅하면 기본값(켬)으로 돌아간다 (infra kiosk.sh). 재부팅 뒤에도
+//    남겨야 하면 목소리처럼 device.json 에 두는 길이 있다 (!126 리뷰)
+const SUGGEST_ENABLED_KEY = "e111.suggestEnabled";
+function readSuggestEnabled(): boolean {
+  try {
+    return localStorage.getItem(SUGGEST_ENABLED_KEY) !== "off";
+  } catch {
+    return true;
+  }
 }
 
 const initialState: AppState = {
@@ -112,8 +130,9 @@ const initialState: AppState = {
   rejection: null,
   lastSpeaker: null,
   faultNotice: null,
-  suggestEnabled: true,
+  suggestEnabled: readSuggestEnabled(),
   ttsVoice: "female",
+  suggestOpen: null,
   localRequesting: false,
 };
 
@@ -145,6 +164,8 @@ type Action =
   | { kind: "SUGGEST_TOUCH"; localId: string }
   | { kind: "SUGGEST_CHOOSE"; localId: string; chosen: NonNullable<Suggestion["chosen"]> }
   | { kind: "SUGGEST_GIVEUP"; localId: string }
+  | { kind: "SUGGEST_OPEN"; localId: string; active: number }
+  | { kind: "SUGGEST_CLOSE" }
   | { kind: "TICK" };
 
 function reducer(state: AppState, action: Action): AppState {
@@ -154,7 +175,11 @@ function reducer(state: AppState, action: Action): AppState {
     case "SET_LANG":
       return { ...state, lang: action.lang };
     case "SET_SUGGEST_ENABLED":
-      return { ...state, suggestEnabled: action.value };
+      return { ...state, suggestEnabled: action.value, suggestOpen: action.value ? state.suggestOpen : null };
+    case "SUGGEST_OPEN":
+      return { ...state, suggestOpen: { localId: action.localId, active: action.active } };
+    case "SUGGEST_CLOSE":
+      return { ...state, suggestOpen: null };
     case "SET_TTS_VOICE":
       return { ...state, ttsVoice: action.voice };
     case "JOIN":
@@ -194,7 +219,11 @@ function reducer(state: AppState, action: Action): AppState {
     case "SUGGEST_CHOOSE":
       return updateSuggestion(state, action.localId, { chosen: action.chosen });
     case "SUGGEST_GIVEUP":
-      return { ...state, suggestions: state.suggestions.filter((s) => s.localId !== action.localId) };
+      return {
+        ...state,
+        suggestions: state.suggestions.filter((s) => s.localId !== action.localId),
+        suggestOpen: state.suggestOpen?.localId === action.localId ? null : state.suggestOpen,
+      };
     case "TICK":
       return tick(state);
     case "SERVER_EVENT":
@@ -281,6 +310,7 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
           u.localId === localId ? { ...u, original: text, suspects: undefined } : u,
         ),
         suggestions: state.suggestions.filter((s) => s.localId !== localId),
+        suggestOpen: state.suggestOpen?.localId === localId ? null : state.suggestOpen,
       };
     }
     case "utterance.translated": {
@@ -367,6 +397,8 @@ interface SessionContextValue {
   suggestTouch: (localId: string) => void;
   suggestPick: (localId: string, pick: { start: number; end: number; term: string }) => void;
   suggestKeep: (localId: string) => void;
+  openSuggest: (localId: string, active: number) => void; // 밑줄 또는 「고치기」 버튼을 눌렀다 — 보류 타이머도 다시 재게 한다
+  closeSuggest: () => void;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -394,6 +426,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const id = setInterval(() => dispatch({ kind: "TICK" }), 1000);
     return () => clearInterval(id);
   }, []);
+
+  // 연결될 때마다 백엔드에 저장된 목소리로 맞춘다 (device.json voice). 없으면(옛 백엔드 · 아직 안 고름) 화면 값 그대로
+  useEffect(() => {
+    if (!state.wsConnected) return;
+    let gone = false;
+    fetch("/api/config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c: { voice?: TtsVoice | null } | null) => {
+        if (!gone && (c?.voice === "female" || c?.voice === "male")) dispatch({ kind: "SET_TTS_VOICE", voice: c.voice });
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [state.wsConnected]);
 
   // 진행자가 Join한 상태인데 세션이 없으면 session.start를 보낸다. 두 경우가 이 한 규칙이다
   //   - Join 직후 (백엔드 요청 2026-11-06)
@@ -423,7 +470,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [state.receivingHold, state.receivingHoldId]);
 
-  // 덮개에 뜬 밑줄 문장의 안전장치 — suggest.done 이 SUGGEST_GIVEUP_MS 동안 안 오면 스스로 뺀다
+  // 밑줄 문장의 안전장치 — suggest.done 이 SUGGEST_GIVEUP_MS 동안 안 오면 스스로 뺀다
   const firstSuggestion = state.suggestions[0]?.localId;
   useEffect(() => {
     if (!firstSuggestion) return;
@@ -454,12 +501,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [state.faultNotice]);
 
+  // 밑줄 문장을 처음 만질 때 한 번, 백엔드 보류 타이머를 처음부터 다시 재게 한다 (한 문장에 한 번만 — 백엔드 회신 2026-11-09).
+  // 후보 창 안을 만질 때뿐 아니라 **밑줄을 눌러 창을 여는 순간**에도 보낸다 — 고민하는 사이에 보류가 끝나 창이 닫히지 않게
+  const touch = (localId: string) => {
+    if (state.suggestions.find((s) => s.localId === localId)?.touched !== false) return;
+    socketRef.current?.send({ type: "suggest.touch", payload: { localId } });
+    dispatch({ kind: "SUGGEST_TOUCH", localId });
+  };
+
   const value: SessionContextValue = {
     state,
     setRole: (role) => dispatch({ kind: "SET_ROLE", role }),
     setLang: (lang) => dispatch({ kind: "SET_LANG", lang }),
-    setSuggestEnabled: (value) => dispatch({ kind: "SET_SUGGEST_ENABLED", value }),
-    setTtsVoice: (voice) => dispatch({ kind: "SET_TTS_VOICE", voice }),
+    setSuggestEnabled: (value) => {
+      try {
+        localStorage.setItem(SUGGEST_ENABLED_KEY, value ? "on" : "off");
+      } catch {
+        // 저장 못 해도 이번 실행에는 적용된다
+      }
+      dispatch({ kind: "SET_SUGGEST_ENABLED", value });
+    },
+    setTtsVoice: (voice) => {
+      dispatch({ kind: "SET_TTS_VOICE", voice });
+      // 백엔드에 저장하고 바로 적용한다. 실패해도 화면 값은 바뀐 채 둔다 — 다음 연결 때 GET 이 되돌린다
+      fetch("/api/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice }) }).catch(() => {});
+    },
     join: () => {
       // 참여자는 진행자 단말이 감지됐을 때만 들어간다. 진행자는 자기가 진행자 단말이라 기다릴 것이 없다
       if (state.role !== "moderator" && !state.hostDetected) return;
@@ -484,12 +550,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       socketRef.current?.send({ type: "floor.cancel" });
       dispatch({ kind: "SET_LOCAL_REQUESTING", value: false });
     },
-    suggestTouch: (localId) => {
-      // 사람이 고르는 중이니 백엔드 보류 타이머를 처음부터 다시 재게 한다 — 한 문장에 한 번만
-      if (state.suggestions.find((s) => s.localId === localId)?.touched !== false) return;
-      socketRef.current?.send({ type: "suggest.touch", payload: { localId } });
-      dispatch({ kind: "SUGGEST_TOUCH", localId });
-    },
+    suggestTouch: touch,
     suggestPick: (localId, pick) => {
       socketRef.current?.send({ type: "suggest.pick", payload: { localId, ...pick } });
       dispatch({ kind: "SUGGEST_CHOOSE", localId, chosen: pick });
@@ -498,6 +559,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       socketRef.current?.send({ type: "suggest.keep", payload: { localId } });
       dispatch({ kind: "SUGGEST_CHOOSE", localId, chosen: "keep" });
     },
+    openSuggest: (localId, active) => {
+      touch(localId);
+      dispatch({ kind: "SUGGEST_OPEN", localId, active });
+    },
+    closeSuggest: () => dispatch({ kind: "SUGGEST_CLOSE" }),
   };
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
