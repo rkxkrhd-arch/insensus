@@ -16,7 +16,20 @@ from contract.events import Spoken
 from control.device_link import DeviceLink
 from control.floor import Change, FloorState, Kind
 from control.floor_link import MODERATOR, state_message
-from control.node import LINK_DOWN, LINK_UP, PRESENCE, STOP, Node, consume, on_device, parse_args
+from control.node import (
+    LINK_DOWN,
+    LINK_UP,
+    PRESENCE,
+    STOP,
+    Node,
+    consume,
+    on_device,
+    on_state,
+    parse_args,
+    make_node,
+    publish_state,
+    send_utterance,
+)
 from control.presence import PRESENCE_FMT, presence_message
 from control.pub import make_utterance
 from control.receive_filter import MAX_TEXT, Reason
@@ -202,7 +215,7 @@ def presence_of(device, status):
 
 
 def link_lines(out):
-    return [(line["stage"], line["extra"]) for line in lines(out)]
+    return [(line["stage"], line["extra"]) for line in lines(out) if line["stage"].startswith("link_")]
 
 
 def test_브로커_끊김과_접속은_kind_broker_이고_표준_오류_줄은_그대로다(capsys):
@@ -247,3 +260,88 @@ def test_진행자는_참여자_끊김_판정과_재접속을_peer_로_쓴다():
         ("link_up", {"kind": "peer", "peer": ME}),
     ]
     assert all(isinstance(line["wall_ms"], int) for line in lines(out))
+
+
+# ---------------------------------------------------------------- floor_pub · floor_recv (-183)
+
+
+def test_진행자가_보낸_floor_state_는_floor_pub_한_줄이다():
+    out = io.StringIO()
+    node = Node(MOD, role=MODERATOR, epoch=EPOCH, log=EventLog(MOD, out))
+    client = FakeClient()
+    msg = state_message(MOD, EPOCH, 3, FloorState(SESSION, ME, 5, (OTHER,), Change(Kind.GRANT, ME)))
+    publish_state(node, client, msg)
+    [line] = lines(out)
+    assert (line["stage"], line["session"], line["turn"]) == ("floor_pub", SESSION, 5)
+    assert line["extra"] == {"epoch": EPOCH, "seq": 3, "kind": "grant", "target": ME, "reason": None}
+
+
+def test_받아들인_floor_state_는_floor_recv_한_줄이다():
+    node, out = logged_node(ME)
+    msg = state_message(MOD, EPOCH, 2, FloorState(SESSION, ME, 5, (), Change(Kind.GRANT, ME)))
+    on_state(node, FakeClient(), json.dumps(msg).encode())
+    [line] = lines(out)
+    assert (line["stage"], line["session"], line["turn"]) == ("floor_recv", SESSION, 5)
+    assert line["extra"] == {"epoch": EPOCH, "seq": 2, "sender": MOD, "kind": "grant", "target": ME, "reason": None}
+
+
+def test_안_받아들인_floor_state_는_줄이_없다():
+    node, out = logged_node(ME)  # 이미 seq 1 을 받았다. 같은 seq 는 안 받는다
+    msg = state_message(MOD, EPOCH, 1, FloorState(SESSION, ME, 5, (), Change(Kind.GRANT, ME)))
+    on_state(node, FakeClient(), json.dumps(msg).encode())
+    assert lines(out) == []
+
+
+# ---------------------------------------------------------------- 사람용 줄의 원문 (-183)
+
+
+def test_진짜_B_판의_보냄_줄은_글자_수만_쓴다(capsys):
+    node = Node(ME, show_text=False)
+    node.take_state(state_message(MOD, EPOCH, 1, FloorState(SESSION, ME, 1, (), Change(Kind.RESYNC))))
+    send_utterance(node, FakeClient(), node.next_utterance("안전모를 쓰세요"))
+    err = capsys.readouterr().err
+    assert "보냄 #1: 8자" in err
+    assert "안전모" not in err
+
+
+def test_가짜_B_판의_보냄_줄은_원문을_그대로_쓴다(capsys):
+    node = Node(ME)
+    node.take_state(state_message(MOD, EPOCH, 1, FloorState(SESSION, ME, 1, (), Change(Kind.RESYNC))))
+    send_utterance(node, FakeClient(), node.next_utterance("안전모를 쓰세요"))
+    assert "보냄 #1: 안전모를 쓰세요" in capsys.readouterr().err
+
+
+def test_log_text_깃발이_있다():
+    args = parse_args(["--name", ME, "--role", "participant", "--lang", "ko", "--log-text"])
+    assert args.log_text is True
+    assert parse_args(["--name", ME, "--role", "participant", "--lang", "ko"]).log_text is False
+
+
+def test_session_id_가_빠진_floor_state_는_parse_state_가_막아_줄이_없다():
+    """mqtt_log.floor_received 가 msg["session_id"] 를 바로 읽는다. 그 전에 parse_state 가 막아야 단말이 안 죽는다."""
+    node, out = logged_node(ME)
+    msg = state_message(MOD, EPOCH, 2, FloorState(SESSION, ME, 5, (), Change(Kind.GRANT, ME)))
+    del msg["session_id"]
+    on_state(node, FakeClient(), json.dumps(msg).encode())
+    assert lines(out) == []
+
+
+def run_args(*extra):
+    return parse_args(["--name", ME, "--role", "participant", "--lang", "ko", *extra])
+
+
+def test_진짜_B_판은_log_text_없이_보냄_줄에_원문을_안_쓴다():
+    assert make_node(run_args(), device=object()).show_text is False
+    assert make_node(run_args("--log-text"), device=object()).show_text is True
+
+
+def test_가짜_B_판은_보냄_줄에_원문을_쓴다():
+    assert make_node(run_args(), device=None).show_text is True
+
+
+def test_make_node_는_받은_로그를_쓰고_없으면_깃발대로_만든다():
+    given = EventLog(ME, io.StringIO())
+    assert make_node(run_args(), device=None, log=given).log is given
+    made = make_node(run_args("--log-text"), device=None).log
+    assert made.keep_text is True and made.enabled is False
+    assert make_node(run_args("--log"), device=None).log.enabled is True

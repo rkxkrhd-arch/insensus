@@ -1366,3 +1366,138 @@ def test_콜백_시각을_안_내는_출력은_안_죽고_close_dead_는_close_�
 
     assert out.close_dead(1.0) == (BLOCK, True)
     assert sink.closed == 1 and not out.is_open
+
+
+# --- 소리 위치 표시: 첫 소리·재생 끝을 재는 자리 (S15P31E111-183) -----------------------
+
+
+@pytest.fixture
+def watched(ear):
+    out, sink, utt = ear
+    heard = []
+    out.watch(lambda tag, ns: heard.append((tag, ns)))
+    return out, sink, utt, heard
+
+
+def test_mark_first_fires_when_the_next_written_sample_leaves(watched):
+    out, sink, utt, heard = watched
+    sink.pull(100)  # 아직 아무것도 안 넣었다. 무음만 나간다
+    out.mark_first("시작")
+    assert heard == []
+    out.write(audio(100), utt)
+    assert heard == [], "통에 넣기만 했다. 아직 장치로 안 갔다"
+    sink.pull(10)
+    assert [tag for tag, _ in heard] == ["시작"]
+
+
+def test_mark_first_waits_for_the_previous_utterance_to_leave(watched):
+    """이어 말할 때 앞 발화의 소리가 통에 남는다. 새 발화의 첫 소리는 그 뒤다 (Playback.first_audio_at 은 여기서 틀린다)."""
+    out, sink, utt, heard = watched
+    out.write(audio(100, 1), utt)
+    out.finish()
+    sink.pull(40)  # 앞 발화 60바이트가 남았다
+    next_utt = out.begin()
+    out.mark_first("다음 시작")
+    out.write(audio(50, 2), next_utt)
+
+    sink.pull(60)
+    assert heard == [], "앞 발화의 소리만 나갔다"
+    assert out.playback.first_audio_at is not None, "이 값이 틀리는 자리다. 그래서 위치로 잰다"
+    sink.pull(1)
+    assert [tag for tag, _ in heard] == ["다음 시작"]
+
+
+def test_mark_last_fires_when_the_last_written_sample_leaves(watched):
+    out, sink, utt, heard = watched
+    out.write(audio(100), utt)
+    out.mark_last("끝")
+    sink.pull(99)
+    assert heard == []
+    sink.pull(1)
+    assert [tag for tag, _ in heard] == ["끝"]
+
+
+def test_mark_last_when_everything_already_left_uses_the_last_sample_time(watched):
+    out, sink, utt, heard = watched
+    out.write(audio(100), utt)
+    sink.pull(100)
+    left_at = out.playback.last_audio_at
+    time.sleep(0.02)
+    out.mark_last("끝")
+    assert [tag for tag, _ in heard] == ["끝"], "더 나갈 소리가 없다. 다음 pull 을 기다리면 그만큼 늦게 찍힌다"
+    assert heard[0][1] == int(left_at * 1e9)
+
+
+def test_marks_fire_in_order_with_the_time_of_the_pull(watched):
+    out, sink, utt, heard = watched
+    out.mark_first("시작")
+    out.write(audio(100), utt)
+    out.mark_last("끝")
+    before = time.monotonic_ns()
+    sink.pull(200)
+    after = time.monotonic_ns()
+    assert [tag for tag, _ in heard] == ["시작", "끝"]
+    assert all(before <= ns <= after for _, ns in heard)
+
+
+def test_stop_forgets_marks_and_keeps_positions_right(watched):
+    out, sink, utt, heard = watched
+    out.mark_first("시작")
+    out.write(audio(100), utt)
+    out.mark_last("끝")
+    out.stop()  # 버린 소리는 안 나간다. 표시도 안 울린다
+    sink.pull(100)
+    assert heard == []
+
+    next_utt = out.begin()
+    out.mark_first("다음")
+    out.write(audio(10), next_utt)
+    sink.pull(1)
+    assert [tag for tag, _ in heard] == ["다음"], "버린 100바이트를 위치에서 안 빼면 여기서 안 울린다"
+
+
+def test_a_first_mark_after_stop_does_not_wait_for_the_next_utterance(watched):
+    """끼어들기(-178)로 멈춘 발화의 늦은 조각은 write 가 버린다. 그 앞에 단 표시가 다음 발화의 첫 소리에 울리면 안 된다."""
+    out, sink, utt, heard = watched
+    out.stop()
+    out.mark_first("멈춘 발화")
+    out.write(audio(100), utt)  # 받는 중이 아니라 버려진다
+
+    next_utt = out.begin()
+    out.mark_first("다음")
+    out.write(audio(10), next_utt)
+    sink.pull(10)
+    assert [tag for tag, _ in heard] == ["다음"]
+
+
+def test_take_marks_hands_back_the_waiting_tags_and_they_never_fire(watched):
+    """죽은 출력을 닫기 전에 (-204) 버릴 소리의 표시를 떼어 간다. 뗀 표시는 다시 연 뒤 소리에 안 울린다."""
+    out, sink, utt, heard = watched
+    out.mark_first("첫 소리")
+    out.write(audio(100), utt)
+    out.mark_last("재생 끝")
+
+    assert out.take_marks() == ["첫 소리", "재생 끝"]
+    assert out.take_marks() == []
+    out.close_dead(1.0)
+    out.open()
+    out.write(audio(10), out.begin())
+    sink.pull(200)
+    assert heard == []
+
+
+def test_marks_do_nothing_without_a_watcher(ear):
+    out, sink, utt = ear
+    out.mark_first("시작")
+    out.write(audio(100), utt)
+    out.mark_last("끝")
+    assert sink.pull(100) == audio(100)
+
+
+def test_watching_does_not_change_the_sound(watched):
+    out, sink, utt, _ = watched
+    out.mark_first("시작")
+    out.write(audio(30, 1), utt)
+    out.write(audio(30, 2), utt)
+    out.mark_last("끝")
+    assert sink.pull(100) == audio(30, 1) + audio(30, 2) + b"\x00" * 40

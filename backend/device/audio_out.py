@@ -71,6 +71,14 @@
 #   여기는 그것으로 안 된다.  **write() 는 이벤트 루프가 부르고 _pull() 은 장치 스레드가
 #   부른다** — 같은 통을 양쪽이 동시에 건드린다.  그래서 통에만 락을 건다.
 #   락 안에서는 통을 자르기만 한다.  로그도 I/O 도 하지 않는다 — 장치 콜백이 늦으면 소리가 끊긴다.
+#
+# 소리 위치 표시 (S15P31E111-183)
+#   「이 발화의 첫 샘플·마지막 샘플이 장치로 넘어간 순간」을 **바이트 위치로** 잰다.
+#   ⚠️ Playback.first_audio_at 으로는 못 잰다.  재생 스레드는 통에 다 넣으면 다음 발화로 넘어가서, begin() 이
+#      Playback 을 새로 만들 때 앞 발화의 소리가 아직 통에 있다.  그 소리가 새 기록의 first_audio_at 을 찍는다
+#      (이어 말하면 흔하다).  그래서 넣은 양·꺼낸 양을 세고 위치가 지나갈 때 시각만 찍는다.
+#   장치 스레드에서는 위치 비교와 on_heard 부르기만 한다.  on_heard 는 큐에 넣고 바로 돌아와야 한다 (device_b.py).
+#   watch() 를 안 부르면 표시가 안 쌓이고, _pull 이 하는 일은 정수 덧셈과 빈 deque 검사 하나씩 늘 뿐이다.
 
 from __future__ import annotations
 
@@ -553,6 +561,12 @@ class EarOutput:
         self.playback = Playback()  # 지금 발화의 기록. begin() 마다 새로 연다
         self.starved_total = 0  # 켜 있는 동안의 누적. 닫을 때 한 번 찍는다
 
+        # 소리 위치 표시 (머리 주석). 전부 _lock 안에서 만진다
+        self._on_heard: Callable[[object, int], None] | None = None
+        self._marks: deque[tuple[int, object]] = deque()  # (이 바이트까지 나가면 울린다, 표)
+        self._in_total = 0  # 통에 넣은 바이트 누계
+        self._out_total = 0  # 통에서 꺼낸(또는 버린) 바이트 누계
+
     @property
     def is_open(self) -> bool:
         return self._open
@@ -634,6 +648,44 @@ class EarOutput:
             self._feeding = False
             self._accepting = False
 
+    def watch(self, on_heard: Callable[[object, int], None]) -> None:
+        """표시가 지나갈 때 on_heard(표, time.monotonic_ns() 값) 를 부른다. **장치 스레드**에서 불린다. 막으면 소리가 끊긴다."""
+        with self._lock:
+            self._on_heard = on_heard
+
+    def mark_first(self, tag: object) -> None:
+        """다음에 넣을 샘플이 장치로 넘어갈 때 울린다. 그 발화의 첫 write 바로 앞에서 부른다.
+
+        ⚠️ 받는 중이 아니면(stop()·finish() 뒤) 안 단다. 뒤따르는 조각은 write() 가 버리므로, 달아 두면
+           **다음 발화**의 첫 샘플에서 울린다. 끼어들기(stop)로 멈춘 발화에 남의 첫 소리 시각이 찍힌다.
+        """
+        with self._lock:
+            if self._on_heard is not None and self._accepting:
+                self._marks.append((self._in_total + 1, tag))  # 다음 바이트가 나가면 그 샘플이 나간 것이다
+
+    def mark_last(self, tag: object) -> None:
+        """지금까지 넣은 마지막 샘플이 장치로 넘어갈 때 울린다. 이미 다 나갔으면 그 시각으로 바로 울린다."""
+        with self._lock:
+            on_heard = self._on_heard
+            if on_heard is None:
+                return
+            if self._out_total < self._in_total:
+                self._marks.append((self._in_total, tag))
+                return
+            left_at = self.playback.last_audio_at
+        on_heard(tag, int(left_at * 1e9) if left_at is not None else time.monotonic_ns())
+
+    def take_marks(self) -> list[object]:
+        """아직 안 울린 표시를 떼어 표만 돌려준다. 그 소리가 안 나갈 것을 아는 쪽이 부른다 (device_b._revive_ear).
+
+        stop() 도 표시를 지우지만 표를 안 돌려준다. 죽은 출력을 닫기(close_dead) **전에** 이것으로 떼어 가야
+        어느 발화의 소리가 버려졌는지 안다.
+        """
+        with self._lock:
+            tags = [tag for _, tag in self._marks]
+            self._marks.clear()
+        return tags
+
     def write(self, pcm: bytes, utterance: int) -> None:
         """조각 하나를 통에 넣는다. 기다리지 않는다.
 
@@ -661,6 +713,7 @@ class EarOutput:
                 return
             self._chunks.append(pcm)
             self._queued += len(pcm)
+            self._in_total += len(pcm)
             self._drained.clear()
             # 조각이 왔다 = 이 발화가 아직 안 끝났다. begin() 을 안 불러도 끊김은
             # 세어진다 — 못 세는 쪽으로 조용히 틀리지 않게 한다.
@@ -684,6 +737,8 @@ class EarOutput:
             self._chunks.clear()
             self._head = 0
             self._queued = 0
+            self._out_total = self._in_total  # 버린 소리는 안 나간다. 위치만 맞추고 표시는 안 울린다
+            self._marks.clear()
             self._drained.set()
             self._feeding = False  # 끊었으니 더 안 온다. 뒤이은 조용함은 끊김이 아니다
             self._accepting = False  # 이 발화의 늦은 조각을 더 받지 않는다
@@ -729,6 +784,7 @@ class EarOutput:
         그대로 끊김이 된다. 센 것은 나중에 밖에서 읽는다.
         """
         out = bytearray()
+        heard = None
         with self._lock:
             while want > len(out) and self._chunks:
                 chunk = self._chunks[0]
@@ -742,6 +798,16 @@ class EarOutput:
             if not self._queued:
                 self._drained.set()
             play, feeding = self.playback, self._feeding
+            self._out_total += len(out)
+            if self._marks and self._marks[0][0] <= self._out_total:
+                heard = []
+                while self._marks and self._marks[0][0] <= self._out_total:
+                    heard.append(self._marks.popleft()[1])
+
+        if heard is not None:
+            at_ns = time.monotonic_ns()
+            for tag in heard:
+                self._on_heard(tag, at_ns)
 
         if out:
             now = time.monotonic()

@@ -37,6 +37,7 @@
 #   ⚠️ 파일을 못 만들어도 단말은 뜬다 - 오류 한 줄을 남기고 기록 없이 돈다
 #   ⚠️ 노트북에서 단말 여러 개를 --mic 로 띄울 때는 이것도 달리 준다 (--http-port 와 같다). 기본 자리가 같아서
 #      두 단말이 한 파일에 쓰고, 행에 「어느 단말이 적었나」 칸이 없어 섞이면 못 가른다
+# --log: 계측 로그를 표준 출력에 쓴다. A 와 B 가 같은 EventLog 하나를 쓴다 (-183). --log-text 는 원문도 남긴다 (infra/monitoring/e2e-trace.md)
 # ⚠️ 핀 공장(lgpio)이 venv 에 없으면 버튼 없이 돈다 (requirements.txt gpiozero 주석). 노트북도 같다
 #
 # 루프는 여기가 쥔다. 서버와 node.run 이 한 루프 위에서 번갈아 돈다 (S15P31E111-158)
@@ -49,6 +50,7 @@ import sys
 from pathlib import Path
 
 import httpd
+from contract.eventlog import EventLog
 from control import node
 from control.device_info import APP_VERSION
 from control.settings import FIELDS, read_config
@@ -122,7 +124,7 @@ def parse_args(argv=None):
     return args
 
 
-def _device(args):
+def _device(args, log=None):
     """--mic 이면 진짜 단말 입출력 객체를, 아니면 None 을 준다. None 이면 node.run 이 가짜 B 를 붙인다.
 
     ⚠️ 깃발이 서로 안 맞거나 --mic-wav 파일이 없으면 **SystemExit 으로 멈춘다.** 그래서
@@ -224,7 +226,7 @@ def _device(args):
                    mt=mt, tts=tts, glossary=glossary, suggester=suggester, split=split, sink=sink,
                    device_no=args.name, role=args.role, configured=args.configured, session_log=session_log,
                    buttons=GpioInput if args.gpio else None,  # 버튼 핀은 진짜 B 가 start() 에서 연다 (-205)
-                   voice=voice)
+                   voice=voice, log=log)
 
 
 def _session_log(path):
@@ -319,7 +321,8 @@ def _routes(args, device):
 async def _run(args):
     # ⚠️ 단말 입출력 객체를 **서버보다 먼저** 만든다. 깃발·파일이 틀렸으면 아무것도 열기
     #    전에 걸리게 — 서버가 뜬 뒤에 걸리면 키오스크가 대기 화면을 지나간 뒤에 죽는다
-    device = _device(args)
+    log = EventLog(args.name, sys.stdout if args.log else None, keep_text=args.log_text)
+    device = _device(args, log)
     # 서버를 node.run 보다 먼저 띄운다. 브로커에 못 붙어도 /healthz 는 답한다
     # ⚠️ 단, 브로커 주소가 SYN 을 떨구면 node.run 안의 client.connect 가 같은 루프를 막는다
     #    (paho 기본 연결 제한 5초). 그동안은 /healthz 도 안 답한다 — 노트북 실측 5.14초,
@@ -332,7 +335,7 @@ async def _run(args):
                                ws=_routes(args, device) if device is not None else None)
     try:
         # 진짜 B 회차면 버튼은 DeviceB 가 쥔다 (_device). node.run 의 buttons 는 가짜 B 가 받으므로 그 회차에만 넘긴다
-        await node.run(args, device=device, buttons=GpioInput if args.gpio and device is None else None)
+        await node.run(args, device=device, buttons=GpioInput if args.gpio and device is None else None, log=log)
     finally:
         await server.cleanup()  # node 가 끝난 뒤에 닫는다
 

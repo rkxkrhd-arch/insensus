@@ -70,3 +70,66 @@ def test_voice_at_is_an_optional_field_that_stays_none_without_vad(mock_config):
     asr.stop()
 
     assert asr.voice_at is None
+
+
+def test_mock_says_where_each_sentence_ended(mock_config):
+    """말 끝 (S15P31E111-183). 넣은 소리 기준 초다. 백엔드가 이 값을 제 시계로 옮긴다."""
+    asr = create_transcriber(mock_config)
+    asr.load()
+    got = []
+    asr.start("ko", got.append)
+    for _ in range(51):          # 1초에 문장 하나, 남은 20ms 는 stop 때
+        asr.feed(BLOCK)
+    asr.stop()
+    assert [u.speech_end_s for u in got] == [1.0, 1.02]
+
+
+def test_mock_counts_the_speech_end_from_each_start(mock_config):
+    asr = create_transcriber(mock_config)
+    asr.load()
+    got = []
+    for _ in range(2):
+        asr.start("ko", got.append)
+        for _ in range(50):
+            asr.feed(BLOCK)
+        asr.stop()
+    assert [u.speech_end_s for u in got] == [1.0, 1.0]
+
+
+def test_utterance_without_a_speech_end_still_has_the_old_shape():
+    assert Utterance("글", "ko").speech_end_s is None
+
+
+def test_sensevoice_speech_end_is_where_the_vad_segment_ended(mock_config, monkeypatch):
+    """VAD 구간 시작 표본 + 구간 길이. 앞뒤 여유(segment_pad_s)는 안 넣는다."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from interp.asr import sensevoice
+
+    monkeypatch.setattr(sensevoice, "reject_reason", lambda *a, **k: None)
+    asr = create_transcriber(mock_config.with_overrides({"asr": {"engine": "sensevoice"}}))
+    got = []
+    asr._lang, asr._on_utterance, asr.ko_spacing = "ko", got.append, False
+    asr._history = np.zeros(48_000, dtype=np.float32)
+    front = SimpleNamespace(start=16_000, samples=np.ones(8_000, dtype=np.float32) * 0.1)
+
+    class Vad:
+        def __init__(self):
+            self.left = [front]
+
+        def empty(self):
+            return not self.left
+
+        @property
+        def front(self):
+            return self.left[0]
+
+        def pop(self):
+            self.left.pop(0)
+
+    stream = SimpleNamespace(accept_waveform=lambda *a: None, result=SimpleNamespace(text="말", lang="ko"))
+    recognizer = SimpleNamespace(create_stream=lambda: stream, decode_stream=lambda s: None)
+    asr._recognize_ready(Vad(), recognizer)
+    assert [u.speech_end_s for u in got] == [1.5]

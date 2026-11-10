@@ -207,6 +207,8 @@ class SenseVoiceTranscriber(Transcriber):
         """끝난 구간을 모두 인식해 걸러내고 내보낸다."""
         while not vad.empty():
             speech = np.asarray(vad.front.samples, dtype=np.float32)  # 여유를 붙이기 전, VAD 가 본 말소리
+            start = getattr(vad.front, "start", None)  # 구버전 sherpa-onnx 에는 없다 (_padded 와 같다)
+            end_s = None if start is None else (int(start) + len(speech)) / SAMPLE_RATE
             seg = self._padded(vad.front)
             vad.pop()
             t0 = time.perf_counter()
@@ -224,6 +226,6 @@ class SenseVoiceTranscriber(Transcriber):
                       detected_lang=getattr(s.result, "lang", None))
             if reason is None:
                 try:
-                    self._on_utterance(Utterance(text, self._lang))
+                    self._on_utterance(Utterance(text, self._lang, end_s))
                 except Exception:  # 콜백 오류로 인식 스레드가 죽지 않게 한다
                     logger.exception("asr_callback_failed")

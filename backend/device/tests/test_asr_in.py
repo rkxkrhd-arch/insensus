@@ -353,3 +353,34 @@ def test_a_wrapper_without_the_field_knows_no_voice():
     """계약 v2 의 네 메서드만 가진 래퍼 (옛 판 · mock). 무음 시계는 고치기 전처럼 문장만 본다."""
     assert not hasattr(MockTranscriber(), "voice_at")
     assert AsrInput(MockTranscriber()).voice_at is None
+
+
+# --- 말 끝 (S15P31E111-183) -------------------------------------------------
+
+
+def test_the_speech_end_of_the_sentence_is_readable_inside_on_text():
+    """on_text 모양(text, lang)은 그대로 두고 값을 칸으로 읽는다. 같은 스레드라 다음 문장에 덮이지 않는다."""
+    seen = []
+    said = SimpleNamespace(text="문장", lang="ko", speech_end_s=1.25)
+
+    class Asr(MockTranscriber):
+        def stop(self):
+            self._on(said)
+
+    input_ = AsrInput(Asr())
+    input_.start("ko", lambda text, lang: seen.append((text, input_.speech_end_s)))
+    input_.stop()
+    assert seen == [("문장", 1.25)]
+
+
+def test_a_transcriber_that_does_not_know_the_speech_end_gives_none():
+    seen = []
+
+    class Asr(MockTranscriber):
+        def stop(self):
+            self._on(utterance("문장"))
+
+    input_ = AsrInput(Asr())
+    input_.start("ko", lambda text, lang: seen.append(input_.speech_end_s))
+    input_.stop()
+    assert seen == [None]

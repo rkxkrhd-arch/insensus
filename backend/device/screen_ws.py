@@ -134,6 +134,22 @@
 # ⚠️ 이 두 값은 **보낼 때 한 번 찍은 값**이다. 계약이 주기 전송을 「발언 중일 때」로만 정해
 #    두어서, 아무도 말하지 않는 동안에는 다시 안 간다. 화면이 제 시계로 이어 세면 된다.
 #
+# ---- 계측 줄과 client.log (S15P31E111-183) ----
+#
+# 화면 앱은 파일을 못 쓴다. 그래서 본 것을 **작은 묶음으로 보내고 B 가 같은 JSON 줄로 적는다** (frontend/src/net/clientLog.ts).
+#
+#   화면 앱 → {"type": "client.log", "v": 3, "payload": {"entries": [{"ev", "t_ms", …}], "dropped": n}}
+#     ev     cmd(명령 보냄) · state(받음) · ws(연결·끊김) → client_cmd · client_state · client_ws 줄
+#     t_ms   화면 앱의 Date.now(). 같은 단말의 벽시계라 그 시각으로 줄을 찍는다. 원래 값은 extra.client_ms 에 둔다
+#
+# ⚠️ **계약 v3 을 안 바꾼다.** 이 type 을 모르는 백엔드는 위 "모르는 type" 길로 버린다. 답도 안 보낸다.
+# ⚠️ **명령이 아니다.** A 로 안 올라가고 _pending 에도 안 든다.
+# ⚠️ **허용한 칸에 정한 꼴의 값만 적는다** (CLIENT_FIELDS 위 표). 낱말 칸(type · what · status · reason)은 이 B 가
+#    화면에 보내는 낱말만, 번호 칸(cmd_id · device …)은 영문·숫자 번호 꼴만 받는다. 그래서 한글이나 빈칸이 든
+#    자막은 어느 칸으로도 못 들어온다. 뺀 칸은 이름만 그 줄의 cut 에 남는다.
+#    ⚠️ 숫자가 든 영어 한 낱말(예: 「B2」)은 번호 칸으로 들어올 수 있다.
+# B 가 본 것은 screen_cmd · screen_result · screen_push 다. 화면 쪽 줄과 cmd_id · seq 로 이어진다.
+#
 # ---- 돌려 보기 ----
 #
 #   cd backend && python -m main --name ssafy-01 --role moderator --lang ko --mic --mic-wav ko.wav
@@ -142,10 +158,12 @@
 import asyncio
 import json
 import logging
+import re
 import time
 
 from aiohttp import WSMsgType, web
 
+from contract.eventlog import EventLog, Stage, utt_key
 from contract.events import (
     ButtonIntent,
     ButtonPress,
@@ -155,6 +173,7 @@ from contract.events import (
     FloorView,
     MicOpen,
     Play,
+    RejectReason,
     ScreenGrant,
     ScreenRevoke,
     ScreenSessionEnd,
@@ -215,6 +234,37 @@ COMMANDS = ("floor.grant", "floor.revoke", "session.start", "session.end", "floo
 # A 로 안 가고 B 안에서 끝나는 화면 명령 셋 (S15P31E111-191, 머리 "오인식 의심 단어 밑줄").
 # COMMANDS 와 겹치면 안 된다 - 겹치면 어느 쪽으로 갈지가 _receive 의 순서에 달린다
 SUGGEST_COMMANDS = ("suggest.pick", "suggest.touch", "suggest.keep")
+
+# 화면 앱이 보내는 로그 묶음 (머리 "계측 줄과 client.log")
+CLIENT_LOG = "client.log"
+CLIENT_LOG_MAX = 100  # 묶음 하나에서 적는 줄 수. 넘는 것은 세어서 한 줄로 남긴다
+CLIENT_VALUE_MAX = 64  # 번호 칸 값 하나의 글자 수. 모르는 명령 이름(screen_cmd kind)도 여기서 자른다
+CLIENT_STAGES = {"cmd": Stage.CLIENT_CMD, "state": Stage.CLIENT_STATE, "ws": Stage.CLIENT_WS}
+
+# 이 B 가 화면에 보내는 메시지 이름. 아래 message(...) 를 부르는 자리와 같아야 한다 - device/tests/test_screen_ws.py 가 본다
+SCREEN_TYPES = ("device.info", "connection.status", "floor.state.participant", "floor.state.moderator", "session",
+                "utterance", "utterance.translated", "command.rejected", "suggest.done")
+
+# client.log 에서 적는 칸과 받는 값 (!116 리뷰 1). 안 맞는 값은 그 칸을 빼고, 뺀 칸 이름을 그 줄의 cut 에 남긴다.
+# 화면 앱이 새 낱말을 보내기 시작하면 cut 에서 보인다. 그때 아래 목록에 더한다.
+#
+#   낱말 칸  type · what · status · reason   아래 _CLIENT_WORDS. 이 B 가 화면에 보내는 낱말과 화면 앱의 연결 낱말
+#   번호 칸  cmd_id · session_id · device · from_device · speaker
+#            영문·숫자를 - _ . : 로 이은 꼴, 숫자가 하나는 든다, 64자까지 (c-12 · s-e0000001-1 · ssafy-02)
+#   수 칸    attempt · seq · queue   정수
+#
+# ⚠️ 글자 수만 보면 안 된다. 64자 아래 값을 다 받던 때는 짧은 자막이 what · reason 같은 칸에 실려 그대로 남았다
+CLIENT_FIELDS = ("cmd_id", "type", "what", "attempt", "seq", "status", "speaker", "reason", "device", "from_device",
+                 "session_id", "queue")
+_CLIENT_WORDS = {
+    "type": frozenset((*SCREEN_TYPES, *COMMANDS, *SUGGEST_COMMANDS)),  # 받은 메시지 이름 · 보낸 명령 이름
+    "what": frozenset(("open", "close", "started", "ended")),  # 연결 (clientLog.ts ws) · 세션 (_session_message)
+    # 참여자 (_STATUS) · 진행자 세션 (_moderator_message) · 연결 (_connection_message)
+    "status": frozenset((*_STATUS.values(), "running", "none", "ok", "lost")),
+    "reason": frozenset(r.value for r in RejectReason),
+}
+_CLIENT_NUMBERS = ("attempt", "seq", "queue")
+_CLIENT_ID = re.compile(r"(?=[^0-9]*[0-9])[A-Za-z0-9]+(?:[-_.:][A-Za-z0-9]+)*")
 
 # 화면 하나에 밀린 채 기다릴 수 있는 메시지 수. 여기까지 차면 **그 화면을 끊는다.**
 #
@@ -281,6 +331,23 @@ def _with_device(make, payload):
     return make(device) if isinstance(device, str) and device else None
 
 
+def _whole(value):
+    """정수면 그대로, 아니면 None. 파이썬에서 True 는 int 라 먼저 거른다."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _client_value(field, value):
+    """client.log 의 칸 하나에 적어도 되는 값인가 (CLIENT_FIELDS 위 표). value 는 None 이 아니다."""
+    if field in _CLIENT_NUMBERS:
+        return _whole(value) is not None
+    if not isinstance(value, str):
+        return False
+    words = _CLIENT_WORDS.get(field)
+    if words is not None:
+        return value in words
+    return len(value) <= CLIENT_VALUE_MAX and _CLIENT_ID.fullmatch(value) is not None
+
+
 def target(event):
     """이 명령의 대상 단말 번호. 대상이 없는 명령이면 None (계약 §7 "deviceNo 는 대상이 있는 명령일 때만")."""
     return event.device if isinstance(event, (ScreenGrant, ScreenRevoke)) else None
@@ -333,7 +400,8 @@ class ScreenServer:
     now 는 시험에서 시계를 대신 주려고 둔다.
     """
 
-    def __init__(self, device_no, role, lang, *, configured=False, silence_elapsed=None, now=None):
+    def __init__(self, device_no, role, lang, *, configured=False, silence_elapsed=None, now=None, log=None):
+        self._log = log if log is not None else EventLog(device_no)
         self.device_no = device_no
         self.role = role
         self.lang = lang
@@ -495,13 +563,19 @@ class ScreenServer:
                 self._send_all(self._session_message("started"))
             case SessionEnded():
                 self._send_all(message("session", {"state": "ended", "sessionId": event.session_id}))
-                self._session, self._session_at = None, None
+                if self._session == event.session_id:
+                    # ⚠️ 다른 번호의 끝이면 그대로 둔다 (!116 리뷰 3). B(device_b.py _session_id)와
+                    #    session_log.py ended 가 같은 규칙이다. 여기만 비우면 그 뒤 발화를 screen_push 는
+                    #    세션 없이, B 의 play_cmd 는 그 세션으로 적어 두 줄이 한 발화로 안 이어진다
+                    self._session, self._session_at = None, None
             case CommandResult():
                 self._result(event)
             case Play():
                 # 남이 보낸 발화. 원문을 **즉시** 내린다 - 번역문은 구가 나올 때마다 뒤따라 간다
-                return self._utterance(event.sender, self._peer_role(), event.lang, event.text,
-                                       translate=event.translate)
+                seq = self._utterance(event.sender, self._peer_role(), event.lang, event.text,
+                                      translate=event.translate)
+                self._log.event(Stage.SCREEN_PUSH, utt_key(self._session, event.turn, event.sender, event.index), seq=seq)
+                return seq
             case _:
                 pass  # 마이크 지시 · 재생 중단은 화면과 상관없다. 조용히 지나간다
         return None
@@ -670,6 +744,9 @@ class ScreenServer:
         if kind in SUGGEST_COMMANDS:
             self._suggest(screen, kind, body.get("payload"))
             return
+        if kind == CLIENT_LOG:
+            self._client_log(body.get("payload"))
+            return
         event = to_event(body)
         if event is None:
             # ⚠️ **모르는 type 은 조용히 버린다** (계약 §4). 양쪽 다 그렇게 하기로 했다.
@@ -678,8 +755,12 @@ class ScreenServer:
             if kind in COMMANDS:
                 # 이름은 맞는데 실을 것이 빠졌거나 모양이 틀렸다. 뒤질 자리는 **화면의 payload** 다
                 _log.warning("명령의 모양이 틀렸다 (%s): %s %.200r", screen.name, kind, body.get("payload"))
+                why = "bad_shape"
             else:
                 _log.info("모르는 명령이라 버린다 (%s): %.200r", screen.name, kind)
+                why = "unknown"
+            self._log.event(Stage.SCREEN_CMD, session=self._session, cmd_id=body.get("cmd_id"),
+                            kind=str(kind)[:CLIENT_VALUE_MAX], dropped=why)
             return
         to_control = self._to_control
         if to_control is None:
@@ -689,6 +770,7 @@ class ScreenServer:
         # cmd_id 는 **화면이 붙인 글자를 그대로** 들고 있다가 거부에 되싣는다 (계약 §7).
         # 계약은 명령마다 붙이라고 하지만, 안 붙여 보내도 받는다 - 그때는 거부에도 안 실린다
         self._pending.append((event, screen, body.get("cmd_id")))
+        self._log.event(Stage.SCREEN_CMD, session=self._session, cmd_id=body.get("cmd_id"), kind=kind, target=target(event))
         if len(self._pending) > PENDING_MAX:
             lost = self._pending.pop(0)
             if self._lost_gate.fail():
@@ -715,6 +797,37 @@ class ScreenServer:
             #    발언권 화면까지 잃지 않게 여기서 막는다 (device_b.py handle · close 의 경계와 같은 까닭)
             _log.exception("밑줄 명령을 처리하다 예외가 발생했다 (%s): %s", screen.name, kind)
 
+    def _client_log(self, payload):
+        """화면 앱이 본 것을 같은 JSON 줄로 적는다. 모양이 틀린 것은 말없이 건너뛴다 - 로그 때문에 화면을 끊지 않는다."""
+        if not self._log.enabled or not isinstance(payload, dict) or not isinstance(payload.get("entries"), list):
+            return
+        entries = payload["entries"]
+        dropped = _whole(payload.get("dropped")) or 0
+        dropped += max(0, len(entries) - CLIENT_LOG_MAX)
+        mono_ns, wall_ms = time.monotonic_ns(), time.time_ns() // 1_000_000
+        for entry in entries[:CLIENT_LOG_MAX]:
+            ev = entry.get("ev") if isinstance(entry, dict) else None
+            stage = CLIENT_STAGES.get(ev) if isinstance(ev, str) else None  # ⚠️ 목록·dict 는 키로 못 쓴다. 터지면 화면이 끊긴다
+            if stage is None:
+                continue
+            t_ms = _whole(entry.get("t_ms"))
+            at_ns = None if t_ms is None else mono_ns - (wall_ms - t_ms) * 1_000_000
+            fields = {} if t_ms is None else {"client_ms": t_ms}
+            cut = []
+            for field in CLIENT_FIELDS:
+                value = entry.get(field)
+                if value is None:
+                    continue  # 안 실었다. 발언자가 없을 때의 speaker 도 null 로 온다
+                if _client_value(field, value):
+                    fields[field] = value
+                else:
+                    cut.append(field)
+            if cut:
+                fields["cut"] = ",".join(cut)  # 칸 이름만 남긴다. 값은 안 남긴다
+            self._log.event(stage, session=self._session, turn=_whole(entry.get("turn")), at_ns=at_ns, **fields)
+        if dropped:
+            self._log.event(Stage.CLIENT_WS, session=self._session, what="dropped", n=dropped)
+
     # ---- 돌려주기 ----
 
     def _result(self, result):
@@ -730,6 +843,8 @@ class ScreenServer:
             if event is result.command:
                 found = self._pending.pop(i)
                 break
+        self._log.event(Stage.SCREEN_RESULT, session=self._session, cmd_id=found[2] if found is not None else None,
+                        accepted=result.accepted, reason=result.reason.value if result.reason is not None else None)
         if result.accepted:
             # 받아들였으면 돌려줄 것이 없다. 바뀐 값은 FloorView 로 따로 온다 (계약 §7).
             # ⚠️ 그래도 **위에서 목록을 비운 뒤에** 돌아간다 - 안 비우면 받아들여진 명령이

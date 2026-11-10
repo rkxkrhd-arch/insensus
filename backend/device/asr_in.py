@@ -108,6 +108,8 @@ class AsrInput:
         self._on_text = None
         self._running = False
         self._feeding = threading.Lock()  # feed 한 번만 덮는다 (0.04 ms). 오래 잡지 않는다
+        # 지금 오는 문장의 말소리 구간이 끝난 자리(초). on_text 안에서 읽는다 (같은 스레드). 모르면 None (-183)
+        self.speech_end_s = None
 
     @property
     def name(self):
@@ -175,6 +177,7 @@ class AsrInput:
         on_text = self._on_text
         if on_text is None:
             # stop() 이 돌아온 뒤에 또 불렀다. 계약에 없는 일이라 적어 두고 버린다
-            _log.warning("멈춘 뒤에 문장이 왔다. 버린다: %r", utterance.text)
+            _log.warning("멈춘 뒤에 문장이 왔다. 버린다: %d자", len(utterance.text))  # 원문은 안 쓴다 (-183)
             return
+        self.speech_end_s = getattr(utterance, "speech_end_s", None)  # 계약 v2 의 래퍼에는 없을 수 있다
         on_text(utterance.text, utterance.lang)

@@ -98,7 +98,7 @@ def test_서버는_node_보다_먼저_뜨고_node_가_끝난_뒤_닫힌다(tmp_p
     args.http_port = free_port()
     seen = {}
 
-    async def fake_run(got, device=None, buttons=None):  # node.run 자리. 브로커 없이 돈다
+    async def fake_run(got, device=None, buttons=None, log=None):  # node.run 자리. 브로커 없이 돈다
         seen["name"] = got.name
         seen["device"] = device
         seen["buttons"] = buttons
@@ -134,7 +134,7 @@ def test_gpio_를_주면_버튼을_node_에_넘긴다(tmp_path, monkeypatch):
                             "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port())])
     seen = {}
 
-    async def fake_run(got, device=None, buttons=None):
+    async def fake_run(got, device=None, buttons=None, log=None):
         seen["buttons"] = buttons
         seen["device"] = device
         base = f"http://127.0.0.1:{args.http_port}"
@@ -205,7 +205,7 @@ def test_the_saved_voice_rides_on_the_real_b_and_a_put_changes_it_at_once(tmp_pa
                             "--session-db", str(tmp_path / "session.db")])
     seen = {}
 
-    async def fake_run(_got, device=None, buttons=None):
+    async def fake_run(_got, device=None, buttons=None, log=None):
         seen["booted"] = device._voice
         async with ClientSession() as session, \
                 session.put(f"http://127.0.0.1:{args.http_port}/api/config", json={"voice": "female"}) as r:
@@ -238,7 +238,7 @@ def test_the_screen_socket_is_attached_only_with_the_mic_flag(tmp_path, monkeypa
         args = main.parse_args([*argv, "--bundle", str(tmp_path / "없는-번들"),
                                 "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port())])
 
-        async def fake_run(_got, device=None, buttons=None):
+        async def fake_run(_got, device=None, buttons=None, log=None):
             base = f"http://127.0.0.1:{args.http_port}"
             async with ClientSession() as session:
                 try:
@@ -285,7 +285,7 @@ def test_the_rest_api_is_attached_with_the_mic_flag_and_saves_to_the_config_file
                                 "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port()),
                                 "--session-db", str(tmp_path / "session.db")])
 
-        async def fake_run(_got, device=None, buttons=None):
+        async def fake_run(_got, device=None, buttons=None, log=None):
             base = f"http://127.0.0.1:{args.http_port}"
             async with ClientSession() as session:
                 async with session.put(base + "/api/config", json={"role": "moderator", "lang": "en"}) as r:
@@ -375,7 +375,7 @@ def test_with_the_mic_the_buttons_are_not_handed_to_node_too(tmp_path, monkeypat
                             "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port())])
     seen = {}
 
-    async def fake_run(_got, device=None, buttons=None):
+    async def fake_run(_got, device=None, buttons=None, log=None):
         seen["device"], seen["buttons"] = device, buttons
         if device is not None:
             device.close()  # 대화 기록 스레드를 거둔다 (start 전이라 핀은 안 열렸다)
@@ -670,7 +670,7 @@ def test_configured_reaches_the_screen_over_the_websocket(tmp_path, monkeypatch)
                                 "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port())])
         seen = {}
 
-        async def fake_run(_got, device=None, buttons=None):
+        async def fake_run(_got, device=None, buttons=None, log=None):
             async with ClientSession() as session:
                 async with session.ws_connect(f"http://127.0.0.1:{args.http_port}/ws") as ws:
                     seen.update(await ws.receive_json())
@@ -804,3 +804,36 @@ def test_session_db_without_mic_says_it_is_not_used(capsys):
     assert main._device(main.parse_args(["--name", "ssafy-02", "--session-db", "/tmp/x.db"])) is None
     assert "--session-db 는 --mic 과 같이" in capsys.readouterr().err
 
+
+def test_a_and_b_get_the_same_event_log(tmp_path, monkeypatch):
+    """A 와 B 가 같은 EventLog 하나에 쓴다. 따로 만들면 락이 둘이라 표준 출력에서 줄이 섞인다 (S15P31E111-183)."""
+    fake_interp(monkeypatch)
+    args = main.parse_args(["--name", "ssafy-02", "--role", "moderator", "--lang", "ko", "--mic", "--log", "--log-text",
+                            "--bundle", str(tmp_path / "없는-번들"), "--common", str(tmp_path / "없음.json"),
+                            "--http-port", str(free_port())])
+    seen = {}
+
+    async def fake_run(_got, device=None, buttons=None, log=None):
+        seen["node"], seen["device"] = log, device._log
+        device.close()
+
+    monkeypatch.setattr(main.node, "run", fake_run)
+    asyncio.run(main._run(args))
+    assert seen["node"] is seen["device"]
+    assert seen["node"].enabled and seen["node"].keep_text
+
+
+def test_without_the_log_flag_nothing_is_written(tmp_path, monkeypatch):
+    fake_interp(monkeypatch)
+    args = main.parse_args(["--name", "ssafy-02", "--role", "moderator", "--lang", "ko", "--mic",
+                            "--bundle", str(tmp_path / "없는-번들"), "--common", str(tmp_path / "없음.json"),
+                            "--http-port", str(free_port())])
+    seen = {}
+
+    async def fake_run(_got, device=None, buttons=None, log=None):
+        seen["log"] = log
+        device.close()
+
+    monkeypatch.setattr(main.node, "run", fake_run)
+    asyncio.run(main._run(args))
+    assert not seen["log"].enabled and not seen["log"].keep_text

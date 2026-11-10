@@ -90,6 +90,18 @@
 #   ⚠️ 라우트(/ws)를 거는 것은 이 파일이 아니다. 화면 앱을 내주는 HTTP 서버가 main.py 에서
 #      서므로 거기서 `device.screen.attach(app)` 로 단다.
 #
+# ---- -183 이 하는 것: 계측 줄 ----
+#
+#   --log 일 때만 말 끝 · STT 결과 · 마이크 · 번역 · 재생 줄을 쓴다. 꺼져 있으면 스레드도 안 늘고 재생 경로도 원래 함수 그대로다.
+#   줄을 쓰느라 동작을 바꾸지 않는다. 재생 줄은 device/play_trace.py, 줄 모양은 contract/eventlog.py 다.
+#   ⚠️ 말 끝은 문장이 확정된 뒤에야 안다. VAD 구간 끝(넣은 소리 기준 초)을 마지막 블록 시각에 맞춰 제 시계로 옮긴다 (_trace_spoken).
+#   ⚠️ 첫 소리 · 재생 끝은 장치 스레드에서 시각만 찍고 적는 일은 스레드 하나(device-b-heard)가 한다 - 거기서 I/O 를 하면 소리가 끊긴다.
+#   ⚠️ 번역 줄(mt_*)은 재생 스레드가, 합성 · 소리 줄(tts_* · play_*)은 이어폰 스레드가 쓴다 (-178 이 둘을 갈랐다).
+#   ⚠️ 소리까지 못 간 발화는 dropped 한 줄로 끝낸다. 사유는 not_ready · no_lang · no_mt · play_error · no_audio
+#      · stale(늦어서 소리만 건너뜀, -193) · stopped(끼어들기, -178) · ear_dead(죽은 출력을 닫으며 쌓인 소리를 버림, -204) 다.
+#      끝내기(close)로 건너뛴 발화는 안 적는다.
+#   ⚠️ 사람용 줄에도 원문을 안 쓴다. --log-text 일 때만 쓴다 (_shown, 2026-11-06 결정).
+#
 # 여기서 안 하는 것 (각각 다른 스토리다)
 #   재생 큐 · 적체 버리기         한 번에 하나씩이다. 밀린 발화를 오래됐다고 버리는 규칙이 아직 없다
 #   번역문을 세션 로그에          SQLite 쪽 스토리다. 화면에 내리는 데까지가 여기다
@@ -109,7 +121,7 @@
 # ⚠️ MicInput 은 open() 과 close() 를 **한 스레드에서만** 부르기로 되어 있다(락이 없다).
 #    여기서는 그 한 스레드가 **작업 스레드**다 — 루프가 아니다. 루프 스레드는 큐에 넣기만 한다.
 #
-# ---- 스레드 여덟이 이 객체를 만진다 ----
+# ---- 스레드 아홉이 이 객체를 만진다 ----
 #
 #   루프 스레드        start · handle · close. 큐에 넣고 바로 돌아온다
 #                    ⚠️ **화면 서버도 여기서 돈다** (-163) - WebSocket 처리기 · 화면마다 쓰는
@@ -121,6 +133,7 @@
 #   받아 적는 쪽 스레드   _on_text - 문장 하나. 여기서 A 를 바로 부르면 안 된다
 #   무음 재는 스레드     _on_silence - 한도에 닿았다 (device/silence.py)
 #   gpiozero 스레드     버튼 on_press - 물리 버튼이 눌렸다 (-205). 핀 여닫기와 state_changed 는 루프 스레드다
+#   (--log 일 때만)     device-b-heard. 장치 스레드가 찍은 첫 소리 · 재생 끝을 줄로 쓴다 (-183)
 #
 # ⚠️ **셋을 갈라 둔 이유가 서로 다르다.** 작업 스레드는 마이크를 여닫는 한 스레드여야 해서
 #    (MicInput 에 락이 없다), 재생 스레드는 재생 한 건이 6초라 마이크 열기를 밀지 않으려고,
@@ -321,14 +334,16 @@ import threading
 import time
 import uuid
 
+from contract.eventlog import EventLog, Stage, utt_key
 from contract.events import (ButtonPress, DeviceFault, DeviceState, FaultKind, MicClose, MicOpen, Play, SessionEnded,
                              SessionStarted, SilenceReached, Spoken, StopPlay)
 from device.asr_in import AsrInput
-from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
+from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, SAMPLE_RATE, DeviceSource, MicInput
 from device.audio_out import CHANNELS, SAMPLE_WIDTH, CardGoneError, DeviceSink, EarOutput
 from device.log_gate import LogGate
 from device.mic_meter import MicMeter
 from device.play import Speaking, stream_clauses
+from device.play_trace import PlayTrace, mt_pieces
 from device.screen_ws import ScreenServer
 from device.silence import SilenceWatch
 
@@ -368,6 +383,8 @@ EAR_ABORT_S = 1.0
 # ⚠️ 이 값을 안 두고 「남은 시한 전부」를 주면, 그 스레드가 막혔을 때 **작업 스레드가 0초를
 #    받는다** - 마이크를 안 기다리고 나가는데 로그는 2.0초 기다린 것처럼 적힌다
 _SILENCE_JOIN_S = 1.0
+# 표시를 적는 스레드 몫. 큐 앞에 서 있어 바로 끝난다. 못 끝나도 데몬이라 프로세스는 끝난다
+_HEARD_JOIN_S = 0.2
 # 밑줄 있는 문장을 보내기 전에 기다리는 시간 (S15P31E111-191). 화면 명령이 오면 그때 보낸다.
 # 처음 정한 값은 3초였다(차서영님 요청 · 11/06). 2026-11-09 단말 화면(480×320 저항막)에서 덮개로 시연해 보니
 # 3초는 읽고 고르기에 짧아 5초로 바꿨다. touch 를 한 번 받으면 다시 재므로 한 문장이 정해지기까지 가장 긴 시간은 10초다
@@ -451,14 +468,17 @@ class _Incoming:
              ⚠️ **아무도 안 꺼내 가는 때가 있다** (-193). 이어폰 스레드가 늦은 발화로 보고 소리를 건너뛰면
                 (DeviceB._too_late) 재생 스레드는 그래도 구를 끝까지 넣고, 그 구는 객체와 같이 버려진다.
                 크기를 막으면 재생 스레드가 그 발화에서 **영영 멈춘다** - 위 까닭에 하나가 더 붙는다
+    utt      계측 줄의 발화 키 (contract/eventlog.py utt_key). 계측이 꺼져 있으면 None (-183)
+    cmd_ns   받은 시각 (time.monotonic_ns). play_start 줄의 from_cmd_ms 를 여기서 잰다. 꺼져 있으면 None
     """
 
-    __slots__ = ("play", "seq", "received", "cancel", "clauses", "session")
+    __slots__ = ("play", "seq", "received", "cancel", "clauses", "session", "utt", "cmd_ns")
 
-    def __init__(self, play, seq, session=None):
+    def __init__(self, play, seq, session=None, utt=None, cmd_ns=None):
         self.play = play
         self.seq = seq
         self.session = session  # 받은 때의 세션 번호. 번역문 행이 이 번호로 남는다 (session_log.py 머리)
+        self.utt, self.cmd_ns = utt, cmd_ns
         self.received = time.monotonic()  # 루프 스레드가 handle(Play) 에서 만든다 - 그때가 받은 때다
         self.cancel = threading.Event()
         self.clauses = queue.Queue()
@@ -488,8 +508,16 @@ class DeviceB:
     def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
                  suggester=None, hold_s=HOLD_S, picked=None,
                  split=None, sink=None, fill_first=True, device_no=None, role=None,
-                 configured=False, session_log=None, buttons=None, voice=None):
+                 configured=False, session_log=None, buttons=None, voice=None, log=None):
         self._source = source if source is not None else DeviceSource()
+        # 계측 로그. A 와 같은 EventLog 하나를 쓴다 (main.py). 안 주면 쓰지 않는 것이고 원문도 사람용 줄에 안 쓴다
+        self._log = log if log is not None else EventLog(device_no)
+        self._tracing = self._log.enabled
+        # (받은 블록 수, 그 시각). 소스 스레드가 쓴다. 계측이 켜져 있을 때만. 받아 적는 쪽 스레드가 읽는다
+        # ⚠️ 한 칸에 묶는다. 따로 읽으면 그 사이에 블록이 와서 말 끝이 블록 하나(20 ms)만큼 틀린다
+        self._last_block = (0, 0)
+        self._heard = queue.SimpleQueue()  # 장치 스레드가 찍은 (표, 시각). _heard_work 가 적는다
+        self._heard_thread = None
         self._fill_first = fill_first  # 첫 소리 시작 규칙. 참이면 티켓 3-3 의 ②, 거짓이면 ③ (play.py)
         self._lang = lang  # 이 단말 사용자의 언어. 받아 적을 때도 옮길 때도 이것이다 (독스트링)
         self._split = split  # 글을 구로 나누는 함수 (interp.tts.split_clauses). 번역 조각을 모아 끊을 때 쓴다
@@ -586,7 +614,8 @@ class DeviceB:
         # 화면 앱이 붙는 자리 (S15P31E111-163). **B 가 들고만 있고** 안은 device/screen_ws.py 다.
         # ⚠️ 라우트(/ws)를 다는 것은 밖이다 - 화면 앱을 내주는 HTTP 서버가 main.py 에서 서므로,
         #    거기서 `device.screen.attach(app)` 로 단다. A 는 이 칸을 모른다 (계약은 셋뿐이다)
-        self.screen = ScreenServer(device_no, role, lang, configured=configured, silence_elapsed=lambda: self._silence.elapsed_s)
+        self.screen = ScreenServer(device_no, role, lang, configured=configured,
+                                   silence_elapsed=lambda: self._silence.elapsed_s, log=self._log)
         # 오인식 밑줄 (S15P31E111-191). _outbox · _held · _out_closed 와 문장마다 붙은 타이머는
         # _out_lock 을 잡고서만 만진다 (머리 "-191" 조합표 ④). suggester · hold_s · picked 는 만들 때 정해지고 안 바뀐다
         self._suggester = suggester
@@ -600,6 +629,8 @@ class DeviceB:
         # 대화 기록 (S15P31E111-192). 행을 만드는 자리는 넷이다 - handle(받은 원문) · _play(번역문) ·
         # _flush(내 발화) · _on_suggest(고른 후보). 세션 시작·끝은 handle 이 넘긴다
         self._session_log = session_log
+        # 지금 열린 세션 번호. 루프 스레드만 바꾼다 (handle). 세션 로그와 계측 줄이 같이 읽는다 (_session)
+        self._session_id = None
         self._device_no = device_no  # 내 발화 · 고른 후보 행의 sender
         self._record_gate = LogGate()  # 「기록을 큐에 못 넣었다」
         # 물리 버튼 (S15P31E111-205). buttons 는 GpioInput 을 만드는 함수다 - main.py --gpio 가 넘긴다
@@ -650,6 +681,9 @@ class DeviceB:
         if self._tts is not None:
             self._ear_thread = threading.Thread(target=self._ear_work, name="device-b-ear", daemon=True)
             self._ear_thread.start()
+            if self._tracing:
+                self._heard_thread = threading.Thread(target=self._heard_work, name="device-b-heard", daemon=True)
+                self._heard_thread.start()
 
     def set_voice(self, voice):
         """이 단말의 목소리 이름을 바꾼다 (설정 화면 → /api/config voice, VOICE_SID 의 키). 루프 스레드에서 불린다.
@@ -676,12 +710,18 @@ class DeviceB:
            순서를 바꾼 뒤에도 그 말이 서야 한다 - 터져도 seq 만 None 이 되고 **아래 큐는 그대로
            간다.** 자막 없이 소리만 나는 회차이지 마이크·재생이 멎는 회차가 아니다.
         """
+        utt = cmd_ns = None
+        if self._tracing and isinstance(event, Play):
+            # ⚠️ 키를 **여기서** 만든다. 세션이 끝나도 큐에 남은 발화는 끝까지 재생한다 (contract "세션 시작 · 종료")
+            # ⚠️ 화면보다 먼저 적는다. play_cmd 는 B 가 받은 시각이다
+            utt, cmd_ns = utt_key(self._session_id, event.turn, event.sender, event.index), time.monotonic_ns()
+            self._log.event(Stage.PLAY_CMD, utt, translate=event.translate)
         seq = None
         try:
             seq = self.screen.handle(event)
         except Exception:
             if self._screen_gate.fail():
-                _log.exception("화면에 알리다 예외가 발생했다: %r", event)
+                _log.exception("화면에 알리다 예외가 발생했다: %s", self._brief(event))
         match event:
             case MicOpen():
                 # ⚠️ 세션 번호를 **여기서**(루프 스레드, 받은 때) 붙인다. 작업 스레드가 꺼낼 때 읽으면 그사이
@@ -689,10 +729,15 @@ class DeviceB:
                 self._commands.put((event, self._session()))
             case MicClose():
                 self._commands.put(event)
-            case SessionStarted(session_id) if self._session_log is not None:
-                self._session_log.started(session_id)
-            case SessionEnded(session_id) if self._session_log is not None:
-                self._session_log.ended(session_id)
+            case SessionStarted(session_id):
+                self._session_id = session_id
+                if self._session_log is not None:
+                    self._session_log.started(session_id)
+            case SessionEnded(session_id):
+                if self._session_id == session_id:
+                    self._session_id = None  # 다른 번호의 끝이면 그대로 둔다 (session_log.py ended 와 같다)
+                if self._session_log is not None:
+                    self._session_log.ended(session_id)
             case Play():
                 # 받은 때의 세션이 그 발화의 세션이다. A 가 지금 세션으로 걸러서 넘기고
                 # (control/receive_filter.py #2), 세션이 바뀌면 사건마다 끝에 먼저 알린다 (control/node.py consume → link.sync)
@@ -707,8 +752,9 @@ class DeviceB:
                     # ⚠️ 원문 줄은 **바로 위에서 이미 나갔다** (willTranslate=true). 닫아 주지 않으면
                     #    그 줄이 회의 내내 「번역 중」으로 남는다 (_close_subtitle)
                     self._close_subtitle(event, seq, stopped=False)
+                    self._log.event(Stage.DROPPED, utt, reason="no_mt")
                 else:
-                    self._hand(self._plays_ready, self._plays, _Incoming(event, seq, session))
+                    self._hand(self._plays_ready, self._plays, _Incoming(event, seq, session, utt, cmd_ns))
             case StopPlay(sender):
                 # 끼어들기. 루프 스레드에서 멈춤 표를 세우고 래퍼에 전하기만 한다.
                 # ⚠️ **여기도 경계를 세운다.** 이 안에서 이어폰·래퍼를 건드리는데, 올려 보내면
@@ -810,6 +856,9 @@ class DeviceB:
                 # ⚠️ 이 채로 프로세스가 끝나면 onnxruntime 스레드가 죽으면서 abort 가 난다 (2호기에서 봤다)
                 _log.error("이어폰 스레드가 %.1f초 안에 안 끝났다. 모델을 올리는 중이거나 합성 중일 수 있다",
                            ear_left_s)
+        if self._heard_thread is not None:
+            self._heard.put(_STOP)  # 이어폰을 닫았으니 표시가 더 안 온다
+            self._heard_thread.join(timeout=min(_HEARD_JOIN_S, left_s()))
 
     # ---- 작업 스레드 ----
 
@@ -902,6 +951,8 @@ class DeviceB:
             self._mic.open()  # 실패하면 예외가 올라간다. _work 가 받아 적는다
             self._opened_at = time.monotonic()
             _log.info("마이크 열림 (발언 %d, %.0fms)", turn, (self._opened_at - started) * 1000)
+            self._log.event(Stage.MIC_OPEN, session=session, turn=turn,
+                            open_ms=round((self._opened_at - started) * 1000, 1))
         except Exception:
             # A 는 마이크가 열린 줄로 안다. 알리지 않으면 아무도 말 못 하는 채로 무음 한도까지
             # 발언 중으로 남는다 (contract DeviceFault "왜 필요한가"). 알리고 예외는 그대로 올린다
@@ -937,10 +988,12 @@ class DeviceB:
         #    지운다 - 이 줄이 돌아오면 받아 적는 쪽의 작업 스레드는 끝나 있다
         self._stop_asr()
         turn, self._turn = self._turn, None
-        self._opened = None
+        opened, self._opened = self._opened, None
         if not was_open:
             return  # 안 열렸는데 닫으라는 지시. 적을 것이 없다
         blocks = self._blocks
+        self._log.event(Stage.MIC_CLOSE, session=opened[1] if opened is not None else None, turn=turn, reason=why,
+                        held_s=round(held, 2), blocks=blocks)
         if blocks:
             _log.info(
                 "마이크 닫힘 (발언 %s, 사유 %s): %.1f초 동안 블록 %d개 · %d바이트",
@@ -1017,8 +1070,13 @@ class DeviceB:
         return None
 
     @staticmethod
-    def _hush(ear):
+    def _hush(ear, unheard=None):
         """이어폰 통을 비우고, 터졌으면 그 예외를 돌려준다. **로그를 안 쓴다** (_tell_stop 와 같은 까닭).
+
+        unheard 에 목록을 주면 비우기 전에 안 울린 표시(EarOutput.take_marks)를 거기 붙인다 (-183, !116 리뷰 2).
+        stop() 은 표시를 말없이 지운다. 그러면 버퍼에 남아 있던 **앞 발화**가 play_done 도 dropped 도 안 남긴다 -
+        버퍼는 사람별로 안 나뉘어서, 끼어든 사람 것이 아닌 발화의 소리도 같이 버려진다.
+        ⚠️ 떼기와 비우기 사이에 장치가 가져간 블록의 표시는 안 울리고 dropped 로 간다. 같은 스레드의 두 호출 사이다.
 
         ⚠️ 올려 보내지도 않는다. 부르는 자리가 **둘 다 루프 스레드**다 - close 에서 올라가면
            마이크가 열린 채 남고, _stop_play 에서 올라가면 루프가 죽는다.
@@ -1026,6 +1084,8 @@ class DeviceB:
         if ear is None:
             return None
         try:
+            if unheard is not None:
+                unheard.extend(ear.take_marks())
             ear.stop()
         except Exception as exc:
             return exc
@@ -1060,10 +1120,11 @@ class DeviceB:
            소리 내는 중인 발화가 다를 수 있다. 걸리지도 않은 쪽에 cancel 을 걸면 **엉뚱한
            사람의 발화가 끊긴다** (머리 조합표 ③).
         """
-        failed = []
+        failed, marks = [], []
         with self._play_lock:
-            playing = self._marked(self._now_playing, sender)
-            speaking = self._marked(self._now_speaking, sender)
+            now_playing, now_speaking = self._now_playing, self._now_speaking
+            playing = self._marked(now_playing, sender)
+            speaking = self._marked(now_speaking, sender)
             # 그 사람 발화의 소리를 건너뛰고 쉬는 중이다. 건너뛰지 않았다면 그 다음 발화를 소리 내는 중이었을
             # 자리라, 버퍼에 남은 소리를 똑같이 비운다 (머리 조합표 ③ 「건너뛰고 쉬는 중」, S15P31E111-193).
             # ⚠️ 버퍼는 사람별로 안 나뉜다. 그 앞에 든 다른 사람 소리도 같이 버려진다 - 첫 줄(소리 내는 중)과 같다
@@ -1080,15 +1141,16 @@ class DeviceB:
             #       원자성이 그대로가 아니라 **없어진다** - 위 틈이 바로 그것이다. 되돌리면
             #       test_a_barge_in_does_not_let_the_next_sender_start_before_the_cancel_lands 가 깨진다.
             #    ℹ️ 여기서 부르는 셋은 다 금방 돌아온다 - 래퍼의 cancel 은 표를 세우는 일이고
-            #       (_tell_stop), EarOutput.stop() 은 제 통을 비울 뿐이라 이 락을 되짚지 않는다.
+            #       (_tell_stop), EarOutput.take_marks() · stop() 은 제 통을 비울 뿐이라 이 락을 되짚지 않는다.
             #       **적는 일은 락 밖으로 뺐다** - 표준 오류가 막히면 두 스레드가 다 선다
             if playing:
                 failed.append((self._mt.name, self._tell_stop(self._mt)))  # 다음 구를 안 내놓게
             if speaking:
                 failed.append((self._tts.name, self._tell_stop(self._tts)))
             if speaking or skipped:
-                # 아직 안 들린 소리를 버린다. 장치 손에 넘어간 한 블록은 더 들린다
-                failed.append(("이어폰", self._hush(self._ear)))
+                # 아직 안 들린 소리를 버린다. 장치 손에 넘어간 한 블록은 더 들린다.
+                # 버린 소리에 달린 첫 소리·재생 끝 표시는 marks 로 떼어 온다 - 적는 일은 락 밖에서 (-183)
+                failed.append(("이어폰", self._hush(self._ear, marks if self._tracing else None)))
         # ⚠️ **버린 대기 발화의 자막을 닫는다.** 그 줄은 원문이 willTranslate=true 로 이미 나갔는데
         #    _play 를 한 번도 안 지나므로 닫아 줄 자리가 여기밖에 없다. 안 닫으면 끼어들기 뒤에
         #    대기하던 줄들이 회의 내내 「번역 중」으로 남는다
@@ -1097,6 +1159,15 @@ class DeviceB:
                 _log.error("멈추라는 말을 못 전했다: %s", what, exc_info=exc)
         for item in waiting:
             self._close_subtitle(item.play, item.seq, stopped=True)
+        if self._tracing:
+            # 멈춘 발화마다 dropped 한 줄. 같은 발화가 「옮기는 중」이면서 「소리 차례를 기다리는 중」일 수 있어 하나로 센다.
+            # ⚠️ 소리를 이미 건너뛴 발화(skipped)는 _tell_skipped 가 stale 로 적었다
+            cut = waiting + unheard + [x for x, hit in ((now_playing, playing), (now_speaking, speaking)) if hit]
+            told = dict.fromkeys(x.utt for x in cut)
+            for utt in told:
+                self._log.event(Stage.DROPPED, utt, reason="stopped")
+            # 비운 버퍼에 소리가 남아 있던 발화. 소리 내던 발화는 위에서 적었고, 그 앞 발화(남의 것일 수 있다)는 여기서만 잡힌다
+            self._tell_unheard(marks, "stopped", told)
         # ⚠️ 큐 둘을 **따로** 센다. 같은 발화가 「옮기는 중」이면서 「소리 차례를 기다리는 중」일 수
         #    있어서, 합쳐 세면 발화 하나가 둘로 읽힌다
         _log.info("끼어들기: %s 의 재생을 멈춘다 (옮기던 중 %s · 소리 내던 중 %s%s · "
@@ -1216,9 +1287,11 @@ class DeviceB:
                     return
                 try:
                     self._play(item)
-                except Exception:
+                except Exception as exc:
                     # 한 발화가 실패했다고 스레드를 죽이지 않는다. 다음 발화는 받는다
-                    _log.exception("옮기다 예외가 발생했다: [%s] %s", item.play.sender, item.play.text)
+                    # 계측 줄에는 예외 종류만 쓴다. 메시지는 사람용 줄의 추적에만 남긴다
+                    self._log.event(Stage.DROPPED, item.utt, reason="play_error", error=type(exc).__name__)
+                    _log.exception("옮기다 예외가 발생했다: [%s] %s", item.play.sender, self._shown(item.play.text))
                 finally:
                     self._done("_now_playing")
         finally:
@@ -1245,17 +1318,22 @@ class DeviceB:
         # 도착 언어. 옮기면 내 언어, 안 옮기면 원문 언어 그대로 (같은 말이라 A 가 translate=False 로 줬다)
         lang = self._lang if play.translate else play.lang
         if lang is None:
-            _log.error("내 언어를 모른다 (lang 을 안 받았다). 옮겨야 하는 발화를 버린다: [%s] %s", play.sender, play.text)
+            _log.error("내 언어를 모른다 (lang 을 안 받았다). 옮겨야 하는 발화를 버린다: [%s] %s", play.sender,
+                       self._shown(play.text))
             self._close_subtitle(play, item.seq, stopped=False)
+            self._log.event(Stage.DROPPED, item.utt, reason="no_lang")
             return
         if play.translate and not self._mt.is_ready:
             if self._mt_gate.fail():
-                _log.warning("번역기가 안 올라가 옮길 발화를 버린다 (위 오류): [%s] %s", play.sender, play.text)
+                _log.warning("번역기가 안 올라가 옮길 발화를 버린다 (위 오류): [%s] %s", play.sender,
+                             self._shown(play.text))
             # ⚠️ **모델이 없는 단말에서는 받은 발화가 전부 이 길로 온다.** 안 닫으면 화면이
             #    통째로 「번역 중」이 된다 - 단말은 뜨는데 화면만 거짓말을 한다
             self._close_subtitle(play, item.seq, stopped=False)
+            self._log.event(Stage.DROPPED, item.utt, reason="not_ready")
             return
         self._mt_gate.clear()
+        self._log.event(Stage.MT_START, item.utt, translate=play.translate)
         to_ear = self._tts is not None
         if to_ear:
             # 이어폰 스레드가 꺼내 간다. 구는 아래에서 하나씩 들어간다
@@ -1273,6 +1351,8 @@ class DeviceB:
             #    아니라 그 자리에서 터지는 래퍼가 올 수 있다. 밖에서 부르면 아래 finally 를 안 지나
             #    item.clauses 에 끝 표가 안 들어가고 **이어폰 스레드가 영영 기다린다**
             pieces = self._mt.translate(play.text, play.lang, lang, self._glossary) if play.translate else [play.text]
+            if self._tracing and play.translate:
+                pieces = mt_pieces(self._log, item.utt, pieces)
             for clause in stream_clauses(pieces, self._split):
                 if cut():
                     break  # 래퍼의 cancel() 만으로는 다음 구로 넘어가 버린다
@@ -1284,6 +1364,9 @@ class DeviceB:
                         first_at = time.monotonic()
                 if to_ear:
                     item.clauses.put(clause)
+            if not said and not cut():
+                # 옮긴 글이 비었다. 낼 소리가 없다. ⚠️ 이어폰 스레드는 구를 하나도 못 받으면 안 적는다 (_speak)
+                self._log.event(Stage.DROPPED, item.utt, reason="no_audio")
         finally:
             if to_ear:
                 item.clauses.put(None)  # 「구는 여기까지」. ⚠️ 터져도 넣는다 - 안 넣으면 이어폰이 기다린다
@@ -1298,7 +1381,7 @@ class DeviceB:
             play.sender, play.turn, play.index, play.lang, lang, "옮김" if play.translate else "그대로",
             len(said), f"{first_at - started:.2f}초" if first_at is not None else "없음",
             time.monotonic() - started, " · **끼어들기로 잘렸다**" if item.cancel.is_set() else "",
-            " ".join(said),
+            self._shown(" ".join(said)),
         )
 
     # ---- 이어폰 스레드: 넘어온 구를 합성해 넣는다 (S15P31E111-162 · -178) ----
@@ -1315,12 +1398,13 @@ class DeviceB:
                 error, self._late_error = self._late_error, None
                 if error is not None:
                     _log.error("늦은 발화인지 가르다 예외가 발생했다 - 건너뛰지 않고 소리를 낸다: [%s] %s",
-                               item.play.sender, item.play.text, exc_info=error)
+                               item.play.sender, self._shown(item.play.text), exc_info=error)
                 try:
                     self._revive_ear()  # 출력이 죽었으면 닫고 다시 연다 (-204). 소리를 낼 일이 생긴 지금 본다
                     self._speak(item)
-                except Exception:
-                    _log.exception("재생하다 예외가 발생했다: [%s] %s", item.play.sender, item.play.text)
+                except Exception as exc:
+                    self._log.event(Stage.DROPPED, item.utt, reason="play_error", error=type(exc).__name__)
+                    _log.exception("재생하다 예외가 발생했다: [%s] %s", item.play.sender, self._shown(item.play.text))
                 finally:
                     self._done("_now_speaking")
         finally:
@@ -1370,7 +1454,8 @@ class DeviceB:
         # 옮기지 않는 발화(같은 언어)는 번역 자막이 원래 없다 (_close_subtitle). 그때 「자막은 간다」고 적지 않는다
         _log.info("늦어서 소리를 건너뛴다 [%s] 발언 %d-%d: 들리기까지 지연 %.1f초 (버퍼 %.1f초) > %.1f초%s · %s",
                   play.sender, play.turn, play.index, age, buffered, STALE_S,
-                  " · 번역 자막은 간다" if play.translate else "", play.text)
+                  " · 번역 자막은 간다" if play.translate else "", self._shown(play.text))
+        self._log.event(Stage.DROPPED, item.utt, reason="stale", age_s=round(age, 2))
 
     def _load_tts(self):
         started = time.monotonic()
@@ -1390,6 +1475,8 @@ class DeviceB:
         sink = self._make_sink(rate)
         ear = EarOutput(sink)
         try:
+            if self._tracing:
+                ear.watch(lambda tag, at_ns: self._heard.put((tag, at_ns)))  # 장치 스레드다. 큐에 넣고 바로 돌아온다
             ear.open()
         except Exception:
             # 단말에서 목 합성기(24000)로 띄우면 여기서 난다 (USB 카드가 그 값을 안 받는다).
@@ -1419,9 +1506,11 @@ class DeviceB:
             stalled = ear.stalled_s
             if stalled <= EAR_DEAD_S:
                 return
+            unheard = ear.take_marks()  # 버릴 소리에 달린 첫 소리·재생 끝 표시 (-183). close_dead 가 지우기 전에 뗀다
             dropped, closed = ear.close_dead(EAR_ABORT_S)
             _log.warning("이어폰 출력이 죽었다 - 장치가 %.1f초 동안 소리를 안 가져갔다. 닫고 쌓인 소리 %.1f초를 버린다",
                          stalled, dropped / (CHANNELS * SAMPLE_WIDTH) / ear.samplerate)
+            self._tell_unheard(unheard, "ear_dead")
             if not closed:
                 self._ear_stuck = True
                 _log.error("죽은 이어폰 출력을 닫다 %.1f초 넘게 막혔다 - 다시 열지 않는다. "
@@ -1447,7 +1536,8 @@ class DeviceB:
         if ear is None or not ear.is_open or not self._tts.is_ready:
             if self._drop_gate.fail():
                 _log.warning("소리를 못 낸다 - 합성 모델이나 이어폰이 안 열렸다 (위 오류). 자막은 간다: [%s] %s",
-                             play.sender, play.text)
+                             play.sender, self._shown(play.text))
+            self._log.event(Stage.DROPPED, item.utt, reason="not_ready")
             return
         self._drop_gate.clear()
         lang = self._lang if play.translate else play.lang
@@ -1461,8 +1551,13 @@ class DeviceB:
         # 발화 번호를 **여기서 받아 쥐고** write 마다 준다. 중단된 발화의 늦은 조각이 이 번호로 걸러진다 (audio_out.py)
         utterance = ear.begin()
         received = time.monotonic()
-        speaking = Speaking(lambda clause: self._tts.synthesize(clause, lang), lambda pcm: ear.write(pcm, utterance),
-                            self._tts.samplerate, fill_first=self._fill_first)
+        synthesize = lambda clause: self._tts.synthesize(clause, lang)  # noqa: E731
+        write = lambda pcm: ear.write(pcm, utterance)  # noqa: E731
+        trace = None
+        if self._tracing:
+            trace = PlayTrace(self._log, item.utt, ear, item.cmd_ns)
+            synthesize, write = trace.synthesize(synthesize), trace.write(write)
+        speaking = Speaking(synthesize, write, self._tts.samplerate, fill_first=self._fill_first)
         said = []
         stopped = False
         try:
@@ -1477,6 +1572,10 @@ class DeviceB:
                 speaking.end()  # ⚠️ 그만둘 때는 안 부른다 - 쌓아 둔 소리를 이어폰에 쏟는다 (play.py)
         finally:
             ear.finish()  # 터져도 「여기까지」를 알린다. 안 하면 뒤의 조용함이 끊김으로 세어진다
+        if trace is not None and said and not stopped:
+            # 터진 발화는 _ear_work 가, 끼어들기로 멈춘 발화는 _stop_play 가 dropped 로 적는다. 끝내기로 멈춘 발화는 안 적는다.
+            # 구가 하나도 안 왔으면 재생 스레드가 적는다 (_play · _play_work)
+            trace.finish(speaking, self._tts.samplerate, ear.playback.starved)
         made = time.monotonic() - received
         _log.info(
             "재생 [%s] 발언 %d-%d (%s, %s, 목소리 %s): 구 %d개 (시작 전 쌓은 구 %d개) · 첫 조각 %s · 소리 %.1f초 · "
@@ -1485,7 +1584,7 @@ class DeviceB:
             speaking.clauses, speaking.held_before_start,
             f"{speaking.started_at - received:.2f}초" if speaking.started_at is not None else "없음",
             speaking.audio_bytes / 2 / self._tts.samplerate, made, ear.playback.starved,
-            " · **끼어들기로 잘렸다**" if item.cancel.is_set() else "", " ".join(said),
+            " · **끼어들기로 잘렸다**" if item.cancel.is_set() else "", self._shown(" ".join(said)),
         )
 
     def _next_clause(self, item):
@@ -1501,6 +1600,33 @@ class DeviceB:
                 return item.clauses.get(timeout=_CLAUSE_WAIT_S)
             except queue.Empty:
                 continue
+
+    def _tell_unheard(self, tags, reason, told=()):
+        """안 울리고 떼어 낸 표시(EarOutput.take_marks)의 발화마다 dropped 한 줄 (-183).
+
+        부르는 자리는 둘이다 - 이어폰 스레드의 _revive_ear (ear_dead), 루프 스레드의 _stop_play (stopped). 둘 다 락 밖이다.
+        표시는 한 발화에 둘(첫 소리 · 재생 끝)까지라 발화로 한 번만 센다. told 에 든 발화는 이미 적었다.
+        첫 소리가 이미 울린 발화도 적는다 - 나머지 소리가 안 나갔다. 계측이 꺼져 있으면 표시가 안 달려 tags 가 비어 있다.
+        """
+        seen = set(told)
+        for _stage, utt, _extra, _since in tags:
+            if utt not in seen:
+                seen.add(utt)
+                self._log.event(Stage.DROPPED, utt, reason=reason)
+
+    def _heard_work(self):
+        """장치 스레드가 찍은 첫 소리 · 재생 끝을 줄로 쓴다. 장치 스레드에서는 I/O 를 못 한다 (audio_out.py _pull)."""
+        while True:
+            item = self._heard.get()
+            if item is _STOP:
+                return
+            (stage, utt, extra, since_ns), at_ns = item
+            if since_ns is not None:
+                extra = {**extra, "from_cmd_ms": round((at_ns - since_ns) / 1e6, 1)}
+            try:
+                self._log.event(stage, utt, at_ns=at_ns, **extra)
+            except Exception:
+                _log.exception("계측 줄을 쓰다 예외가 발생했다: %s", stage)
 
     def _close_ear(self):
         ear, self._ear = self._ear, None
@@ -1543,6 +1669,8 @@ class DeviceB:
            스레드가 한다.
         """
         self._blocks += 1
+        if self._tracing:
+            self._last_block = (self._blocks, time.monotonic_ns())
         if len(pcm) != BLOCK_BYTES and self._block_gate.fail():
             _log.warning("블록 길이가 %d바이트가 아니다: %d바이트", BLOCK_BYTES, len(pcm))
         self._meter.feed(pcm)  # 크기. 노트북 11 µs (mic_meter.py 머리)
@@ -1567,11 +1695,13 @@ class DeviceB:
         if turn is None:
             # 열린 개방이 없다. _turn 은 asr.stop() 이 돌아온 뒤에 지우므로 늦은 문장도
             # 번호를 받는다 - 그래도 나면 번호 없이 보낼 수는 없어 버리고 적는다
-            _log.warning("발언 번호가 없는데 문장이 왔다. 버린다: %r", text)
+            _log.warning("발언 번호가 없는데 문장이 왔다. 버린다: %s", self._shown(text))
             return
         self._said_at.append(time.monotonic())
         self._silence.mark()  # 글자가 나왔다. 무음을 처음부터 다시 잰다
         local_id = uuid.uuid4().hex
+        if self._tracing:
+            self._trace_spoken(turn, session, lang, text, local_id)  # ⚠️ A 에 넘기기(_flush) 전에 적는다
         suspects = self._suspects(text)
         with self._out_lock:
             if self._out_closed:
@@ -1588,6 +1718,34 @@ class DeviceB:
             #    spoken 은 call_soon_threadsafe 로 넘기기만 하고 돌아온다 - _send 와 같은 까닭으로 락 안에서 된다
             self.screen.spoken(turn, lang, text, suspects, local_id,
                                self._hold_s if suspects is not None else None)
+
+    def _trace_spoken(self, turn, session, lang, text, local_id):
+        """말 끝 · STT 결과 줄. local_id 가 A 의 mqtt_pub 줄과 잇는다 (contract Spoken.local_id).
+
+        VAD 구간 끝은 넣은 소리 기준 초다. 마지막 블록 시각에서 그 차이만큼 되돌려 이 단말 시계로 옮긴다.
+        블록을 잃어도 어긋남이 쌓이지 않게 첫 블록이 아니라 마지막 블록에 맞춘다.
+        ⚠️ 블록이 도착한 시각이지 소리가 입에서 나온 시각이 아니다. 블록 하나(20 ms) + 장치 버퍼만큼 늦게 찍힌다.
+        session 은 그 발언의 MicOpen 을 받은 때의 것이다 (_on_text). 늦은 문장(D-32)도 제 세션으로 적힌다.
+        """
+        asr = self._asr  # 작업 스레드가 None 으로 바꿀 수 있다. 한 번만 읽는다
+        end_s = asr.speech_end_s if asr is not None else None
+        stt_ms = None
+        if end_s is not None:
+            blocks, last_ns = self._last_block
+            at_ns = last_ns - int(max(0.0, blocks * BLOCK_FRAMES / SAMPLE_RATE - end_s) * 1e9)
+            self._log.event(Stage.SPEECH_END, session=session, turn=turn, local_id=local_id, at_ns=at_ns)
+            stt_ms = round((time.monotonic_ns() - at_ns) / 1e6, 1)
+        self._log.event(Stage.ASR_DONE, session=session, turn=turn, local_id=local_id, lang=lang, text=text, stt_ms=stt_ms)
+
+    def _shown(self, text):
+        """사람용 줄에 쓸 글. --log-text 일 때만 원문이다 (2026-11-06 결정)."""
+        return text if self._log.keep_text else f"{len(text)}자"
+
+    def _brief(self, event):
+        """사람용 줄에 쓸 사건. 원문이 든 둘(Spoken · Play)은 글을 _shown 으로 바꾼다."""
+        if isinstance(event, (Spoken, Play)) and not self._log.keep_text:
+            return f"{type(event).__name__}(발언 {event.turn}, {len(event.text)}자)"
+        return repr(event)
 
     # ---- 오인식 밑줄 (S15P31E111-191, 머리 "-191") ----
 
@@ -1606,7 +1764,7 @@ class DeviceB:
             suspects = self._suggester.suggest(text)
         except Exception:
             if self._suggest_gate.fail():
-                _log.exception("의심 단어를 찾다 예외가 발생했다. 밑줄 없이 보낸다: %r", text)
+                _log.exception("의심 단어를 찾다 예외가 발생했다. 밑줄 없이 보낸다: %s", self._shown(text))
             return None
         self._suggest_gate.clear()
         return list(suspects) or None
@@ -1680,7 +1838,7 @@ class DeviceB:
         entry.timer = None
         entry.text = text
         entry.ready = True
-        _log.info("보류한 문장을 보낸다 (%s): %r", why, text)
+        _log.info("보류한 문장을 보낸다 (%s): %s", why, self._shown(text))
         # ⚠️ _flush **앞에** 알린다. 화면에 필요한 것은 「정해졌다」이지 「나갔다」가 아니다 (머리 "-201")
         try:
             self.screen.suggest_done(entry.local_id, text, _BY[why])
@@ -1705,8 +1863,11 @@ class DeviceB:
     # ---- 세션 로그 (S15P31E111-192, device/session_log.py) ----
 
     def _session(self):
-        """지금 열린 세션 번호. 기록을 안 하거나 세션 밖이면 None."""
-        return self._session_log.current if self._session_log is not None else None
+        """지금 열린 세션 번호. 세션 밖이면 None. 세션 로그(_record)와 계측 줄이 같이 읽는다 (-183).
+
+        ⚠️ 세션 로그를 안 쓰는 회차에도 번호를 준다 - 계측 줄의 키에 든다. 기록은 _record 가 따로 거른다.
+        """
+        return self._session_id
 
     def _record(self, kind, session, **row):
         """한 행을 큐에 넣는다. 어느 스레드에서 불러도 된다 - 디스크는 기록 스레드가 쓴다.
@@ -1782,7 +1943,7 @@ class DeviceB:
         to_control = self._to_control
         if to_control is None:
             # start() 전이다. 계약대로면 날 수 없는 자리라 버리고 적는다
-            _log.warning("A 쪽 입구가 아직 없다. 버린다: %r", event)
+            _log.warning("A 쪽 입구가 아직 없다. 버린다: %s", self._brief(event))
             return False
         try:
             to_control(event)
@@ -1791,6 +1952,6 @@ class DeviceB:
             #    올려 보내면 받아 적는 쪽의 작업 스레드가 통째로 죽는다. 그 스레드는
             #    asr.stop() 이 기다리는 스레드라, 죽으면 끝내기가 _JOIN_S 를 다 쓴다
             if self._send_gate.fail():
-                _log.warning("루프가 닫혀 A 에 못 넘겼다: %r", event)
+                _log.warning("루프가 닫혀 A 에 못 넘겼다: %s", self._brief(event))
             return False
         return True

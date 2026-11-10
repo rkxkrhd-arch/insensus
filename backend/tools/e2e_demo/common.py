@@ -15,7 +15,6 @@ import json
 import os
 import sys
 import threading
-import time
 from pathlib import Path
 
 import paho.mqtt.client as mqtt
@@ -35,32 +34,18 @@ DEMO_STAGES = ("e2e_start", "e2e_ping", "e2e_ack")
 class DemoLog(EventLog):
     """EventLog 에 DEMO_STAGES 줄을 더한다. 줄 모양은 EventLog 와 같다 (test_e2e_report.py 가 본다)."""
 
-    def event(self, stage, utt=None, *, local_id=None, **extra):
-        if stage not in DEMO_STAGES:
-            return super().event(stage, utt, local_id=local_id, **extra)
-        if self._out is None:
-            return None
-        with self._lock:
-            line = {
-                "v": 1,
-                "device": self.device,
-                "stage": stage,
-                "mono_ns": time.monotonic_ns(),
-                "wall_ms": time.time_ns() // 1_000_000,
-                "utt": utt,
-                "local_id": local_id,
-                "extra": extra,
-            }
-            self._out.write(json.dumps(line, ensure_ascii=False, separators=(",", ":")) + "\n")
-            self._out.flush()
-        return None
+    def _stage_name(self, stage):
+        return stage if stage in DEMO_STAGES else super()._stage_name(stage)
 
 
 def open_log(out_dir, name):
-    """<out>/<단말>.jsonl 에 이어 쓴다. 실행마다 session_id 가 달라서 한 파일에 여러 번 쌓아도 된다."""
+    """<out>/<단말>.jsonl 에 이어 쓴다. 실행마다 session_id 가 달라서 한 파일에 여러 번 쌓아도 된다.
+
+    원문을 남긴다. 이 도구는 대본 문장으로 돌리고, 표에 정답·STT·번역을 나란히 보여 주는 것이 일이다.
+    """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    return DemoLog(name, open(out / f"{name}.jsonl", "a", encoding="utf-8"))
+    return DemoLog(name, open(out / f"{name}.jsonl", "a", encoding="utf-8"), keep_text=True)
 
 
 def use_interp():
