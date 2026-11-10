@@ -23,7 +23,9 @@
   --color-focus: #ff6d00;
 
   --font-ui: "Noto Sans KR", system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", "Droid Sans Fallback", sans-serif;
-  --font-mono: "Consolas", "SFMono-Regular", Menlo, monospace;
+  /* 끝의 "Noto Sans KR" 은 한글용이다. 단말에는 한글 시스템 폰트가 없고 monospace(Liberation Mono)에도 한글이 없어
+     「모델 준비 완료」·다이얼 안내가 □ 로 나왔다 (백엔드 단말 확인 2026-11-10). 영문·숫자는 앞 글꼴 그대로 고정폭이다 */
+  --font-mono: "Consolas", "SFMono-Regular", Menlo, monospace, "Noto Sans KR";
 }
 
 /*
