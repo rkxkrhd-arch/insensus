@@ -121,8 +121,9 @@ const initialState: AppState = {
 const MAX_UTTERANCES = 20;
 // 참여자 발언이 끝난 뒤 진행자 수신 화면을 유지하는 시간
 const RECEIVING_HOLD_MS = 5000;
-// 밑줄 문장의 안전장치: suggest.done 이 이만큼 안 오면 덮개를 스스로 닫는다. 보류(3초)는 백엔드가 재고
-// done 은 늘 오지만, 안 오면 덮개가 화면을 계속 가린다 (done 을 모르는 백엔드 판 등)
+// 밑줄 문장의 안전장치: suggest.done 이 이만큼 안 오면 덮개를 스스로 닫는다. 보류(5초, device_b.py HOLD_S)는 백엔드가 재고
+// done 은 늘 오지만, 안 오면 덮개가 화면을 계속 가린다 (done 을 모르는 백엔드 판 등).
+// ⚠️ 보류 × 2(10초)보다 길어야 한다 — 첫 touch 가 보류를 처음부터 다시 재므로, 짧으면 고르는 중인 덮개가 정해지기 전에 닫힌다
 const SUGGEST_GIVEUP_MS = 15000;
 // 마이크 열기 실패 안내를 보이는 시간. 명령 거부 배너(3초)와 같다
 const FAULT_NOTICE_MS = 3000;
