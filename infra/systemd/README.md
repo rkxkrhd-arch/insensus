@@ -12,7 +12,7 @@
         └─ user@1000 (사용자 매니저, default.target)
              ├─ e111-backend.service   ~/e111/venv-backend/bin/python -m main --gpio   (backend/, device.json 에서 번호·역할)
              │     브로커에 스스로 1·2·4·8초로 다시 붙는다(F-12-R9) → 순서 의존 없음. Restart=on-failure 6초
-             └─ e111-kiosk.service     kiosk.sh: wayland-0 기다림(≤60초) → /healthz 잠깐(≤20초) → chromium --kiosk
+             └─ e111-kiosk.service     kiosk.sh: wayland-0 기다림(≤60초) → 터치 매핑 맞춤(touch_map.sh, -69) → /healthz 잠깐(≤20초) → chromium --kiosk
                    백엔드 응답 없으면 대기 화면(infra/kiosk/waiting.html)이 2초마다 폴링하다 화면 앱으로 넘어감. Restart=always 1초
 ```
 
@@ -28,6 +28,7 @@
 | `infra/systemd/e111-backend.service` | 백엔드. `ExecStopPost` 가 `device/gpio_led.py --off` 로 LED 를 한 번 더 끈다(kill -9 대비). `EnvironmentFile=-~/.config/e111/backend.env` 의 `E111_BACKEND_ARGS` 로 인자 추가 |
 | `infra/systemd/e111-kiosk.service` | 키오스크. `~/.config/e111/kiosk.off` 가 있으면 안 뜬다(개발 중 데스크톱 쓸 때). `kiosk.env` 로 URL·대기 초·플래그 |
 | `infra/scripts/kiosk.sh` | 유닛의 ExecStart. 소켓·healthz 대기 뒤 `exec chromium --kiosk --ozone-platform=wayland …`, 프로필은 `$XDG_RUNTIME_DIR/e111-kiosk`(tmpfs, 부팅마다 새것) |
+| `infra/scripts/touch_map.sh` | kiosk.sh 가 소켓을 찾은 뒤 부른다. `~/.config/labwc/rc.xml` 의 `<touch mapToOutput>` 을 connected 인 HDMI 포트로 맞추고 labwc 에 SIGHUP(-69). 손으로 `e111 touch N`. 자세히는 `infra/scripts/README.md` |
 | `infra/kiosk/waiting.html` | 대기 화면(480×320). 단말 번호 + "화면 앱 준비 중", healthz 응답 오면 `location.replace(url)` |
 | `infra/scripts/install_units.sh` | 설치(`~/.config/systemd/user/`, enable, 시작, linger) · `--status` · `--remove` · `--no-kiosk`. idempotent |
 | `infra/scripts/deploy.sh --units`, `e111 units N […]` | 노트북에서 위 스크립트 실행 |
