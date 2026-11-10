@@ -3,6 +3,7 @@
 # 설정 파일 쓰기   원자적 쓰기 · 폴더 fsync · schema · device_id · 모르는 키 보존 · 권한(바꿔 넣기 전) · 같은 값이면 안 쓴다 ·
 #                 첫 부팅 파일 · 깨진 파일 · 값 하나만 틀린 파일 · 못 쓰는 폴더
 # HTTP           GET · PUT 200 · 400 셋 · 500 · 화면 device.info · 정적 라우트보다 먼저
+# 언어 바로 걸기    저장 뒤 on_lang · device.info 한 번 · 400 · 500 이면 안 건다 · 인자로 받은 언어 (S15P31E111-203)
 # 대화 기록        전부 · 한 세션 · 파일 없음 · 표 없음 · 기록 중에 읽기
 #
 # 읽는 함수는 진짜 control/settings.py read_config 를 쓴다 — 쓴 파일을 읽기가 그대로 받아야 해서다.
@@ -50,11 +51,12 @@ def save(path, role, lang):
     return write_config(path, role, lang, device_no=ME, app_version=VERSION, read_config=settings.read_config)
 
 
-def api(config, *, screen=None, log_path=None, role=PARTICIPANT, lang="ko", pinned=(), voice=None, apply_voice=None):
+def api(config, *, screen=None, log_path=None, role=PARTICIPANT, lang="ko", pinned=(), voice=None, apply_voice=None,
+                 on_lang=None):
     return RestApi(config_path=config, read_config=settings.read_config, device_no=ME, role=role, lang=lang,
                    roles=settings.FIELDS["role"][1], langs=settings.FIELDS["lang"][1], app_version=VERSION,
                    screen=screen, log_path=log_path, pinned=pinned,
-                   voices=settings.FIELDS["voice"][1], voice=voice, apply_voice=apply_voice)
+                   voices=settings.FIELDS["voice"][1], voice=voice, apply_voice=apply_voice, on_lang=on_lang)
 
 
 def serve(rest, scenario, *, bundle=None, screen=None):
@@ -476,6 +478,101 @@ def test_a_screen_that_joins_after_the_save_sees_configured_true(tmp_path):
             return await _device_infos(ws)
 
     assert [p["configured"] for p in serve(api(path, screen=screen), scenario, screen=screen)] == [True]
+
+
+class Applied:
+    """on_lang 자리 (DeviceB.set_lang 흉내). 받은 언어를 적고, 화면이 있으면 그 lang 을 바꾼다 - 진짜와 같게."""
+
+    def __init__(self, screen=None):
+        self.langs, self.screen = [], screen
+
+    def __call__(self, lang):
+        self.langs.append(lang)
+        if self.screen is not None:
+            self.screen.lang = lang
+
+
+def test_put_applies_the_language_now_and_device_info_carries_it_once(tmp_path):
+    """언어는 저장하고 바로 건다 (-203). device.info 는 한 번 - 새 언어와 configured=true. 역할은 다시 띄운 뒤다."""
+    path = first_boot(tmp_path / "device.json")
+    screen = ScreenServer(ME, PARTICIPANT, "ko", configured=False)
+    applied = Applied(screen)
+
+    async def scenario(call, session, base):
+        async with session.ws_connect(base + "/ws") as ws:
+            await _device_infos(ws)
+            status, _body = await call("PUT", CONFIG, json={"role": MODERATOR, "lang": "en"})
+            return status, await _device_infos(ws)
+
+    status, after = serve(api(path, screen=screen, on_lang=applied), scenario, screen=screen)
+    assert status == 200
+    assert applied.langs == ["en"]
+    assert after == [{"deviceNo": ME, "role": PARTICIPANT, "lang": "en", "configured": True}]
+    assert settings.read_config(path)[0]["lang"] == "en"  # 다시 띄워도 남는다
+
+
+@pytest.mark.parametrize("opts", [
+    {"json": {"role": MODERATOR, "lang": "fr"}},
+    {"json": {"role": MODERATOR, "lang": None}},
+    {"json": {"role": MODERATOR, "lang": "EN"}},
+])
+def test_a_language_outside_ko_and_en_is_400_and_not_applied(tmp_path, opts):
+    path = configured_file(tmp_path / "device.json")
+    applied = Applied()
+    [(status, _body)] = run(api(path, on_lang=applied), ("PUT", CONFIG, opts))
+    assert status == 400
+    assert applied.langs == []
+
+
+def test_a_put_that_cannot_save_does_not_apply_the_language(tmp_path, monkeypatch):
+    """500 이면 화면은 「저장 실패」를 보인다. 그런데 언어만 바뀌어 있으면 안 된다."""
+    path = configured_file(tmp_path / "device.json")
+    applied = Applied()
+
+    def fail(_src, _dst):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(os, "replace", fail)
+    [(status, _body)] = run(api(path, on_lang=applied), ("PUT", CONFIG, {"json": {"role": PARTICIPANT, "lang": "en"}}))
+    assert status == 500
+    assert applied.langs == []
+
+
+def test_a_language_pinned_by_an_argument_is_applied_now_with_a_restart_warning(tmp_path, caplog):
+    """돌고 있는 동안은 화면이 고른 값이 이긴다. 다시 띄우면 명령 인자가 이긴다 (rest_api.py 머리)."""
+    path = first_boot(tmp_path / "device.json")
+    applied = Applied()
+    with caplog.at_level("WARNING", logger="device.rest_api"):
+        [(status, body)] = run(api(path, lang="en", pinned={"lang"}, on_lang=applied),
+                               ("PUT", CONFIG, {"json": {"role": PARTICIPANT, "lang": "ko"}}))
+    assert status == 200
+    assert applied.langs == ["ko"]       # 지금 건다
+    assert body["lang"] == "en"           # 다시 띄우면 돌 값
+    assert "--lang en" in caplog.text and "다시 띄우면 인자 값으로 돈다" in caplog.text
+
+
+def test_the_language_is_applied_even_when_the_file_already_has_it(tmp_path):
+    """파일은 이미 en 인데 인자로 ko 가 돌고 있다. 파일은 안 쓰지만(같은 값) 언어는 건다."""
+    path = configured_file(tmp_path / "device.json", lang="en")
+    before = path.read_bytes()
+    applied = Applied()
+    [(status, _body)] = run(api(path, lang="ko", pinned={"lang"}, on_lang=applied),
+                            ("PUT", CONFIG, {"json": {"role": PARTICIPANT, "lang": "en"}}))
+    assert status == 200
+    assert path.read_bytes() == before
+    assert applied.langs == ["en"]
+
+
+@pytest.mark.parametrize("body", [{"role": MODERATOR}, {"voice": "male"}])
+def test_a_put_without_lang_does_not_touch_the_running_language(tmp_path, body):
+    """칸을 골라 보내는 PUT (-211). 빠진 lang 은 current() 로 채우는데, 인자로 받은 언어면 그것은 「다시 띄운 뒤 값」이다.
+    화면에서 ko 로 바꿔 돌고 있는 단말(인자 --lang en)에 역할이나 목소리만 보냈다고 지금 언어를 en 으로 되돌리면 안 된다.
+    """
+    path = first_boot(tmp_path / "device.json")
+    applied = Applied()
+    [(status, _body)] = run(api(path, lang="en", pinned={"lang"}, on_lang=applied), ("PUT", CONFIG, {"json": body}))
+    assert status == 200
+    assert applied.langs == []
 
 
 def test_a_rejected_put_sends_nothing_to_the_screen(tmp_path):

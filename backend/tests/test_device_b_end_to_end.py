@@ -546,3 +546,110 @@ def test_a_heard_sentence_is_one_key_from_mqtt_to_the_ear(tmp_path):
     times = [by[s]["mono_ns"] for s in order]
     assert times == sorted(times), "시각 순서가 경로 순서와 달라졌다"
     assert "Hello" not in out.getvalue() and "안녕" not in out.getvalue()
+
+
+# --- 화면에서 바꾼 언어가 A 와 B 에 같이 걸리는가 (S15P31E111-203) ------------------------
+#
+# 2026-11-09 17:02 실기기: 단말은 --lang en 으로 떴고 화면에서 한국어를 골랐다. 언어가 백엔드에 안 닿아
+# 한국어를 en 으로 받아 적어 en 꼬리표로 보냈다. 여기서는 그 단말을 세우고 화면 쪽(PUT /api/config)이
+# 부르는 자리 - DeviceB.set_lang - 를 루프 스레드에서 부른다. 보는 것은 셋이다:
+#   받아 적기 언어(ASR start) · 보낸 utterance 의 lang · 받은 발화의 번역 방향(옮길지는 A, 옮기는 것은 B).
+
+
+class QuietMic:
+    """열리기만 하고 블록을 안 주는 마이크. 글자는 아래 받아 적는 쪽 흉내가 낸다."""
+
+    def __init__(self):
+        self.starts = self.stops = 0
+        self.fell_back_to_default, self.device_name = False, "quiet"
+
+    def start(self, on_block):
+        self.starts += 1
+
+    def stop(self):
+        self.stops += 1
+
+
+class Transcriber:
+    """받아 적는 쪽 흉내 (계약 v2 2절). start 때 받은 언어를 starts 에 남기고, say 로 그 언어 문장을 낸다."""
+
+    name = "fake"
+
+    def __init__(self):
+        self.starts, self._on, self._lang = [], None, None
+
+    def load(self):
+        pass
+
+    def start(self, lang, on_utterance):
+        self.starts.append(lang)
+        self._lang, self._on = lang, on_utterance
+
+    def feed(self, pcm):
+        pass
+
+    def stop(self):
+        self._on = None
+
+    def say(self, text):
+        on = self._on
+        assert on is not None, "열린 발언이 없는데 말하려 했다"
+        thread = threading.Thread(target=on, args=(SimpleNamespace(text=text, lang=self._lang),), name="fake-asr")
+        thread.start()
+        thread.join()
+
+
+def sent_utterances(client):
+    return [(m["turn"], m["lang"], m["text"]) for _t, m in client.published if m.get("type") == "utterance"]
+
+
+def test_a_language_picked_on_the_screen_reaches_asr_the_sent_tag_and_the_translation_direction():
+    asr, mic, mt = Transcriber(), QuietMic(), FakeTranslator(["번역문."])
+    b = DeviceB(mic, transcriber=asr, lang="en", mt=mt, split=split)  # backend.env 의 --lang en 으로 뜬 단말
+    node = Node(ME, lang="en")
+    client = FakeClient()
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        inbox = asyncio.Queue()
+
+        def put(event):
+            loop.call_soon_threadsafe(inbox.put_nowait, event)
+
+        link = DeviceLink(node, b, LIMIT)
+        link.start(lambda event: put((FROM_B, event)))
+
+        def outside():
+            put(state(1, kind=Kind.SESSION_START))
+            put(state(2, speaker=ME, turn=1, kind=Kind.GRANT, device=ME))
+            assert wait_until(lambda: asr.starts == ["en"]), f"발언 1 이 안 열렸다: {asr.starts}"
+            # 발언 1 중에 화면에서 한국어를 골랐다. PUT 처리기처럼 루프 스레드에서 부른다
+            loop.call_soon_threadsafe(b.set_lang, "ko")
+            assert wait_until(lambda: node.lang == "ko"), "A 가 LangChanged 를 못 받았다"
+            asr.say("Still the first turn.")  # 발언 1 은 en 으로 열렸다 - 그대로 en
+            assert wait_until(lambda: len(sent_utterances(client)) == 1)
+            put(state(3, turn=1, kind=Kind.RELEASE, device=ME, reason=EndReason.SELF))
+            put(state(4, speaker="ssafy-03", turn=2, kind=Kind.GRANT, device="ssafy-03"))
+            put(utterance("ssafy-03", 2, 1, "en", "Hello everyone."))  # 진행자가 English 로 말한다
+            put(utterance("ssafy-03", 2, 2, "ko", "같은 말은 안 옮긴다."))  # 대조군
+            assert wait_until(lambda: mt.calls), "받은 발화를 안 옮겼다"
+            put(state(5, turn=2, kind=Kind.RELEASE, device="ssafy-03", reason=EndReason.SELF))
+            put(state(6, speaker=ME, turn=3, kind=Kind.GRANT, device=ME))
+            assert wait_until(lambda: asr.starts == ["en", "ko"]), f"발언 3 의 언어: {asr.starts}"
+            asr.say("안녕하세요.")
+            assert wait_until(lambda: len(sent_utterances(client)) == 2)
+            put((STOP, None))
+
+        feeder = threading.Thread(target=outside, name="outside")
+        feeder.start()
+        try:
+            await asyncio.wait_for(consume(inbox, node, client, link), timeout=10)
+        finally:
+            feeder.join()
+            link.close()
+
+    asyncio.run(scenario())
+
+    assert asr.starts == ["en", "ko"]  # 받아 적기: 열린 발언은 옛 언어, 다음 발언부터 새 언어
+    assert sent_utterances(client) == [(1, "en", "Still the first turn."), (3, "ko", "안녕하세요.")]  # 보낸 꼬리표
+    assert mt.calls == [("Hello everyone.", "en", "ko")]  # 받은 쪽 번역 방향 (ko 발화는 그대로)

@@ -51,6 +51,7 @@ from contract.events import (
     CommandResult,
     DeviceFault,
     DeviceStatus,
+    LangChanged,
     Play,
     RejectReason,
     ScreenGrant,
@@ -516,8 +517,25 @@ def on_device(node, client, link, event):
         on_button(node, client, link, event)
     elif isinstance(event, SCREEN):
         on_screen(node, client, link, event)
+    elif isinstance(event, LangChanged):
+        on_lang(node, event)
     else:
         err(f"아직 안 받는 사건: {type(event).__name__}")
+
+
+def on_lang(node, event):
+    """화면에서 고른 언어 (S15P31E111-203, contract LangChanged). 다음에 받는 발화부터 이 언어로 번역을 판정한다.
+
+    보내는 발화의 언어는 여기서 안 바꾼다. B 가 받아 적은 언어를 Spoken.lang 에 실어 오고 그대로 보낸다 (next_utterance).
+    ⚠️ 브로커에 알린 device/info(retained)의 lang 은 그대로다. 접속 때 한 번 보내고(make_client), 그 값을
+       판정에 쓰는 곳이 없다 (device_info.py Roster 는 역할 · run_id 만 본다). 다시 띄우면 새 값으로 간다.
+    """
+    if event.lang not in LANGS:
+        err(f"버림: 모르는 언어 {event.lang!r}")  # 만드는 쪽(B 의 PUT)이 거른다. 여기 오면 B 쪽 잘못이다
+        return
+    if event.lang != node.lang:
+        err(f"언어: {node.lang} → {event.lang} (다음에 받는 발화부터)")
+        node.lang = event.lang
 
 
 def on_state(node, client, payload):
