@@ -4,7 +4,10 @@
 #
 # 실행: 각 단말에서 일반 사용자(ssafy-0N)로   bash setup_base.sh
 #       sudo는 내부에서 필요한 곳만 호출(비밀번호를 물음). 원격이면 ssh -t 로.
+# 미리보기: bash setup_base.sh --check   OS 판정과 apt 후보만 출력. 쓰기·sudo·네트워크 없음.
+#           종료 코드 0 기준 OS / 2 경고하고 진행 / 1 설치 안 함. 표와 되돌리기는 infra/portability.md
 # idempotent: 여러 번 실행해도 안전. 이미 된 단계는 건너뛴다.
+# 기준 OS(Pi OS trixie, Pi 5)에서는 패키지·lock 실패에서 멈춘다. 다른 OS 에서는 경고하고 다음 단계로 간다(요약에 빠진 것을 적는다).
 #
 # 하는 일 (모든 단말 동일 — N-05-R1):
 #   1 apt 패키지(버전 고정표 기준, 추가 설치만. full-upgrade 안 함 — N-08-R3)
@@ -25,6 +28,8 @@
 #   E111_HOSTNAME=                           ssafy-02 처럼 주면 hostname 변경
 #   WIFI_COUNTRY=KR
 #   SKIP_APT_UPDATE=1                        apt-get update 생략
+#   E111_ALLOW_UNSUPPORTED=1                 aarch64 가 아니어도 진행. 컨테이너 시험 전용(portability_test.sh). 노트북에서 켜면 노트북 설정이 바뀐다
+#   E111_ROOT=                               시험 전용. OS 판정이 읽는 파일의 루트(가짜 /etc/os-release 등)
 set -euo pipefail
 
 E111_VENV="${E111_VENV:-$HOME/e111/gemma-translator/venv}"
@@ -34,8 +39,11 @@ E111_WHEELS="${E111_WHEELS:-}"
 E111_ROLE="${E111_ROLE:-participant}"
 E111_HOSTNAME="${E111_HOSTNAME:-}"
 WIFI_COUNTRY="${WIFI_COUNTRY:-KR}"
+E111_ALLOW_UNSUPPORTED="${E111_ALLOW_UNSUPPORTED:-}"
+E111_ROOT="${E111_ROOT:-}"
 MQTT_PORT=1883
 CHANGES=()
+SKIPPED=()
 
 log()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 ok()   { printf '    \033[32m✔\033[0m %s\n' "$*"; }
@@ -51,18 +59,6 @@ write_if_diff() {
   return 0
 }
 
-# ---------- 0. 사전 확인 ----------
-log "0/6 사전 확인"
-[ "$(id -u)" -ne 0 ] || die "root가 아닌 일반 사용자로 실행 (sudo는 내부에서 씀)"
-[ "$(uname -m)" = "aarch64" ] || die "aarch64(64bit OS)가 아님: $(uname -m)"
-. /etc/os-release
-[ "${VERSION_CODENAME:-}" = "trixie" ] || warn "버전 고정표 OS는 trixie. 현재: ${PRETTY_NAME:-?} (계속)"
-sudo -v
-ok "user=$(id -un) host=$(hostname) os=${PRETTY_NAME} python=$(python3 --version | cut -d' ' -f2)"
-
-# ---------- 1. apt ----------
-log "1/6 apt 패키지 (추가 설치만, upgrade 없음)"
-export DEBIAN_FRONTEND=noninteractive
 APT_PKGS=(
   mosquitto mosquitto-clients      # 브로커 (전 단말 설치, 진행자만 켬)
   libportaudio2 alsa-utils         # sounddevice 런타임, aplay/arecord
@@ -71,14 +67,106 @@ APT_PKGS=(
   python3-gpiozero python3-lgpio python3-rpi-lgpio   # GPIO (venv --system-site-packages 로 사용)
   iw rfkill git
 )
+has_candidate() { local c; c="$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/{print $2; exit}')"; [ -n "$c" ] && [ "$c" != "(none)" ]; }
+
+# ---------- OS 판정 (아무것도 바꾸지 않는다. 차이점의 실측은 infra/portability.md) ----------
+OS_CLASS=base   # base 기준 OS / warn 경고하고 진행 / block 설치 안 함
+OS_NOTES=()
+os_warn()  { [ "$OS_CLASS" = block ] || OS_CLASS=warn; OS_NOTES+=("$*"); }
+os_block() { OS_CLASS=block; OS_NOTES+=("$*"); }
+os_detect() {
+  if [ -r "$E111_ROOT/etc/os-release" ]; then . "$E111_ROOT/etc/os-release"; fi
+  OS_NAME="${PRETTY_NAME:-?}"
+  OS_ARCH="$(uname -m)"
+  OS_BOARD='-'
+  if [ -r "$E111_ROOT/proc/device-tree/model" ]; then OS_BOARD="$(tr -d '\0' <"$E111_ROOT/proc/device-tree/model")"; fi
+  OS_PY="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo -)"
+  # Pi OS 도 os-release 는 Debian 이다 (version-pin.md §2). 구분은 이미지 표식으로 한다 (version-pin.md §1)
+  OS_PIOS=no
+  if grep -qs '^Raspberry Pi reference' "$E111_ROOT/boot/firmware/issue.txt"; then OS_PIOS=yes; fi
+  OS_SYSTEMD=no
+  if [ -d "$E111_ROOT/run/systemd/system" ]; then OS_SYSTEMD=yes; fi
+
+  if [ "$OS_ARCH" != aarch64 ]; then
+    if [ -n "$E111_ALLOW_UNSUPPORTED" ]; then os_warn "aarch64 가 아니다: $OS_ARCH (E111_ALLOW_UNSUPPORTED, 컨테이너 시험 전용)"
+    else os_block "aarch64(64bit OS)가 아니다: $OS_ARCH. 단말이 아니다. 노트북 개발은 CLAUDE.md 4절의 .venv 를 쓴다"; fi
+  else
+    case "$OS_BOARD" in *"Raspberry Pi 5"*) ;; *) os_warn "보드가 Pi 5 가 아니다: $OS_BOARD. 단말은 Pi 5 8GB 다" ;; esac
+  fi
+  command -v apt-get >/dev/null || os_block "apt-get 이 없다. 이 스크립트는 Debian 계열만 지원한다"
+  [ "$OS_SYSTEMD" = yes ] || os_block "systemd 가 돌지 않는다. mosquitto·journald 단계를 못 한다"
+  case "${ID:-?}:${VERSION_CODENAME:-?}" in
+    debian:trixie) ;;
+    debian:bookworm) os_warn "bookworm 이다. 버전 고정표는 trixie 이고 패키지 버전이 다르다" ;;
+    ubuntu:noble) os_warn "Ubuntu 24.04 다. apt 에 chromium 이 없다(chromium-browser 는 snap 전환 패키지). 화면 앱 키오스크는 미확인" ;;
+    *) os_warn "표에 없는 OS 다: $OS_NAME" ;;
+  esac
+  if [ "${ID:-}" = debian ] && [ "$OS_PIOS" = no ]; then
+    os_warn "일반 Debian 이다. Pi OS 저장소가 없어 python3-lgpio·python3-rpi-lgpio·raspi-config 가 없다 → 버튼·LED·화면 설정이 빠진다"
+  fi
+  case "$OS_PY" in
+    3.13|-) ;;
+    *) os_warn "Python $OS_PY 이다. lock 은 Python 3.13 기준이다. 3.11·3.12 에서는 4단계가 실패했다 (backend: typing_extensions 없음, gemma: cp313 휠 해시만)" ;;
+  esac
+}
+os_report() {
+  printf '    os=%s  arch=%s  board=%s  PiOS=%s  python=%s  systemd=%s\n' "$OS_NAME" "$OS_ARCH" "$OS_BOARD" "$OS_PIOS" "$OS_PY" "$OS_SYSTEMD"
+  case "$OS_CLASS" in
+    base)  ok "판정: 기준 OS" ;;
+    warn)  warn "판정: 기준 OS 가 아니다. 경고하고 진행한다 (infra/portability.md)" ;;
+    block) warn "판정: 설치 안 함" ;;
+  esac
+  local n; for n in "${OS_NOTES[@]}"; do warn "$n"; done
+}
+# 기준 OS 는 멈추고, 다른 OS 는 경고하고 다음 단계로 간다
+soft_fail() { if [ "$OS_CLASS" = base ]; then die "$*"; fi; warn "$*"; SKIPPED+=("$*"); }
+os_check_only() {
+  log "apt 후보 (update 안 함. 지금 받아 둔 목록만 읽는다)"
+  if ! command -v apt-get >/dev/null; then warn "apt 없음"
+  elif ! ls "$E111_ROOT"/var/lib/apt/lists/*Packages* >/dev/null 2>&1; then warn "apt 목록이 비어 있다 → 후보 미확인. apt-get update 뒤 다시 본다"
+  else
+    local p none=()
+    for p in "${APT_PKGS[@]}"; do has_candidate "$p" || none+=("$p"); done
+    if [ ${#none[@]} -gt 0 ]; then warn "저장소에 없다: ${none[*]}"; else ok "패키지 ${#APT_PKGS[@]}개 모두 후보 있음"; fi
+  fi
+  case "$OS_CLASS" in base) exit 0 ;; warn) exit 2 ;; *) exit 1 ;; esac
+}
+
+CHECK=0
+case "${1:-}" in
+  "") ;;
+  --check) CHECK=1 ;;
+  *) die "모르는 옵션: $1 (--check 만 있다)" ;;
+esac
+
+# ---------- 0. 사전 확인 ----------
+log "0/6 사전 확인"
+os_detect
+os_report
+[ "$CHECK" -eq 0 ] || os_check_only
+[ "$(id -u)" -ne 0 ] || die "root가 아닌 일반 사용자로 실행 (sudo는 내부에서 씀)"
+[ "$OS_CLASS" != block ] || die "이 OS 에는 설치하지 않는다. 위 판정을 본다"
+sudo -v
+ok "user=$(id -un) host=$(hostname)"
+
+# ---------- 1. apt ----------
+log "1/6 apt 패키지 (추가 설치만, upgrade 없음)"
+export DEBIAN_FRONTEND=noninteractive
 MISSING=()
 for p in "${APT_PKGS[@]}"; do
   dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed" || MISSING+=("$p")
 done
 if [ ${#MISSING[@]} -gt 0 ]; then
   [ -n "${SKIP_APT_UPDATE:-}" ] || sudo apt-get update -qq
-  sudo apt-get install -y -qq --no-install-recommends "${MISSING[@]}"
-  changed "apt 설치: ${MISSING[*]}  ← 버전 고정표(version-pin.md)에 추가할 것"
+  INSTALL=(); NO_CANDIDATE=()
+  for p in "${MISSING[@]}"; do
+    if has_candidate "$p"; then INSTALL+=("$p"); else NO_CANDIDATE+=("$p"); fi
+  done
+  [ ${#NO_CANDIDATE[@]} -eq 0 ] || soft_fail "저장소에 없는 패키지: ${NO_CANDIDATE[*]}"
+  if [ ${#INSTALL[@]} -gt 0 ]; then
+    sudo apt-get install -y -qq --no-install-recommends "${INSTALL[@]}"
+    changed "apt 설치: ${INSTALL[*]}  ← 버전 고정표(version-pin.md)에 추가할 것"
+  fi
 else
   ok "apt 패키지 모두 설치됨"
 fi
@@ -148,8 +236,11 @@ if [ -f "$E111_LOCK" ]; then
   # piwheels 끔(PIP_CONFIG_FILE=/dev/null), 해시 검증 필수. 오프라인이면 E111_WHEELS 로 --no-index
   PIP_ARGS=(--require-hashes -r "$E111_LOCK")
   [ -n "$E111_WHEELS" ] && PIP_ARGS=(--no-index --find-links "$E111_WHEELS" "${PIP_ARGS[@]}")
-  PIP_CONFIG_FILE=/dev/null "$E111_VENV/bin/pip" install -q "${PIP_ARGS[@]}"
-  ok "lock 설치 완료: $E111_LOCK$( [ -n "$E111_WHEELS" ] && echo " (오프라인 wheel: $E111_WHEELS)")"
+  if PIP_CONFIG_FILE=/dev/null "$E111_VENV/bin/pip" install -q "${PIP_ARGS[@]}"; then
+    ok "lock 설치 완료: $E111_LOCK$( [ -n "$E111_WHEELS" ] && echo " (오프라인 wheel: $E111_WHEELS)")"
+  else
+    soft_fail "lock 설치 실패: $E111_LOCK (python $OS_PY, $OS_ARCH)"
+  fi
 else
   warn "lock 없음 → pip 설치 건너뜀 (버전 비고정 설치 금지, N-08-R4). 위치: $E111_LOCK"
 fi
@@ -199,5 +290,8 @@ if [ ${#CHANGES[@]} -gt 0 ]; then
   printf '    이번 실행에서 바뀐 것 (버전 고정표/단말 대장에 기록):\n'; printf '      - %s\n' "${CHANGES[@]}"
 else
   printf '    바뀐 것 없음 (이미 명세 상태)\n'
+fi
+if [ ${#SKIPPED[@]} -gt 0 ]; then
+  printf '    기준 OS 와 다른 것 (빠진 채로 끝났다):\n'; printf '      - %s\n' "${SKIPPED[@]}"
 fi
 printf '    다음: bash install_model.sh (모델 import) · WP-107 무선망 프로필 · WP-111 systemd 유닛\n'
