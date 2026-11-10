@@ -97,7 +97,8 @@
 #   모델을 단말에 깔기           지금은 저장소의 ai/src 를 경로에 끼워 쓴다 (asr_in.py 머리)
 #   장치가 빠진 것을 알아채기     마이크는 조용히 죽는다(뽑아도 예외가 발생하지 않는다).
 #                            여기서는 「블록 0개」를 경고로 남기는 데까지다
-#   버튼 · LED                 이 객체에 나중에 얹힌다
+#   LED                       이 객체에 나중에 얹힌다 (S15P31E111-174)
+#   다이얼 회전 · 누름          화면으로 넘기는 것은 S15P31E111-206 이다. 여기서는 버튼만 연다
 #
 # ---- ⚠️ 마이크는 **작업 스레드**에서 연다 ----
 #
@@ -108,7 +109,7 @@
 # ⚠️ MicInput 은 open() 과 close() 를 **한 스레드에서만** 부르기로 되어 있다(락이 없다).
 #    여기서는 그 한 스레드가 **작업 스레드**다 — 루프가 아니다. 루프 스레드는 큐에 넣기만 한다.
 #
-# ---- 스레드 일곱이 이 객체를 만진다 ----
+# ---- 스레드 여덟이 이 객체를 만진다 ----
 #
 #   루프 스레드        start · handle · close. 큐에 넣고 바로 돌아온다
 #                    ⚠️ **화면 서버도 여기서 돈다** (-163) - WebSocket 처리기 · 화면마다 쓰는
@@ -119,12 +120,13 @@
 #   소스 스레드        _deliver - 블록 하나를 세고 크기를 재고(-197) 받아 적는 쪽에 먹인다
 #   받아 적는 쪽 스레드   _on_text - 문장 하나. 여기서 A 를 바로 부르면 안 된다
 #   무음 재는 스레드     _on_silence - 한도에 닿았다 (device/silence.py)
+#   gpiozero 스레드     버튼 on_press - 물리 버튼이 눌렸다 (-205). 핀 여닫기와 state_changed 는 루프 스레드다
 #
 # ⚠️ **셋을 갈라 둔 이유가 서로 다르다.** 작업 스레드는 마이크를 여닫는 한 스레드여야 해서
 #    (MicInput 에 락이 없다), 재생 스레드는 재생 한 건이 6초라 마이크 열기를 밀지 않으려고,
 #    이어폰 스레드는 **합성이 번역을 붙잡지 않게** 하려고다 (위 7.4배). 합치면 그 이유가 깨진다.
 #
-# 마지막 둘이 A 에 넘기는 길은 _send() 하나다. to_control 이 loop.call_soon_threadsafe 로
+# 아래 셋(받아 적는 쪽 · 무음 재는 · gpiozero)이 A 에 넘기는 길은 _send() 하나다. to_control 이 loop.call_soon_threadsafe 로
 # 넘긴다 (contract/events.py "스레드", control/device_link.py entry).
 # 작업 스레드도 같은 _send() 로 장치 실패(DeviceFault)를 넘긴다 - 마이크 열기 · 모델 올리기 실패 (-187).
 # **화면 서버도 같은 _send() 를 쓴다** - 화면이 누른 것이 받아 적은 문장과 한 입구로 나간다.
@@ -317,8 +319,8 @@ import threading
 import time
 import uuid
 
-from contract.events import (DeviceFault, FaultKind, MicClose, MicOpen, Play, SessionEnded, SessionStarted,
-                             SilenceReached, Spoken, StopPlay)
+from contract.events import (ButtonPress, DeviceFault, DeviceState, FaultKind, MicClose, MicOpen, Play, SessionEnded,
+                             SessionStarted, SilenceReached, Spoken, StopPlay)
 from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, DeviceSource, MicInput
 from device.audio_out import CHANNELS, SAMPLE_WIDTH, CardGoneError, DeviceSink, EarOutput
@@ -480,7 +482,7 @@ class DeviceB:
     def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
                  suggester=None, hold_s=HOLD_S, picked=None,
                  split=None, sink=None, fill_first=True, device_no=None, role=None,
-                 configured=False, session_log=None):
+                 configured=False, session_log=None, buttons=None):
         self._source = source if source is not None else DeviceSource()
         self._fill_first = fill_first  # 첫 소리 시작 규칙. 참이면 티켓 3-3 의 ②, 거짓이면 ③ (play.py)
         self._lang = lang  # 이 단말 사용자의 언어. 받아 적을 때도 옮길 때도 이것이다 (독스트링)
@@ -590,6 +592,12 @@ class DeviceB:
         self._session_log = session_log
         self._device_no = device_no  # 내 발화 · 고른 후보 행의 sender
         self._record_gate = LogGate()  # 「기록을 큐에 못 넣었다」
+        # 물리 버튼 (S15P31E111-205). buttons 는 GpioInput 을 만드는 함수다 - main.py --gpio 가 넘긴다
+        # (가짜 B 와 같은 모양, control/fake_b.py). open · close · state_changed 는 루프 스레드에서만 부른다
+        # (device/gpio_in.py 머리 "스레드 계약")
+        self._make_buttons = buttons
+        self._buttons = None
+        self._status = None  # 마지막으로 받은 DeviceState.status. 바뀔 때만 버튼을 0.3초 막는다
 
     # ---- 계약이 정한 셋 (A 의 루프 스레드에서 불린다) ----
 
@@ -598,6 +606,12 @@ class DeviceB:
         self._to_control = to_control
         # 화면이 누른 것은 받아 적은 문장과 **같은 입구**로 A 에 간다. 밑줄 명령만 B 안에서 끝난다
         self.screen.start(self._send, self._on_suggest)
+        if self._make_buttons is not None and self._buttons is None:
+            # 누름은 gpiozero 스레드에서 불린다. _send 가 to_control 로 루프에 넘긴다.
+            # 뜻(요청 · 취소 · 반납)은 A 가 상태로 정하므로 intent 를 안 붙인다 (contract/events.py ButtonPress)
+            # ⚠️ 다이얼 콜백은 안 넘긴다 - 화면으로 보내는 것은 S15P31E111-206 이다
+            self._buttons = self._make_buttons(on_press=lambda: self._send(ButtonPress()))
+            self._buttons.open()  # 핀을 못 열어도 예외가 안 난다. 빠진 것은 GpioInput 이 로그에 남긴다
         if self._thread is not None:
             return  # 두 번 불러도 스레드는 하나다
         if self._asr is not None and self._lang is None:
@@ -686,6 +700,12 @@ class DeviceB:
                     self._stop_play(sender)
                 except Exception:
                     _log.exception("끼어들기를 처리하다 예외가 발생했다: %s", sender)
+            case DeviceState(status):
+                # 상태가 **바뀐** 직후 0.3초 누름을 안 받는다 (가짜 B 와 같은 규칙, control/fake_b.py).
+                # 같은 상태가 다시 오면 막지 않는다 - 계약이 「같은 값이 다시 와도 결과가 같게」다
+                if status != self._status and self._buttons is not None:
+                    self._buttons.state_changed()
+                self._status = status
             case _:
                 pass  # 나머지는 위 화면 서버가 받았다
 
@@ -705,13 +725,21 @@ class DeviceB:
                     _log.exception("세션 로그를 닫다 예외가 발생했다")
 
     def _close_threads(self):
+        # 버튼 핀부터 해제한다 (-205). 루프 스레드라 GpioInput 계약에 맞고, 해제한 뒤에는 누름이 _send 로 안 간다.
+        # ⚠️ 아래 화면 닫기와 같은 까닭으로 막는다 - 여기서 예외가 나면 마이크가 열린 채 남는다
+        buttons, self._buttons = self._buttons, None
+        if buttons is not None:
+            try:
+                buttons.close()
+            except Exception:
+                _log.exception("버튼 핀을 해제하다 예외가 발생했다")
         # ⚠️ **화면부터 닫는다.** 붙어 있는 WebSocket 처리기가 살아 있으면 뒤에서 서버를
         #    내릴 때(main.py 의 runner.cleanup) 그것을 기다린다 - 단말에 주어진 시간은 5초다.
         #    기다리지 않고 걸어만 두므로 아래 시한을 안 먹는다 (2026-11-04 실측 7 ms)
         try:
             self.screen.close()
         except Exception:
-            # ⚠️ handle() 과 **같은 까닭**으로 막는다. 여기가 close() 의 첫 줄이라, 터지면
+            # ⚠️ handle() 과 **같은 까닭**으로 막는다. 여기가 close() 의 앞머리라, 터지면
             #    아래가 통째로 안 돈다 - 마이크가 열린 채 남고 나머지 세 스레드도 안 선다.
             #    1회차 리뷰에서 handle() 에만 경계를 세우고 여기를 안 봤다
             _log.exception("화면을 닫다 예외가 발생했다")
