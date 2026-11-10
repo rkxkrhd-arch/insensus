@@ -6,7 +6,7 @@
 # 진행자 Pi(핫스팟을 여는 기기)에서. 필요 패키지: iw, mosquitto, mosquitto-clients (setup_base.sh 에 포함. 없으면 sudo apt install iw)
 #   sudo bash hotspot_test.sh run 30     # 권장. PSK 를 프롬프트로 받고 start→monitor 30분→stop 을 SSH 와 떼어서(setsid) 실행.
 #                                        # SSH 가 끊겨도 계속 돌고, 끝나면 핫스팟을 내려 SSAFY_202 로 돌아온다. 로그 ~/e111-hotspot/<일시>/run.log
-#   sudo bash hotspot_test.sh start      # 핫스팟 + mosquitto 켬 (SSID 기본 E111-TEST, 2.4GHz ch6). PSK 는 프롬프트(명령줄·history 에 안 남음)
+#   sudo bash hotspot_test.sh start      # 핫스팟 + mosquitto 켬 (SSID 기본 E111-TEST, 2.4GHz ch6). PSK 는 프롬프트(명령줄·history·NM 프로필에 안 남음)
 #   bash hotspot_test.sh monitor 30      # 30분 동안 10초마다 접속 수·신호·브로커 클라이언트 수 → CSV + 요약
 #   sudo bash hotspot_test.sh stop       # 핫스팟 내림 (SSAFY_202 로 돌아감). start 가 켠 mosquitto 도 내림
 #   주의: Pi 는 wlan0 하나로 SSAFY_202 에 붙어 있고 start 가 그 wlan0 을 AP 로 바꾸므로, SSAFY_202 경유 SSH 는 start 순간 끊긴다.
@@ -35,17 +35,15 @@ read_psk() {
 
 do_start() {
   need_root; need_iw; read_psk
-  if ! nmcli -t -f NAME con show | grep -qx "$CON"; then
-    nmcli con add type wifi ifname "$IFACE" con-name "$CON" autoconnect no ssid "$SSID" \
-      802-11-wireless.mode ap 802-11-wireless.band "$BAND" 802-11-wireless.channel "$CHAN" \
-      ipv4.method shared ipv4.addresses 10.42.0.1/24 ipv6.method disabled \
-      wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$HOTSPOT_PSK" >/dev/null || die "nmcli con add 실패"
-    log "프로필 생성: $CON ($SSID, $BAND ch$CHAN)"
-  else
-    nmcli con modify "$CON" 802-11-wireless.ssid "$SSID" wifi-sec.psk "$HOTSPOT_PSK" \
-      802-11-wireless.band "$BAND" 802-11-wireless.channel "$CHAN" || die "nmcli con modify 실패"
-  fi
-  unset HOTSPOT_PSK
+  # PSK 를 nmcli 인자(ps 에 보임)와 NM 프로필 파일(system-connections)에 남기지 않는다 (CLAUDE.md §5, -155).
+  # 프로필은 psk-flags 2(저장 안 함)로 만들고, 켤 때 passwd-file 로 파이프를 넘긴다(printf 는 셸 내장이라 인자가 안 보임).
+  # 예전 프로필에는 PSK 가 저장돼 있을 수 있어 지우고 새로 만든다
+  if nmcli -t -f NAME con show | grep -qx "$CON"; then nmcli con delete "$CON" >/dev/null || die "nmcli con delete 실패"; fi
+  nmcli con add type wifi ifname "$IFACE" con-name "$CON" autoconnect no ssid "$SSID" \
+    802-11-wireless.mode ap 802-11-wireless.band "$BAND" 802-11-wireless.channel "$CHAN" \
+    ipv4.method shared ipv4.addresses 10.42.0.1/24 ipv6.method disabled \
+    wifi-sec.key-mgmt wpa-psk wifi-sec.psk-flags 2 >/dev/null || die "nmcli con add 실패"
+  log "프로필 생성: $CON ($SSID, $BAND ch$CHAN, PSK 는 저장 안 함)"
   # 브로커: 서비스가 꺼져 있는데 1883 을 누가 잡고 있으면(손으로 띄운 mosquitto 등) 서비스가 못 뜬다 → 먼저 알린다
   if ! systemctl is-active --quiet mosquitto; then
     if ss -ltnH 'sport = :1883' | grep -q .; then
@@ -56,7 +54,15 @@ do_start() {
   fi
   log "mosquitto: $(systemctl is-active mosquitto) (0.0.0.0:1883)"
   log "핫스팟 켬 (SSAFY_202 경유 SSH 는 지금 끊김)"
-  nmcli con up "$CON" >/dev/null || die "nmcli con up 실패"
+  if ! nmcli con up "$CON" passwd-file <(printf '802-11-wireless-security.psk:%s\n' "$HOTSPOT_PSK") >/dev/null; then
+    unset HOTSPOT_PSK
+    # 다시 시도할지 묻지 않는다(run 은 터미널이 없다). 사람이 고를 수 있게 손 명령만 적는다 (!112 리뷰)
+    die "nmcli con up 실패 (위 nmcli 오류). 이 NM 이 AP 에서 저장 안 하는 PSK(psk-flags 2 + passwd-file)를 안 받았을 수 있다.
+  손으로 1) PSK 를 프롬프트로:  sudo nmcli --ask con up $CON
+  손으로 2) 1 도 안 되면 저장 방식(옛 start):  sudo nmcli con modify $CON wifi-sec.psk-flags 0 && sudo nmcli --ask con up $CON
+           PSK 가 /etc/NetworkManager/system-connections/$CON.nmconnection 에 남는다. 다음 start 가 프로필을 지우고 새로 만든다"
+  fi
+  unset HOTSPOT_PSK
   log "SSID=$SSID 게이트웨이=$(ip -4 -o addr show "$IFACE" | awk '{print $4}')"
   log "이제 다른 기기를 $SSID 에 붙이고, 이 Pi 에서  bash $0 monitor 30"
 }

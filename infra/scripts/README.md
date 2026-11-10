@@ -83,3 +83,17 @@ infra/kiosk/waiting.html             백엔드가 아직 없을 때 대기 화�
 infra/scripts/install_units.sh       설치·--status·--remove·--no-kiosk (sudo 없음). 노트북: e111 units N [...] / e111 deploy N --units
 infra/systemd/README.md              부팅 순서 그림, AC 검증 절차, 10/30 1호기 실측
 ```
+
+## 11/03 추가 — 핫스팟 오프라인 3대 무인 실행 (-155)
+```
+infra/scripts/hotspot_offline.sh   진행자:  sudo bash ~/e111/infra/scripts/hotspot_offline.sh host --at 12:10 [--for 30] [-- 시나리오 명령 …]
+                                    참여자:  sudo bash ~/e111/infra/scripts/hotspot_offline.sh join --at 12:10 [--for 30] [-- 시나리오 명령 …]
+backend/tools/mqtt_rtt.py          MQTT 왕복(단말 → 브로커 → 같은 단말, QoS 0·1). backend/ 에서 python -m tools.mqtt_rtt --host <브로커>
+```
+노트북은 E111-TEST 에 붙을 수 없어서, 세 Pi 가 같은 시각표대로 스스로 핫스팟으로 옮겨 가 시험하고 SSAFY_202 로 돌아온다.
+- 사람은 시작 전에 Pi 마다 위 명령 하나만 친다. 시작 전 확인(시계·NTP, 돌아올 연결, 프로필)과 PSK 두 번 입력이 끝나면 본 실행이 SSH 와 떨어져 돈다.
+- 진행자는 `hotspot_test.sh` 의 start·monitor·stop 을 시간표대로 부른다. `run` 은 바로 시작하고, 시나리오를 못 돌리고, SSAFY_202 를 직접 켜지 않아서 쓰지 않는다.
+- 참여자는 `hotspot_test.sh client` 를 쓰지 않는다. client 는 이미 E111-TEST 에 붙어 있다고 보고, 끝나는 시각도 복귀도 없다.
+- 복귀는 두 겹이다. 본 실행이 SSAFY_202 프로필(시작할 때 wlan0 에 켜져 있던 uuid)을 직접 켜고 게이트웨이 ping 으로 확인한다. 별도로 systemd 타이머(T+F+10분)가 아직 SSAFY_202 가 아니면 본 실행을 끝내고 다시 켠다. 그래도 안 되면 무선을 껐다 켜고, 마지막에 재부팅한다(`--no-reboot` 로 끔).
+- PSK 는 프롬프트로만 받는다. NM 프로필은 `psk-flags 2`(저장 안 함)이고, 켤 때 `passwd-file <(printf …)` 로 넘긴다. `hotspot_test.sh start` 도 같은 방식으로 바꿨다.
+- 로그는 `~/e111-hotspot/<일시>-<역할>/` 에 남는다. `summary.md` 에 기준값(SSAFY_202)과 핫스팟의 ping·MQTT 왕복이 나란히 찍힌다.
