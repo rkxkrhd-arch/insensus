@@ -97,3 +97,77 @@ backend/tools/mqtt_rtt.py          MQTT 왕복(단말 → 브로커 → 같은 �
 - 복귀는 두 겹이다. 본 실행이 SSAFY_202 프로필(시작할 때 wlan0 에 켜져 있던 uuid)을 직접 켜고 게이트웨이 ping 으로 확인한다. 별도로 systemd 타이머(T+F+10분)가 아직 SSAFY_202 가 아니면 본 실행을 끝내고 다시 켠다. 그래도 안 되면 무선을 껐다 켜고, 마지막에 재부팅한다(`--no-reboot` 로 끔).
 - PSK 는 프롬프트로만 받는다. NM 프로필은 `psk-flags 2`(저장 안 함)이고, 켤 때 `passwd-file <(printf …)` 로 넘긴다. `hotspot_test.sh start` 도 같은 방식으로 바꿨다.
 - 로그는 `~/e111-hotspot/<일시>-<역할>/` 에 남는다. `summary.md` 에 기준값(SSAFY_202)과 핫스팟의 ping·MQTT 왕복이 나란히 찍힌다.
+
+## 11/06 추가 — 무선망 프로필 (-62, WP-107)
+```
+infra/scripts/wifi_profiles.sh      sudo bash wifi_profiles.sh [plan] | apply | check | remove [--yes]
+infra/scripts/secrets.env.example   /etc/e111/secrets.env 양식 (빈 값)
+infra/scripts/tests/                가짜 nmcli 시험. .venv/bin/python -m pytest infra/scripts/tests -q
+```
+모든 단말에 `e111-ap`(autoconnect no)·`e111-sta`(autoconnect yes)와 NAT 를 끄는 NM 설정을 둔다. 스크립트는 프로필을 켜지 않는다. 켜는 일은 -63 몫이다.
+
+- 값: SSID·대역·채널·게이트웨이는 `/etc/e111/common.json` 의 `network.*`, PSK 는 `/etc/e111/secrets.env` 에서만 읽는다. 없으면 멈춘다. 채널은 비DFS 만 받는다(2.4GHz 1~13, 5GHz 36~48·149~161).
+- 멱등: 내용과 모드가 같으면 파일도 NM 도 건드리지 않는다. NM 은 첫 `apply` 때만 다시 시작한다. `firewall-backend` 는 `nmcli general reload` 로 안 바뀐다.
+- 실패: NM 이 프로필을 안 읽거나 NM 재시작이 실패하면, 이번에 쓴 파일을 쓰기 전 내용으로 되돌리고 멈춘다. 처음 쓴 파일이면 지운다.
+- 되돌리기: `remove` 는 지울 프로필·파일만 보이고 멈춘다. `remove --yes` 가 지운다. 프로필 둘과 NAT 설정만 지운다. NM 공유 모드의 NAT 가 기본값으로 돌아온다. `common.json`·`secrets.env`·`SSAFY_202` 는 그대로 둔다.
+- 시험 전용 환경변수 `E111_WIFI_ROOT`·`E111_WIFI_FAKE_BIN` 은 단말에서 주지 않는다. `E111_WIFI_ROOT` 만 주면 NM·systemd 를 바꾸는 명령을 부르지 않고 로그만 남긴다.
+- 개발 단말 주의: `e111-sta` 는 자동 접속 우선순위가 100 이다. `SSAFY_202` 에서 떨어졌을 때 E111 이 떠 있으면 E111 로 붙는다.
+
+`hotspot_test.sh start`(11/05 실기기에서 동작)와 다른 점:
+
+| | `hotspot_test.sh start` | `wifi_profiles.sh` |
+|---|---|---|
+| NAT·IP 포워딩 | NM 기본값: 켜짐 | `firewall-backend=none`: 꺼짐 (F-14-R7). DHCP 는 그대로 |
+| 보안 | `key-mgmt` 만 지정 | `proto=rsn`, `pairwise`·`group=ccmp` 도 지정 (F-14-R3 WPA2 이상) |
+| 프로필 쓰는 법 | `nmcli con add` | keyfile 을 쓰고 `nmcli connection load` |
+| PSK | 프롬프트로 받음 | `secrets.env` 에서 읽어 프로필 파일(0600 root)에 넣음. 명령 인자에 안 나옴. STA 가 사람 없이 붙으려면 NM 이 값을 가져야 한다 |
+| 참여자 프로필 | 없음 | `e111-sta`: 자동 접속, 기본 경로·DNS 안 받음, 대역·채널 안 잠금 |
+| SSID·채널 | 환경변수, 기본 `E111-TEST`·6 | `common.json`. 기본값 없음 |
+| 켜기·브로커 | 핫스팟과 mosquitto 를 켠다 | 켜지 않는다 (-63) |
+
+실기기에서는 아직 돌리지 않았다. 11/05 와 다른 값 가운데 AP 가 뜨는 데 영향을 줄 수 있는 것은 `proto`·`pairwise`·`group` 세 줄이다. AP 가 안 뜨면 이 세 줄부터 빼고 시험한다.
+
+단말에서 확인 (진행자 1 + 참여자 1, `SSAFY_202` 에 붙은 상태에서 시작):
+```bash
+# 1. 두 대 모두. 노트북에서 scp infra/scripts/wifi_profiles.sh ssafy-0N@<주소>:~/ 한 뒤 단말에서
+sudo install -d -m 755 /etc/e111
+[ -e /etc/e111/common.json ] || printf '%s\n' '{"schema":1,"network":{"ssid":"E111","band":"bg","channel":6,"gateway":"10.42.0.1","prefix":24}}' | sudo tee /etc/e111/common.json >/dev/null
+sudo install -m 600 -o root -g root /dev/null /etc/e111/secrets.env
+read -rsp 'PSK: ' p; printf 'E111_WIFI_PSK=%s\n' "$p" | sudo tee /etc/e111/secrets.env >/dev/null; unset p; echo   # 두 대 같은 값. 화면·history 에 안 남는다
+
+# 2. 두 대 모두. 두 번째 apply 는 "바뀐 것 없음", diff 는 "같다" 여야 한다
+sudo bash ~/wifi_profiles.sh plan
+sudo bash ~/wifi_profiles.sh apply
+S=/etc/NetworkManager/system-connections; N=/etc/NetworkManager/conf.d/e111-no-nat.conf
+sudo stat -c '%n %a %Y' $S/e111-ap.nmconnection $S/e111-sta.nmconnection $N >/tmp/e111-1.txt
+sudo bash ~/wifi_profiles.sh apply
+sudo stat -c '%n %a %Y' $S/e111-ap.nmconnection $S/e111-sta.nmconnection $N | diff /tmp/e111-1.txt - && echo 같다
+sudo bash ~/wifi_profiles.sh check
+nmcli -f NAME,AUTOCONNECT,FILENAME connection show
+
+# 3. 진행자. 망을 바꾸면 SSH 가 끊기므로 스스로 시험하고 돌아온다. 보증 타이머는 본 실행이 죽어도 6분 뒤 SSAFY_202 로 돌린다
+sudo systemctl start mosquitto
+sudo systemd-run --collect --unit=e111-wifi-back --on-active=6min nmcli connection up SSAFY_202
+sudo systemd-run --collect --unit=e111-wifi-ap --setenv=H="$HOME" bash -c '
+  nmcli --wait 30 connection up e111-ap
+  sleep 180
+  bash "$H/wifi_profiles.sh" check >"$H/e111-wifi-ap.txt" 2>&1
+  /usr/sbin/iw dev wlan0 station dump | grep -E "^Station|signal:" >>"$H/e111-wifi-ap.txt"
+  nmcli --wait 30 connection up SSAFY_202'
+
+# 4. 참여자. 3번 직후 30초 안에. 진행자가 접속 목록을 보는 T+3분 뒤까지 머문다
+sudo systemd-run --collect --unit=e111-wifi-back --on-active=5min nmcli connection up SSAFY_202
+sudo systemd-run --collect --unit=e111-wifi-sta --setenv=H="$HOME" bash -c '
+  sleep 30
+  for i in 1 2 3; do nmcli --wait 40 connection up e111-sta && break; sleep 10; done
+  sleep 20
+  bash "$H/wifi_profiles.sh" check >"$H/e111-wifi-sta.txt" 2>&1
+  nmcli -g IP4.ADDRESS device show wlan0 >>"$H/e111-wifi-sta.txt"
+  sleep 120
+  nmcli --wait 30 connection up SSAFY_202'
+
+# 5. 몇 분 뒤 SSH 로 다시 들어와 두 대 모두. 파일 끝이 "실패 0" 이어야 한다. 진행자 파일에는 Station 줄이 있어야 한다
+cat ~/e111-wifi-ap.txt ~/e111-wifi-sta.txt 2>/dev/null
+sudo systemctl stop e111-wifi-back.timer
+sudo systemctl stop mosquitto   # 진행자. 3번에서 켰을 때만
+```

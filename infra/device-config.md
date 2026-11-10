@@ -94,7 +94,8 @@
   ```
   E111_WIFI_PSK=<이미지 만들 때 손으로>
   ```
-  무선망 프로필 생성 스크립트(WP-107)만 root로 읽음. 백엔드는 안 읽음
+  무선망 프로필 생성 스크립트(`infra/scripts/wifi_profiles.sh`, S15P31E111-62)만 root로 읽음. 백엔드는 안 읽음. 값은 NM 프로필 파일(`e111-ap`·`e111-sta`, 0600 root)에도 들어간다. STA가 사람 없이 자동으로 붙으려면 NM이 값을 가져야 하기 때문이다. 양식은 `infra/scripts/secrets.env.example`
+- `network.*`는 무선망 스크립트가 읽음. 값이 없으면 기본값으로 채우지 않고 멈춤. `channel`은 비DFS만 받음(2.4GHz 1~13, 5GHz 36~48·149~161, F-14-R11). STA 프로필은 `ssid`만 쓰고 대역·채널을 잠그지 않음
 - 같은 파일을 백엔드·역할 적용 유닛·무선망 스크립트가 읽음 (§6.1 #7). 셸에서 읽을 땐 `jq -r .mqtt.host /etc/e111/common.json`
 
 ## 5. 첫 부팅 oneshot (D-77, WP-115에서 구현)
