@@ -10,7 +10,8 @@ import "./SuggestOverlay.css";
 export function SuggestOverlay() {
   const { state } = useSession();
   const first = state.suggestions[0];
-  if (!first) return null;
+  // 문장 교정을 껐으면 띄우지 않는다 — 그 문장은 sessionStore 가 바로 「그대로」 보낸다 (S15P31E111-209)
+  if (!first || !state.suggestEnabled) return null;
   // 문장이 바뀌면 고르던 밑줄(active)을 처음으로 돌린다
   return <SuggestCard key={first.localId} suggestion={first} />;
 }
