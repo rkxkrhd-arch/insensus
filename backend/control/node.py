@@ -91,7 +91,7 @@ from control.floor_link import (
 from control.presence import OFFLINE, PRESENCE_ALL, announce_online, hang_up, parse_presence, prepare, say_offline
 from control.pub import TOPIC_FMT, make_utterance
 from control.receive_filter import LANGS, MAX_TEXT, Deduper, Turns, Verdict, judge
-from control.settings import COMMON_PATH, RECONNECT_MAX, RECONNECT_MIN, apply_config, config_path
+from control.settings import COMMON_PATH, RECONNECT_MAX, RECONNECT_MIN, VOICES, apply_config, config_path
 from control.sub import TOPIC
 
 # 표준 오류에 찍는 사람용 이름. 화면·LED 는 DeviceStatus 를 그대로 받는다
@@ -189,20 +189,29 @@ class Node:
         )
         mqtt_log.received(self.log, data, got)
         if got.verdict == Verdict.PLAY:
-            play = Play(data["sender"], data["turn"], data["index"], data["lang"], data["text"], got.translate)
+            play = Play(data["sender"], data["turn"], data["index"], data["lang"], data["text"], got.translate,
+                        _voice_of(data))
             return play, got.detail or None
         if got.verdict == Verdict.SELF:
             return None, None  # 자기 발화는 재생하지 않는다 (T-NET-02)
         return None, f"버림: {got.reason.value} {got.detail}".rstrip()
 
-    def next_utterance(self, text, turn=None, lang=None):
-        """내가 보낼 발화 하나. 세션 번호는 floor_state 값(D-07), 발언 번호는 B 가 실어 온 값, 발화 번호는 발언마다 1부터."""
+    def next_utterance(self, text, turn=None, lang=None, voice=None):
+        """내가 보낼 발화 하나. 세션 번호는 floor_state 값(D-07), 발언 번호는 B 가 실어 온 값, 발화 번호는 발언마다 1부터.
+
+        voice 는 B 가 Spoken 에 실어 온 이 단말의 목소리 설정이다. 그대로 싣는다 (pub.make_utterance)."""
         turn = self.view.turn if turn is None else turn
         if (self.session_id, turn) != self.index_turn:  # 새 세션의 발언 1 도 1부터 센다
             self.index_turn = (self.session_id, turn)
             self.index = 0
         self.index += 1
-        return make_utterance(self.name, self.session_id, turn, self.index, lang or self.lang, text)
+        return make_utterance(self.name, self.session_id, turn, self.index, lang or self.lang, text, voice)
+
+
+def _voice_of(data):
+    """utterance 의 voice 칸. 아는 값(control/settings.py VOICES)만 받는다. 없거나 모르는 값이면 None - 듣는 단말 설정으로 낸다."""
+    voice = data.get("voice")
+    return voice if voice in VOICES else None
 
 
 def subscriptions(role):

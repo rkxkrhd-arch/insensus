@@ -172,6 +172,8 @@
 #
 #   _stopping   Event. close() 만 쓰고 다른 스레드는 읽기만 한다
 #   _lang       만들 때 정해지고 안 바뀐다. 마이크 쪽은 받아 적을 말의 언어, 재생 쪽은 도착 언어
+#   _voice      루프(set_voice)만 쓰고 _flush(받아 적는 쪽·타이머·루프) · _speak(이어폰) 는 읽기만 한다.
+#               참조 하나라 락이 없다 (-211)
 #
 # 큐도(_commands · _plays · _speeches) 스레드도 갈라져 있다. _turn · _mic · _silence 는 마이크
 # 쪽만, _mt 는 재생 쪽만, _ear · _tts 는 이어폰 쪽만 만진다 (_interrupt · _stop_play 만 예외인데,
@@ -371,6 +373,10 @@ _SILENCE_JOIN_S = 1.0
 # 3초는 읽고 고르기에 짧아 5초로 바꿨다. touch 를 한 번 받으면 다시 재므로 한 문장이 정해지기까지 가장 긴 시간은 10초다
 # (머리 "-201" touch 상한). 0 이면 기능 전체가 꺼진다 (머리 "-191")
 HOLD_S = 5.0
+
+# 설정 화면의 목소리 이름(control/settings.py VOICES) → Supertonic 3 목소리 번호 (F1~F5 = 0~4, M1~M5 = 5~9).
+# 2026-11-09 열 개를 들어 보고 여성 F3 · 남성 M4 로 골랐다 (기업연계 정리/tts-voices).
+VOICE_SID = {"female": 2, "male": 8}
 # _release 가 받는 까닭(로그에 적는 한글) → 화면에 보내는 suggest.done 의 by (머리 "-201")
 _BY = {"고름": "pick", "그대로": "keep", "시간 초과": "timeout", "끝내기": "end"}
 # 세션 로그 몫 (S15P31E111-192). 다른 스레드를 다 세운 **뒤에** 따로 준다 - 그 스레드들이 끝나면서
@@ -482,7 +488,7 @@ class DeviceB:
     def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
                  suggester=None, hold_s=HOLD_S, picked=None,
                  split=None, sink=None, fill_first=True, device_no=None, role=None,
-                 configured=False, session_log=None, buttons=None):
+                 configured=False, session_log=None, buttons=None, voice=None):
         self._source = source if source is not None else DeviceSource()
         self._fill_first = fill_first  # 첫 소리 시작 규칙. 참이면 티켓 3-3 의 ②, 거짓이면 ③ (play.py)
         self._lang = lang  # 이 단말 사용자의 언어. 받아 적을 때도 옮길 때도 이것이다 (독스트링)
@@ -498,6 +504,10 @@ class DeviceB:
         #   합성기(tts)도 있으면  이어폰 스레드가 더 선다. 그 구를 합성해 **소리**를 낸다
         # 그래서 --play 를 안 준 단말(합성기 없음)에서도 자막은 그대로 흐른다 (머리 "-162 · -178")
         self._mt, self._tts, self._glossary = mt, tts, glossary
+        # 이 단말 사용자가 고른 목소리 이름 (device.json voice, 없으면 None). 보내는 문장마다 Spoken.voice 로 싣고,
+        # 목소리가 안 실려 온 발화를 낼 때도 쓴다. set_voice 가 루프 스레드에서 바꾼다 - 참조 하나라 락이 없다
+        self._voice = voice
+        self._voice_default = None  # 합성기의 기본 목소리 번호(ai 설정). 합성기를 올린 뒤 이어폰 스레드가 적는다
         self._play_thread = None
         self._ear_thread = None
         # ⚠️ **큐 둘과 쥔 것 둘을 락 하나 밑에 모은다.** queue.Queue 를 쓰면 안 된다 -
@@ -640,6 +650,14 @@ class DeviceB:
         if self._tts is not None:
             self._ear_thread = threading.Thread(target=self._ear_work, name="device-b-ear", daemon=True)
             self._ear_thread.start()
+
+    def set_voice(self, voice):
+        """이 단말의 목소리 이름을 바꾼다 (설정 화면 → /api/config voice, VOICE_SID 의 키). 루프 스레드에서 불린다.
+
+        **다음에 보내는 문장부터** Spoken.voice 에 실려 듣는 단말이 그 목소리로 낸다. 합성기 번호는 여기서 안 건드린다 -
+        발화마다 이어폰 스레드가 고른다 (_speak). 그래서 합성기가 없는 단말(--play 없음)에서도 뜻이 있다.
+        """
+        self._voice = voice
 
     def handle(self, event):
         """A → B 사건 하나. 큐에 넣고 바로 돌아온다. 여는 일은 작업 스레드가 한다.
@@ -1288,6 +1306,7 @@ class DeviceB:
     def _ear_work(self):
         try:
             if self._load_tts():
+                self._voice_default = getattr(self._tts, "voice", None)  # ai 설정의 기본 목소리. 아무도 안 골랐을 때 이것
                 self._open_ear()
             while True:
                 item = self._take(self._speeches_ready, self._speeches, "_now_speaking", self._too_late)
@@ -1432,6 +1451,13 @@ class DeviceB:
             return
         self._drop_gate.clear()
         lang = self._lang if play.translate else play.lang
+        # 목소리: **말한 사람이 고른 것**(Play.voice) → 없으면 내 설정 → 그것도 없으면 합성기 기본값. 발화마다 고르므로
+        # 진행자가 남성, 참여자가 여성을 골랐으면 듣는 쪽에서 둘이 다른 목소리로 들린다. 합성기는 구마다 voice 를 읽는다
+        # (interp.tts.supertonic _generate) - 이어폰 스레드만 쓰는 자리라 락이 없다
+        sid = VOICE_SID.get(play.voice, VOICE_SID.get(self._voice, self._voice_default))
+        if sid is not None:
+            self._tts.voice = sid
+        voice_note = f"{play.voice} (말한 사람)" if play.voice in VOICE_SID else f"{self._voice} (내 설정)" if self._voice in VOICE_SID else "기본"
         # 발화 번호를 **여기서 받아 쥐고** write 마다 준다. 중단된 발화의 늦은 조각이 이 번호로 걸러진다 (audio_out.py)
         utterance = ear.begin()
         received = time.monotonic()
@@ -1453,9 +1479,9 @@ class DeviceB:
             ear.finish()  # 터져도 「여기까지」를 알린다. 안 하면 뒤의 조용함이 끊김으로 세어진다
         made = time.monotonic() - received
         _log.info(
-            "재생 [%s] 발언 %d-%d (%s, %s): 구 %d개 (시작 전 쌓은 구 %d개) · 첫 조각 %s · 소리 %.1f초 · "
+            "재생 [%s] 발언 %d-%d (%s, %s, 목소리 %s): 구 %d개 (시작 전 쌓은 구 %d개) · 첫 조각 %s · 소리 %.1f초 · "
             "만드는 데 %.2f초 · 끊김 %d회%s · %s",
-            play.sender, play.turn, play.index, lang, "옮김" if play.translate else "그대로",
+            play.sender, play.turn, play.index, lang, "옮김" if play.translate else "그대로", voice_note,
             speaking.clauses, speaking.held_before_start,
             f"{speaking.started_at - received:.2f}초" if speaking.started_at is not None else "없음",
             speaking.audio_bytes / 2 / self._tts.samplerate, made, ear.playback.starved,
@@ -1667,7 +1693,8 @@ class DeviceB:
         """줄 앞에서부터 결정된 문장을 보낸다. ⚠️ _out_lock 을 잡은 채 부른다."""
         while self._outbox and self._outbox[0].ready:
             entry = self._outbox.popleft()
-            sent = self._send(Spoken(turn=entry.turn, lang=entry.lang, text=entry.text, local_id=entry.local_id))
+            sent = self._send(Spoken(turn=entry.turn, lang=entry.lang, text=entry.text, local_id=entry.local_id,
+                                     voice=self._voice))
             # 넘긴 글 그대로 남긴다 - 후보를 골랐으면 고친 글이다 (session_log.py 머리 표).
             # ⚠️ A 에 못 넘긴 문장(루프가 닫혔다)은 안 남긴다. 넘긴 뒤 A 가 버리는 것은 B 가 모른다 -
             #    spoken 은 「A 에 넘긴 글」이다 (session_log.py 머리 표)

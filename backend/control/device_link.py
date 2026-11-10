@@ -111,7 +111,7 @@ class DeviceLink:
         kept = self.closed is not None and self.closed[:2] == key and self.closed[2] in KEPT  # D-32
         if key != self.mic and not kept:
             return None
-        return self.node.next_utterance(spoken.text, spoken.turn, spoken.lang)
+        return self.node.next_utterance(spoken.text, spoken.turn, spoken.lang, spoken.voice)
 
     def timeout(self, silence):
         """B 가 넘긴 무음 신호. 반납할 발언 번호, 지금 열린 마이크의 것이 아니면 None."""

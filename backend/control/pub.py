@@ -38,9 +38,13 @@ def parse_args():
     return parser.parse_args()
 
 
-def make_utterance(sender, session_id, turn, index, lang, text):
-    """mqtt-protocol §4.1 공통 필드 + §4.6 utterance 필드 10개를 채운 dict"""
-    return {
+def make_utterance(sender, session_id, turn, index, lang, text, voice=None):
+    """mqtt-protocol §4.1 공통 필드 + §4.6 utterance 필드 10개를 채운 dict.
+
+    voice: 말한 사람이 고른 합성 목소리 ("female" / "male", control/settings.py VOICES). 듣는 단말이 이 목소리로
+           낸다. None 이면 칸을 만들지 않는다 - §4.6 의 10개 그대로라 옛 단말과 똑같은 메시지다.
+    """
+    msg = {
         "v": 1,
         "type": "utterance",
         "msg_id": uuid.uuid4().hex,  # 겹치지 않는 16진 32글자
@@ -52,6 +56,9 @@ def make_utterance(sender, session_id, turn, index, lang, text):
         "lang": lang,
         "text": text,
     }
+    if voice is not None:
+        msg["voice"] = voice
+    return msg
 
 
 def main():

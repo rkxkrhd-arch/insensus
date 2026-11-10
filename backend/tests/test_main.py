@@ -193,6 +193,31 @@ def write_wav(path, frames=320):
     return path
 
 
+def test_the_saved_voice_rides_on_the_real_b_and_a_put_changes_it_at_once(tmp_path, monkeypatch):
+    """저장한 목소리는 다시 켠 뒤에도 내 문장에 실리고, 켠 채로 PUT 하면 바로 바뀐다 (S15P31E111-211).
+    main.py 의 연결 넷을 한 번에 지킨다 - 파일의 voice 읽기, DeviceB 에 넘기기, RestApi 의 voices · apply_voice (!125 리뷰)."""
+    fake_interp(monkeypatch)
+    config = tmp_path / "device.json"
+    config.write_text(json.dumps({"schema": 1, "device_id": "ssafy-02", "role": "participant", "lang": "ko",
+                                  "voice": "male"}), encoding="utf-8")
+    args = main.parse_args(["--mic", "--config", str(config), "--bundle", str(tmp_path / "없는-번들"),
+                            "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port()),
+                            "--session-db", str(tmp_path / "session.db")])
+    seen = {}
+
+    async def fake_run(_got, device=None, buttons=None):
+        seen["booted"] = device._voice
+        async with ClientSession() as session, \
+                session.put(f"http://127.0.0.1:{args.http_port}/api/config", json={"voice": "female"}) as r:
+            seen["put"] = r.status
+        seen["now"] = device._voice
+        device.close()
+
+    monkeypatch.setattr(main.node, "run", fake_run)
+    asyncio.run(main._run(args))
+    assert seen == {"booted": "male", "put": 200, "now": "female"}
+
+
 def test_the_device_carries_its_number_and_role_to_the_screen(monkeypatch):
     """화면에 내리는 device.info 가 이 값으로 찬다 (계약 §5-1). A 는 제 것을 따로 안다."""
     fake_interp(monkeypatch)
@@ -284,7 +309,7 @@ def test_the_rest_api_is_attached_with_the_mic_flag_and_saves_to_the_config_file
 
     with_mic = run_once(["--mic"])  # 단말 번호는 파일의 device_id 에서 온다
     assert with_mic["put"] == 200 and with_mic["log"] == 200
-    assert with_mic["get"] == (200, {"deviceNo": "ssafy-02", "role": "moderator", "lang": "en", "langs": ["ko", "en"]})
+    assert with_mic["get"] == (200, {"deviceNo": "ssafy-02", "role": "moderator", "lang": "en", "langs": ["ko", "en"], "voice": None})
     assert (with_mic["running_role"], with_mic["configured"]) == ("participant", True)
     saved = json.loads(config.read_text(encoding="utf-8"))
     assert (saved["schema"], saved["device_id"], saved["role"], saved["lang"]) == (1, "ssafy-02", "moderator", "en")

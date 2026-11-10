@@ -24,7 +24,9 @@ RECONNECT_MIN = 1
 RECONNECT_MAX = 8
 
 DEFAULTS = {"role": PARTICIPANT, "lang": "ko"}
-FIELDS = {"device_id": ("name", None), "role": ("role", (MODERATOR, PARTICIPANT)), "lang": ("lang", LANGS)}  # 파일 키 → (인자, 허용값)
+VOICES = ("female", "male")  # 합성 목소리. 번호로 바꾸는 표는 device/device_b.py VOICE_SID (여성 F3 · 남성 M4)
+FIELDS = {"device_id": ("name", None), "role": ("role", (MODERATOR, PARTICIPANT)), "lang": ("lang", LANGS),
+          "voice": ("voice", VOICES)}  # 파일 키 → (인자, 허용값). voice 는 없어도 된다 (기본 목소리)
 
 # 공통 설정 (묶음, 키) → (인자, 기본값, 최솟값). 끊김 값은 코드에 박지 않는다 (F-12-R13). 최솟값이 None 이면 빈 글자만 막는다
 COMMON = {

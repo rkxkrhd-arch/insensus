@@ -222,7 +222,7 @@ def make(tmp_path, *, session="s-1", asr=None, hold_s=3.0, mt_pieces=("Hello.",)
 
 
 def received(index=0, text="Good morning.", sender="ssafy-01"):
-    return Play(sender, 1, index, "en", text, True)
+    return Play(sender, 1, index, "en", text, True, None)
 
 
 def test_all_four_kinds_land_under_one_session(tmp_path):

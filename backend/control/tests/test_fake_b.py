@@ -154,8 +154,8 @@ def test_닫히지_않은_루프가_낸_RuntimeError_는_그대로_올린다():
 
 def test_재생_지시는_표준_출력에_찍고_번역이면_표시를_단다(capsys):
     b = FakeB("en")
-    b.handle(Play("ssafy-01", 1, 1, "ko", "출구는 어디에 있나요?", True))
-    b.handle(Play("ssafy-03", 2, 1, "en", "Where is the exit?", False))
+    b.handle(Play("ssafy-01", 1, 1, "ko", "출구는 어디에 있나요?", True, None))
+    b.handle(Play("ssafy-03", 2, 1, "en", "Where is the exit?", False, None))
     b.handle(StopPlay("ssafy-01"))
     out, err = capsys.readouterr()
     assert out.splitlines() == ["[ssafy-01] 출구는 어디에 있나요? (번역 ko→en)", "[ssafy-03] Where is the exit?"]

@@ -142,7 +142,7 @@ class FakeB:
         elif self._turn is None:
             err("못 보냄: 마이크 닫힘")
         else:
-            self._to_control(Spoken(self._turn, self.lang, text, uuid.uuid4().hex))
+            self._to_control(Spoken(self._turn, self.lang, text, uuid.uuid4().hex, None))
             self._wait()
 
     def _screen(self, text):

@@ -1,7 +1,9 @@
 # rest_api.py: 화면 앱이 부르는 REST API — 설정 저장과 대화 기록 내보내기 (S15P31E111-194)
 #
-#   GET  /api/config   {deviceNo, role, lang, langs} — 다시 띄우면 돌 값 (명령 인자 > 파일 > 지금 값, RestApi.current)
-#   PUT  /api/config   {role, lang} → 200 (GET 과 같은 모양) · 400 (깨진 JSON · 틀린 값) · 500 (못 읽거나 못 썼다)
+#   GET  /api/config   {deviceNo, role, lang, langs, voice} — 다시 띄우면 돌 값 (명령 인자 > 파일 > 지금 값, RestApi.current)
+#   PUT  /api/config   {role?, lang?, voice?} → 200 (GET 과 같은 모양) · 400 (깨진 JSON · 틀린 값 · 아는 칸 없음) · 500 (못 읽거나 못 썼다)
+#                      빠진 칸은 지금 값(current)을 쓴다. voice 는 저장하고 **바로** 합성기에 적용한다 (apply_voice) —
+#                      role · lang 과 달리 다시 띄울 필요가 없다. 여성 · 남성 → 번호 표는 device/device_b.py VOICE_SID
 #   GET  /api/log      {sessions: [...], lines: [...]}.  ?session=<세션 번호> 면 그 세션만
 #
 # 길은 화면 WS 계약 v3 §7 이다.  WebSocket 은 요청-응답 짝이 없어서 「저장 실패」를 돌려주기 어렵다.
@@ -50,8 +52,11 @@ class SaveError(Exception):
     """설정 파일을 못 썼다.  PUT 은 500 으로 답한다."""
 
 
-def write_config(path, role, lang, *, device_no, app_version, read_config):
-    """설정 파일에 role · lang 을 쓴다.  썼으면 True, 이미 같은 값이라 안 썼으면 False.
+def write_config(path, role, lang, *, device_no, app_version, read_config, voice=None):
+    """설정 파일에 role · lang · voice 가운데 None 이 아닌 것만 쓴다.  썼으면 True, 이미 같은 값이라 안 썼으면 False.
+    voice 가 None 이면 그 칸은 건드리지 않는다 (옛 화면 · 스크립트가 role · lang 만 보낼 때).
+    role · lang 이 None 이면 그 둘을 건드리지 않는다 (목소리만 바꾸는 PUT — 첫 부팅 단말에 role · lang 이 생기면 안 된다,
+    !125 리뷰).
 
     read_config 는 control/settings.py 의 read_config 다 — ({인자 이름: 값}, 문제) 를 돌려준다.
     파일이 깨져서 읽기가 무시한 회차(§3 규칙 4 가 설정 화면으로 보내는 단말)도 여기서 다시 세운다.
@@ -66,7 +71,8 @@ def write_config(path, role, lang, *, device_no, app_version, read_config):
     """
     path = Path(path)
     got, problem = read_config(path)
-    if problem is None and got.get("role") == role and got.get("lang") == lang:
+    if problem is None and all(value is None or got.get(key) == value
+                               for key, value in (("role", role), ("lang", lang), ("voice", voice))):
         return False  # 같은 값이다.  Join 을 여러 번 눌러도 파일 · updated_at 이 그대로다
     try:
         data = _raw(path)
@@ -76,7 +82,8 @@ def write_config(path, role, lang, *, device_no, app_version, read_config):
     data.setdefault("schema", SCHEMA)
     if not isinstance(data.get("device_id"), str) or not data["device_id"]:
         data["device_id"] = device_no  # 없거나 틀린 값이면 읽기가 또 무시한다.  그대로 두면 다시 세운 파일도 깨진 파일이다
-    data.update(role=role, lang=lang, app_version=app_version,
+    data.update({key: value for key, value in (("role", role), ("lang", lang), ("voice", voice)) if value is not None})
+    data.update(app_version=app_version,
                 # §3 표의 모양(ISO 8601, +09:00)이다.  strftime %z 는 +0900 으로 콜론이 빠진다.
                 # infra/scripts/e111 cmd_role 과 같은 식이라 누가 마지막에 썼든 모양이 같다.  로그용이고 시계는 안 믿는다
                 updated_at=datetime.now().astimezone().isoformat(timespec="seconds"))
@@ -175,6 +182,8 @@ class RestApi:
     app_version                파일에 같이 적는 백엔드 버전 (control/device_info.py APP_VERSION)
     screen                     ScreenServer.  저장 뒤 configured=true 인 device.info 를 다시 보낸다.  None 이면 안 보낸다
     log_path                   대화 기록 파일.  None 이면(기록을 끈 회차) /api/log 는 빈 목록이다
+    voices · voice · apply_voice  합성 목소리 (S15P31E111-209 후속). voices 는 받을 수 있는 값, voice 는 지금 값(없으면 None),
+                               apply_voice(값) 은 저장 직후 단말에 넣는 함수 (DeviceB.set_voice: 다음 문장부터 실어 보낸다). None 이면 저장만 한다
     pinned                     명령 인자(--role · --lang)로 받은 칸 이름들 (device/configured.py given_args).
                                ⚠️ 시작할 때 **명령 인자가 파일보다 앞선다** (control/settings.py apply_config).
                                그 칸은 파일에 저장해도 다시 띄운 뒤에 적용되지 않는다 — GET 은 인자 값을 보이고,
@@ -183,7 +192,7 @@ class RestApi:
     """
 
     def __init__(self, *, config_path, read_config, device_no, role, lang, roles, langs, app_version,
-                 screen=None, log_path=None, pinned=()):
+                 screen=None, log_path=None, pinned=(), voices=(), voice=None, apply_voice=None):
         self.config_path = Path(config_path)
         self._read_config = read_config
         self.device_no = device_no
@@ -195,6 +204,9 @@ class RestApi:
         self.screen = screen
         self.log_path = Path(log_path) if log_path is not None else None
         self.pinned = frozenset(pinned)
+        self.voices = tuple(voices)
+        self.voice = voice
+        self._apply_voice = apply_voice
 
     def attach(self, app):
         """화면 앱 서버에 /api/* 를 단다.  /ws 와 같은 자리에서 한 번.
@@ -216,7 +228,8 @@ class RestApi:
         got, _problem = self._read_config(self.config_path)
         role = self.role if "role" in self.pinned else got.get("role", self.role)
         lang = self.lang if "lang" in self.pinned else got.get("lang", self.lang)
-        return {"deviceNo": self.device_no, "role": role, "lang": lang, "langs": list(self.langs)}
+        return {"deviceNo": self.device_no, "role": role, "lang": lang, "langs": list(self.langs),
+                "voice": got.get("voice", self.voice)}
 
     async def _get_config(self, _request):
         return web.json_response(self.current())
@@ -230,25 +243,41 @@ class RestApi:
             return _error(400, "JSON 이 아니다")
         if not isinstance(body, dict):
             return _error(400, "JSON 객체가 아니다")
-        role, lang = body.get("role"), body.get("lang")
+        if not any(k in body for k in ("role", "lang", "voice")):
+            return _error(400, "role · lang · voice 중 하나는 있어야 한다")
+        # 목소리만 왔나.  그러면 role · lang 은 파일에도 화면에도 안 건드린다 — 첫 부팅 단말이 configured 가 되거나
+        # 설정 화면에서 고른 역할·언어가 돌고 있는 값으로 되돌아가면 안 된다 (!125 리뷰).  configured 는 role · lang 의 일이다
+        voice_only = "role" not in body and "lang" not in body
+        now = self.current()  # 빠진 칸은 지금 값으로 — 검사만 한다.  목소리만 왔으면 저장하지 않는다 (voice_only)
+        role, lang, voice = body.get("role", now["role"]), body.get("lang", now["lang"]), body.get("voice")
         if role not in self.roles:
             return _error(400, f"role 은 {' · '.join(self.roles)} 중 하나")
         if lang not in self.langs:
             return _error(400, f"lang 은 {' · '.join(self.langs)} 중 하나")
+        if voice is not None and voice not in self.voices:
+            return _error(400, f"voice 는 {' · '.join(self.voices) or '(받지 않음)'} 중 하나")
         try:
-            wrote = write_config(self.config_path, role, lang, device_no=self.device_no,
-                                 app_version=self.app_version, read_config=self._read_config)
+            wrote = write_config(self.config_path, None if voice_only else role, None if voice_only else lang,
+                                 device_no=self.device_no, app_version=self.app_version, read_config=self._read_config,
+                                 voice=voice)
         except SaveError as exc:
             _log.error("설정을 못 저장했다 (%s)", exc)
             return _error(500, "설정 파일을 못 썼다")
-        if wrote:
-            _log.info("설정 저장: role=%s lang=%s (%s). 다시 띄운 뒤부터 적용된다", role, lang, self.config_path)
+        if wrote and voice_only:
+            _log.info("설정 저장: voice=%s (%s)", voice, self.config_path)
+        elif wrote:
+            _log.info("설정 저장: role=%s lang=%s voice=%s (%s). role · lang 은 다시 띄운 뒤부터 적용된다",
+                      role, lang, voice, self.config_path)
+        if voice is not None:
+            self.voice = voice
+            if self._apply_voice is not None:
+                self._apply_voice(voice)  # 목소리는 바로 바뀐다 — 다음 구부터
         shadowed = [f"--{name} {getattr(self, name)}" for name, value in (("role", role), ("lang", lang))
                     if name in self.pinned and getattr(self, name) != value]
         if shadowed:
             # 저장은 한다 — 인자를 빼고 다시 띄우면 적용된다.  답의 몸통(current)이 인자 값을 보이므로 화면도 알 수 있다
             _log.warning("명령 인자 %s 가 설정 파일보다 앞선다. 저장한 값은 다시 띄워도 적용되지 않는다", " · ".join(shadowed))
-        if self.screen is not None:
+        if self.screen is not None and not voice_only:
             self.screen.mark_configured()
         return web.json_response(self.current())
 
