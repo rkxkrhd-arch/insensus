@@ -38,6 +38,7 @@ SEGMENTS = (
     ("listen", "받음 → TTS 첫 소리"),
     ("total_ntp", "말 끝 → TTS 첫 소리 (NTP)"),
     ("total_rtt", "말 끝 → TTS 첫 소리 (net 을 RTT/2 로)"),
+    ("total_end", "말 끝 → 소리 끝 (pw-cat 이 끝난 때, NTP)"),
     ("mt_all", "MT 시작 → 번역 끝"),
     ("out_start", "TTS 첫 소리 → pw-cat 띄움 (그 뒤 앞 무음 0.2초)"),
     ("out_extra", "pw-cat 스트림 열기 + 장치 지연 + 끊김 (위 한계)"),
@@ -181,6 +182,12 @@ def build(lines, session=None):
         row["span"] = [(start or end or pub)["wall_ms"], max(x["wall_ms"] for x in heard) if heard else pub["wall_ms"]]
         row["wifi"] = None
         row["total_rtt"] = _add(row["stt"], row["pub"], row["net_rtt"], row["listen"])
+        # pw-cat 이 끝난 때 = 첫 소리 + 띄우기까지 + (앞 무음 + 소리 길이 + out_extra). listener.py out_extra_ms 의 정의를 거꾸로 푼다.
+        # play_done 줄의 시각을 쓰지 않는다: 그 줄은 pw-cat 이 끝난 뒤 WAV 를 쓰고 소리 길이를 잰 다음에 찍힌다.
+        # --play off 면 out_* 가 없어 None 이다 (합성이 끝난 때를 소리 끝으로 치지 않는다)
+        lead_ms = None if ex.get("out_lead_s") is None else ex["out_lead_s"] * 1000
+        audio_ms = None if ex.get("audio_s") is None else ex["audio_s"] * 1000
+        row["total_end"] = _add(row["total_ntp"], row["out_start"], lead_ms, audio_ms, row["out_extra"])
         row["offset"] = None if None in (row["net_ntp"], row["net_rtt"]) else round(row["net_ntp"] - row["net_rtt"], 1)
         rows.append(row)
 

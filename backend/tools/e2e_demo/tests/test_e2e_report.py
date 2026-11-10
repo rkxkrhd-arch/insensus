@@ -15,7 +15,7 @@ import pytest
 
 from contract.eventlog import EventLog
 from tools.e2e_demo import audio_span, report
-from tools.e2e_demo.common import DemoLog
+from tools.e2e_demo.common import DemoLog, settings
 
 S = "e2e-1"
 SPK, LIS = "ssafy-01", "ssafy-03"
@@ -56,7 +56,8 @@ def listener_utt(u, t_pub):
             ln(LIS, "tts_first_in", r + 2001, u, clause="Please stack it,"),
             ln(LIS, "mt_done", r + 2801, u, text="Please stack it, next to the elevator."),
             ln(LIS, "tts_first_audio", r + 3201, u),
-            ln(LIS, "play_done", r + 6000, u, out_start_ms=30.0, out_extra_ms=80.0, audio_s=2.5, voiced_s=1.9)]
+            ln(LIS, "play_done", r + 6000, u, out_start_ms=30.0, out_extra_ms=80.0, out_lead_s=0.2, audio_s=2.5,
+               voiced_s=1.9)]
 
 
 def one_turn():
@@ -82,6 +83,8 @@ def test_one_utterance_segments():
     assert row["mt_all"] == 2800
     assert row["total_ntp"] == 2000 - 2000 + 700 + 2 + 10 + 3201 + LIS_SKEW  # 말 끝 → 첫 소리
     assert row["total_rtt"] == 700 + 2 + 10 + 3201  # 시계를 안 쓰면 어긋남이 없다
+    # 말 끝 → 소리 끝: 첫 소리 + pw-cat 띄우기 30 + (앞 무음 0.2초 + 소리 2.5초) + 끝 비우기·끊김 80
+    assert row["total_end"] == row["total_ntp"] + 30 + 200 + 2500 + 80
     assert (row["out_start"], row["out_extra"], row["audio_s"], row["voiced_s"]) == (30.0, 80.0, 2.5, 1.9)
     assert (row["wav"], row["ref"], row["text"]) == ("ko01.wav", "정답", "문장1")
     assert row["translation"] == "Please stack it, next to the elevator."
@@ -100,7 +103,16 @@ def test_missing_listener_lines_leave_segments_empty():
     (row,) = rows
     assert row["stt"] == 700
     assert row["net_ntp"] is None and row["listen"] is None and row["total_ntp"] is None and row["total_rtt"] is None
+    assert row["total_end"] is None
     assert counts["lost"] == 1 and counts["received"] == 0 and counts["played"] == 0
+
+
+def test_end_of_sound_needs_pw_cat_times():
+    """--play off(노트북)면 play_done 에 out_* 가 없다. 합성이 끝난 때를 소리 끝으로 치지 않는다."""
+    lines = one_turn()
+    lines[-1] = ln(LIS, "play_done", 8712, utt(1, 1), audio_s=2.5, voiced_s=1.9)
+    (row,) = report.build(lines)[0]
+    assert row["total_ntp"] == 3918 and row["total_end"] is None
 
 
 # ---------------------------------------------------------------- 세기
@@ -120,6 +132,7 @@ def test_split_turn_measures_stt_and_total_on_last_sentence_only():
     first, last = rows
     assert (first["last"], last["last"]) == (False, True)
     assert first["stt"] is None and first["total_ntp"] is None and first["total_rtt"] is None
+    assert first["total_end"] is None
     assert last["stt"] == 700
     assert first["listen"] == 3201  # 받는 쪽 구간은 둘 다 잰다
     assert counts["split_turns"] == 1 and counts["sent"] == 2
@@ -266,6 +279,42 @@ def test_report_reads_session_and_turn_from_the_line_itself():
 def test_demo_log_still_rejects_unknown_stage():
     with pytest.raises(ValueError):
         DemoLog(SPK, io.StringIO()).event("speech_ended")
+
+
+class FakeConfig:
+    """interp Config 의 get·path 만. CI 에 PyYAML 이 없어 진짜 Config 를 올리지 않는다."""
+
+    def __init__(self, data, root):
+        self.data, self.root = data, root
+
+    def get(self, path, default=None):
+        node = self.data
+        for key in path.split("."):
+            if not isinstance(node, dict) or key not in node:
+                return default
+            node = node[key]
+        return node
+
+    def path(self, path):
+        value = self.get(path)
+        return None if value is None else self.root / value
+
+
+def test_settings_keeps_engine_values_and_resolves_model_links(tmp_path, monkeypatch):
+    (tmp_path / "real-quickmt").mkdir()
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models" / "quickmt-e111-v3").symlink_to(tmp_path / "real-quickmt")
+    config = FakeConfig({"mt": {"engine": "quickmt", "quickmt": {"model_dir": "models/quickmt-e111-v3", "threads": 4},
+                                "gemma": {"model_path": "x"}},
+                         "tts": {"engine": "supertonic", "threads": 2, "supertonic": {"steps": 5}}}, tmp_path)
+    monkeypatch.setenv("INTERP_PROFILE", "pi")
+    got = settings(config, "mt", "tts")
+    assert got == {"profile": "pi",
+                   "mt.engine": "quickmt",
+                   "mt.quickmt": {"model_dir": str(tmp_path / "real-quickmt"), "threads": 4},
+                   "tts.engine": "supertonic", "tts.threads": 2, "tts.supertonic": {"steps": 5}}
+    assert settings(config, "mt", profile="mock")["profile"] == "mock"  # --profile 이 INTERP_PROFILE 보다 앞선다
+    json.dumps(got)  # 로그 줄에 그대로 들어간다
 
 
 # ---------------------------------------------------------------- 말소리 구간

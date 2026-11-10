@@ -55,6 +55,24 @@ def use_interp():
         sys.path.insert(0, src)
 
 
+def settings(config, *parts, profile=None):
+    """parts(예: "mt", "tts")마다 엔진 이름과 그 엔진 설정, 엔진 밖의 threads 를 설정 경로 이름 그대로 (프로필을 합친 뒤).
+    model_dir·model_path·vad_model 은 링크를 푼 실제 자리로 바꾼다. e2e_start 줄에 남겨 어느 설정·모델로 쟀는지 로그만 보고 가른다.
+    (S15P31E111-157: !68 이 pi.yaml 을 quickmt·TTS 스레드 2·반복 5 로 바꿨다. 단말의 ai/models 는 다른 폴더로 가는 링크다)"""
+    out = {"profile": profile or os.environ.get("INTERP_PROFILE")}
+    for part in parts:
+        name = config.get(f"{part}.engine")
+        conf = dict(config.get(f"{part}.{name}") or {})
+        for key in ("model_dir", "model_path", "vad_model"):
+            if conf.get(key) is not None:
+                conf[key] = str(config.path(f"{part}.{name}.{key}").resolve())
+        out[f"{part}.engine"] = name
+        if config.get(f"{part}.threads") is not None:
+            out[f"{part}.threads"] = config.get(f"{part}.threads")
+        out[f"{part}.{name}"] = conf
+    return out
+
+
 def err(line):
     print(line, file=sys.stderr, flush=True)
 
