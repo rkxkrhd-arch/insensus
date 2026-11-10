@@ -327,22 +327,43 @@ class Suggester:
         self._by_len: _Index = {}
         self._stem_by_len: _Index = {}   # en: 어미를 뗀 용어 (signaler → signal)
         for t in terms:
-            t = (t or "").strip()
-            if not t or surf(t) in self._surfs:
-                continue
-            self._surfs.add(surf(t))
-            self.terms.append(t)
-            if lang == "en" and len(t) > 3 and t.lower().endswith("s"):
-                # 복수형 용어의 단수형(glove, material)을 들으면 바르게 들은 것으로 본다.
-                # 단수형을 거리 열쇠로도 넣어 보니 짧은 열쇠가 생겨 거짓 밑줄이 늘었다 (tell→tools, stay→stairs. 2026-11-02)
-                self._surfs.add(surf(t[:-1]))
-            _index(self._by_len, phone_key(t, lang), t)
-            stem = _en_stem(t) if lang == "en" else None
-            if stem:
-                _index(self._stem_by_len, phone_key(stem, lang), t)
+            self._add_term(t)
         self._misheard = misheard or {}
         # 바르게 들은 말로만 보는 말 (은어집). 이 자리에는 밑줄을 치지 않지만 후보로는 띄우지 않는다
         self._surfs |= {surf(w) for w in known if w and w.strip()}
+
+    def _add_term(self, t: str) -> None:
+        t = (t or "").strip()
+        if not t or surf(t) in self._surfs:
+            return
+        self._surfs.add(surf(t))
+        self.terms.append(t)
+        if self.lang == "en" and len(t) > 3 and t.lower().endswith("s"):
+            # 복수형 용어의 단수형(glove, material)을 들으면 바르게 들은 것으로 본다.
+            # 단수형을 거리 열쇠로도 넣어 보니 짧은 열쇠가 생겨 거짓 밑줄이 늘었다 (tell→tools, stay→stairs. 2026-11-02)
+            self._surfs.add(surf(t[:-1]))
+        _index(self._by_len, phone_key(t, self.lang), t)
+        stem = _en_stem(t) if self.lang == "en" else None
+        if stem:
+            _index(self._stem_by_len, phone_key(stem, self.lang), t)
+
+    def add_misheard(self, heard: str, term: str) -> None:
+        """사용자가 고른 교정(들은 말 → 용어)을 바로 반영한다 (S15P31E111-208). 다음 문장부터 그 말이 나오면
+        거리와 상관없이 의심하고 term 을 거리 0 후보로 띄운다 (같은 말에 용어집 misheard 가 이미 있으면 그 뒤다).
+        term 이 사전에 없으면 후보 색인에도 넣는다. 같은 쌍은 한 번만 - 용어집 misheard_ctx 의 쌍이면 문맥 조건이 남는다.
+
+        suggest() 는 받아 적기 스레드에서 돌고 이 함수는 루프 스레드에서 불린다. _misheard 는 제자리에서 고치지 않고
+        **새 사전으로 바꿔 끼운다** - 읽는 쪽은 옛 사전이든 새 사전이든 온전한 것을 본다. 후보 색인(_by_len 등)은
+        제자리에서 늘리므로 _nearest 가 한 번 떠서(list) 돈다.
+        """
+        heard, term = surf(heard), (term or "").strip()
+        if not heard or not term:
+            return
+        self._add_term(term)
+        have = self._misheard.get(heard, [])
+        if any(m.term == term for m in have):
+            return
+        self._misheard = {**self._misheard, heard: [*have, _Misheard(term, ())]}
 
     def __len__(self) -> int:
         return len(self.terms)
@@ -351,7 +372,7 @@ class Suggester:
         """열쇠 k 에서 거리 ≤ ratio 인 용어 [(거리, 용어)]."""
         kc, ke, kh = _unary(k, _CLASS), _unary(k, None), sum(x in _INDELS for x in k)
         out = []
-        for length, bucket in index.items():
+        for length, bucket in list(index.items()):   # add_misheard(_add_term) 가 루프 스레드에서 길이를 더할 수 있다
             n = max(len(k), length) or 1
             lim = ratio * n
             if abs(len(k) - length) * _MIN_INDEL > lim:   # 길이 차이만으로 넘는다
@@ -444,7 +465,8 @@ def _existing(paths: Iterable[str | Path | None]) -> Iterator[Path]:
 
 
 def load_suggester(lang: Lang, paths: Iterable[str | Path | None],
-                   known_paths: Iterable[str | Path | None] = (), **kwargs) -> Suggester:
+                   known_paths: Iterable[str | Path | None] = (),
+                   extra_misheard: Iterable[tuple[str, str]] = (), **kwargs) -> Suggester:
     """용어집 파일들(paths)로 한 언어의 Suggester 를 만든다. 없는 파일은 건너뛴다.
 
     ko: 항목의 ko 와 forms 가 용어, misheard·misheard_ctx(+context) 가 바로 의심할 말.
@@ -453,6 +475,8 @@ def load_suggester(lang: Lang, paths: Iterable[str | Path | None],
       후보에도 넣으면 짧은 은어가 보통 말과 비슷하게 들려 거짓 밑줄이 는다
       (eval/asr spkA 실제 STT 50문장: 0개 → 8개. 바로→빠루, 바람이→바라시. 2026-11-02 S15P31E111-111).
       은어를 잘못 알아들은 꼴은 은어집 항목의 misheard 에 적는다. 그 항목은 후보로 띄운다.
+    extra_misheard: 단말이 저장해 둔 사용자 교정 (들은 말, 용어) 쌍 (S15P31E111-208). misheard 와 같이 바로 의심하고,
+      용어가 사전에 없으면 후보로도 넣는다.
     """
     pre = "" if lang == "ko" else f"{lang}_"   # 오인식 키: ko 는 misheard, en 은 en_misheard
 
@@ -482,4 +506,9 @@ def load_suggester(lang: Lang, paths: Iterable[str | Path | None],
             if lang == "ko":
                 terms += _strs(item.get("forms"))   # forms 는 한국어 띄어쓰기 변형
             add_misheard(item, head)
-    return Suggester(lang, terms, misheard, known, **kwargs)
+    suggester = Suggester(lang, terms, misheard, known, **kwargs)
+    for heard, term in extra_misheard:
+        # 실행 중에 고른 것과 **같은 길**이다 (!127 리뷰). 용어집 misheard_ctx 로 뜬 후보를 골랐으면 같은 term 이 이미 있어
+        # 건너뛰고 문맥 조건이 남는다 - 따로 넣으면 문맥 없는 쌍이 하나 더 생겨 그 말이 든 모든 문장에 밑줄이 붙는다
+        suggester.add_misheard(heard, term)
+    return suggester
