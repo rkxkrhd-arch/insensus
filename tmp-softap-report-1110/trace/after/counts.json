@@ -1,0 +1,27 @@
+{
+ "devices": [
+  "ssafy-01",
+  "ssafy-02"
+ ],
+ "sessions": [
+  "s-a62f0469-1",
+  "s-a62f0469-2",
+  "s-a62f0469-3",
+  "s-a62f0469-4",
+  "s-a62f0469-5"
+ ],
+ "lines": 449,
+ "utterances": 10,
+ "rows": 10,
+ "complete": 10,
+ "rows_with_missing": 0,
+ "lines_missing": {},
+ "not_played": {},
+ "sentences_unsent": 0,
+ "mqtt_unsent": 0,
+ "commands": 29,
+ "commands_with_missing": 14,
+ "bad_lines": 0,
+ "duplicate_lines": 2,
+ "other_lines": 229
+}

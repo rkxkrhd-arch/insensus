@@ -1,0 +1,137 @@
+2026-11-10T17:04:04.156276+09:00 ssafy-02 NetworkManager[834]: <info>  [1794297844.1562] audit: op="connection-add" uuid="1fd81789-7467-416f-bf8d-b1f6edf865e9" name="e111-join" pid=21094 uid=0 result="success"
+2026-11-10T17:04:11.640039+09:00 ssafy-02 NetworkManager[834]: <info>  [1794297851.6400] audit: op="connection-delete" uuid="1fd81789-7467-416f-bf8d-b1f6edf865e9" name="e111-join" pid=21187 uid=0 result="success"
+2026-11-10T17:04:11.657196+09:00 ssafy-02 NetworkManager[834]: <info>  [1794297851.6571] audit: op="connection-add" uuid="c35a089b-3017-4def-8a17-e05e45d1fa72" name="e111-join" pid=21192 uid=0 result="success"
+2026-11-10T17:08:33.341106+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298113.3410] device (wlan0): supplicant interface state: completed -> associating
+2026-11-10T17:08:33.341128+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298113.3411] device (p2p-dev-wlan0): supplicant management interface state: completed -> associating
+2026-11-10T17:08:43.356705+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298123.3566] device (wlan0): supplicant interface state: associating -> disconnected
+2026-11-10T17:08:43.356731+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298123.3567] device (p2p-dev-wlan0): supplicant management interface state: associating -> disconnected
+2026-11-10T17:08:43.455885+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298123.4558] device (wlan0): supplicant interface state: disconnected -> scanning
+2026-11-10T17:08:43.455906+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298123.4558] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+2026-11-10T17:08:46.224596+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298126.2245] device (wlan0): supplicant interface state: scanning -> associating
+2026-11-10T17:08:46.224619+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298126.2246] device (p2p-dev-wlan0): supplicant management interface state: scanning -> associating
+2026-11-10T17:08:47.070784+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298127.0707] device (wlan0): supplicant interface state: associating -> disconnected
+2026-11-10T17:08:47.070806+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298127.0707] device (p2p-dev-wlan0): supplicant management interface state: associating -> disconnected
+2026-11-10T17:08:47.589059+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298127.5890] device (wlan0): supplicant interface state: disconnected -> scanning
+2026-11-10T17:08:47.589079+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298127.5890] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+2026-11-10T17:08:50.357482+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.3574] device (wlan0): supplicant interface state: scanning -> associating
+2026-11-10T17:08:50.357500+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.3574] device (p2p-dev-wlan0): supplicant management interface state: scanning -> associating
+2026-11-10T17:08:50.468800+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4687] device (wlan0): supplicant interface state: associating -> associated
+2026-11-10T17:08:50.468819+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4688] device (p2p-dev-wlan0): supplicant management interface state: associating -> associated
+2026-11-10T17:08:50.479377+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4793] device (wlan0): supplicant interface state: associated -> 4way_handshake
+2026-11-10T17:08:50.479392+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4793] device (p2p-dev-wlan0): supplicant management interface state: associated -> 4way_handshake
+2026-11-10T17:08:50.485816+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4857] device (wlan0): supplicant interface state: 4way_handshake -> completed
+2026-11-10T17:08:50.487315+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4872] device (wlan0): ip:dhcp4: restarting
+2026-11-10T17:08:50.487363+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4873] dhcp4 (wlan0): canceled DHCP transaction
+2026-11-10T17:08:50.487372+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4873] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:08:50.487383+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4873] dhcp4 (wlan0): state changed no lease
+2026-11-10T17:08:50.487434+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4874] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:08:50.487543+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.4875] device (p2p-dev-wlan0): supplicant management interface state: 4way_handshake -> completed
+2026-11-10T17:08:50.506600+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.5065] dhcp4 (wlan0): state changed new lease, address=192.168.30.84, acd pending
+2026-11-10T17:08:50.506787+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298130.5067] dhcp4 (wlan0): state changed new lease, address=192.168.30.84
+2026-11-10T17:11:04.173330+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.1733] agent-manager: agent[47951c3e2925a663,:1.294/nmcli-connect/0]: agent registered
+2026-11-10T17:11:04.174442+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.1744] device (wlan0): disconnecting for new activation request.
+2026-11-10T17:11:04.174455+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.1744] device (wlan0): state change: activated -> deactivating (reason 'new-activation', managed-type: 'full')
+2026-11-10T17:11:04.174640+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.1746] manager: NetworkManager state is now DISCONNECTING
+2026-11-10T17:11:04.175674+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.1756] audit: op="connection-activate" uuid="c35a089b-3017-4def-8a17-e05e45d1fa72" name="e111-join" pid=21466 uid=0 result="success"
+2026-11-10T17:11:04.218247+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2182] device (wlan0): supplicant interface state: completed -> disconnected
+2026-11-10T17:11:04.218264+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2182] device (p2p-dev-wlan0): supplicant management interface state: completed -> disconnected
+2026-11-10T17:11:04.218632+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2186] device (wlan0): state change: deactivating -> disconnected (reason 'new-activation', managed-type: 'full')
+2026-11-10T17:11:04.218866+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2188] dhcp4 (wlan0): canceled DHCP transaction
+2026-11-10T17:11:04.218876+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2188] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:11:04.218887+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2188] dhcp4 (wlan0): state changed no lease
+2026-11-10T17:11:04.286170+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2861] manager: NetworkManager state is now DISCONNECTED
+2026-11-10T17:11:04.286382+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2863] device (wlan0): Activation: starting connection 'e111-join' (c35a089b-3017-4def-8a17-e05e45d1fa72)
+2026-11-10T17:11:04.287204+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2871] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+2026-11-10T17:11:04.287386+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2873] manager: NetworkManager state is now CONNECTING
+2026-11-10T17:11:04.287629+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2876] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+2026-11-10T17:11:04.287939+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2879] device (wlan0): Activation: (wifi) access point 'e111-join' has security, but secrets are required.
+2026-11-10T17:11:04.287952+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2879] device (wlan0): state change: config -> need-auth (reason 'none', managed-type: 'full')
+2026-11-10T17:11:04.288076+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.2880] sup-iface[24c3900517e29f06,0,wlan0]: wps: type pbc start...
+2026-11-10T17:11:04.304956+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3049] device (wlan0): supplicant interface state: disconnected -> scanning
+2026-11-10T17:11:04.304979+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3049] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+2026-11-10T17:11:04.305058+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3050] device (wlan0): state change: need-auth -> prepare (reason 'none', managed-type: 'full')
+2026-11-10T17:11:04.305431+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3054] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+2026-11-10T17:11:04.307542+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3074] device (wlan0): Activation: (wifi) connection 'e111-join' has security, and secrets exist.  No new secrets needed.
+2026-11-10T17:11:04.307636+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3076] Config: added 'ssid' value 'E111-TEST'
+2026-11-10T17:11:04.307646+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3076] Config: added 'scan_ssid' value '1'
+2026-11-10T17:11:04.307658+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3076] Config: added 'bgscan' value 'simple:30:-70:86400'
+2026-11-10T17:11:04.307685+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3076] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 FT-PSK SAE FT-SAE'
+2026-11-10T17:11:04.307692+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3076] Config: added 'psk' value '<hidden>'
+2026-11-10T17:11:04.354228+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3541] device (wlan0): supplicant interface state: scanning -> associating
+2026-11-10T17:11:04.354249+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.3542] device (p2p-dev-wlan0): supplicant management interface state: scanning -> associating
+2026-11-10T17:11:04.473409+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.4733] device (wlan0): supplicant interface state: associating -> 4way_handshake
+2026-11-10T17:11:04.473421+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.4734] device (p2p-dev-wlan0): supplicant management interface state: associating -> 4way_handshake
+2026-11-10T17:11:04.480772+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.4807] device (wlan0): supplicant interface state: 4way_handshake -> group_handshake
+2026-11-10T17:11:04.480783+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.4807] device (p2p-dev-wlan0): supplicant management interface state: 4way_handshake -> group_handshake
+2026-11-10T17:11:04.496077+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.4960] device (wlan0): supplicant interface state: group_handshake -> completed
+2026-11-10T17:11:04.496096+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.4960] device (wlan0): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Connected to wireless network "E111-TEST"
+2026-11-10T17:11:04.496108+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.4961] device (p2p-dev-wlan0): supplicant management interface state: group_handshake -> completed
+2026-11-10T17:11:04.496202+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.4961] device (wlan0): state change: config -> ip-config (reason 'none', managed-type: 'full')
+2026-11-10T17:11:04.496382+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298264.4963] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:11:07.524827+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298267.5248] dhcp4 (wlan0): state changed new lease, address=10.42.0.33, acd pending
+2026-11-10T17:11:07.690993+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298267.6909] dhcp4 (wlan0): state changed new lease, address=10.42.0.33
+2026-11-10T17:11:07.695785+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298267.6957] policy: set 'e111-join' (wlan0) as default for IPv4 routing and DNS
+2026-11-10T17:11:07.711285+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298267.7112] device (wlan0): state change: ip-config -> ip-check (reason 'none', managed-type: 'full')
+2026-11-10T17:11:07.712906+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298267.7128] device (wlan0): state change: ip-check -> secondaries (reason 'none', managed-type: 'full')
+2026-11-10T17:11:07.713020+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298267.7130] device (wlan0): state change: secondaries -> activated (reason 'none', managed-type: 'full')
+2026-11-10T17:11:07.713267+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298267.7132] manager: NetworkManager state is now CONNECTED_SITE
+2026-11-10T17:11:07.716623+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298267.7165] device (wlan0): Activation: successful, device activated.
+2026-11-10T17:11:07.717058+09:00 ssafy-02 NetworkManager[834]: <info>  [1794298267.7170] manager: NetworkManager state is now CONNECTED_GLOBAL
+2026-11-10T17:32:01.147730+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.1477] device (wlan0): state change: activated -> deactivating (reason 'user-requested', managed-type: 'full')
+2026-11-10T17:32:01.147942+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.1479] manager: NetworkManager state is now DISCONNECTING
+2026-11-10T17:32:01.148932+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.1489] audit: op="connection-deactivate" uuid="c35a089b-3017-4def-8a17-e05e45d1fa72" name="e111-join" pid=24641 uid=0 result="success"
+2026-11-10T17:32:01.191548+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.1915] device (wlan0): supplicant interface state: completed -> disconnected
+2026-11-10T17:32:01.191570+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.1915] device (p2p-dev-wlan0): supplicant management interface state: completed -> disconnected
+2026-11-10T17:32:01.191733+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.1917] device (wlan0): state change: deactivating -> disconnected (reason 'user-requested', managed-type: 'full')
+2026-11-10T17:32:01.191908+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.1918] dhcp4 (wlan0): canceled DHCP transaction
+2026-11-10T17:32:01.191921+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.1919] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:32:01.191933+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.1919] dhcp4 (wlan0): state changed no lease
+2026-11-10T17:32:01.232700+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2326] manager: NetworkManager state is now DISCONNECTED
+2026-11-10T17:32:01.273484+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2734] agent-manager: agent[92a3ba222008fc25,:1.419/nmcli-connect/0]: agent registered
+2026-11-10T17:32:01.274442+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2744] device (wlan0): Activation: starting connection 'SSAFY_202' (a94bcb84-8ac9-4da6-81bb-50ed8dc807e7)
+2026-11-10T17:32:01.274517+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2745] audit: op="connection-activate" uuid="a94bcb84-8ac9-4da6-81bb-50ed8dc807e7" name="SSAFY_202" pid=24659 uid=0 result="success"
+2026-11-10T17:32:01.274590+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2745] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+2026-11-10T17:32:01.274779+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2747] manager: NetworkManager state is now CONNECTING
+2026-11-10T17:32:01.275230+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2752] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+2026-11-10T17:32:01.275795+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2757] device (wlan0): Activation: (wifi) access point 'SSAFY_202' has security, but secrets are required.
+2026-11-10T17:32:01.275811+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2758] device (wlan0): state change: config -> need-auth (reason 'none', managed-type: 'full')
+2026-11-10T17:32:01.277396+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2773] device (wlan0): state change: need-auth -> prepare (reason 'none', managed-type: 'full')
+2026-11-10T17:32:01.277616+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2776] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+2026-11-10T17:32:01.278096+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2780] device (wlan0): Activation: (wifi) connection 'SSAFY_202' has security, and secrets exist.  No new secrets needed.
+2026-11-10T17:32:01.278139+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2781] Config: added 'ssid' value 'SSAFY_202'
+2026-11-10T17:32:01.278171+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2781] Config: added 'scan_ssid' value '1'
+2026-11-10T17:32:01.278182+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2781] Config: added 'bgscan' value 'simple:30:-65:300'
+2026-11-10T17:32:01.278204+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2781] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 FT-PSK SAE FT-SAE'
+2026-11-10T17:32:01.278214+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2782] Config: added 'auth_alg' value 'OPEN'
+2026-11-10T17:32:01.278221+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299521.2782] Config: added 'psk' value '<hidden>'
+2026-11-10T17:32:04.317761+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299524.3177] device (wlan0): supplicant interface state: disconnected -> scanning
+2026-11-10T17:32:04.317782+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299524.3177] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+2026-11-10T17:32:07.087061+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.0870] device (wlan0): supplicant interface state: scanning -> associating
+2026-11-10T17:32:07.087080+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.0870] device (p2p-dev-wlan0): supplicant management interface state: scanning -> associating
+2026-11-10T17:32:07.188853+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.1888] device (wlan0): supplicant interface state: associating -> 4way_handshake
+2026-11-10T17:32:07.188869+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.1888] device (p2p-dev-wlan0): supplicant management interface state: associating -> 4way_handshake
+2026-11-10T17:32:07.197795+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.1977] device (wlan0): supplicant interface state: 4way_handshake -> completed
+2026-11-10T17:32:07.197818+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.1978] device (wlan0): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Connected to wireless network "SSAFY_202"
+2026-11-10T17:32:07.197836+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.1978] device (p2p-dev-wlan0): supplicant management interface state: 4way_handshake -> completed
+2026-11-10T17:32:07.197979+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.1979] device (wlan0): state change: config -> ip-config (reason 'none', managed-type: 'full')
+2026-11-10T17:32:07.198348+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.1983] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:32:07.215201+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.2151] dhcp4 (wlan0): state changed new lease, address=192.168.30.84, acd pending
+2026-11-10T17:32:07.395020+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.3949] dhcp4 (wlan0): state changed new lease, address=192.168.30.84
+2026-11-10T17:32:07.399212+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.3991] policy: set 'SSAFY_202' (wlan0) as default for IPv4 routing and DNS
+2026-11-10T17:32:07.424147+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.4241] device (wlan0): state change: ip-config -> ip-check (reason 'none', managed-type: 'full')
+2026-11-10T17:32:07.426446+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.4264] device (wlan0): state change: ip-check -> secondaries (reason 'none', managed-type: 'full')
+2026-11-10T17:32:07.426628+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.4266] device (wlan0): state change: secondaries -> activated (reason 'none', managed-type: 'full')
+2026-11-10T17:32:07.426997+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.4269] manager: NetworkManager state is now CONNECTED_SITE
+2026-11-10T17:32:07.429676+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.4296] device (wlan0): Activation: successful, device activated.
+2026-11-10T17:32:07.430441+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299527.4304] manager: NetworkManager state is now CONNECTED_GLOBAL
+2026-11-10T17:37:11.163968+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.1639] device (wlan0): supplicant interface state: completed -> associating
+2026-11-10T17:37:11.163989+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.1639] device (p2p-dev-wlan0): supplicant management interface state: completed -> associating
+2026-11-10T17:37:11.246244+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.2462] device (wlan0): supplicant interface state: associating -> completed
+2026-11-10T17:37:11.247775+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.2477] device (wlan0): ip:dhcp4: restarting
+2026-11-10T17:37:11.247822+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.2478] dhcp4 (wlan0): canceled DHCP transaction
+2026-11-10T17:37:11.247831+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.2478] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:37:11.247843+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.2478] dhcp4 (wlan0): state changed no lease
+2026-11-10T17:37:11.247896+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.2478] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:37:11.248011+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.2480] device (p2p-dev-wlan0): supplicant management interface state: associating -> completed
+2026-11-10T17:37:11.255445+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.2554] dhcp4 (wlan0): state changed new lease, address=192.168.30.84, acd pending
+2026-11-10T17:37:11.255627+09:00 ssafy-02 NetworkManager[834]: <info>  [1794299831.2556] dhcp4 (wlan0): state changed new lease, address=192.168.30.84

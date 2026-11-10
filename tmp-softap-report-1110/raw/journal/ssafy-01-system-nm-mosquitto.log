@@ -1,0 +1,493 @@
+2026-11-10T17:08:52.010935+09:00 ssafy-01 mosquitto[1588]: 1794298132: Client ssafy-02 has exceeded timeout, disconnecting.
+2026-11-10T17:08:53.044910+09:00 ssafy-01 mosquitto[1588]: 1794298133: New connection from 192.168.30.84:38861 on port 1883.
+2026-11-10T17:08:53.047967+09:00 ssafy-01 mosquitto[1588]: 1794298133: New client connected from 192.168.30.84:38861 as ssafy-02 (p5, c0, k7).
+2026-11-10T17:10:00.572001+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.5719] audit: op="connection-delete" uuid="ffd4a1d1-c581-41f8-9051-5f2f7529db56" name="e111-hotspot" pid=12404 uid=0 result="success"
+2026-11-10T17:10:00.595354+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.5953] audit: op="connection-add" uuid="4ac5d155-da25-4204-9cc4-f47e9a102418" name="e111-hotspot" pid=12409 uid=0 result="success"
+2026-11-10T17:10:00.640938+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.6409] agent-manager: agent[073626b8ccb4e064,:1.260/nmcli-connect/0]: agent registered
+2026-11-10T17:10:00.642045+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.6420] device (wlan0): disconnecting for new activation request.
+2026-11-10T17:10:00.642058+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.6420] device (wlan0): state change: activated -> deactivating (reason 'new-activation', managed-type: 'full')
+2026-11-10T17:10:00.642219+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.6422] manager: NetworkManager state is now DISCONNECTING
+2026-11-10T17:10:00.643257+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.6432] audit: op="connection-activate" uuid="4ac5d155-da25-4204-9cc4-f47e9a102418" name="e111-hotspot" pid=12424 uid=0 result="success"
+2026-11-10T17:10:00.687008+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.6869] device (wlan0): state change: deactivating -> disconnected (reason 'new-activation', managed-type: 'full')
+2026-11-10T17:10:00.687764+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.6877] dhcp4 (wlan0): canceled DHCP transaction
+2026-11-10T17:10:00.687772+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.6877] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:10:00.687781+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.6877] dhcp4 (wlan0): state changed no lease
+2026-11-10T17:10:00.750445+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7504] manager: NetworkManager state is now DISCONNECTED
+2026-11-10T17:10:00.750722+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7507] device (wlan0): Activation: starting connection 'e111-hotspot' (4ac5d155-da25-4204-9cc4-f47e9a102418)
+2026-11-10T17:10:00.751471+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7513] device (wlan0): supplicant interface state: completed -> disconnected
+2026-11-10T17:10:00.751490+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7514] device (p2p-dev-wlan0): supplicant management interface state: completed -> disconnected
+2026-11-10T17:10:00.751903+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7518] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+2026-11-10T17:10:00.752041+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7520] manager: NetworkManager state is now CONNECTING
+2026-11-10T17:10:00.755345+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7553] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+2026-11-10T17:10:00.755783+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7557] device (wlan0): Activation: (wifi) access point 'e111-hotspot' has security, but secrets are required.
+2026-11-10T17:10:00.755796+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7557] device (wlan0): state change: config -> need-auth (reason 'none', managed-type: 'full')
+2026-11-10T17:10:00.769911+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7698] device (wlan0): state change: need-auth -> prepare (reason 'none', managed-type: 'full')
+2026-11-10T17:10:00.771188+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7711] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+2026-11-10T17:10:00.772425+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7724] device (wlan0): Activation: (wifi) connection 'e111-hotspot' has security, and secrets exist.  No new secrets needed.
+2026-11-10T17:10:00.772464+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7724] Config: added 'ssid' value 'E111-TEST'
+2026-11-10T17:10:00.772471+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7724] Config: added 'mode' value '2'
+2026-11-10T17:10:00.772478+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7724] Config: added 'frequency' value '2437'
+2026-11-10T17:10:00.772483+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7724] Config: added 'ht40' value '0'
+2026-11-10T17:10:00.772489+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7724] Config: added 'freq_list' value '2437'
+2026-11-10T17:10:00.772502+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7724] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 SAE'
+2026-11-10T17:10:00.772507+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298200.7725] Config: added 'psk' value '<hidden>'
+2026-11-10T17:10:03.908019+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298203.9079] device (wlan0): supplicant interface state: disconnected -> completed
+2026-11-10T17:10:03.908037+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298203.9080] device (wlan0): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Started Wi-Fi Hotspot "E111-TEST"
+2026-11-10T17:10:03.908049+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298203.9080] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> completed
+2026-11-10T17:10:03.908155+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298203.9081] device (wlan0): state change: config -> ip-config (reason 'none', managed-type: 'full')
+2026-11-10T17:10:04.252234+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298204.2522] dnsmasq-manager: starting dnsmasq...
+2026-11-10T17:10:04.255225+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298204.2551] device (wlan0): state change: ip-config -> ip-check (reason 'none', managed-type: 'full')
+2026-11-10T17:10:04.256767+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298204.2567] device (wlan0): state change: ip-check -> secondaries (reason 'none', managed-type: 'full')
+2026-11-10T17:10:04.256905+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298204.2568] device (wlan0): state change: secondaries -> activated (reason 'none', managed-type: 'full')
+2026-11-10T17:10:04.257147+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298204.2571] manager: NetworkManager state is now CONNECTED_LOCAL
+2026-11-10T17:10:04.258155+09:00 ssafy-01 NetworkManager[849]: <info>  [1794298204.2581] device (wlan0): Activation: successful, device activated.
+2026-11-10T17:10:04.278111+09:00 ssafy-01 dnsmasq[12490]: started, version 2.91 cachesize 150
+2026-11-10T17:10:04.278125+09:00 ssafy-01 dnsmasq[12490]: compile time options: IPv6 GNU-getopt DBus no-UBus i18n IDN2 DHCP DHCPv6 no-Lua TFTP conntrack ipset nftset auth DNSSEC loop-detect inotify dumpfile
+2026-11-10T17:10:04.278130+09:00 ssafy-01 dnsmasq[12490]: chown of PID file /run/nm-dnsmasq-wlan0.pid failed: please add capability CAP_CHOWN
+2026-11-10T17:10:04.278140+09:00 ssafy-01 dnsmasq-dhcp[12490]: DHCP, IP range 10.42.0.10 -- 10.42.0.254, lease time 1h
+2026-11-10T17:10:04.278192+09:00 ssafy-01 dnsmasq[12490]: no servers found in /etc/resolv.conf, will retry
+2026-11-10T17:10:04.278215+09:00 ssafy-01 dnsmasq[12490]: cleared cache
+2026-11-10T17:10:04.306441+09:00 ssafy-01 mosquitto[1588]: 1794298204: New connection from 127.0.0.1:42320 on port 1883.
+2026-11-10T17:10:04.308876+09:00 ssafy-01 mosquitto[1588]: 1794298204: New client connected from 127.0.0.1:42320 as auto-D7E5E9D2-CFEB-5BD5-050B-4A9B6933958B (p5, c1, k60).
+2026-11-10T17:10:04.352749+09:00 ssafy-01 mosquitto[1588]: 1794298204: Client auto-D7E5E9D2-CFEB-5BD5-050B-4A9B6933958B disconnected.
+2026-11-10T17:10:07.055718+09:00 ssafy-01 mosquitto[1588]: 1794298207: Client ssafy-02 has exceeded timeout, disconnecting.
+2026-11-10T17:10:14.378096+09:00 ssafy-01 mosquitto[1588]: 1794298214: New connection from 127.0.0.1:40146 on port 1883.
+2026-11-10T17:10:14.378166+09:00 ssafy-01 mosquitto[1588]: 1794298214: New client connected from 127.0.0.1:40146 as auto-24BFD102-ADA9-E7E8-6856-D59109C05CA8 (p5, c1, k60).
+2026-11-10T17:10:14.424753+09:00 ssafy-01 mosquitto[1588]: 1794298214: Client auto-24BFD102-ADA9-E7E8-6856-D59109C05CA8 disconnected.
+2026-11-10T17:10:24.449406+09:00 ssafy-01 mosquitto[1588]: 1794298224: New connection from 127.0.0.1:40334 on port 1883.
+2026-11-10T17:10:24.449472+09:00 ssafy-01 mosquitto[1588]: 1794298224: New client connected from 127.0.0.1:40334 as auto-31363F5C-DB65-D561-DF4F-05263CEEA7D0 (p5, c1, k60).
+2026-11-10T17:10:24.496775+09:00 ssafy-01 mosquitto[1588]: 1794298224: Client auto-31363F5C-DB65-D561-DF4F-05263CEEA7D0 disconnected.
+2026-11-10T17:10:34.521030+09:00 ssafy-01 mosquitto[1588]: 1794298234: New connection from 127.0.0.1:57380 on port 1883.
+2026-11-10T17:10:34.521103+09:00 ssafy-01 mosquitto[1588]: 1794298234: New client connected from 127.0.0.1:57380 as auto-E09ECA1F-EB5C-5CE5-E1CE-19E6C8033415 (p5, c1, k60).
+2026-11-10T17:10:34.568767+09:00 ssafy-01 mosquitto[1588]: 1794298234: Client auto-E09ECA1F-EB5C-5CE5-E1CE-19E6C8033415 disconnected.
+2026-11-10T17:10:44.593752+09:00 ssafy-01 mosquitto[1588]: 1794298244: New connection from 127.0.0.1:35548 on port 1883.
+2026-11-10T17:10:44.593822+09:00 ssafy-01 mosquitto[1588]: 1794298244: New client connected from 127.0.0.1:35548 as auto-E23D50A8-45FB-D195-A304-5A07DA2C1BE2 (p5, c1, k60).
+2026-11-10T17:10:44.640769+09:00 ssafy-01 mosquitto[1588]: 1794298244: Client auto-E23D50A8-45FB-D195-A304-5A07DA2C1BE2 disconnected.
+2026-11-10T17:10:54.666088+09:00 ssafy-01 mosquitto[1588]: 1794298254: New connection from 127.0.0.1:40590 on port 1883.
+2026-11-10T17:10:54.666159+09:00 ssafy-01 mosquitto[1588]: 1794298254: New client connected from 127.0.0.1:40590 as auto-EC4FBDCD-64D4-D2E0-0A22-4D6E02CFD03D (p5, c1, k60).
+2026-11-10T17:10:54.708756+09:00 ssafy-01 mosquitto[1588]: 1794298254: Client auto-EC4FBDCD-64D4-D2E0-0A22-4D6E02CFD03D disconnected.
+2026-11-10T17:11:04.735944+09:00 ssafy-01 mosquitto[1588]: 1794298264: New connection from 127.0.0.1:34452 on port 1883.
+2026-11-10T17:11:04.736017+09:00 ssafy-01 mosquitto[1588]: 1794298264: New client connected from 127.0.0.1:34452 as auto-363CEA90-E203-9024-1508-EF2B38DA0532 (p5, c1, k60).
+2026-11-10T17:11:04.776773+09:00 ssafy-01 mosquitto[1588]: 1794298264: Client auto-363CEA90-E203-9024-1508-EF2B38DA0532 disconnected.
+2026-11-10T17:11:07.504981+09:00 ssafy-01 dnsmasq-dhcp[12490]: DHCPDISCOVER(wlan0) 98:fe:54:22:fb:1e
+2026-11-10T17:11:07.504996+09:00 ssafy-01 dnsmasq-dhcp[12490]: DHCPOFFER(wlan0) 10.42.0.33 98:fe:54:22:fb:1e
+2026-11-10T17:11:07.505128+09:00 ssafy-01 dnsmasq-dhcp[12490]: DHCPDISCOVER(wlan0) 98:fe:54:22:fb:1e
+2026-11-10T17:11:07.505136+09:00 ssafy-01 dnsmasq-dhcp[12490]: DHCPOFFER(wlan0) 10.42.0.33 98:fe:54:22:fb:1e
+2026-11-10T17:11:07.514862+09:00 ssafy-01 dnsmasq-dhcp[12490]: DHCPREQUEST(wlan0) 10.42.0.33 98:fe:54:22:fb:1e
+2026-11-10T17:11:07.514877+09:00 ssafy-01 dnsmasq-dhcp[12490]: DHCPACK(wlan0) 10.42.0.33 98:fe:54:22:fb:1e ssafy-02
+2026-11-10T17:11:08.040295+09:00 ssafy-01 mosquitto[1588]: 1794298268: Expiring client ssafy-02 due to timeout.
+2026-11-10T17:11:14.801132+09:00 ssafy-01 mosquitto[1588]: 1794298274: New connection from 127.0.0.1:56662 on port 1883.
+2026-11-10T17:11:14.801204+09:00 ssafy-01 mosquitto[1588]: 1794298274: New client connected from 127.0.0.1:56662 as auto-F38D00CF-1982-C245-1C74-3021CA194D68 (p5, c1, k60).
+2026-11-10T17:11:14.844760+09:00 ssafy-01 mosquitto[1588]: 1794298274: Client auto-F38D00CF-1982-C245-1C74-3021CA194D68 disconnected.
+2026-11-10T17:11:24.871901+09:00 ssafy-01 mosquitto[1588]: 1794298284: New connection from 127.0.0.1:32860 on port 1883.
+2026-11-10T17:11:24.871979+09:00 ssafy-01 mosquitto[1588]: 1794298284: New client connected from 127.0.0.1:32860 as auto-D8AEF4B6-4FBA-82F6-B545-159A220AF4BE (p5, c1, k60).
+2026-11-10T17:11:24.912783+09:00 ssafy-01 mosquitto[1588]: 1794298284: Client auto-D8AEF4B6-4FBA-82F6-B545-159A220AF4BE disconnected.
+2026-11-10T17:11:30.781976+09:00 ssafy-01 mosquitto[1588]: 1794298290: New connection from 10.42.0.33:34179 on port 1883.
+2026-11-10T17:11:30.782036+09:00 ssafy-01 mosquitto[1588]: 1794298290: New client connected from 10.42.0.33:34179 as rtt-ssafy-02-21493 (p5, c1, k7).
+2026-11-10T17:11:34.936969+09:00 ssafy-01 mosquitto[1588]: 1794298294: New connection from 127.0.0.1:57460 on port 1883.
+2026-11-10T17:11:34.937045+09:00 ssafy-01 mosquitto[1588]: 1794298294: New client connected from 127.0.0.1:57460 as auto-D23F500E-9083-146C-0657-1E6D2F1971D6 (p5, c1, k60).
+2026-11-10T17:11:34.980761+09:00 ssafy-01 mosquitto[1588]: 1794298294: Client auto-D23F500E-9083-146C-0657-1E6D2F1971D6 disconnected.
+2026-11-10T17:11:45.004884+09:00 ssafy-01 mosquitto[1588]: 1794298305: New connection from 127.0.0.1:50602 on port 1883.
+2026-11-10T17:11:45.004960+09:00 ssafy-01 mosquitto[1588]: 1794298305: New client connected from 127.0.0.1:50602 as auto-2F4BD04A-D8FA-EB14-B743-B48417544B50 (p5, c1, k60).
+2026-11-10T17:11:45.052766+09:00 ssafy-01 mosquitto[1588]: 1794298305: Client auto-2F4BD04A-D8FA-EB14-B743-B48417544B50 disconnected.
+2026-11-10T17:11:54.842218+09:00 ssafy-01 mosquitto[1588]: 1794298314: Client rtt-ssafy-02-21493 disconnected.
+2026-11-10T17:11:55.080043+09:00 ssafy-01 mosquitto[1588]: 1794298315: New connection from 127.0.0.1:40764 on port 1883.
+2026-11-10T17:11:55.080116+09:00 ssafy-01 mosquitto[1588]: 1794298315: New client connected from 127.0.0.1:40764 as auto-8E99494D-29AD-736A-C06A-25F99C916848 (p5, c1, k60).
+2026-11-10T17:11:55.120772+09:00 ssafy-01 mosquitto[1588]: 1794298315: Client auto-8E99494D-29AD-736A-C06A-25F99C916848 disconnected.
+2026-11-10T17:12:05.144542+09:00 ssafy-01 mosquitto[1588]: 1794298325: New connection from 127.0.0.1:58764 on port 1883.
+2026-11-10T17:12:05.144597+09:00 ssafy-01 mosquitto[1588]: 1794298325: New client connected from 127.0.0.1:58764 as auto-68E9D510-1D66-56D7-7826-16796C7AC50B (p5, c1, k60).
+2026-11-10T17:12:05.188731+09:00 ssafy-01 mosquitto[1588]: 1794298325: Client auto-68E9D510-1D66-56D7-7826-16796C7AC50B disconnected.
+2026-11-10T17:12:15.213794+09:00 ssafy-01 mosquitto[1588]: 1794298335: New connection from 127.0.0.1:38258 on port 1883.
+2026-11-10T17:12:15.213865+09:00 ssafy-01 mosquitto[1588]: 1794298335: New client connected from 127.0.0.1:38258 as auto-5597B688-D67A-5B5F-D881-77F4A11C62BF (p5, c1, k60).
+2026-11-10T17:12:15.256760+09:00 ssafy-01 mosquitto[1588]: 1794298335: Client auto-5597B688-D67A-5B5F-D881-77F4A11C62BF disconnected.
+2026-11-10T17:12:25.283891+09:00 ssafy-01 mosquitto[1588]: 1794298345: New connection from 127.0.0.1:34494 on port 1883.
+2026-11-10T17:12:25.283963+09:00 ssafy-01 mosquitto[1588]: 1794298345: New client connected from 127.0.0.1:34494 as auto-5F770872-3971-F1A4-1C01-011B059A8CD5 (p5, c1, k60).
+2026-11-10T17:12:25.324773+09:00 ssafy-01 mosquitto[1588]: 1794298345: Client auto-5F770872-3971-F1A4-1C01-011B059A8CD5 disconnected.
+2026-11-10T17:12:35.351843+09:00 ssafy-01 mosquitto[1588]: 1794298355: New connection from 127.0.0.1:36510 on port 1883.
+2026-11-10T17:12:35.351913+09:00 ssafy-01 mosquitto[1588]: 1794298355: New client connected from 127.0.0.1:36510 as auto-3FAB40F3-F5F8-AEAB-DD27-9F0BAA01C252 (p5, c1, k60).
+2026-11-10T17:12:35.392773+09:00 ssafy-01 mosquitto[1588]: 1794298355: Client auto-3FAB40F3-F5F8-AEAB-DD27-9F0BAA01C252 disconnected.
+2026-11-10T17:12:45.420040+09:00 ssafy-01 mosquitto[1588]: 1794298365: New connection from 127.0.0.1:46322 on port 1883.
+2026-11-10T17:12:45.420113+09:00 ssafy-01 mosquitto[1588]: 1794298365: New client connected from 127.0.0.1:46322 as auto-17BE70FD-CE40-7D9D-8C99-60A4E3AF5A6D (p5, c1, k60).
+2026-11-10T17:12:45.460746+09:00 ssafy-01 mosquitto[1588]: 1794298365: Client auto-17BE70FD-CE40-7D9D-8C99-60A4E3AF5A6D disconnected.
+2026-11-10T17:12:55.487808+09:00 ssafy-01 mosquitto[1588]: 1794298375: New connection from 127.0.0.1:44304 on port 1883.
+2026-11-10T17:12:55.487882+09:00 ssafy-01 mosquitto[1588]: 1794298375: New client connected from 127.0.0.1:44304 as auto-03CDDA44-E909-13EA-BEF4-524B0FDE8A9F (p5, c1, k60).
+2026-11-10T17:12:55.528773+09:00 ssafy-01 mosquitto[1588]: 1794298375: Client auto-03CDDA44-E909-13EA-BEF4-524B0FDE8A9F disconnected.
+2026-11-10T17:13:05.552256+09:00 ssafy-01 mosquitto[1588]: 1794298385: New connection from 127.0.0.1:52570 on port 1883.
+2026-11-10T17:13:05.552311+09:00 ssafy-01 mosquitto[1588]: 1794298385: New client connected from 127.0.0.1:52570 as auto-62A34449-03EF-09F5-A4DD-6C45381D902E (p5, c1, k60).
+2026-11-10T17:13:05.596738+09:00 ssafy-01 mosquitto[1588]: 1794298385: Client auto-62A34449-03EF-09F5-A4DD-6C45381D902E disconnected.
+2026-11-10T17:13:15.621621+09:00 ssafy-01 mosquitto[1588]: 1794298395: New connection from 127.0.0.1:40146 on port 1883.
+2026-11-10T17:13:15.621692+09:00 ssafy-01 mosquitto[1588]: 1794298395: New client connected from 127.0.0.1:40146 as auto-19657F5C-43AE-DBF2-A56F-C8C7439C1680 (p5, c1, k60).
+2026-11-10T17:13:15.664761+09:00 ssafy-01 mosquitto[1588]: 1794298395: Client auto-19657F5C-43AE-DBF2-A56F-C8C7439C1680 disconnected.
+2026-11-10T17:13:25.691979+09:00 ssafy-01 mosquitto[1588]: 1794298405: New connection from 127.0.0.1:33010 on port 1883.
+2026-11-10T17:13:25.692056+09:00 ssafy-01 mosquitto[1588]: 1794298405: New client connected from 127.0.0.1:33010 as auto-16323193-F563-8878-C17E-C6838C614675 (p5, c1, k60).
+2026-11-10T17:13:25.732755+09:00 ssafy-01 mosquitto[1588]: 1794298405: Client auto-16323193-F563-8878-C17E-C6838C614675 disconnected.
+2026-11-10T17:13:35.759952+09:00 ssafy-01 mosquitto[1588]: 1794298415: New connection from 127.0.0.1:52738 on port 1883.
+2026-11-10T17:13:35.760026+09:00 ssafy-01 mosquitto[1588]: 1794298415: New client connected from 127.0.0.1:52738 as auto-86FABA19-4B86-CFB7-6A0C-C05EC4F610EA (p5, c1, k60).
+2026-11-10T17:13:35.800769+09:00 ssafy-01 mosquitto[1588]: 1794298415: Client auto-86FABA19-4B86-CFB7-6A0C-C05EC4F610EA disconnected.
+2026-11-10T17:13:45.828032+09:00 ssafy-01 mosquitto[1588]: 1794298425: New connection from 127.0.0.1:50952 on port 1883.
+2026-11-10T17:13:45.828105+09:00 ssafy-01 mosquitto[1588]: 1794298425: New client connected from 127.0.0.1:50952 as auto-19FB8283-02DC-8350-8516-FB8E40F450C2 (p5, c1, k60).
+2026-11-10T17:13:45.868787+09:00 ssafy-01 mosquitto[1588]: 1794298425: Client auto-19FB8283-02DC-8350-8516-FB8E40F450C2 disconnected.
+2026-11-10T17:13:55.896040+09:00 ssafy-01 mosquitto[1588]: 1794298435: New connection from 127.0.0.1:33364 on port 1883.
+2026-11-10T17:13:55.896112+09:00 ssafy-01 mosquitto[1588]: 1794298435: New client connected from 127.0.0.1:33364 as auto-11A5F8AF-EAE2-E146-0FC2-A919C739EF86 (p5, c1, k60).
+2026-11-10T17:13:55.940778+09:00 ssafy-01 mosquitto[1588]: 1794298435: Client auto-11A5F8AF-EAE2-E146-0FC2-A919C739EF86 disconnected.
+2026-11-10T17:14:05.088186+09:00 ssafy-01 mosquitto[1588]: 1794298445: Client ssafy-01 disconnected.
+2026-11-10T17:14:05.967486+09:00 ssafy-01 mosquitto[1588]: 1794298445: New connection from 127.0.0.1:59620 on port 1883.
+2026-11-10T17:14:05.967551+09:00 ssafy-01 mosquitto[1588]: 1794298445: New client connected from 127.0.0.1:59620 as auto-30BC7C21-30FA-5FCD-F25A-00B436409339 (p5, c1, k60).
+2026-11-10T17:14:06.008833+09:00 ssafy-01 mosquitto[1588]: 1794298446: Client auto-30BC7C21-30FA-5FCD-F25A-00B436409339 disconnected.
+2026-11-10T17:14:06.388816+09:00 ssafy-01 mosquitto[1588]: 1794298446: New connection from 10.42.0.1:40349 on port 1883.
+2026-11-10T17:14:06.388938+09:00 ssafy-01 mosquitto[1588]: 1794298446: New client connected from 10.42.0.1:40349 as ssafy-01 (p5, c1, k7).
+2026-11-10T17:14:06.946472+09:00 ssafy-01 mosquitto[1588]: 1794298446: New connection from 10.42.0.33:42669 on port 1883.
+2026-11-10T17:14:06.949642+09:00 ssafy-01 mosquitto[1588]: 1794298446: New client connected from 10.42.0.33:42669 as ssafy-02 (p5, c1, k7).
+2026-11-10T17:14:16.033485+09:00 ssafy-01 mosquitto[1588]: 1794298456: New connection from 127.0.0.1:58770 on port 1883.
+2026-11-10T17:14:16.033621+09:00 ssafy-01 mosquitto[1588]: 1794298456: New client connected from 127.0.0.1:58770 as auto-D5C25AB2-68C2-8D54-DA29-E38BE2F841F0 (p5, c1, k60).
+2026-11-10T17:14:16.076734+09:00 ssafy-01 mosquitto[1588]: 1794298456: Client auto-D5C25AB2-68C2-8D54-DA29-E38BE2F841F0 disconnected.
+2026-11-10T17:14:26.202561+09:00 ssafy-01 mosquitto[1588]: 1794298466: New connection from 127.0.0.1:53602 on port 1883.
+2026-11-10T17:14:26.202635+09:00 ssafy-01 mosquitto[1588]: 1794298466: New client connected from 127.0.0.1:53602 as auto-3A363600-E9AB-DF24-F2A1-99C477E14D5F (p5, c1, k60).
+2026-11-10T17:14:26.244751+09:00 ssafy-01 mosquitto[1588]: 1794298466: Client auto-3A363600-E9AB-DF24-F2A1-99C477E14D5F disconnected.
+2026-11-10T17:14:36.271105+09:00 ssafy-01 mosquitto[1588]: 1794298476: New connection from 127.0.0.1:34686 on port 1883.
+2026-11-10T17:14:36.271175+09:00 ssafy-01 mosquitto[1588]: 1794298476: New client connected from 127.0.0.1:34686 as auto-004B4DEF-16C3-0D80-62FC-8C2E8ED224F2 (p5, c1, k60).
+2026-11-10T17:14:36.316750+09:00 ssafy-01 mosquitto[1588]: 1794298476: Client auto-004B4DEF-16C3-0D80-62FC-8C2E8ED224F2 disconnected.
+2026-11-10T17:14:46.343993+09:00 ssafy-01 mosquitto[1588]: 1794298486: New connection from 127.0.0.1:41972 on port 1883.
+2026-11-10T17:14:46.344069+09:00 ssafy-01 mosquitto[1588]: 1794298486: New client connected from 127.0.0.1:41972 as auto-D4C013B7-D161-ECF3-F07F-D2E078530BB9 (p5, c1, k60).
+2026-11-10T17:14:46.384756+09:00 ssafy-01 mosquitto[1588]: 1794298486: Client auto-D4C013B7-D161-ECF3-F07F-D2E078530BB9 disconnected.
+2026-11-10T17:14:56.411777+09:00 ssafy-01 mosquitto[1588]: 1794298496: New connection from 127.0.0.1:54056 on port 1883.
+2026-11-10T17:14:56.411852+09:00 ssafy-01 mosquitto[1588]: 1794298496: New client connected from 127.0.0.1:54056 as auto-C7DC9B56-EE1C-8ADF-B557-413E6E3109C6 (p5, c1, k60).
+2026-11-10T17:14:56.456750+09:00 ssafy-01 mosquitto[1588]: 1794298496: Client auto-C7DC9B56-EE1C-8ADF-B557-413E6E3109C6 disconnected.
+2026-11-10T17:15:06.480089+09:00 ssafy-01 mosquitto[1588]: 1794298506: New connection from 127.0.0.1:50440 on port 1883.
+2026-11-10T17:15:06.480147+09:00 ssafy-01 mosquitto[1588]: 1794298506: New client connected from 127.0.0.1:50440 as auto-7477E613-2FAF-1C1B-B973-284218290954 (p5, c1, k60).
+2026-11-10T17:15:06.524740+09:00 ssafy-01 mosquitto[1588]: 1794298506: Client auto-7477E613-2FAF-1C1B-B973-284218290954 disconnected.
+2026-11-10T17:15:16.549749+09:00 ssafy-01 mosquitto[1588]: 1794298516: New connection from 127.0.0.1:48858 on port 1883.
+2026-11-10T17:15:16.549823+09:00 ssafy-01 mosquitto[1588]: 1794298516: New client connected from 127.0.0.1:48858 as auto-A0913578-F7C0-8A95-96B4-AF885F109090 (p5, c1, k60).
+2026-11-10T17:15:16.592762+09:00 ssafy-01 mosquitto[1588]: 1794298516: Client auto-A0913578-F7C0-8A95-96B4-AF885F109090 disconnected.
+2026-11-10T17:15:26.619937+09:00 ssafy-01 mosquitto[1588]: 1794298526: New connection from 127.0.0.1:58092 on port 1883.
+2026-11-10T17:15:26.620011+09:00 ssafy-01 mosquitto[1588]: 1794298526: New client connected from 127.0.0.1:58092 as auto-C42A2E5B-0E6F-A4E5-0662-085E350D3ECB (p5, c1, k60).
+2026-11-10T17:15:26.660761+09:00 ssafy-01 mosquitto[1588]: 1794298526: Client auto-C42A2E5B-0E6F-A4E5-0662-085E350D3ECB disconnected.
+2026-11-10T17:15:36.689263+09:00 ssafy-01 mosquitto[1588]: 1794298536: New connection from 127.0.0.1:57102 on port 1883.
+2026-11-10T17:15:36.689335+09:00 ssafy-01 mosquitto[1588]: 1794298536: New client connected from 127.0.0.1:57102 as auto-4765941D-CC43-5B2D-B9F6-ACBDE0EB7CCA (p5, c1, k60).
+2026-11-10T17:15:36.732756+09:00 ssafy-01 mosquitto[1588]: 1794298536: Client auto-4765941D-CC43-5B2D-B9F6-ACBDE0EB7CCA disconnected.
+2026-11-10T17:15:46.760074+09:00 ssafy-01 mosquitto[1588]: 1794298546: New connection from 127.0.0.1:42334 on port 1883.
+2026-11-10T17:15:46.760147+09:00 ssafy-01 mosquitto[1588]: 1794298546: New client connected from 127.0.0.1:42334 as auto-A9C28382-2DDB-7E15-6663-72B6D7D59263 (p5, c1, k60).
+2026-11-10T17:15:46.804783+09:00 ssafy-01 mosquitto[1588]: 1794298546: Client auto-A9C28382-2DDB-7E15-6663-72B6D7D59263 disconnected.
+2026-11-10T17:15:56.828663+09:00 ssafy-01 mosquitto[1588]: 1794298556: New connection from 127.0.0.1:41354 on port 1883.
+2026-11-10T17:15:56.828721+09:00 ssafy-01 mosquitto[1588]: 1794298556: New client connected from 127.0.0.1:41354 as auto-7BCEC93D-2EC8-A09C-6AC3-9928E951FD6C (p5, c1, k60).
+2026-11-10T17:15:56.872743+09:00 ssafy-01 mosquitto[1588]: 1794298556: Client auto-7BCEC93D-2EC8-A09C-6AC3-9928E951FD6C disconnected.
+2026-11-10T17:16:06.894601+09:00 ssafy-01 mosquitto[1588]: 1794298566: New connection from 127.0.0.1:34842 on port 1883.
+2026-11-10T17:16:06.894661+09:00 ssafy-01 mosquitto[1588]: 1794298566: New client connected from 127.0.0.1:34842 as auto-CE7E1847-206F-D6BB-ADE0-D6E433134485 (p5, c1, k60).
+2026-11-10T17:16:06.936887+09:00 ssafy-01 mosquitto[1588]: 1794298566: Client auto-CE7E1847-206F-D6BB-ADE0-D6E433134485 disconnected.
+2026-11-10T17:16:16.959997+09:00 ssafy-01 mosquitto[1588]: 1794298576: New connection from 127.0.0.1:49022 on port 1883.
+2026-11-10T17:16:16.960055+09:00 ssafy-01 mosquitto[1588]: 1794298576: New client connected from 127.0.0.1:49022 as auto-8ABB9EC6-C61D-0679-BBBD-D48005E95DC7 (p5, c1, k60).
+2026-11-10T17:16:17.004736+09:00 ssafy-01 mosquitto[1588]: 1794298577: Client auto-8ABB9EC6-C61D-0679-BBBD-D48005E95DC7 disconnected.
+2026-11-10T17:16:27.025710+09:00 ssafy-01 mosquitto[1588]: 1794298587: New connection from 127.0.0.1:52314 on port 1883.
+2026-11-10T17:16:27.025772+09:00 ssafy-01 mosquitto[1588]: 1794298587: New client connected from 127.0.0.1:52314 as auto-3F9A7702-BE95-3C3E-DC0D-6AE3B98B0A67 (p5, c1, k60).
+2026-11-10T17:16:27.068726+09:00 ssafy-01 mosquitto[1588]: 1794298587: Client auto-3F9A7702-BE95-3C3E-DC0D-6AE3B98B0A67 disconnected.
+2026-11-10T17:16:37.090528+09:00 ssafy-01 mosquitto[1588]: 1794298597: New connection from 127.0.0.1:53388 on port 1883.
+2026-11-10T17:16:37.090590+09:00 ssafy-01 mosquitto[1588]: 1794298597: New client connected from 127.0.0.1:53388 as auto-2EFF81D9-64E9-FA9B-DAC2-92F158F6734F (p5, c1, k60).
+2026-11-10T17:16:37.132736+09:00 ssafy-01 mosquitto[1588]: 1794298597: Client auto-2EFF81D9-64E9-FA9B-DAC2-92F158F6734F disconnected.
+2026-11-10T17:16:47.154390+09:00 ssafy-01 mosquitto[1588]: 1794298607: New connection from 127.0.0.1:44774 on port 1883.
+2026-11-10T17:16:47.154454+09:00 ssafy-01 mosquitto[1588]: 1794298607: New client connected from 127.0.0.1:44774 as auto-FCBA34C0-9131-E336-EFAF-24A1FF6E7F35 (p5, c1, k60).
+2026-11-10T17:16:47.196734+09:00 ssafy-01 mosquitto[1588]: 1794298607: Client auto-FCBA34C0-9131-E336-EFAF-24A1FF6E7F35 disconnected.
+2026-11-10T17:16:57.221653+09:00 ssafy-01 mosquitto[1588]: 1794298617: New connection from 127.0.0.1:39158 on port 1883.
+2026-11-10T17:16:57.221727+09:00 ssafy-01 mosquitto[1588]: 1794298617: New client connected from 127.0.0.1:39158 as auto-0DD08C6B-E229-204D-FE04-741BFF6DA08F (p5, c1, k60).
+2026-11-10T17:16:57.268772+09:00 ssafy-01 mosquitto[1588]: 1794298617: Client auto-0DD08C6B-E229-204D-FE04-741BFF6DA08F disconnected.
+2026-11-10T17:17:07.295903+09:00 ssafy-01 mosquitto[1588]: 1794298627: New connection from 127.0.0.1:45426 on port 1883.
+2026-11-10T17:17:07.295990+09:00 ssafy-01 mosquitto[1588]: 1794298627: New client connected from 127.0.0.1:45426 as auto-D2C587BD-8F3F-25E9-44AC-1EAF8E08C8F9 (p5, c1, k60).
+2026-11-10T17:17:07.336773+09:00 ssafy-01 mosquitto[1588]: 1794298627: Client auto-D2C587BD-8F3F-25E9-44AC-1EAF8E08C8F9 disconnected.
+2026-11-10T17:17:17.360894+09:00 ssafy-01 mosquitto[1588]: 1794298637: New connection from 127.0.0.1:40364 on port 1883.
+2026-11-10T17:17:17.360956+09:00 ssafy-01 mosquitto[1588]: 1794298637: New client connected from 127.0.0.1:40364 as auto-8DACD0FA-3C55-398A-4475-C1E5FEFE97C9 (p5, c1, k60).
+2026-11-10T17:17:17.404727+09:00 ssafy-01 mosquitto[1588]: 1794298637: Client auto-8DACD0FA-3C55-398A-4475-C1E5FEFE97C9 disconnected.
+2026-11-10T17:17:27.429547+09:00 ssafy-01 mosquitto[1588]: 1794298647: New connection from 127.0.0.1:38148 on port 1883.
+2026-11-10T17:17:27.429605+09:00 ssafy-01 mosquitto[1588]: 1794298647: New client connected from 127.0.0.1:38148 as auto-DB278FC4-630C-22C6-2FE1-1AA93EE29B8D (p5, c1, k60).
+2026-11-10T17:17:27.472730+09:00 ssafy-01 mosquitto[1588]: 1794298647: Client auto-DB278FC4-630C-22C6-2FE1-1AA93EE29B8D disconnected.
+2026-11-10T17:17:37.493254+09:00 ssafy-01 mosquitto[1588]: 1794298657: New connection from 127.0.0.1:42882 on port 1883.
+2026-11-10T17:17:37.493312+09:00 ssafy-01 mosquitto[1588]: 1794298657: New client connected from 127.0.0.1:42882 as auto-4C39849D-95B5-EC68-ACF8-62D76F3E44E1 (p5, c1, k60).
+2026-11-10T17:17:37.536726+09:00 ssafy-01 mosquitto[1588]: 1794298657: Client auto-4C39849D-95B5-EC68-ACF8-62D76F3E44E1 disconnected.
+2026-11-10T17:17:47.558309+09:00 ssafy-01 mosquitto[1588]: 1794298667: New connection from 127.0.0.1:34372 on port 1883.
+2026-11-10T17:17:47.558366+09:00 ssafy-01 mosquitto[1588]: 1794298667: New client connected from 127.0.0.1:34372 as auto-FEDE9E15-6652-7AA5-AE9C-8120F4ABFB0A (p5, c1, k60).
+2026-11-10T17:17:47.600721+09:00 ssafy-01 mosquitto[1588]: 1794298667: Client auto-FEDE9E15-6652-7AA5-AE9C-8120F4ABFB0A disconnected.
+2026-11-10T17:17:57.622506+09:00 ssafy-01 mosquitto[1588]: 1794298677: New connection from 127.0.0.1:34964 on port 1883.
+2026-11-10T17:17:57.622566+09:00 ssafy-01 mosquitto[1588]: 1794298677: New client connected from 127.0.0.1:34964 as auto-B760A235-82BF-919B-41AB-53B35400452A (p5, c1, k60).
+2026-11-10T17:17:57.668739+09:00 ssafy-01 mosquitto[1588]: 1794298677: Client auto-B760A235-82BF-919B-41AB-53B35400452A disconnected.
+2026-11-10T17:18:07.693816+09:00 ssafy-01 mosquitto[1588]: 1794298687: New connection from 127.0.0.1:37926 on port 1883.
+2026-11-10T17:18:07.693890+09:00 ssafy-01 mosquitto[1588]: 1794298687: New client connected from 127.0.0.1:37926 as auto-358B905D-E21D-398D-6D8E-B0BEC5236486 (p5, c1, k60).
+2026-11-10T17:18:07.736763+09:00 ssafy-01 mosquitto[1588]: 1794298687: Client auto-358B905D-E21D-398D-6D8E-B0BEC5236486 disconnected.
+2026-11-10T17:18:17.764109+09:00 ssafy-01 mosquitto[1588]: 1794298697: New connection from 127.0.0.1:52700 on port 1883.
+2026-11-10T17:18:17.764185+09:00 ssafy-01 mosquitto[1588]: 1794298697: New client connected from 127.0.0.1:52700 as auto-AD8E5E5A-3DA3-8B1E-59A3-76F1BBE50060 (p5, c1, k60).
+2026-11-10T17:18:17.804753+09:00 ssafy-01 mosquitto[1588]: 1794298697: Client auto-AD8E5E5A-3DA3-8B1E-59A3-76F1BBE50060 disconnected.
+2026-11-10T17:18:27.831884+09:00 ssafy-01 mosquitto[1588]: 1794298707: New connection from 127.0.0.1:33986 on port 1883.
+2026-11-10T17:18:27.831959+09:00 ssafy-01 mosquitto[1588]: 1794298707: New client connected from 127.0.0.1:33986 as auto-D17117F4-25BD-805D-AE1F-1AE1A8213195 (p5, c1, k60).
+2026-11-10T17:18:27.872787+09:00 ssafy-01 mosquitto[1588]: 1794298707: Client auto-D17117F4-25BD-805D-AE1F-1AE1A8213195 disconnected.
+2026-11-10T17:18:37.896088+09:00 ssafy-01 mosquitto[1588]: 1794298717: New connection from 127.0.0.1:41290 on port 1883.
+2026-11-10T17:18:37.896149+09:00 ssafy-01 mosquitto[1588]: 1794298717: New client connected from 127.0.0.1:41290 as auto-F3168FDD-5162-8A17-4C28-2E8E73BB7DB9 (p5, c1, k60).
+2026-11-10T17:18:37.936730+09:00 ssafy-01 mosquitto[1588]: 1794298717: Client auto-F3168FDD-5162-8A17-4C28-2E8E73BB7DB9 disconnected.
+2026-11-10T17:18:47.958383+09:00 ssafy-01 mosquitto[1588]: 1794298727: New connection from 127.0.0.1:33310 on port 1883.
+2026-11-10T17:18:47.958446+09:00 ssafy-01 mosquitto[1588]: 1794298727: New client connected from 127.0.0.1:33310 as auto-3191CD74-C52D-05F7-9352-1C0D6E003FBF (p5, c1, k60).
+2026-11-10T17:18:48.000732+09:00 ssafy-01 mosquitto[1588]: 1794298727: Client auto-3191CD74-C52D-05F7-9352-1C0D6E003FBF disconnected.
+2026-11-10T17:18:58.021471+09:00 ssafy-01 mosquitto[1588]: 1794298738: New connection from 127.0.0.1:54212 on port 1883.
+2026-11-10T17:18:58.021528+09:00 ssafy-01 mosquitto[1588]: 1794298738: New client connected from 127.0.0.1:54212 as auto-6018DF00-53E6-803D-8609-83FC9C54C366 (p5, c1, k60).
+2026-11-10T17:18:58.064726+09:00 ssafy-01 mosquitto[1588]: 1794298738: Client auto-6018DF00-53E6-803D-8609-83FC9C54C366 disconnected.
+2026-11-10T17:19:08.086536+09:00 ssafy-01 mosquitto[1588]: 1794298748: New connection from 127.0.0.1:34454 on port 1883.
+2026-11-10T17:19:08.086596+09:00 ssafy-01 mosquitto[1588]: 1794298748: New client connected from 127.0.0.1:34454 as auto-15405243-3A64-CCD1-B5BB-A1C1CED7FA58 (p5, c1, k60).
+2026-11-10T17:19:08.128729+09:00 ssafy-01 mosquitto[1588]: 1794298748: Client auto-15405243-3A64-CCD1-B5BB-A1C1CED7FA58 disconnected.
+2026-11-10T17:19:18.149495+09:00 ssafy-01 mosquitto[1588]: 1794298758: New connection from 127.0.0.1:38732 on port 1883.
+2026-11-10T17:19:18.149557+09:00 ssafy-01 mosquitto[1588]: 1794298758: New client connected from 127.0.0.1:38732 as auto-16FD0E9C-05FE-3536-96DD-E09E8622779C (p5, c1, k60).
+2026-11-10T17:19:18.192730+09:00 ssafy-01 mosquitto[1588]: 1794298758: Client auto-16FD0E9C-05FE-3536-96DD-E09E8622779C disconnected.
+2026-11-10T17:19:28.214505+09:00 ssafy-01 mosquitto[1588]: 1794298768: New connection from 127.0.0.1:43450 on port 1883.
+2026-11-10T17:19:28.214564+09:00 ssafy-01 mosquitto[1588]: 1794298768: New client connected from 127.0.0.1:43450 as auto-EDC37705-ABE3-76D8-66C5-3B185D95921A (p5, c1, k60).
+2026-11-10T17:19:28.256718+09:00 ssafy-01 mosquitto[1588]: 1794298768: Client auto-EDC37705-ABE3-76D8-66C5-3B185D95921A disconnected.
+2026-11-10T17:19:38.287279+09:00 ssafy-01 mosquitto[1588]: 1794298778: New connection from 127.0.0.1:43632 on port 1883.
+2026-11-10T17:19:38.287403+09:00 ssafy-01 mosquitto[1588]: 1794298778: New client connected from 127.0.0.1:43632 as auto-CB2691D1-D8F2-18B8-E133-2E235573AEB3 (p5, c1, k60).
+2026-11-10T17:19:38.328929+09:00 ssafy-01 mosquitto[1588]: 1794298778: Client auto-CB2691D1-D8F2-18B8-E133-2E235573AEB3 disconnected.
+2026-11-10T17:19:48.360212+09:00 ssafy-01 mosquitto[1588]: 1794298788: New connection from 127.0.0.1:40040 on port 1883.
+2026-11-10T17:19:48.360283+09:00 ssafy-01 mosquitto[1588]: 1794298788: New client connected from 127.0.0.1:40040 as auto-AD87A02F-0E71-14BF-0CD1-897600D23A63 (p5, c1, k60).
+2026-11-10T17:19:48.400756+09:00 ssafy-01 mosquitto[1588]: 1794298788: Client auto-AD87A02F-0E71-14BF-0CD1-897600D23A63 disconnected.
+2026-11-10T17:19:58.428271+09:00 ssafy-01 mosquitto[1588]: 1794298798: New connection from 127.0.0.1:57802 on port 1883.
+2026-11-10T17:19:58.428342+09:00 ssafy-01 mosquitto[1588]: 1794298798: New client connected from 127.0.0.1:57802 as auto-320DF8D5-03EB-FF10-0C28-37EF32EBAD73 (p5, c1, k60).
+2026-11-10T17:19:58.472791+09:00 ssafy-01 mosquitto[1588]: 1794298798: Client auto-320DF8D5-03EB-FF10-0C28-37EF32EBAD73 disconnected.
+2026-11-10T17:20:08.497941+09:00 ssafy-01 mosquitto[1588]: 1794298808: New connection from 127.0.0.1:41770 on port 1883.
+2026-11-10T17:20:08.497997+09:00 ssafy-01 mosquitto[1588]: 1794298808: New client connected from 127.0.0.1:41770 as auto-78859856-9C5E-0F64-ECA9-D06CEE7605C0 (p5, c1, k60).
+2026-11-10T17:20:08.540819+09:00 ssafy-01 mosquitto[1588]: 1794298808: Client auto-78859856-9C5E-0F64-ECA9-D06CEE7605C0 disconnected.
+2026-11-10T17:20:18.566219+09:00 ssafy-01 mosquitto[1588]: 1794298818: New connection from 127.0.0.1:56492 on port 1883.
+2026-11-10T17:20:18.566291+09:00 ssafy-01 mosquitto[1588]: 1794298818: New client connected from 127.0.0.1:56492 as auto-3CBD4EE6-123E-C5D3-BC38-EB0FD89C5934 (p5, c1, k60).
+2026-11-10T17:20:18.612753+09:00 ssafy-01 mosquitto[1588]: 1794298818: Client auto-3CBD4EE6-123E-C5D3-BC38-EB0FD89C5934 disconnected.
+2026-11-10T17:20:28.640023+09:00 ssafy-01 mosquitto[1588]: 1794298828: New connection from 127.0.0.1:60390 on port 1883.
+2026-11-10T17:20:28.640096+09:00 ssafy-01 mosquitto[1588]: 1794298828: New client connected from 127.0.0.1:60390 as auto-5D6D207F-25CE-B1F8-D451-BC3F1D4428D4 (p5, c1, k60).
+2026-11-10T17:20:28.680753+09:00 ssafy-01 mosquitto[1588]: 1794298828: Client auto-5D6D207F-25CE-B1F8-D451-BC3F1D4428D4 disconnected.
+2026-11-10T17:20:38.707949+09:00 ssafy-01 mosquitto[1588]: 1794298838: New connection from 127.0.0.1:57984 on port 1883.
+2026-11-10T17:20:38.708021+09:00 ssafy-01 mosquitto[1588]: 1794298838: New client connected from 127.0.0.1:57984 as auto-CAB6471C-183F-FCEE-FAF4-52FA5787DD77 (p5, c1, k60).
+2026-11-10T17:20:38.748768+09:00 ssafy-01 mosquitto[1588]: 1794298838: Client auto-CAB6471C-183F-FCEE-FAF4-52FA5787DD77 disconnected.
+2026-11-10T17:20:48.776149+09:00 ssafy-01 mosquitto[1588]: 1794298848: New connection from 127.0.0.1:49972 on port 1883.
+2026-11-10T17:20:48.776225+09:00 ssafy-01 mosquitto[1588]: 1794298848: New client connected from 127.0.0.1:49972 as auto-874B055E-E49E-DDF5-1749-FBF3037B76B2 (p5, c1, k60).
+2026-11-10T17:20:48.816780+09:00 ssafy-01 mosquitto[1588]: 1794298848: Client auto-874B055E-E49E-DDF5-1749-FBF3037B76B2 disconnected.
+2026-11-10T17:20:58.840830+09:00 ssafy-01 mosquitto[1588]: 1794298858: New connection from 127.0.0.1:55962 on port 1883.
+2026-11-10T17:20:58.840900+09:00 ssafy-01 mosquitto[1588]: 1794298858: New client connected from 127.0.0.1:55962 as auto-CD48644B-D077-EF5F-F8FB-8F42A2C67D98 (p5, c1, k60).
+2026-11-10T17:20:58.884750+09:00 ssafy-01 mosquitto[1588]: 1794298858: Client auto-CD48644B-D077-EF5F-F8FB-8F42A2C67D98 disconnected.
+2026-11-10T17:21:08.910029+09:00 ssafy-01 mosquitto[1588]: 1794298868: New connection from 127.0.0.1:58552 on port 1883.
+2026-11-10T17:21:08.910103+09:00 ssafy-01 mosquitto[1588]: 1794298868: New client connected from 127.0.0.1:58552 as auto-41E23454-3A05-402C-96A3-E09F6EC741CB (p5, c1, k60).
+2026-11-10T17:21:08.952774+09:00 ssafy-01 mosquitto[1588]: 1794298868: Client auto-41E23454-3A05-402C-96A3-E09F6EC741CB disconnected.
+2026-11-10T17:21:18.984141+09:00 ssafy-01 mosquitto[1588]: 1794298878: New connection from 127.0.0.1:50592 on port 1883.
+2026-11-10T17:21:18.984215+09:00 ssafy-01 mosquitto[1588]: 1794298878: New client connected from 127.0.0.1:50592 as auto-53912A00-16CF-476A-A479-A5F0BBFC6AC3 (p5, c1, k60).
+2026-11-10T17:21:19.028750+09:00 ssafy-01 mosquitto[1588]: 1794298879: Client auto-53912A00-16CF-476A-A479-A5F0BBFC6AC3 disconnected.
+2026-11-10T17:21:29.056388+09:00 ssafy-01 mosquitto[1588]: 1794298889: New connection from 127.0.0.1:38114 on port 1883.
+2026-11-10T17:21:29.056468+09:00 ssafy-01 mosquitto[1588]: 1794298889: New client connected from 127.0.0.1:38114 as auto-5C379AFA-891F-0645-118B-55296062561C (p5, c1, k60).
+2026-11-10T17:21:29.100939+09:00 ssafy-01 mosquitto[1588]: 1794298889: Client auto-5C379AFA-891F-0645-118B-55296062561C disconnected.
+2026-11-10T17:21:39.129304+09:00 ssafy-01 mosquitto[1588]: 1794298899: New connection from 127.0.0.1:48088 on port 1883.
+2026-11-10T17:21:39.129375+09:00 ssafy-01 mosquitto[1588]: 1794298899: New client connected from 127.0.0.1:48088 as auto-A4E8B4D3-6360-E8F2-F72E-BED2FED7B072 (p5, c1, k60).
+2026-11-10T17:21:39.172769+09:00 ssafy-01 mosquitto[1588]: 1794298899: Client auto-A4E8B4D3-6360-E8F2-F72E-BED2FED7B072 disconnected.
+2026-11-10T17:21:49.200014+09:00 ssafy-01 mosquitto[1588]: 1794298909: New connection from 127.0.0.1:53598 on port 1883.
+2026-11-10T17:21:49.200081+09:00 ssafy-01 mosquitto[1588]: 1794298909: New client connected from 127.0.0.1:53598 as auto-3B26AC23-9D61-030C-F40F-70D7A360DD81 (p5, c1, k60).
+2026-11-10T17:21:49.244767+09:00 ssafy-01 mosquitto[1588]: 1794298909: Client auto-3B26AC23-9D61-030C-F40F-70D7A360DD81 disconnected.
+2026-11-10T17:21:59.271792+09:00 ssafy-01 mosquitto[1588]: 1794298919: New connection from 127.0.0.1:43788 on port 1883.
+2026-11-10T17:21:59.271863+09:00 ssafy-01 mosquitto[1588]: 1794298919: New client connected from 127.0.0.1:43788 as auto-CF4FCBB4-B2F6-4799-3F4F-C0986635F582 (p5, c1, k60).
+2026-11-10T17:21:59.312766+09:00 ssafy-01 mosquitto[1588]: 1794298919: Client auto-CF4FCBB4-B2F6-4799-3F4F-C0986635F582 disconnected.
+2026-11-10T17:22:09.340123+09:00 ssafy-01 mosquitto[1588]: 1794298929: New connection from 127.0.0.1:58890 on port 1883.
+2026-11-10T17:22:09.340199+09:00 ssafy-01 mosquitto[1588]: 1794298929: New client connected from 127.0.0.1:58890 as auto-CAEEDDC5-AF9F-C889-B6A9-5F91FA146856 (p5, c1, k60).
+2026-11-10T17:22:09.384752+09:00 ssafy-01 mosquitto[1588]: 1794298929: Client auto-CAEEDDC5-AF9F-C889-B6A9-5F91FA146856 disconnected.
+2026-11-10T17:22:19.412287+09:00 ssafy-01 mosquitto[1588]: 1794298939: New connection from 127.0.0.1:51220 on port 1883.
+2026-11-10T17:22:19.412360+09:00 ssafy-01 mosquitto[1588]: 1794298939: New client connected from 127.0.0.1:51220 as auto-5FF3A7AC-C797-194A-AC39-D2F36B348BA3 (p5, c1, k60).
+2026-11-10T17:22:19.452793+09:00 ssafy-01 mosquitto[1588]: 1794298939: Client auto-5FF3A7AC-C797-194A-AC39-D2F36B348BA3 disconnected.
+2026-11-10T17:22:29.480230+09:00 ssafy-01 mosquitto[1588]: 1794298949: New connection from 127.0.0.1:56800 on port 1883.
+2026-11-10T17:22:29.480303+09:00 ssafy-01 mosquitto[1588]: 1794298949: New client connected from 127.0.0.1:56800 as auto-00EBE128-8D6B-5DDB-4DB4-BE76DA6CFD91 (p5, c1, k60).
+2026-11-10T17:22:29.520797+09:00 ssafy-01 mosquitto[1588]: 1794298949: Client auto-00EBE128-8D6B-5DDB-4DB4-BE76DA6CFD91 disconnected.
+2026-11-10T17:22:39.544269+09:00 ssafy-01 mosquitto[1588]: 1794298959: New connection from 127.0.0.1:36654 on port 1883.
+2026-11-10T17:22:39.544328+09:00 ssafy-01 mosquitto[1588]: 1794298959: New client connected from 127.0.0.1:36654 as auto-A04555A1-6F50-C9DD-8F4E-2D73D0C25159 (p5, c1, k60).
+2026-11-10T17:22:39.584727+09:00 ssafy-01 mosquitto[1588]: 1794298959: Client auto-A04555A1-6F50-C9DD-8F4E-2D73D0C25159 disconnected.
+2026-11-10T17:22:49.605996+09:00 ssafy-01 mosquitto[1588]: 1794298969: New connection from 127.0.0.1:50820 on port 1883.
+2026-11-10T17:22:49.606053+09:00 ssafy-01 mosquitto[1588]: 1794298969: New client connected from 127.0.0.1:50820 as auto-29C3664C-695C-1554-ADB8-8C0C8436ABA0 (p5, c1, k60).
+2026-11-10T17:22:49.648731+09:00 ssafy-01 mosquitto[1588]: 1794298969: Client auto-29C3664C-695C-1554-ADB8-8C0C8436ABA0 disconnected.
+2026-11-10T17:22:59.669904+09:00 ssafy-01 mosquitto[1588]: 1794298979: New connection from 127.0.0.1:45948 on port 1883.
+2026-11-10T17:22:59.669963+09:00 ssafy-01 mosquitto[1588]: 1794298979: New client connected from 127.0.0.1:45948 as auto-923AC69E-EC9F-BEB6-4C29-9CFD83DF6C08 (p5, c1, k60).
+2026-11-10T17:22:59.712730+09:00 ssafy-01 mosquitto[1588]: 1794298979: Client auto-923AC69E-EC9F-BEB6-4C29-9CFD83DF6C08 disconnected.
+2026-11-10T17:23:09.733541+09:00 ssafy-01 mosquitto[1588]: 1794298989: New connection from 127.0.0.1:42752 on port 1883.
+2026-11-10T17:23:09.733595+09:00 ssafy-01 mosquitto[1588]: 1794298989: New client connected from 127.0.0.1:42752 as auto-18F401EE-B29B-F15B-4DD2-70A6CDB3086E (p5, c1, k60).
+2026-11-10T17:23:09.776733+09:00 ssafy-01 mosquitto[1588]: 1794298989: Client auto-18F401EE-B29B-F15B-4DD2-70A6CDB3086E disconnected.
+2026-11-10T17:23:19.798384+09:00 ssafy-01 mosquitto[1588]: 1794298999: New connection from 127.0.0.1:35064 on port 1883.
+2026-11-10T17:23:19.798447+09:00 ssafy-01 mosquitto[1588]: 1794298999: New client connected from 127.0.0.1:35064 as auto-2AB32763-048D-0114-0272-98BE9BB89E1A (p5, c1, k60).
+2026-11-10T17:23:19.840722+09:00 ssafy-01 mosquitto[1588]: 1794298999: Client auto-2AB32763-048D-0114-0272-98BE9BB89E1A disconnected.
+2026-11-10T17:23:29.861719+09:00 ssafy-01 mosquitto[1588]: 1794299009: New connection from 127.0.0.1:60666 on port 1883.
+2026-11-10T17:23:29.861780+09:00 ssafy-01 mosquitto[1588]: 1794299009: New client connected from 127.0.0.1:60666 as auto-0F7C14A0-F465-31D3-7ADC-C39054C4C6C5 (p5, c1, k60).
+2026-11-10T17:23:29.904748+09:00 ssafy-01 mosquitto[1588]: 1794299009: Client auto-0F7C14A0-F465-31D3-7ADC-C39054C4C6C5 disconnected.
+2026-11-10T17:23:39.926832+09:00 ssafy-01 mosquitto[1588]: 1794299019: New connection from 127.0.0.1:35884 on port 1883.
+2026-11-10T17:23:39.926897+09:00 ssafy-01 mosquitto[1588]: 1794299019: New client connected from 127.0.0.1:35884 as auto-68F4AF86-1748-50E3-BF33-B15B6FD2291E (p5, c1, k60).
+2026-11-10T17:23:39.968724+09:00 ssafy-01 mosquitto[1588]: 1794299019: Client auto-68F4AF86-1748-50E3-BF33-B15B6FD2291E disconnected.
+2026-11-10T17:23:49.990511+09:00 ssafy-01 mosquitto[1588]: 1794299029: New connection from 127.0.0.1:48944 on port 1883.
+2026-11-10T17:23:49.990570+09:00 ssafy-01 mosquitto[1588]: 1794299029: New client connected from 127.0.0.1:48944 as auto-235B6823-BF08-2B5D-A61C-C422A77AD534 (p5, c1, k60).
+2026-11-10T17:23:50.032732+09:00 ssafy-01 mosquitto[1588]: 1794299030: Client auto-235B6823-BF08-2B5D-A61C-C422A77AD534 disconnected.
+2026-11-10T17:24:00.054718+09:00 ssafy-01 mosquitto[1588]: 1794299040: New connection from 127.0.0.1:49960 on port 1883.
+2026-11-10T17:24:00.054776+09:00 ssafy-01 mosquitto[1588]: 1794299040: New client connected from 127.0.0.1:49960 as auto-C1179837-A6FC-A99B-45D7-C77BC1B7A681 (p5, c1, k60).
+2026-11-10T17:24:00.096733+09:00 ssafy-01 mosquitto[1588]: 1794299040: Client auto-C1179837-A6FC-A99B-45D7-C77BC1B7A681 disconnected.
+2026-11-10T17:24:10.118686+09:00 ssafy-01 mosquitto[1588]: 1794299050: New connection from 127.0.0.1:55060 on port 1883.
+2026-11-10T17:24:10.118758+09:00 ssafy-01 mosquitto[1588]: 1794299050: New client connected from 127.0.0.1:55060 as auto-0DD8F3A0-CD32-5596-44B7-61E7AFE0B61D (p5, c1, k60).
+2026-11-10T17:24:10.160796+09:00 ssafy-01 mosquitto[1588]: 1794299050: Client auto-0DD8F3A0-CD32-5596-44B7-61E7AFE0B61D disconnected.
+2026-11-10T17:24:20.182425+09:00 ssafy-01 mosquitto[1588]: 1794299060: New connection from 127.0.0.1:38446 on port 1883.
+2026-11-10T17:24:20.182491+09:00 ssafy-01 mosquitto[1588]: 1794299060: New client connected from 127.0.0.1:38446 as auto-46AD6939-98F7-C11C-E606-BA8E08AC6B44 (p5, c1, k60).
+2026-11-10T17:24:20.224739+09:00 ssafy-01 mosquitto[1588]: 1794299060: Client auto-46AD6939-98F7-C11C-E606-BA8E08AC6B44 disconnected.
+2026-11-10T17:24:30.247127+09:00 ssafy-01 mosquitto[1588]: 1794299070: New connection from 127.0.0.1:33872 on port 1883.
+2026-11-10T17:24:30.247185+09:00 ssafy-01 mosquitto[1588]: 1794299070: New client connected from 127.0.0.1:33872 as auto-EBE38386-4413-B0DD-CF68-178B2843146C (p5, c1, k60).
+2026-11-10T17:24:30.289097+09:00 ssafy-01 mosquitto[1588]: 1794299070: Client auto-EBE38386-4413-B0DD-CF68-178B2843146C disconnected.
+2026-11-10T17:24:40.310968+09:00 ssafy-01 mosquitto[1588]: 1794299080: New connection from 127.0.0.1:58642 on port 1883.
+2026-11-10T17:24:40.311029+09:00 ssafy-01 mosquitto[1588]: 1794299080: New client connected from 127.0.0.1:58642 as auto-A59BE13F-E90A-4521-BE8E-A1595B77FA2B (p5, c1, k60).
+2026-11-10T17:24:40.352731+09:00 ssafy-01 mosquitto[1588]: 1794299080: Client auto-A59BE13F-E90A-4521-BE8E-A1595B77FA2B disconnected.
+2026-11-10T17:24:50.374835+09:00 ssafy-01 mosquitto[1588]: 1794299090: New connection from 127.0.0.1:38462 on port 1883.
+2026-11-10T17:24:50.374900+09:00 ssafy-01 mosquitto[1588]: 1794299090: New client connected from 127.0.0.1:38462 as auto-B5D0EF2C-4C2B-3A74-D840-91406178CC3D (p5, c1, k60).
+2026-11-10T17:24:50.417098+09:00 ssafy-01 mosquitto[1588]: 1794299090: Client auto-B5D0EF2C-4C2B-3A74-D840-91406178CC3D disconnected.
+2026-11-10T17:25:00.438686+09:00 ssafy-01 mosquitto[1588]: 1794299100: New connection from 127.0.0.1:37474 on port 1883.
+2026-11-10T17:25:00.438748+09:00 ssafy-01 mosquitto[1588]: 1794299100: New client connected from 127.0.0.1:37474 as auto-9860E845-FF72-1EE4-0C4E-8345AA24B6DD (p5, c1, k60).
+2026-11-10T17:25:00.480727+09:00 ssafy-01 mosquitto[1588]: 1794299100: Client auto-9860E845-FF72-1EE4-0C4E-8345AA24B6DD disconnected.
+2026-11-10T17:25:10.502684+09:00 ssafy-01 mosquitto[1588]: 1794299110: New connection from 127.0.0.1:53736 on port 1883.
+2026-11-10T17:25:10.502741+09:00 ssafy-01 mosquitto[1588]: 1794299110: New client connected from 127.0.0.1:53736 as auto-30E59F6A-468C-5889-8697-2A454F6A126B (p5, c1, k60).
+2026-11-10T17:25:10.544754+09:00 ssafy-01 mosquitto[1588]: 1794299110: Client auto-30E59F6A-468C-5889-8697-2A454F6A126B disconnected.
+2026-11-10T17:25:20.565973+09:00 ssafy-01 mosquitto[1588]: 1794299120: New connection from 127.0.0.1:43490 on port 1883.
+2026-11-10T17:25:20.566031+09:00 ssafy-01 mosquitto[1588]: 1794299120: New client connected from 127.0.0.1:43490 as auto-AB76FE45-4C79-37FF-8BD7-7F10B0A972CF (p5, c1, k60).
+2026-11-10T17:25:20.608732+09:00 ssafy-01 mosquitto[1588]: 1794299120: Client auto-AB76FE45-4C79-37FF-8BD7-7F10B0A972CF disconnected.
+2026-11-10T17:25:30.629595+09:00 ssafy-01 mosquitto[1588]: 1794299130: New connection from 127.0.0.1:37734 on port 1883.
+2026-11-10T17:25:30.629657+09:00 ssafy-01 mosquitto[1588]: 1794299130: New client connected from 127.0.0.1:37734 as auto-C8B92CBE-165D-5E89-6567-85FE196D334E (p5, c1, k60).
+2026-11-10T17:25:30.672724+09:00 ssafy-01 mosquitto[1588]: 1794299130: Client auto-C8B92CBE-165D-5E89-6567-85FE196D334E disconnected.
+2026-11-10T17:25:40.694075+09:00 ssafy-01 mosquitto[1588]: 1794299140: New connection from 127.0.0.1:38458 on port 1883.
+2026-11-10T17:25:40.694129+09:00 ssafy-01 mosquitto[1588]: 1794299140: New client connected from 127.0.0.1:38458 as auto-C84F1B1F-1303-2D72-56FC-112D5368DB7A (p5, c1, k60).
+2026-11-10T17:25:40.736762+09:00 ssafy-01 mosquitto[1588]: 1794299140: Client auto-C84F1B1F-1303-2D72-56FC-112D5368DB7A disconnected.
+2026-11-10T17:25:50.758429+09:00 ssafy-01 mosquitto[1588]: 1794299150: New connection from 127.0.0.1:57734 on port 1883.
+2026-11-10T17:25:50.758488+09:00 ssafy-01 mosquitto[1588]: 1794299150: New client connected from 127.0.0.1:57734 as auto-04D3C3DB-2824-5ABF-573A-7381543F3D1A (p5, c1, k60).
+2026-11-10T17:25:50.800735+09:00 ssafy-01 mosquitto[1588]: 1794299150: Client auto-04D3C3DB-2824-5ABF-573A-7381543F3D1A disconnected.
+2026-11-10T17:26:00.821956+09:00 ssafy-01 mosquitto[1588]: 1794299160: New connection from 127.0.0.1:58528 on port 1883.
+2026-11-10T17:26:00.822016+09:00 ssafy-01 mosquitto[1588]: 1794299160: New client connected from 127.0.0.1:58528 as auto-D88C79E2-DEBC-68EF-F90C-AA90F1D57F1D (p5, c1, k60).
+2026-11-10T17:26:00.868766+09:00 ssafy-01 mosquitto[1588]: 1794299160: Client auto-D88C79E2-DEBC-68EF-F90C-AA90F1D57F1D disconnected.
+2026-11-10T17:26:10.890225+09:00 ssafy-01 mosquitto[1588]: 1794299170: New connection from 127.0.0.1:38426 on port 1883.
+2026-11-10T17:26:10.890285+09:00 ssafy-01 mosquitto[1588]: 1794299170: New client connected from 127.0.0.1:38426 as auto-3E48CD28-0458-EA93-5DF3-BA344879B1E2 (p5, c1, k60).
+2026-11-10T17:26:10.932730+09:00 ssafy-01 mosquitto[1588]: 1794299170: Client auto-3E48CD28-0458-EA93-5DF3-BA344879B1E2 disconnected.
+2026-11-10T17:26:20.953582+09:00 ssafy-01 mosquitto[1588]: 1794299180: New connection from 127.0.0.1:37350 on port 1883.
+2026-11-10T17:26:20.953642+09:00 ssafy-01 mosquitto[1588]: 1794299180: New client connected from 127.0.0.1:37350 as auto-F3A9C584-E234-C334-0DE4-08A258AA0319 (p5, c1, k60).
+2026-11-10T17:26:20.996729+09:00 ssafy-01 mosquitto[1588]: 1794299180: Client auto-F3A9C584-E234-C334-0DE4-08A258AA0319 disconnected.
+2026-11-10T17:26:31.022626+09:00 ssafy-01 mosquitto[1588]: 1794299191: New connection from 127.0.0.1:42074 on port 1883.
+2026-11-10T17:26:31.022683+09:00 ssafy-01 mosquitto[1588]: 1794299191: New client connected from 127.0.0.1:42074 as auto-1EEC03F4-24EA-3B64-E4CA-AD12E1CB277D (p5, c1, k60).
+2026-11-10T17:26:31.064720+09:00 ssafy-01 mosquitto[1588]: 1794299191: Client auto-1EEC03F4-24EA-3B64-E4CA-AD12E1CB277D disconnected.
+2026-11-10T17:26:41.085669+09:00 ssafy-01 mosquitto[1588]: 1794299201: New connection from 127.0.0.1:60478 on port 1883.
+2026-11-10T17:26:41.085727+09:00 ssafy-01 mosquitto[1588]: 1794299201: New client connected from 127.0.0.1:60478 as auto-A8FEBC1E-0CA9-179A-30F1-1CE3B54EC5BD (p5, c1, k60).
+2026-11-10T17:26:41.128750+09:00 ssafy-01 mosquitto[1588]: 1794299201: Client auto-A8FEBC1E-0CA9-179A-30F1-1CE3B54EC5BD disconnected.
+2026-11-10T17:26:51.149303+09:00 ssafy-01 mosquitto[1588]: 1794299211: New connection from 127.0.0.1:47684 on port 1883.
+2026-11-10T17:26:51.149360+09:00 ssafy-01 mosquitto[1588]: 1794299211: New client connected from 127.0.0.1:47684 as auto-127C8F3E-D5BE-EFE0-6A2D-28C030A04545 (p5, c1, k60).
+2026-11-10T17:26:51.192737+09:00 ssafy-01 mosquitto[1588]: 1794299211: Client auto-127C8F3E-D5BE-EFE0-6A2D-28C030A04545 disconnected.
+2026-11-10T17:27:01.214333+09:00 ssafy-01 mosquitto[1588]: 1794299221: New connection from 127.0.0.1:49424 on port 1883.
+2026-11-10T17:27:01.214392+09:00 ssafy-01 mosquitto[1588]: 1794299221: New client connected from 127.0.0.1:49424 as auto-DC7C412F-9EF7-CBF2-60ED-E48FB3E4B01D (p5, c1, k60).
+2026-11-10T17:27:01.256737+09:00 ssafy-01 mosquitto[1588]: 1794299221: Client auto-DC7C412F-9EF7-CBF2-60ED-E48FB3E4B01D disconnected.
+2026-11-10T17:27:11.277709+09:00 ssafy-01 mosquitto[1588]: 1794299231: New connection from 127.0.0.1:56784 on port 1883.
+2026-11-10T17:27:11.277768+09:00 ssafy-01 mosquitto[1588]: 1794299231: New client connected from 127.0.0.1:56784 as auto-791678F8-8FD0-2827-5AB1-DC2972CA5EBD (p5, c1, k60).
+2026-11-10T17:27:11.320729+09:00 ssafy-01 mosquitto[1588]: 1794299231: Client auto-791678F8-8FD0-2827-5AB1-DC2972CA5EBD disconnected.
+2026-11-10T17:27:21.341307+09:00 ssafy-01 mosquitto[1588]: 1794299241: New connection from 127.0.0.1:45058 on port 1883.
+2026-11-10T17:27:21.341367+09:00 ssafy-01 mosquitto[1588]: 1794299241: New client connected from 127.0.0.1:45058 as auto-75796F61-D82E-FCD2-535A-65369A1ADE7C (p5, c1, k60).
+2026-11-10T17:27:21.384779+09:00 ssafy-01 mosquitto[1588]: 1794299241: Client auto-75796F61-D82E-FCD2-535A-65369A1ADE7C disconnected.
+2026-11-10T17:27:31.506319+09:00 ssafy-01 mosquitto[1588]: 1794299251: New connection from 127.0.0.1:53934 on port 1883.
+2026-11-10T17:27:31.506376+09:00 ssafy-01 mosquitto[1588]: 1794299251: New client connected from 127.0.0.1:53934 as auto-494E764B-9B3F-6802-965A-03C1B1986002 (p5, c1, k60).
+2026-11-10T17:27:31.548727+09:00 ssafy-01 mosquitto[1588]: 1794299251: Client auto-494E764B-9B3F-6802-965A-03C1B1986002 disconnected.
+2026-11-10T17:27:41.569562+09:00 ssafy-01 mosquitto[1588]: 1794299261: New connection from 127.0.0.1:46278 on port 1883.
+2026-11-10T17:27:41.569618+09:00 ssafy-01 mosquitto[1588]: 1794299261: New client connected from 127.0.0.1:46278 as auto-68F01976-37F8-A992-E996-FD8F03737751 (p5, c1, k60).
+2026-11-10T17:27:41.612719+09:00 ssafy-01 mosquitto[1588]: 1794299261: Client auto-68F01976-37F8-A992-E996-FD8F03737751 disconnected.
+2026-11-10T17:27:51.633382+09:00 ssafy-01 mosquitto[1588]: 1794299271: New connection from 127.0.0.1:49238 on port 1883.
+2026-11-10T17:27:51.633442+09:00 ssafy-01 mosquitto[1588]: 1794299271: New client connected from 127.0.0.1:49238 as auto-D342A6C3-7110-90C4-360F-2EE64002FD87 (p5, c1, k60).
+2026-11-10T17:27:51.676733+09:00 ssafy-01 mosquitto[1588]: 1794299271: Client auto-D342A6C3-7110-90C4-360F-2EE64002FD87 disconnected.
+2026-11-10T17:28:01.697440+09:00 ssafy-01 mosquitto[1588]: 1794299281: New connection from 127.0.0.1:59024 on port 1883.
+2026-11-10T17:28:01.697508+09:00 ssafy-01 mosquitto[1588]: 1794299281: New client connected from 127.0.0.1:59024 as auto-1E151B59-6BB4-5E5E-F49A-222FC1D2F97F (p5, c1, k60).
+2026-11-10T17:28:01.740730+09:00 ssafy-01 mosquitto[1588]: 1794299281: Client auto-1E151B59-6BB4-5E5E-F49A-222FC1D2F97F disconnected.
+2026-11-10T17:28:11.761627+09:00 ssafy-01 mosquitto[1588]: 1794299291: New connection from 127.0.0.1:37632 on port 1883.
+2026-11-10T17:28:11.761692+09:00 ssafy-01 mosquitto[1588]: 1794299291: New client connected from 127.0.0.1:37632 as auto-E29EC756-6FA3-B835-08D0-EFB8C0228E7D (p5, c1, k60).
+2026-11-10T17:28:11.804727+09:00 ssafy-01 mosquitto[1588]: 1794299291: Client auto-E29EC756-6FA3-B835-08D0-EFB8C0228E7D disconnected.
+2026-11-10T17:28:21.825234+09:00 ssafy-01 mosquitto[1588]: 1794299301: New connection from 127.0.0.1:43440 on port 1883.
+2026-11-10T17:28:21.825293+09:00 ssafy-01 mosquitto[1588]: 1794299301: New client connected from 127.0.0.1:43440 as auto-A12F2ABC-8DFC-BFA6-A70D-3F2D76D907FF (p5, c1, k60).
+2026-11-10T17:28:21.868743+09:00 ssafy-01 mosquitto[1588]: 1794299301: Client auto-A12F2ABC-8DFC-BFA6-A70D-3F2D76D907FF disconnected.
+2026-11-10T17:28:31.889923+09:00 ssafy-01 mosquitto[1588]: 1794299311: New connection from 127.0.0.1:47886 on port 1883.
+2026-11-10T17:28:31.889981+09:00 ssafy-01 mosquitto[1588]: 1794299311: New client connected from 127.0.0.1:47886 as auto-C1429BAB-F814-C67D-9542-A154FAF6493F (p5, c1, k60).
+2026-11-10T17:28:31.932739+09:00 ssafy-01 mosquitto[1588]: 1794299311: Client auto-C1429BAB-F814-C67D-9542-A154FAF6493F disconnected.
+2026-11-10T17:28:41.953528+09:00 ssafy-01 mosquitto[1588]: 1794299321: New connection from 127.0.0.1:55770 on port 1883.
+2026-11-10T17:28:41.953589+09:00 ssafy-01 mosquitto[1588]: 1794299321: New client connected from 127.0.0.1:55770 as auto-D92E054D-45B1-C226-C299-8E6FE4198412 (p5, c1, k60).
+2026-11-10T17:28:41.996734+09:00 ssafy-01 mosquitto[1588]: 1794299321: Client auto-D92E054D-45B1-C226-C299-8E6FE4198412 disconnected.
+2026-11-10T17:28:52.018442+09:00 ssafy-01 mosquitto[1588]: 1794299332: New connection from 127.0.0.1:53332 on port 1883.
+2026-11-10T17:28:52.018503+09:00 ssafy-01 mosquitto[1588]: 1794299332: New client connected from 127.0.0.1:53332 as auto-376F5D97-50A7-BBDE-4215-15C24B23B2BD (p5, c1, k60).
+2026-11-10T17:28:52.060738+09:00 ssafy-01 mosquitto[1588]: 1794299332: Client auto-376F5D97-50A7-BBDE-4215-15C24B23B2BD disconnected.
+2026-11-10T17:29:02.081317+09:00 ssafy-01 mosquitto[1588]: 1794299342: New connection from 127.0.0.1:47358 on port 1883.
+2026-11-10T17:29:02.081373+09:00 ssafy-01 mosquitto[1588]: 1794299342: New client connected from 127.0.0.1:47358 as auto-37F8FECD-1E6C-4834-9398-9B9790ECA8FD (p5, c1, k60).
+2026-11-10T17:29:02.124733+09:00 ssafy-01 mosquitto[1588]: 1794299342: Client auto-37F8FECD-1E6C-4834-9398-9B9790ECA8FD disconnected.
+2026-11-10T17:29:12.146129+09:00 ssafy-01 mosquitto[1588]: 1794299352: New connection from 127.0.0.1:55276 on port 1883.
+2026-11-10T17:29:12.146189+09:00 ssafy-01 mosquitto[1588]: 1794299352: New client connected from 127.0.0.1:55276 as auto-C0DADC07-C4C6-AA54-AF4D-AA8DC6760C65 (p5, c1, k60).
+2026-11-10T17:29:12.188731+09:00 ssafy-01 mosquitto[1588]: 1794299352: Client auto-C0DADC07-C4C6-AA54-AF4D-AA8DC6760C65 disconnected.
+2026-11-10T17:29:22.209247+09:00 ssafy-01 mosquitto[1588]: 1794299362: New connection from 127.0.0.1:45398 on port 1883.
+2026-11-10T17:29:22.209306+09:00 ssafy-01 mosquitto[1588]: 1794299362: New client connected from 127.0.0.1:45398 as auto-FE7110A0-F13C-2780-6BE3-8CDED2E4A718 (p5, c1, k60).
+2026-11-10T17:29:22.252720+09:00 ssafy-01 mosquitto[1588]: 1794299362: Client auto-FE7110A0-F13C-2780-6BE3-8CDED2E4A718 disconnected.
+2026-11-10T17:29:32.273568+09:00 ssafy-01 mosquitto[1588]: 1794299372: New connection from 127.0.0.1:47820 on port 1883.
+2026-11-10T17:29:32.273623+09:00 ssafy-01 mosquitto[1588]: 1794299372: New client connected from 127.0.0.1:47820 as auto-A36EEF4F-306A-E78B-44CB-566C7CBF0CDB (p5, c1, k60).
+2026-11-10T17:29:32.320724+09:00 ssafy-01 mosquitto[1588]: 1794299372: Client auto-A36EEF4F-306A-E78B-44CB-566C7CBF0CDB disconnected.
+2026-11-10T17:29:42.342946+09:00 ssafy-01 mosquitto[1588]: 1794299382: New connection from 127.0.0.1:57652 on port 1883.
+2026-11-10T17:29:42.343006+09:00 ssafy-01 mosquitto[1588]: 1794299382: New client connected from 127.0.0.1:57652 as auto-96520694-8C6F-6F38-946D-8D71D058C483 (p5, c1, k60).
+2026-11-10T17:29:42.384753+09:00 ssafy-01 mosquitto[1588]: 1794299382: Client auto-96520694-8C6F-6F38-946D-8D71D058C483 disconnected.
+2026-11-10T17:29:52.409929+09:00 ssafy-01 mosquitto[1588]: 1794299392: New connection from 127.0.0.1:40202 on port 1883.
+2026-11-10T17:29:52.410004+09:00 ssafy-01 mosquitto[1588]: 1794299392: New client connected from 127.0.0.1:40202 as auto-C2CF25EA-9307-2041-2290-741722349BA2 (p5, c1, k60).
+2026-11-10T17:29:52.452749+09:00 ssafy-01 mosquitto[1588]: 1794299392: Client auto-C2CF25EA-9307-2041-2290-741722349BA2 disconnected.
+2026-11-10T17:30:02.479886+09:00 ssafy-01 mosquitto[1588]: 1794299402: New connection from 127.0.0.1:54280 on port 1883.
+2026-11-10T17:30:02.479966+09:00 ssafy-01 mosquitto[1588]: 1794299402: New client connected from 127.0.0.1:54280 as auto-05FD3595-436E-CF17-3974-634C97084CAB (p5, c1, k60).
+2026-11-10T17:30:02.520757+09:00 ssafy-01 mosquitto[1588]: 1794299402: Client auto-05FD3595-436E-CF17-3974-634C97084CAB disconnected.
+2026-11-10T17:30:12.545354+09:00 ssafy-01 mosquitto[1588]: 1794299412: New connection from 127.0.0.1:42978 on port 1883.
+2026-11-10T17:30:12.545434+09:00 ssafy-01 mosquitto[1588]: 1794299412: New client connected from 127.0.0.1:42978 as auto-667B7016-C470-4E18-88C1-FB974DA17CA7 (p5, c1, k60).
+2026-11-10T17:30:12.588751+09:00 ssafy-01 mosquitto[1588]: 1794299412: Client auto-667B7016-C470-4E18-88C1-FB974DA17CA7 disconnected.
+2026-11-10T17:30:22.616091+09:00 ssafy-01 mosquitto[1588]: 1794299422: New connection from 127.0.0.1:43452 on port 1883.
+2026-11-10T17:30:22.616165+09:00 ssafy-01 mosquitto[1588]: 1794299422: New client connected from 127.0.0.1:43452 as auto-A175A0DB-3F20-640E-2A83-4159E28A109B (p5, c1, k60).
+2026-11-10T17:30:22.656766+09:00 ssafy-01 mosquitto[1588]: 1794299422: Client auto-A175A0DB-3F20-640E-2A83-4159E28A109B disconnected.
+2026-11-10T17:30:32.683958+09:00 ssafy-01 mosquitto[1588]: 1794299432: New connection from 127.0.0.1:59664 on port 1883.
+2026-11-10T17:30:32.684037+09:00 ssafy-01 mosquitto[1588]: 1794299432: New client connected from 127.0.0.1:59664 as auto-2E09A28A-5F58-7E2F-73CB-6C38D5E464A6 (p5, c1, k60).
+2026-11-10T17:30:32.728749+09:00 ssafy-01 mosquitto[1588]: 1794299432: Client auto-2E09A28A-5F58-7E2F-73CB-6C38D5E464A6 disconnected.
+2026-11-10T17:30:42.755938+09:00 ssafy-01 mosquitto[1588]: 1794299442: New connection from 127.0.0.1:38278 on port 1883.
+2026-11-10T17:30:42.756012+09:00 ssafy-01 mosquitto[1588]: 1794299442: New client connected from 127.0.0.1:38278 as auto-6EEB8E24-E2A1-6FC4-99A2-6B27C885CE64 (p5, c1, k60).
+2026-11-10T17:30:42.796773+09:00 ssafy-01 mosquitto[1588]: 1794299442: Client auto-6EEB8E24-E2A1-6FC4-99A2-6B27C885CE64 disconnected.
+2026-11-10T17:30:52.824210+09:00 ssafy-01 mosquitto[1588]: 1794299452: New connection from 127.0.0.1:53638 on port 1883.
+2026-11-10T17:30:52.824286+09:00 ssafy-01 mosquitto[1588]: 1794299452: New client connected from 127.0.0.1:53638 as auto-75824A6A-3963-EA85-D583-ED12D65659CC (p5, c1, k60).
+2026-11-10T17:30:52.864772+09:00 ssafy-01 mosquitto[1588]: 1794299452: Client auto-75824A6A-3963-EA85-D583-ED12D65659CC disconnected.
+2026-11-10T17:31:02.888329+09:00 ssafy-01 mosquitto[1588]: 1794299462: New connection from 127.0.0.1:41948 on port 1883.
+2026-11-10T17:31:02.888384+09:00 ssafy-01 mosquitto[1588]: 1794299462: New client connected from 127.0.0.1:41948 as auto-F6AAEE14-0843-6BAA-DDC0-E33AE43D5F41 (p5, c1, k60).
+2026-11-10T17:31:02.928737+09:00 ssafy-01 mosquitto[1588]: 1794299462: Client auto-F6AAEE14-0843-6BAA-DDC0-E33AE43D5F41 disconnected.
+2026-11-10T17:31:07.359515+09:00 ssafy-01 mosquitto[1588]: 1794299467: Client ssafy-01 disconnected.
+2026-11-10T17:31:08.673538+09:00 ssafy-01 mosquitto[1588]: 1794299468: New connection from 127.0.0.1:46537 on port 1883.
+2026-11-10T17:31:08.673657+09:00 ssafy-01 mosquitto[1588]: 1794299468: New client connected from 127.0.0.1:46537 as ssafy-01 (p5, c1, k7).
+2026-11-10T17:31:09.266186+09:00 ssafy-01 mosquitto[1588]: 1794299469: Client ssafy-02 disconnected.
+2026-11-10T17:32:10.010968+09:00 ssafy-01 mosquitto[1588]: 1794299530: Expiring client ssafy-02 due to timeout.
+2026-11-10T17:33:09.326539+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.3265] device (wlan0): state change: activated -> deactivating (reason 'user-requested', managed-type: 'full')
+2026-11-10T17:33:09.326776+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.3267] manager: NetworkManager state is now DISCONNECTING
+2026-11-10T17:33:09.327817+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.3278] audit: op="connection-deactivate" uuid="4ac5d155-da25-4204-9cc4-f47e9a102418" name="e111-hotspot" pid=19784 uid=0 result="success"
+2026-11-10T17:33:09.830499+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.8304] device (wlan0): supplicant interface state: completed -> disconnected
+2026-11-10T17:33:09.830518+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.8305] device (p2p-dev-wlan0): supplicant management interface state: completed -> disconnected
+2026-11-10T17:33:09.830576+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.8305] device (wlan0): state change: deactivating -> disconnected (reason 'user-requested', managed-type: 'full')
+2026-11-10T17:33:09.830788+09:00 ssafy-01 dnsmasq[12490]: exiting on receipt of SIGTERM
+2026-11-10T17:33:09.869257+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.8692] manager: NetworkManager state is now DISCONNECTED
+2026-11-10T17:33:09.924273+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9242] agent-manager: agent[66050478026ccc05,:1.424/nmcli-connect/0]: agent registered
+2026-11-10T17:33:09.925405+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9253] device (wlan0): Activation: starting connection 'SSAFY_202' (998ad1ec-006b-44cc-893a-9d9f5d5e2b2c)
+2026-11-10T17:33:09.925498+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9254] audit: op="connection-activate" uuid="998ad1ec-006b-44cc-893a-9d9f5d5e2b2c" name="SSAFY_202" pid=19808 uid=0 result="success"
+2026-11-10T17:33:09.925588+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9255] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+2026-11-10T17:33:09.925830+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9258] manager: NetworkManager state is now CONNECTING
+2026-11-10T17:33:09.926374+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9263] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+2026-11-10T17:33:09.926661+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9266] device (wlan0): Activation: (wifi) access point 'SSAFY_202' has security, but secrets are required.
+2026-11-10T17:33:09.926674+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9266] device (wlan0): state change: config -> need-auth (reason 'none', managed-type: 'full')
+2026-11-10T17:33:09.927757+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9277] device (wlan0): state change: need-auth -> prepare (reason 'none', managed-type: 'full')
+2026-11-10T17:33:09.927987+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9279] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+2026-11-10T17:33:09.928255+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9282] device (wlan0): Activation: (wifi) connection 'SSAFY_202' has security, and secrets exist.  No new secrets needed.
+2026-11-10T17:33:09.928299+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9282] Config: added 'ssid' value 'SSAFY_202'
+2026-11-10T17:33:09.928310+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9283] Config: added 'scan_ssid' value '1'
+2026-11-10T17:33:09.928320+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9283] Config: added 'bgscan' value 'simple:30:-65:300'
+2026-11-10T17:33:09.928337+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9283] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 FT-PSK SAE FT-SAE'
+2026-11-10T17:33:09.928347+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9283] Config: added 'auth_alg' value 'OPEN'
+2026-11-10T17:33:09.928354+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299589.9283] Config: added 'psk' value '<hidden>'
+2026-11-10T17:33:12.968142+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299592.9681] device (wlan0): supplicant interface state: disconnected -> scanning
+2026-11-10T17:33:12.968161+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299592.9681] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+2026-11-10T17:33:15.728697+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299595.7286] device (wlan0): supplicant interface state: scanning -> associating
+2026-11-10T17:33:15.728716+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299595.7287] device (p2p-dev-wlan0): supplicant management interface state: scanning -> associating
+2026-11-10T17:33:15.823010+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299595.8229] device (wlan0): supplicant interface state: associating -> completed
+2026-11-10T17:33:15.823033+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299595.8230] device (wlan0): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Connected to wireless network "SSAFY_202"
+2026-11-10T17:33:15.823051+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299595.8230] device (p2p-dev-wlan0): supplicant management interface state: associating -> completed
+2026-11-10T17:33:15.823495+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299595.8234] device (wlan0): state change: config -> ip-config (reason 'none', managed-type: 'full')
+2026-11-10T17:33:15.824696+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299595.8245] dhcp4 (wlan0): activation: beginning transaction (timeout in 45 seconds)
+2026-11-10T17:33:15.840208+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299595.8401] dhcp4 (wlan0): state changed new lease, address=192.168.30.58, acd pending
+2026-11-10T17:33:16.000718+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299596.0006] dhcp4 (wlan0): state changed new lease, address=192.168.30.58
+2026-11-10T17:33:16.005976+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299596.0059] policy: set 'SSAFY_202' (wlan0) as default for IPv4 routing and DNS
+2026-11-10T17:33:16.029289+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299596.0292] device (wlan0): state change: ip-config -> ip-check (reason 'none', managed-type: 'full')
+2026-11-10T17:33:16.031752+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299596.0317] device (wlan0): state change: ip-check -> secondaries (reason 'none', managed-type: 'full')
+2026-11-10T17:33:16.031941+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299596.0319] device (wlan0): state change: secondaries -> activated (reason 'none', managed-type: 'full')
+2026-11-10T17:33:16.032306+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299596.0322] manager: NetworkManager state is now CONNECTED_SITE
+2026-11-10T17:33:16.036515+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299596.0364] device (wlan0): Activation: successful, device activated.
+2026-11-10T17:33:16.037186+09:00 ssafy-01 NetworkManager[849]: <info>  [1794299596.0371] manager: NetworkManager state is now CONNECTED_GLOBAL
+2026-11-10T17:33:20.115569+09:00 ssafy-01 mosquitto[1588]: 1794299600: New connection from 192.168.30.84:34207 on port 1883.
+2026-11-10T17:33:20.115617+09:00 ssafy-01 mosquitto[1588]: 1794299600: New client connected from 192.168.30.84:34207 as ssafy-02 (p5, c1, k7).

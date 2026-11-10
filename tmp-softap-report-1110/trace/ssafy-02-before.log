@@ -1,0 +1,55 @@
+2026-11-10 17:02:13,394 INFO device.rest_api 설정 저장: voice=male (/home/ssafy-02/.config/e111/device.json)
+끊김: Unspecified error
+{"v":2,"device":"ssafy-02","stage":"link_down","mono_ns":30740990662332,"wall_ms":1794298132021,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Unspecified error"}}
+나: 연결 끊김
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":30740991659824,"wall_ms":1794298132022,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298132022,"type":"floor.state.participant","status":"disconnected"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":30740991659824,"wall_ms":1794298132022,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298132022,"type":"connection.status","status":"lost"}}
+접속: Success
+{"v":2,"device":"ssafy-02","stage":"link_up","mono_ns":30742021927059,"wall_ms":1794298133052,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Success"}}
+구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/state (QoS 1, e111/v1/utterance/+ 은 No Local)
+presence: ssafy-01 online
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":30742041662961,"wall_ms":1794298133072,"session":null,"turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"4ef28c70","seq":3,"kind":"resync","target":null,"reason":null}}
+발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#3)
+나: 세션 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":30742083151580,"wall_ms":1794298133114,"session":null,"turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"4ef28c70","seq":4,"kind":"resync","target":null,"reason":null}}
+발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#4)
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":30742042578712,"wall_ms":1794298133073,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298133073,"type":"floor.state.participant","status":"session_idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":30742042578712,"wall_ms":1794298133073,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298133073,"type":"connection.status","status":"ok"}}
+끊김: Keep alive timeout
+{"v":2,"device":"ssafy-02","stage":"link_down","mono_ns":30819287951649,"wall_ms":1794298210318,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Keep alive timeout"}}
+나: 연결 끊김
+끊김: Keep alive timeout
+{"v":2,"device":"ssafy-02","stage":"link_down","mono_ns":30819288136943,"wall_ms":1794298210319,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Keep alive timeout"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":30819288318463,"wall_ms":1794298210319,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298210319,"type":"floor.state.participant","status":"disconnected"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":30819289318463,"wall_ms":1794298210320,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298210320,"type":"connection.status","status":"lost"}}
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+TCP 연결 실패: 192.168.30.58:1883 (다시 시도함)
+2026-11-10 17:14:05,550 WARNING device.audio_out 이어폰 출력 이상 2회 (그중 못 받은 것 2회, 누적 2회)
+2026-11-10 17:14:05,613 INFO device.screen_ws 화면이 끊겼다 (화면2, 남은 0개, 답 못 준 명령 0개, 버린 메시지 0개)
+끝

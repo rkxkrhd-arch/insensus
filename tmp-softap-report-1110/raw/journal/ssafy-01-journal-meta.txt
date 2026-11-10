@@ -1,0 +1,4 @@
+uid=1000(ssafy-01) gid=1000(ssafy-01) groups=1000(ssafy-01),4(adm),20(dialout),24(cdrom),27(sudo),29(audio),44(video),46(plugdev),60(games),100(users),102(netdev),108(lpadmin),986(gpio),988(i2c),989(spi),992(render),996(input)
+Archived and active journals take up 181.7M in the file system.
+Storage=persistent
+SystemMaxUse=200M

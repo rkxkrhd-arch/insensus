@@ -1,0 +1,34 @@
+{
+ "devices": [
+  "ssafy-01",
+  "ssafy-02"
+ ],
+ "sessions": [
+  "s-2d3ae853-1",
+  "s-2d3ae853-2",
+  "s-2d3ae853-3",
+  "s-2d3ae853-4",
+  "s-2d3ae853-5",
+  "s-a62f0469-1",
+  "s-a62f0469-2",
+  "s-a62f0469-3",
+  "s-a62f0469-4",
+  "s-a62f0469-5"
+ ],
+ "lines": 995,
+ "utterances": 20,
+ "rows": 20,
+ "complete": 19,
+ "rows_with_missing": 1,
+ "lines_missing": {
+  "play_done": 1
+ },
+ "not_played": {},
+ "sentences_unsent": 0,
+ "mqtt_unsent": 0,
+ "commands": 69,
+ "commands_with_missing": 33,
+ "bad_lines": 0,
+ "duplicate_lines": 2,
+ "other_lines": 610
+}

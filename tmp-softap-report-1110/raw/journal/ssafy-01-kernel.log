@@ -1,0 +1,115 @@
+2026-11-10T17:15:53.156395+09:00 ssafy-01 kernel: usb usb3-port1: disabled by hub (EMI?), re-enabling...
+2026-11-10T17:15:53.156545+09:00 ssafy-01 kernel: usb 3-1: USB disconnect, device number 5
+2026-11-10T17:15:53.156995+09:00 ssafy-01 kernel: usb 3-1.3: USB disconnect, device number 6
+2026-11-10T17:15:53.252661+09:00 ssafy-01 kernel: usb 3-1.4: USB disconnect, device number 7
+2026-11-10T17:15:53.888654+09:00 ssafy-01 kernel: usb 3-1: new full-speed USB device number 8 using xhci-hcd
+2026-11-10T17:15:54.045402+09:00 ssafy-01 kernel: usb 3-1: New USB device found, idVendor=0a05, idProduct=7211, bcdDevice= 1.00
+2026-11-10T17:15:54.045474+09:00 ssafy-01 kernel: usb 3-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+2026-11-10T17:15:54.045625+09:00 ssafy-01 kernel: usb 3-1: Product: USB2.0 HUB
+2026-11-10T17:15:54.276653+09:00 ssafy-01 kernel: hub 3-1:1.0: USB hub found
+2026-11-10T17:15:54.280655+09:00 ssafy-01 kernel: hub 3-1:1.0: 4 ports detected
+2026-11-10T17:15:54.696654+09:00 ssafy-01 kernel: usb 3-1.3: new full-speed USB device number 9 using xhci-hcd
+2026-11-10T17:15:54.838442+09:00 ssafy-01 kernel: usb 3-1.3: New USB device found, idVendor=1b3f, idProduct=2008, bcdDevice= 1.00
+2026-11-10T17:15:54.838499+09:00 ssafy-01 kernel: usb 3-1.3: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-11-10T17:15:54.838773+09:00 ssafy-01 kernel: usb 3-1.3: Product: USB Audio Device
+2026-11-10T17:15:54.838885+09:00 ssafy-01 kernel: usb 3-1.3: Manufacturer: GeneralPlus
+2026-11-10T17:15:55.684657+09:00 ssafy-01 kernel: input: GeneralPlus USB Audio Device as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.3/3-1.3:1.3/0003:1B3F:2008.0007/input/input20
+2026-11-10T17:15:55.740656+09:00 ssafy-01 kernel: hid-generic 0003:1B3F:2008.0007: input,hidraw0: USB HID v2.01 Device [GeneralPlus USB Audio Device] on usb-xhci-hcd.1-1.3/input3
+2026-11-10T17:15:55.816650+09:00 ssafy-01 kernel: usb 3-1.4: new full-speed USB device number 10 using xhci-hcd
+2026-11-10T17:15:55.930500+09:00 ssafy-01 kernel: usb 3-1.4: New USB device found, idVendor=1ea7, idProduct=0066, bcdDevice= 2.00
+2026-11-10T17:15:55.930707+09:00 ssafy-01 kernel: usb 3-1.4: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+2026-11-10T17:15:55.930810+09:00 ssafy-01 kernel: usb 3-1.4: Product: 2.4G Mouse
+2026-11-10T17:15:56.212651+09:00 ssafy-01 kernel: input: 2.4G Mouse as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.0/0003:1EA7:0066.0008/input/input21
+2026-11-10T17:15:56.304653+09:00 ssafy-01 kernel: hid-generic 0003:1EA7:0066.0008: input,hidraw1: USB HID v1.10 Keyboard [2.4G Mouse] on usb-xhci-hcd.1-1.4/input0
+2026-11-10T17:15:56.327926+09:00 ssafy-01 kernel: input: 2.4G Mouse as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.1/0003:1EA7:0066.0009/input/input22
+2026-11-10T17:15:56.327962+09:00 ssafy-01 kernel: input: 2.4G Mouse as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.1/0003:1EA7:0066.0009/input/input23
+2026-11-10T17:15:56.328056+09:00 ssafy-01 kernel: input: 2.4G Mouse Consumer Control as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.1/0003:1EA7:0066.0009/input/input24
+2026-11-10T17:15:56.380828+09:00 ssafy-01 kernel: input: 2.4G Mouse System Control as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.1/0003:1EA7:0066.0009/input/input25
+2026-11-10T17:15:56.380868+09:00 ssafy-01 kernel: hid-generic 0003:1EA7:0066.0009: input,hiddev96,hidraw2: USB HID v1.10 Mouse [2.4G Mouse] on usb-xhci-hcd.1-1.4/input1
+2026-11-10T17:17:13.004668+09:00 ssafy-01 kernel: usb 3-1.3: USB disconnect, device number 9
+2026-11-10T17:17:13.336651+09:00 ssafy-01 kernel: usb 3-1.3: new full-speed USB device number 11 using xhci-hcd
+2026-11-10T17:17:13.730404+09:00 ssafy-01 kernel: usb 3-1.3: New USB device found, idVendor=1b3f, idProduct=2008, bcdDevice= 1.00
+2026-11-10T17:17:13.730675+09:00 ssafy-01 kernel: usb 3-1.3: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-11-10T17:17:13.730790+09:00 ssafy-01 kernel: usb 3-1.3: Product: USB Audio Device
+2026-11-10T17:17:13.730883+09:00 ssafy-01 kernel: usb 3-1.3: Manufacturer: GeneralPlus
+2026-11-10T17:17:14.536657+09:00 ssafy-01 kernel: input: GeneralPlus USB Audio Device as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.3/3-1.3:1.3/0003:1B3F:2008.000A/input/input27
+2026-11-10T17:17:14.592664+09:00 ssafy-01 kernel: hid-generic 0003:1B3F:2008.000A: input,hidraw0: USB HID v2.01 Device [GeneralPlus USB Audio Device] on usb-xhci-hcd.1-1.3/input3
+2026-11-10T17:18:35.194325+09:00 ssafy-01 kernel: usb 3-1: USB disconnect, device number 8
+2026-11-10T17:18:35.194823+09:00 ssafy-01 kernel: usb 3-1.3: USB disconnect, device number 11
+2026-11-10T17:18:35.308659+09:00 ssafy-01 kernel: usb 3-1.4: USB disconnect, device number 10
+2026-11-10T17:18:45.552651+09:00 ssafy-01 kernel: usb 3-1: new full-speed USB device number 12 using xhci-hcd
+2026-11-10T17:18:45.742040+09:00 ssafy-01 kernel: usb 3-1: New USB device found, idVendor=1b3f, idProduct=2008, bcdDevice= 1.00
+2026-11-10T17:18:45.742341+09:00 ssafy-01 kernel: usb 3-1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-11-10T17:18:45.742451+09:00 ssafy-01 kernel: usb 3-1: Product: USB Audio Device
+2026-11-10T17:18:45.742544+09:00 ssafy-01 kernel: usb 3-1: Manufacturer: GeneralPlus
+2026-11-10T17:18:46.060655+09:00 ssafy-01 kernel: input: GeneralPlus USB Audio Device as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1:1.3/0003:1B3F:2008.000B/input/input28
+2026-11-10T17:18:46.116672+09:00 ssafy-01 kernel: hid-generic 0003:1B3F:2008.000B: input,hidraw0: USB HID v2.01 Device [GeneralPlus USB Audio Device] on usb-xhci-hcd.1-1/input3
+2026-11-10T17:20:02.196691+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:02.204693+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:02.412659+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:02.416669+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:03.532678+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:03.536674+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:03.748664+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:03.753034+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:07.396680+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:07.400712+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:07.612662+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:07.616704+09:00 ssafy-01 kernel: hdmi-audio-codec hdmi-audio-codec.2.auto: HDMI: Unknown ELD version 0
+2026-11-10T17:20:40.888661+09:00 ssafy-01 kernel: usb 3-2: new high-speed USB device number 13 using xhci-hcd
+2026-11-10T17:20:41.024670+09:00 ssafy-01 kernel: usb 3-2: New USB device found, idVendor=0409, idProduct=005a, bcdDevice= 1.00
+2026-11-10T17:20:41.024991+09:00 ssafy-01 kernel: usb 3-2: New USB device strings: Mfr=0, Product=0, SerialNumber=0
+2026-11-10T17:20:41.074296+09:00 ssafy-01 kernel: hub 3-2:1.0: USB hub found
+2026-11-10T17:20:41.074609+09:00 ssafy-01 kernel: hub 3-2:1.0: 3 ports detected
+2026-11-10T17:20:41.360659+09:00 ssafy-01 kernel: usb 3-2.1: new full-speed USB device number 14 using xhci-hcd
+2026-11-10T17:20:41.472572+09:00 ssafy-01 kernel: usb 3-2.1: New USB device found, idVendor=0853, idProduct=0100, bcdDevice= 1.02
+2026-11-10T17:20:41.472900+09:00 ssafy-01 kernel: usb 3-2.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-11-10T17:20:41.473079+09:00 ssafy-01 kernel: usb 3-2.1: Product: HHKB Professional
+2026-11-10T17:20:41.473231+09:00 ssafy-01 kernel: usb 3-2.1: Manufacturer: Topre Corporation
+2026-11-10T17:20:41.556655+09:00 ssafy-01 kernel: input: Topre Corporation HHKB Professional as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-2/3-2.1/3-2.1:1.0/0003:0853:0100.000C/input/input29
+2026-11-10T17:20:41.648660+09:00 ssafy-01 kernel: hid-generic 0003:0853:0100.000C: input,hidraw1: USB HID v1.11 Keyboard [Topre Corporation HHKB Professional] on usb-xhci-hcd.1-2.1/input0
+2026-11-10T17:22:26.376664+09:00 ssafy-01 kernel: usb 3-2: USB disconnect, device number 13
+2026-11-10T17:22:26.377143+09:00 ssafy-01 kernel: usb 3-2.1: USB disconnect, device number 14
+2026-11-10T17:22:37.884796+09:00 ssafy-01 kernel: usb 3-1: USB disconnect, device number 12
+2026-11-10T17:22:44.912657+09:00 ssafy-01 kernel: usb 3-1: new full-speed USB device number 15 using xhci-hcd
+2026-11-10T17:22:45.069041+09:00 ssafy-01 kernel: usb 3-1: New USB device found, idVendor=0a05, idProduct=7211, bcdDevice= 1.00
+2026-11-10T17:22:45.069306+09:00 ssafy-01 kernel: usb 3-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+2026-11-10T17:22:45.069416+09:00 ssafy-01 kernel: usb 3-1: Product: USB2.0 HUB
+2026-11-10T17:22:45.308651+09:00 ssafy-01 kernel: hub 3-1:1.0: USB hub found
+2026-11-10T17:22:45.312650+09:00 ssafy-01 kernel: hub 3-1:1.0: 4 ports detected
+2026-11-10T17:22:45.728655+09:00 ssafy-01 kernel: usb 3-1.3: new full-speed USB device number 16 using xhci-hcd
+2026-11-10T17:22:45.820649+09:00 ssafy-01 kernel: usb 3-1.3: not running at top speed; connect to a high speed hub
+2026-11-10T17:22:45.823071+09:00 ssafy-01 kernel: usb 3-1.3: New USB device found, idVendor=0409, idProduct=005a, bcdDevice= 1.00
+2026-11-10T17:22:45.823283+09:00 ssafy-01 kernel: usb 3-1.3: New USB device strings: Mfr=0, Product=0, SerialNumber=0
+2026-11-10T17:22:46.076084+09:00 ssafy-01 kernel: hub 3-1.3:1.0: USB hub found
+2026-11-10T17:22:46.076375+09:00 ssafy-01 kernel: hub 3-1.3:1.0: 3 ports detected
+2026-11-10T17:22:46.164651+09:00 ssafy-01 kernel: usb 3-1.4: new full-speed USB device number 17 using xhci-hcd
+2026-11-10T17:22:46.274091+09:00 ssafy-01 kernel: usb 3-1.4: New USB device found, idVendor=1ea7, idProduct=0066, bcdDevice= 2.00
+2026-11-10T17:22:46.274316+09:00 ssafy-01 kernel: usb 3-1.4: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+2026-11-10T17:22:46.274433+09:00 ssafy-01 kernel: usb 3-1.4: Product: 2.4G Mouse
+2026-11-10T17:22:46.420652+09:00 ssafy-01 kernel: usb 3-1.3.1: new full-speed USB device number 18 using xhci-hcd
+2026-11-10T17:22:46.600655+09:00 ssafy-01 kernel: input: 2.4G Mouse as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.0/0003:1EA7:0066.000D/input/input30
+2026-11-10T17:22:46.633109+09:00 ssafy-01 kernel: usb 3-1.3.1: New USB device found, idVendor=0853, idProduct=0100, bcdDevice= 1.02
+2026-11-10T17:22:46.633329+09:00 ssafy-01 kernel: usb 3-1.3.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-11-10T17:22:46.633436+09:00 ssafy-01 kernel: usb 3-1.3.1: Product: HHKB Professional
+2026-11-10T17:22:46.633529+09:00 ssafy-01 kernel: usb 3-1.3.1: Manufacturer: Topre Corporation
+2026-11-10T17:22:46.704655+09:00 ssafy-01 kernel: hid-generic 0003:1EA7:0066.000D: input,hidraw0: USB HID v1.10 Keyboard [2.4G Mouse] on usb-xhci-hcd.1-1.4/input0
+2026-11-10T17:22:46.727489+09:00 ssafy-01 kernel: input: 2.4G Mouse as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.1/0003:1EA7:0066.000E/input/input31
+2026-11-10T17:22:46.727562+09:00 ssafy-01 kernel: input: 2.4G Mouse as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.1/0003:1EA7:0066.000E/input/input32
+2026-11-10T17:22:46.727597+09:00 ssafy-01 kernel: input: 2.4G Mouse Consumer Control as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.1/0003:1EA7:0066.000E/input/input33
+2026-11-10T17:22:46.780800+09:00 ssafy-01 kernel: input: 2.4G Mouse System Control as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.4/3-1.4:1.1/0003:1EA7:0066.000E/input/input34
+2026-11-10T17:22:46.780853+09:00 ssafy-01 kernel: hid-generic 0003:1EA7:0066.000E: input,hiddev96,hidraw1: USB HID v1.10 Mouse [2.4G Mouse] on usb-xhci-hcd.1-1.4/input1
+2026-11-10T17:22:46.968657+09:00 ssafy-01 kernel: input: Topre Corporation HHKB Professional as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.3/3-1.3.1/3-1.3.1:1.0/0003:0853:0100.000F/input/input36
+2026-11-10T17:22:47.060677+09:00 ssafy-01 kernel: hid-generic 0003:0853:0100.000F: input,hidraw2: USB HID v1.11 Keyboard [Topre Corporation HHKB Professional] on usb-xhci-hcd.1-1.3.1/input0
+2026-11-10T17:28:39.632656+09:00 ssafy-01 kernel: usb 3-1.3: USB disconnect, device number 16
+2026-11-10T17:28:39.633030+09:00 ssafy-01 kernel: usb 3-1.3.1: USB disconnect, device number 18
+2026-11-10T17:28:54.556656+09:00 ssafy-01 kernel: usb 3-1.3: new full-speed USB device number 19 using xhci-hcd
+2026-11-10T17:28:54.698549+09:00 ssafy-01 kernel: usb 3-1.3: New USB device found, idVendor=1b3f, idProduct=2008, bcdDevice= 1.00
+2026-11-10T17:28:54.698645+09:00 ssafy-01 kernel: usb 3-1.3: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-11-10T17:28:54.698824+09:00 ssafy-01 kernel: usb 3-1.3: Product: USB Audio Device
+2026-11-10T17:28:54.698926+09:00 ssafy-01 kernel: usb 3-1.3: Manufacturer: GeneralPlus
+2026-11-10T17:28:55.500654+09:00 ssafy-01 kernel: input: GeneralPlus USB Audio Device as /devices/platform/axi/1000120000.pcie/1f00300000.usb/xhci-hcd.1/usb3/3-1/3-1.3/3-1.3:1.3/0003:1B3F:2008.0010/input/input37
+2026-11-10T17:28:55.556669+09:00 ssafy-01 kernel: hid-generic 0003:1B3F:2008.0010: input,hidraw2: USB HID v2.01 Device [GeneralPlus USB Audio Device] on usb-xhci-hcd.1-1.3/input3
+2026-11-10T17:33:09.826544+09:00 ssafy-01 kernel: ieee80211 phy0: brcmf_vif_set_mgmt_ie: vndr ie set error : -52
+2026-11-10T17:33:09.826917+09:00 ssafy-01 kernel: ieee80211 phy0: brcmf_vif_set_mgmt_ie: vndr ie set error : -52
+2026-11-10T17:33:09.827098+09:00 ssafy-01 kernel: ieee80211 phy0: brcmf_vif_set_mgmt_ie: vndr ie set error : -52

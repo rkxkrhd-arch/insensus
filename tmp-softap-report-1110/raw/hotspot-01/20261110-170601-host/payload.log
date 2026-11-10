@@ -1,0 +1,9 @@
+17:14:04 백엔드 브로커 → 10.42.0.1 (backend.env --host) (전: e111-backend.service active)
+17:14:05 e111-backend.service restart
+17:14:06 부팅 복원: e111-selfnet-restore.service enable (다음 부팅 때 백업이 남아 있으면 백엔드보다 먼저 되돌린다)
+17:14:06 복원 타이머: 17:42:06 (e111-selfnet-restore.timer)
+
+Session terminated, killing shell...17:31:06 끝내라는 신호 → 되돌림
+17:31:06 backend.env 되돌림 → 브로커 localhost (기본값)
+17:31:08 e111-backend.service restart
+ ...killed.

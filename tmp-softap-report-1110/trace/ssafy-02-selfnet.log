@@ -1,0 +1,437 @@
+주의: --mic 회차다. 아래에 나오는 「한 줄 = 발화 하나」·「/ 로 시작하면 명령」은 여기서 안 먹는다 - 발화는 마이크로, 화면 조작은 화면 앱의 WebSocket(/ws)으로 들어온다
+모델: 번역 quickmt · 합성 supertonic (INTERP_PROFILE=pi)
+내 목소리: male (듣는 단말에서 번호 8)
+대화 기록: /home/ssafy-02/.local/share/e111/session.db
+화면 앱: http://127.0.0.1:8000/ · /healthz · 번들 있음 (/home/ssafy-02/e111/frontend/dist)
+ssafy-02: participant ko. 한 줄 = 발화 하나, / 로 시작하면 명령, Ctrl+C 로 끝
+접속: Success
+{"v":2,"device":"ssafy-02","stage":"link_up","mono_ns":31055949560894,"wall_ms":1794298446980,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"kind":"broker","reason":"Success"}}
+구독: e111/v1/utterance/+, e111/v1/device/+/presence, e111/v1/floor/state (QoS 1, e111/v1/utterance/+ 은 No Local)
+presence: ssafy-01 online
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31055950376146,"wall_ms":1794298446981,"session":null,"turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":1,"kind":"resync","target":null,"reason":null}}
+발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+나: 세션 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31055983477541,"wall_ms":1794298447014,"session":null,"turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":2,"kind":"resync","target":null,"reason":null}}
+발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+2026-11-10 17:14:07,127 INFO device.screen_ws 화면이 붙었다 (화면1, 지금 1개)
+{"v":2,"device":"ssafy-02","stage":"client_ws","mono_ns":31054583574462,"wall_ms":1794298445614,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298445614,"what":"close","attempt":1}}
+{"v":2,"device":"ssafy-02","stage":"client_ws","mono_ns":31055085574462,"wall_ms":1794298446117,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298446116,"what":"close","attempt":2}}
+{"v":2,"device":"ssafy-02","stage":"client_ws","mono_ns":31056100574462,"wall_ms":1794298447131,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298447131,"what":"open","attempt":2}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31056116700594,"wall_ms":1794298447147,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298447147,"type":"device.info"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31056141700594,"wall_ms":1794298447173,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298447172,"type":"floor.state.participant","status":"session_idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31056141700594,"wall_ms":1794298447172,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298447172,"type":"connection.status","status":"ok"}}
+2026-11-10 17:14:08,341 INFO device.device_b 번역 모델 올림 (quickmt, 1.4초)
+2026-11-10 17:14:09,664 INFO device.device_b 합성 모델 올림 (supertonic, 44100Hz, 2.7초)
+2026-11-10 17:14:09,718 INFO device.device_b 이어폰 열림 (44100Hz, USB Audio Device: - (hw:2,0) (ALSA))
+2026-11-10 17:14:13,247 INFO interp.asr asr_loaded engine=sensevoice langs=['ko', 'en'] threads=2 elapsed_s=6.27 ko_spacing=True ko_user_words=160
+2026-11-10 17:14:13,247 INFO device.asr_in 받아 적는 쪽을 올렸다 (sensevoice, 6.27초)
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31128911602101,"wall_ms":1794298519942,"session":"s-2d3ae853-1","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":3,"kind":"session_start","target":null,"reason":null}}
+발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-2d3ae853-1 (#3)
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31128912347375,"wall_ms":1794298519943,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298519943,"type":"session","what":"started","session_id":"s-2d3ae853-1"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31128913347375,"wall_ms":1794298519944,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298519944,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31145832585993,"wall_ms":1794298536863,"session":"s-2d3ae853-1","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":4,"kind":"grant","target":"ssafy-01","reason":null}}
+발언권: grant ssafy-01 · 발언자 ssafy-01 · 발언 1 · 대기열 - · 세션 s-2d3ae853-1 (#4)
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31145833951029,"wall_ms":1794298536864,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298536864,"type":"floor.state.participant","status":"idle","speaker":"ssafy-01"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31150076503122,"wall_ms":1794298541107,"session":"s-2d3ae853-1","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":5,"kind":"release","target":"ssafy-01","reason":"self"}}
+발언권: release ssafy-01 self · 발언자 - · 발언 1 · 대기열 - · 세션 s-2d3ae853-1 (#5)
+{"v":2,"device":"ssafy-02","stage":"mqtt_recv","mono_ns":31150447254039,"wall_ms":1794298541478,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{"msg_id":"0fdc2b5b83df455b966733f27b284532","translate":true}}
+{"v":2,"device":"ssafy-02","stage":"play_cmd","mono_ns":31150447405371,"wall_ms":1794298541478,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{"translate":true}}
+{"v":2,"device":"ssafy-02","stage":"screen_push","mono_ns":31150447478685,"wall_ms":1794298541478,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{"seq":1}}
+{"v":2,"device":"ssafy-02","stage":"mt_start","mono_ns":31150447755016,"wall_ms":1794298541478,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{"translate":true}}
+{"v":2,"device":"ssafy-02","stage":"mt_first_fragment","mono_ns":31150558976837,"wall_ms":1794298541589,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{}}
+{"v":2,"device":"ssafy-02","stage":"tts_first_in","mono_ns":31150743755773,"wall_ms":1794298541774,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{"chars":16}}
+{"v":2,"device":"ssafy-02","stage":"mt_done","mono_ns":31150918563462,"wall_ms":1794298541949,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{"chars":30}}
+2026-11-10 17:15:41,949 INFO device.device_b 옮김 [ssafy-01] 발언 1-1 (en→ko, 옮김): 구 2개 · 첫 자막 0.30초 · 전부 0.47초 · 30자
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31150077457190,"wall_ms":1794298541108,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298541108,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31150448457190,"wall_ms":1794298541479,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298541479,"type":"utterance","seq":1,"from_device":"ssafy-01"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31150746457190,"wall_ms":1794298541777,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298541777,"type":"utterance.translated"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31150920457190,"wall_ms":1794298541951,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298541951,"type":"utterance.translated"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31150921457190,"wall_ms":1794298541952,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298541952,"type":"utterance.translated"}}
+{"v":2,"device":"ssafy-02","stage":"tts_first_audio","mono_ns":31151927233564,"wall_ms":1794298542958,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{}}
+{"v":2,"device":"ssafy-02","stage":"play_start","mono_ns":31151938288356,"wall_ms":1794298542970,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{"from_cmd_ms":1490.9}}
+2026-11-10 17:15:44,013 INFO device.device_b 재생 [ssafy-01] 발언 1-1 (ko, 옮김, 목소리 male (내 설정)): 구 2개 (시작 전 쌓은 구 1개) · 첫 조각 1.48초 · 소리 3.4초 · 만드는 데 2.53초 · 끊김 0회 · 30자
+{"v":2,"device":"ssafy-02","stage":"play_done","mono_ns":31155377940813,"wall_ms":1794298546408,"session":"s-2d3ae853-1","turn":1,"utt":"s-2d3ae853-1/1/ssafy-01/1","local_id":null,"extra":{"clauses":2,"held_clauses":1,"audio_s":3.441,"starved":0}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31164419711581,"wall_ms":1794298555450,"session":"s-2d3ae853-1","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":6,"kind":"grant","target":"ssafy-01","reason":null}}
+발언권: grant ssafy-01 · 발언자 ssafy-01 · 발언 2 · 대기열 - · 세션 s-2d3ae853-1 (#6)
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31164421774748,"wall_ms":1794298555452,"session":"s-2d3ae853-1","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":7,"kind":"release","target":"ssafy-01","reason":"device_fault"}}
+발언권: release ssafy-01 device_fault · 발언자 - · 발언 2 · 대기열 - · 세션 s-2d3ae853-1 (#7)
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31164420937284,"wall_ms":1794298555451,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298555451,"type":"floor.state.participant","status":"idle","speaker":"ssafy-01"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31164422937284,"wall_ms":1794298555454,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298555453,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31171539196347,"wall_ms":1794298562570,"session":"s-2d3ae853-1","turn":3,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":8,"kind":"grant","target":"ssafy-01","reason":null}}
+발언권: grant ssafy-01 · 발언자 ssafy-01 · 발언 3 · 대기열 - · 세션 s-2d3ae853-1 (#8)
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31171539302329,"wall_ms":1794298562570,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298562570,"type":"floor.state.participant","status":"idle","speaker":"ssafy-01"}}
+{"v":2,"device":"ssafy-02","stage":"mqtt_recv","mono_ns":31176108549433,"wall_ms":1794298567139,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{"msg_id":"521b08d0393a49b690df7d1db4412a0a","translate":true}}
+{"v":2,"device":"ssafy-02","stage":"play_cmd","mono_ns":31176108687617,"wall_ms":1794298567139,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{"translate":true}}
+{"v":2,"device":"ssafy-02","stage":"screen_push","mono_ns":31176108755765,"wall_ms":1794298567139,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{"seq":2}}
+{"v":2,"device":"ssafy-02","stage":"mt_start","mono_ns":31176109012281,"wall_ms":1794298567139,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{"translate":true}}
+{"v":2,"device":"ssafy-02","stage":"mt_first_fragment","mono_ns":31176220263046,"wall_ms":1794298567251,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{}}
+{"v":2,"device":"ssafy-02","stage":"mt_done","mono_ns":31176312192981,"wall_ms":1794298567343,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{"chars":11}}
+2026-11-10 17:16:07,343 INFO device.device_b 옮김 [ssafy-01] 발언 3-1 (en→ko, 옮김): 구 1개 · 첫 자막 0.20초 · 전부 0.20초 · 11자
+{"v":2,"device":"ssafy-02","stage":"tts_first_in","mono_ns":31176312947549,"wall_ms":1794298567343,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{"chars":11}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31176109252780,"wall_ms":1794298567140,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298567140,"type":"utterance","seq":2,"from_device":"ssafy-01"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31176315252780,"wall_ms":1794298567347,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298567346,"type":"utterance.translated"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31176316252780,"wall_ms":1794298567348,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298567347,"type":"utterance.translated"}}
+{"v":2,"device":"ssafy-02","stage":"tts_first_audio","mono_ns":31177373211493,"wall_ms":1794298568404,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{}}
+2026-11-10 17:16:08,404 INFO device.device_b 재생 [ssafy-01] 발언 3-1 (ko, 옮김, 목소리 male (내 설정)): 구 1개 (시작 전 쌓은 구 1개) · 첫 조각 1.26초 · 소리 1.5초 · 만드는 데 1.26초 · 끊김 0회 · 11자
+{"v":2,"device":"ssafy-02","stage":"play_start","mono_ns":31177379053924,"wall_ms":1794298568410,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{"from_cmd_ms":1270.4}}
+{"v":2,"device":"ssafy-02","stage":"play_done","mono_ns":31178859075725,"wall_ms":1794298569890,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/1","local_id":null,"extra":{"clauses":1,"held_clauses":1,"audio_s":1.491,"starved":0}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31182508267581,"wall_ms":1794298573539,"session":"s-2d3ae853-1","turn":3,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":9,"kind":"release","target":"ssafy-01","reason":"self"}}
+발언권: release ssafy-01 self · 발언자 - · 발언 3 · 대기열 - · 세션 s-2d3ae853-1 (#9)
+{"v":2,"device":"ssafy-02","stage":"mqtt_recv","mono_ns":31182663194723,"wall_ms":1794298573694,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{"msg_id":"b5882a869f6946dbb112f859afa31794","translate":true}}
+{"v":2,"device":"ssafy-02","stage":"play_cmd","mono_ns":31182663322944,"wall_ms":1794298573694,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{"translate":true}}
+{"v":2,"device":"ssafy-02","stage":"screen_push","mono_ns":31182663384999,"wall_ms":1794298573694,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{"seq":3}}
+{"v":2,"device":"ssafy-02","stage":"mt_start","mono_ns":31182663614108,"wall_ms":1794298573694,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{"translate":true}}
+{"v":2,"device":"ssafy-02","stage":"mt_first_fragment","mono_ns":31182768524818,"wall_ms":1794298573799,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{}}
+{"v":2,"device":"ssafy-02","stage":"mt_done","mono_ns":31182854599360,"wall_ms":1794298573885,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{"chars":12}}
+2026-11-10 17:16:13,885 INFO device.device_b 옮김 [ssafy-01] 발언 3-2 (en→ko, 옮김): 구 1개 · 첫 자막 0.19초 · 전부 0.19초 · 12자
+{"v":2,"device":"ssafy-02","stage":"tts_first_in","mono_ns":31182854885116,"wall_ms":1794298573885,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{"chars":12}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31182508636061,"wall_ms":1794298573539,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298573539,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31182663636061,"wall_ms":1794298573694,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298573694,"type":"utterance","seq":3,"from_device":"ssafy-01"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31182856636061,"wall_ms":1794298573887,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298573887,"type":"utterance.translated"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31182858636061,"wall_ms":1794298573889,"session":"s-2d3ae853-1","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298573889,"type":"utterance.translated"}}
+{"v":2,"device":"ssafy-02","stage":"tts_first_audio","mono_ns":31183931027551,"wall_ms":1794298574961,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{}}
+2026-11-10 17:16:14,962 INFO device.device_b 재생 [ssafy-01] 발언 3-2 (ko, 옮김, 목소리 male (내 설정)): 구 1개 (시작 전 쌓은 구 1개) · 첫 조각 1.27초 · 소리 1.5초 · 만드는 데 1.27초 · 끊김 0회 · 12자
+{"v":2,"device":"ssafy-02","stage":"play_start","mono_ns":31183939345293,"wall_ms":1794298574970,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{"from_cmd_ms":1276.0}}
+{"v":2,"device":"ssafy-02","stage":"play_done","mono_ns":31185459393206,"wall_ms":1794298576490,"session":"s-2d3ae853-1","turn":3,"utt":"s-2d3ae853-1/3/ssafy-01/2","local_id":null,"extra":{"clauses":1,"held_clauses":1,"audio_s":1.539,"starved":0}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31202705333395,"wall_ms":1794298593736,"session":null,"turn":3,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":10,"kind":"session_end","target":null,"reason":null}}
+발언권: session_end · 발언자 - · 발언 3 · 대기열 - · 세션 - (#10)
+나: 세션 대기
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31202706845280,"wall_ms":1794298593737,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298593737,"type":"session","what":"ended","session_id":"s-2d3ae853-1"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31202706845280,"wall_ms":1794298593737,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298593737,"type":"floor.state.participant","status":"session_idle"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31204752531277,"wall_ms":1794298595783,"session":"s-2d3ae853-2","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":11,"kind":"session_start","target":null,"reason":null}}
+발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-2d3ae853-2 (#11)
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31204753972255,"wall_ms":1794298595784,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298595784,"type":"session","what":"started","session_id":"s-2d3ae853-2"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31204754972255,"wall_ms":1794298595786,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298595785,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31209733446563,"wall_ms":1794298600764,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-1","kind":"floor.request","target":null}}
+보냄: floor_request
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31209733997744,"wall_ms":1794298600764,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-1","accepted":true,"reason":null}}
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31209802393811,"wall_ms":1794298600833,"session":"s-2d3ae853-2","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":12,"kind":"request","target":"ssafy-02","reason":null}}
+발언권: request ssafy-02 · 발언자 - · 발언 0 · 대기열 ssafy-02 · 세션 s-2d3ae853-2 (#12)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31209732494850,"wall_ms":1794298600763,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298600763,"cmd_id":"c-1","type":"floor.request"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31209741494850,"wall_ms":1794298600772,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298600772,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31211390581662,"wall_ms":1794298602421,"session":"s-2d3ae853-2","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":13,"kind":"grant","target":"ssafy-02","reason":null}}
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 1 · 대기열 - · 세션 s-2d3ae853-2 (#13)
+나: 발언 중
+2026-11-10 17:16:42,525 INFO device.audio_in 마이크를 48000Hz 로 열고 3:1 로 내려 잡는다
+2026-11-10 17:16:42,525 INFO device.device_b 마이크 열림 (발언 1, 104ms)
+{"v":2,"device":"ssafy-02","stage":"mic_open","mono_ns":31211495106949,"wall_ms":1794298602526,"session":"s-2d3ae853-2","turn":1,"utt":null,"local_id":null,"extra":{"open_ms":103.5}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31211391952844,"wall_ms":1794298602422,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298602422,"type":"floor.state.participant","status":"speaking"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31211398952844,"wall_ms":1794298602430,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298602429,"type":"floor.state.participant","status":"speaking","speaker":"ssafy-02"}}
+2026-11-10 17:16:48,012 INFO interp.asr asr_segment lang=ko speech_s=1.382 crest=8.7 decode_s=0.157 rejected=None detected_lang=<|ko|> chars=5
+{"v":2,"device":"ssafy-02","stage":"speech_end","mono_ns":31216311716835,"wall_ms":1794298607343,"session":"s-2d3ae853-2","turn":1,"utt":null,"local_id":"87d0e3b29315432782f194066c220f74","extra":{}}
+{"v":2,"device":"ssafy-02","stage":"asr_done","mono_ns":31216981480024,"wall_ms":1794298608012,"session":"s-2d3ae853-2","turn":1,"utt":null,"local_id":"87d0e3b29315432782f194066c220f74","extra":{"lang":"ko","stt_ms":669.8,"chars":5}}
+{"v":2,"device":"ssafy-02","stage":"mqtt_pub","mono_ns":31216982575588,"wall_ms":1794298608013,"session":"s-2d3ae853-2","turn":1,"utt":"s-2d3ae853-2/1/ssafy-02/1","local_id":"87d0e3b29315432782f194066c220f74","extra":{"msg_id":"585562bfea294be8948da557fb40accd","rc":0}}
+보냄 #1: 5자
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31216983995103,"wall_ms":1794298608014,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298608014,"type":"utterance","seq":4,"from_device":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31218501152790,"wall_ms":1794298609532,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-2","kind":"floor.release","target":null}}
+보냄: floor_release
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31218501823136,"wall_ms":1794298609532,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-2","accepted":true,"reason":null}}
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31218509339903,"wall_ms":1794298609540,"session":"s-2d3ae853-2","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":14,"kind":"release","target":"ssafy-02","reason":"self"}}
+발언권: release ssafy-02 self · 발언자 - · 발언 1 · 대기열 - · 세션 s-2d3ae853-2 (#14)
+{"v":2,"device":"ssafy-02","stage":"mic_close","mono_ns":31218529888816,"wall_ms":1794298609560,"session":"s-2d3ae853-2","turn":1,"utt":null,"local_id":null,"extra":{"reason":"self","held_s":7.01,"blocks":350}}
+2026-11-10 17:16:49,560 INFO device.device_b 마이크 닫힘 (발언 1, 사유 self): 7.0초 동안 블록 350개 · 640바이트
+2026-11-10 17:16:49,561 INFO device.device_b 소리 요약 (발언 1): 크기 중앙 -32.6 · 최대 -16.0 dBFS · 문턱(-50) 넘은 1초 7/7 · 말소리 3/7초 · 문장 1개 · 문장 없던 가장 긴 구간 5.5초 (말소리 2/5초 · 크기 중앙 -34.7 dBFS)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31218500194465,"wall_ms":1794298609531,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298609531,"cmd_id":"c-2","type":"floor.release"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31218509194465,"wall_ms":1794298609540,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298609540,"type":"floor.state.participant","status":"idle","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31218512194465,"wall_ms":1794298609543,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298609543,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31221200796208,"wall_ms":1794298612231,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-3","kind":"floor.request","target":null}}
+보냄: floor_request
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31221201419981,"wall_ms":1794298612232,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-3","accepted":true,"reason":null}}
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31221283154820,"wall_ms":1794298612314,"session":"s-2d3ae853-2","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":15,"kind":"request","target":"ssafy-02","reason":null}}
+발언권: request ssafy-02 · 발언자 - · 발언 1 · 대기열 ssafy-02 · 세션 s-2d3ae853-2 (#15)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31221200996548,"wall_ms":1794298612231,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298612231,"cmd_id":"c-3","type":"floor.request"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31221208996548,"wall_ms":1794298612240,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298612239,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31224147502960,"wall_ms":1794298615178,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":16,"kind":"grant","target":"ssafy-02","reason":null}}
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 2 · 대기열 - · 세션 s-2d3ae853-2 (#16)
+나: 발언 중
+2026-11-10 17:16:55,198 INFO device.audio_in 마이크를 48000Hz 로 열고 3:1 로 내려 잡는다
+2026-11-10 17:16:55,198 INFO device.device_b 마이크 열림 (발언 2, 19ms)
+{"v":2,"device":"ssafy-02","stage":"mic_open","mono_ns":31224167706339,"wall_ms":1794298615198,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":null,"extra":{"open_ms":19.4}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31224149761134,"wall_ms":1794298615180,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298615180,"type":"floor.state.participant","status":"speaking"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31224152761134,"wall_ms":1794298615183,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298615183,"type":"floor.state.participant","status":"speaking","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31228386190196,"wall_ms":1794298619417,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-4","kind":"floor.release","target":null}}
+2026-11-10 17:16:59,417 INFO interp.asr asr_segment lang=ko speech_s=2.694 crest=3.0 decode_s=0.225 rejected=None detected_lang=<|ko|> chars=22
+{"v":2,"device":"ssafy-02","stage":"speech_end","mono_ns":31227641726972,"wall_ms":1794298618672,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":"2d95512e0c9545f29f09a87bd5d184d9","extra":{}}
+{"v":2,"device":"ssafy-02","stage":"asr_done","mono_ns":31228386853505,"wall_ms":1794298619417,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":"2d95512e0c9545f29f09a87bd5d184d9","extra":{"lang":"ko","stt_ms":745.1,"chars":22}}
+보냄: floor_release
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31228392851212,"wall_ms":1794298619423,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-4","accepted":true,"reason":null}}
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"mqtt_pub","mono_ns":31228396396940,"wall_ms":1794298619427,"session":"s-2d3ae853-2","turn":2,"utt":"s-2d3ae853-2/2/ssafy-02/1","local_id":"2d95512e0c9545f29f09a87bd5d184d9","extra":{"msg_id":"1da31d99a73f48a98bc4a2f6d7c5c853","rc":0}}
+보냄 #1: 22자
+{"v":2,"device":"ssafy-02","stage":"mic_close","mono_ns":31228418477913,"wall_ms":1794298619449,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":null,"extra":{"reason":"self","held_s":4.23,"blocks":211}}
+2026-11-10 17:16:59,449 INFO device.device_b 마이크 닫힘 (발언 2, 사유 self): 4.2초 동안 블록 211개 · 640바이트
+2026-11-10 17:16:59,449 INFO device.device_b 소리 요약 (발언 2): 크기 중앙 -13.2 · 최대 -7.5 dBFS · 문턱(-50) 넘은 1초 4/4 · 말소리 3/4초 · 문장 1개 · 문장 없던 가장 긴 구간 4.2초 (말소리 3/4초 · 크기 중앙 -13.2 dBFS)
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31228457477275,"wall_ms":1794298619488,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":17,"kind":"release","target":"ssafy-02","reason":"self"}}
+발언권: release ssafy-02 self · 발언자 - · 발언 2 · 대기열 - · 세션 s-2d3ae853-2 (#17)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31228385649950,"wall_ms":1794298619416,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298619416,"cmd_id":"c-4","type":"floor.release"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31228394649950,"wall_ms":1794298619425,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298619425,"type":"floor.state.participant","status":"idle","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31228398649950,"wall_ms":1794298619429,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298619429,"type":"utterance","seq":5,"from_device":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31228457649950,"wall_ms":1794298619488,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298619488,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31272413152453,"wall_ms":1794298663444,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-5","kind":"floor.request","target":null}}
+보냄: floor_request
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31272413640467,"wall_ms":1794298663444,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-5","accepted":true,"reason":null}}
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31272442140273,"wall_ms":1794298663473,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-6","kind":"floor.cancel","target":null}}
+보냄: floor_cancel
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31272443364280,"wall_ms":1794298663474,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-6","accepted":true,"reason":null}}
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31272494364463,"wall_ms":1794298663525,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":18,"kind":"request","target":"ssafy-02","reason":null}}
+발언권: request ssafy-02 · 발언자 - · 발언 2 · 대기열 ssafy-02 · 세션 s-2d3ae853-2 (#18)
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31272495109530,"wall_ms":1794298663526,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":19,"kind":"cancel","target":"ssafy-02","reason":null}}
+발언권: cancel ssafy-02 · 발언자 - · 발언 2 · 대기열 - · 세션 s-2d3ae853-2 (#19)
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31273345675755,"wall_ms":1794298664376,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-7","kind":"floor.request","target":null}}
+보냄: floor_request
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31273346195658,"wall_ms":1794298664377,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-7","accepted":true,"reason":null}}
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31273377209830,"wall_ms":1794298664408,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-8","kind":"floor.cancel","target":null}}
+보냄: floor_cancel
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31273377715381,"wall_ms":1794298664408,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-8","accepted":true,"reason":null}}
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31272412278606,"wall_ms":1794298663443,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298663443,"cmd_id":"c-5","type":"floor.request"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31272419278606,"wall_ms":1794298663450,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298663450,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31272441278606,"wall_ms":1794298663472,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298663472,"cmd_id":"c-6","type":"floor.cancel"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31272444278606,"wall_ms":1794298663475,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298663475,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31272495278606,"wall_ms":1794298663526,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298663526,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31272500278606,"wall_ms":1794298663531,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298663531,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31273345278606,"wall_ms":1794298664376,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298664376,"cmd_id":"c-7","type":"floor.request"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31273351278606,"wall_ms":1794298664382,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298664382,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31273376278606,"wall_ms":1794298664407,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298664407,"cmd_id":"c-8","type":"floor.cancel"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31273383278606,"wall_ms":1794298664414,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298664414,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31273435384950,"wall_ms":1794298664466,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":20,"kind":"request","target":"ssafy-02","reason":null}}
+발언권: request ssafy-02 · 발언자 - · 발언 2 · 대기열 ssafy-02 · 세션 s-2d3ae853-2 (#20)
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31273436080666,"wall_ms":1794298664467,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":21,"kind":"cancel","target":"ssafy-02","reason":null}}
+발언권: cancel ssafy-02 · 발언자 - · 발언 2 · 대기열 - · 세션 s-2d3ae853-2 (#21)
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31274005683077,"wall_ms":1794298665036,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-9","kind":"floor.request","target":null}}
+보냄: floor_request
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31274006233202,"wall_ms":1794298665037,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-9","accepted":true,"reason":null}}
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31274066850726,"wall_ms":1794298665097,"session":"s-2d3ae853-2","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":22,"kind":"request","target":"ssafy-02","reason":null}}
+발언권: request ssafy-02 · 발언자 - · 발언 2 · 대기열 ssafy-02 · 세션 s-2d3ae853-2 (#22)
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31273436675056,"wall_ms":1794298664467,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298664467,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31273439675056,"wall_ms":1794298664470,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298664470,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31274005675056,"wall_ms":1794298665036,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298665036,"cmd_id":"c-9","type":"floor.request"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31274016675056,"wall_ms":1794298665047,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298665047,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31275496268225,"wall_ms":1794298666527,"session":"s-2d3ae853-2","turn":3,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":23,"kind":"grant","target":"ssafy-02","reason":null}}
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 3 · 대기열 - · 세션 s-2d3ae853-2 (#23)
+나: 발언 중
+2026-11-10 17:17:46,560 INFO device.audio_in 마이크를 48000Hz 로 열고 3:1 로 내려 잡는다
+2026-11-10 17:17:46,561 INFO device.device_b 마이크 열림 (발언 3, 33ms)
+{"v":2,"device":"ssafy-02","stage":"mic_open","mono_ns":31275530162576,"wall_ms":1794298666561,"session":"s-2d3ae853-2","turn":3,"utt":null,"local_id":null,"extra":{"open_ms":33.2}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31275497389139,"wall_ms":1794298666528,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298666528,"type":"floor.state.participant","status":"speaking"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31275501389139,"wall_ms":1794298666532,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298666532,"type":"floor.state.participant","status":"speaking","speaker":"ssafy-02"}}
+2026-11-10 17:17:48,835 INFO interp.asr asr_segment lang=ko speech_s=1.542 crest=7.8 decode_s=0.145 rejected=too_few_chars detected_lang=<|ko|> chars=1
+2026-11-10 17:17:52,787 INFO interp.asr asr_segment lang=ko speech_s=3.11 crest=3.1 decode_s=0.215 rejected=None detected_lang=<|ko|> chars=23
+{"v":2,"device":"ssafy-02","stage":"speech_end","mono_ns":31281020391409,"wall_ms":1794298672051,"session":"s-2d3ae853-2","turn":3,"utt":null,"local_id":"1ed87bc13b694f12aa150469ed2c2030","extra":{}}
+{"v":2,"device":"ssafy-02","stage":"asr_done","mono_ns":31281756854700,"wall_ms":1794298672787,"session":"s-2d3ae853-2","turn":3,"utt":null,"local_id":"1ed87bc13b694f12aa150469ed2c2030","extra":{"lang":"ko","stt_ms":736.5,"chars":23}}
+{"v":2,"device":"ssafy-02","stage":"mqtt_pub","mono_ns":31281758804276,"wall_ms":1794298672789,"session":"s-2d3ae853-2","turn":3,"utt":"s-2d3ae853-2/3/ssafy-02/1","local_id":"1ed87bc13b694f12aa150469ed2c2030","extra":{"msg_id":"508b56c335cc41e88ca083a5150f008d","rc":0}}
+보냄 #1: 23자
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31281759397991,"wall_ms":1794298672790,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298672790,"type":"utterance","seq":6,"from_device":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31284185149067,"wall_ms":1794298675216,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-10","kind":"floor.release","target":null}}
+보냄: floor_release
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31284185702655,"wall_ms":1794298675216,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-10","accepted":true,"reason":null}}
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31284197805419,"wall_ms":1794298675228,"session":"s-2d3ae853-2","turn":3,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":24,"kind":"release","target":"ssafy-02","reason":"self"}}
+발언권: release ssafy-02 self · 발언자 - · 발언 3 · 대기열 - · 세션 s-2d3ae853-2 (#24)
+{"v":2,"device":"ssafy-02","stage":"mic_close","mono_ns":31284229230977,"wall_ms":1794298675260,"session":"s-2d3ae853-2","turn":3,"utt":null,"local_id":null,"extra":{"reason":"self","held_s":8.66,"blocks":432}}
+2026-11-10 17:17:55,260 INFO device.device_b 마이크 닫힘 (발언 3, 사유 self): 8.7초 동안 블록 432개 · 640바이트
+2026-11-10 17:17:55,260 INFO device.device_b 소리 요약 (발언 3): 크기 중앙 -27.9 · 최대 -7.2 dBFS · 문턱(-50) 넘은 1초 8/8 · 말소리 6/8초 · 문장 1개 · 문장 없던 가장 긴 구간 6.2초 (말소리 6/6초 · 크기 중앙 -19.0 dBFS)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31284184278906,"wall_ms":1794298675215,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298675215,"cmd_id":"c-10","type":"floor.release"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31284192278906,"wall_ms":1794298675223,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298675223,"type":"floor.state.participant","status":"idle","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31284198278906,"wall_ms":1794298675229,"session":"s-2d3ae853-2","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298675229,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31342642611719,"wall_ms":1794298733673,"session":null,"turn":3,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":25,"kind":"session_end","target":null,"reason":null}}
+발언권: session_end · 발언자 - · 발언 3 · 대기열 - · 세션 - (#25)
+나: 세션 대기
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31342643240116,"wall_ms":1794298733674,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298733674,"type":"session","what":"ended","session_id":"s-2d3ae853-2"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31342644240116,"wall_ms":1794298733675,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298733675,"type":"floor.state.participant","status":"session_idle"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31354441198149,"wall_ms":1794298745472,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-11","kind":"floor.moderator_speak","target":null}}
+버림: 참여자 단말의 화면 조작 ScreenToggle(turn=0)
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31354441424610,"wall_ms":1794298745472,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-11","accepted":false,"reason":"not_moderator"}}
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31354440398300,"wall_ms":1794298745471,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298745471,"cmd_id":"c-11","type":"floor.moderator_speak"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31354441398300,"wall_ms":1794298745472,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298745472,"cmd_id":"c-11","type":"command.rejected","reason":"not_moderator"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31363249014057,"wall_ms":1794298754279,"session":"s-2d3ae853-3","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":26,"kind":"session_start","target":null,"reason":null}}
+발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-2d3ae853-3 (#26)
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31363249489456,"wall_ms":1794298754280,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298754280,"type":"session","what":"started","session_id":"s-2d3ae853-3"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31363250489456,"wall_ms":1794298754281,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298754281,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31379093050208,"wall_ms":1794298770124,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-12","kind":"floor.request","target":null}}
+보냄: floor_request
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31379093601851,"wall_ms":1794298770124,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-12","accepted":true,"reason":null}}
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31379151056606,"wall_ms":1794298770182,"session":"s-2d3ae853-3","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":27,"kind":"request","target":"ssafy-02","reason":null}}
+발언권: request ssafy-02 · 발언자 - · 발언 0 · 대기열 ssafy-02 · 세션 s-2d3ae853-3 (#27)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31379092130710,"wall_ms":1794298770123,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298770123,"cmd_id":"c-12","type":"floor.request"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31379102130710,"wall_ms":1794298770133,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298770133,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31380283332023,"wall_ms":1794298771314,"session":"s-2d3ae853-3","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":28,"kind":"grant","target":"ssafy-02","reason":null}}
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 1 · 대기열 - · 세션 s-2d3ae853-3 (#28)
+나: 발언 중
+2026-11-10 17:19:31,333 INFO device.audio_in 마이크를 48000Hz 로 열고 3:1 로 내려 잡는다
+2026-11-10 17:19:31,334 INFO device.device_b 마이크 열림 (발언 1, 19ms)
+{"v":2,"device":"ssafy-02","stage":"mic_open","mono_ns":31380303249644,"wall_ms":1794298771334,"session":"s-2d3ae853-3","turn":1,"utt":null,"local_id":null,"extra":{"open_ms":18.8}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31380284222843,"wall_ms":1794298771315,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298771315,"type":"floor.state.participant","status":"speaking"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31380288222843,"wall_ms":1794298771319,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298771319,"type":"floor.state.participant","status":"speaking","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31385753199491,"wall_ms":1794298776784,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-13","kind":"floor.release","target":null}}
+보냄: floor_release
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31385753653839,"wall_ms":1794298776784,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-13","accepted":true,"reason":null}}
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31385818683898,"wall_ms":1794298776849,"session":"s-2d3ae853-3","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":29,"kind":"release","target":"ssafy-02","reason":"self"}}
+발언권: release ssafy-02 self · 발언자 - · 발언 1 · 대기열 - · 세션 s-2d3ae853-3 (#29)
+2026-11-10 17:19:37,080 INFO interp.asr asr_segment lang=ko speech_s=3.386 crest=3.6 decode_s=0.238 rejected=None detected_lang=<|ko|> chars=22
+{"v":2,"device":"ssafy-02","stage":"speech_end","mono_ns":31385748255590,"wall_ms":1794298776779,"session":"s-2d3ae853-3","turn":1,"utt":null,"local_id":"6cb8690d29c54a95adad6313d3efbbec","extra":{}}
+{"v":2,"device":"ssafy-02","stage":"asr_done","mono_ns":31386049603891,"wall_ms":1794298777080,"session":"s-2d3ae853-3","turn":1,"utt":null,"local_id":"6cb8690d29c54a95adad6313d3efbbec","extra":{"lang":"ko","stt_ms":301.3,"chars":22}}
+{"v":2,"device":"ssafy-02","stage":"mic_close","mono_ns":31386052081924,"wall_ms":1794298777083,"session":"s-2d3ae853-3","turn":1,"utt":null,"local_id":null,"extra":{"reason":"self","held_s":5.45,"blocks":272}}
+2026-11-10 17:19:37,083 INFO device.device_b 마이크 닫힘 (발언 1, 사유 self): 5.5초 동안 블록 272개 · 640바이트
+2026-11-10 17:19:37,083 INFO device.device_b 소리 요약 (발언 1): 크기 중앙 -22.0 · 최대 -8.4 dBFS · 문턱(-50) 넘은 1초 5/5 · 말소리 3/5초 · 문장 0개 · 문장 없던 가장 긴 구간 5.5초 (말소리 3/5초 · 크기 중앙 -22.0 dBFS)
+{"v":2,"device":"ssafy-02","stage":"mqtt_pub","mono_ns":31386052697252,"wall_ms":1794298777083,"session":"s-2d3ae853-3","turn":1,"utt":"s-2d3ae853-3/1/ssafy-02/1","local_id":"6cb8690d29c54a95adad6313d3efbbec","extra":{"msg_id":"bfbb770952bc4299a665e96eb7bf9f8b","rc":0}}
+보냄 #1: 22자
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31385752177791,"wall_ms":1794298776783,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298776783,"cmd_id":"c-13","type":"floor.release"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31385756177791,"wall_ms":1794298776787,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298776787,"type":"floor.state.participant","status":"idle","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31385819177791,"wall_ms":1794298776850,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298776850,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31386053177791,"wall_ms":1794298777084,"session":"s-2d3ae853-3","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298777084,"type":"utterance","seq":7,"from_device":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31405856519461,"wall_ms":1794298796887,"session":null,"turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":30,"kind":"session_end","target":null,"reason":null}}
+발언권: session_end · 발언자 - · 발언 1 · 대기열 - · 세션 - (#30)
+나: 세션 대기
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31405858048247,"wall_ms":1794298796889,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298796888,"type":"session","what":"ended","session_id":"s-2d3ae853-3"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31405867048247,"wall_ms":1794298796898,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794298796897,"type":"floor.state.participant","status":"session_idle"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31963390030002,"wall_ms":1794299354420,"session":"s-2d3ae853-4","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":31,"kind":"session_start","target":null,"reason":null}}
+발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-2d3ae853-4 (#31)
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31963390163301,"wall_ms":1794299354421,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299354421,"type":"session","what":"started","session_id":"s-2d3ae853-4"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31963391163301,"wall_ms":1794299354422,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299354422,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31966173011483,"wall_ms":1794299357203,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-14","kind":"floor.request","target":null}}
+보냄: floor_request
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31966173555293,"wall_ms":1794299357204,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-14","accepted":true,"reason":null}}
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31966234877736,"wall_ms":1794299357265,"session":"s-2d3ae853-4","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":32,"kind":"request","target":"ssafy-02","reason":null}}
+발언권: request ssafy-02 · 발언자 - · 발언 0 · 대기열 ssafy-02 · 세션 s-2d3ae853-4 (#32)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31966172118143,"wall_ms":1794299357203,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299357203,"cmd_id":"c-14","type":"floor.request"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31966182118143,"wall_ms":1794299357213,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299357213,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31967968525823,"wall_ms":1794299358999,"session":"s-2d3ae853-4","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":33,"kind":"grant","target":"ssafy-02","reason":null}}
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 1 · 대기열 - · 세션 s-2d3ae853-4 (#33)
+나: 발언 중
+2026-11-10 17:29:19,042 INFO device.audio_in 마이크를 48000Hz 로 열고 3:1 로 내려 잡는다
+2026-11-10 17:29:19,042 INFO device.device_b 마이크 열림 (발언 1, 42ms)
+{"v":2,"device":"ssafy-02","stage":"mic_open","mono_ns":31968011607278,"wall_ms":1794299359042,"session":"s-2d3ae853-4","turn":1,"utt":null,"local_id":null,"extra":{"open_ms":42.3}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31967971349368,"wall_ms":1794299359002,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299359002,"type":"floor.state.participant","status":"speaking"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31967974349368,"wall_ms":1794299359005,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299359005,"type":"floor.state.participant","status":"speaking","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31974798479591,"wall_ms":1794299365829,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-15","kind":"floor.release","target":null}}
+보냄: floor_release
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31974798999068,"wall_ms":1794299365829,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-15","accepted":true,"reason":null}}
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31974864119107,"wall_ms":1794299365895,"session":"s-2d3ae853-4","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":34,"kind":"release","target":"ssafy-02","reason":"self"}}
+발언권: release ssafy-02 self · 발언자 - · 발언 1 · 대기열 - · 세션 s-2d3ae853-4 (#34)
+2026-11-10 17:29:25,958 INFO interp.asr asr_segment lang=ko speech_s=5.222 crest=3.7 decode_s=0.355 rejected=None detected_lang=<|ko|> chars=24
+{"v":2,"device":"ssafy-02","stage":"speech_end","mono_ns":31974044293388,"wall_ms":1794299365076,"session":"s-2d3ae853-4","turn":1,"utt":null,"local_id":"690aec134d1040e088ab00122d26b0bd","extra":{}}
+{"v":2,"device":"ssafy-02","stage":"asr_done","mono_ns":31974928194322,"wall_ms":1794299365959,"session":"s-2d3ae853-4","turn":1,"utt":null,"local_id":"690aec134d1040e088ab00122d26b0bd","extra":{"lang":"ko","stt_ms":883.9,"chars":24}}
+{"v":2,"device":"ssafy-02","stage":"mqtt_pub","mono_ns":31974930569764,"wall_ms":1794299365961,"session":"s-2d3ae853-4","turn":1,"utt":"s-2d3ae853-4/1/ssafy-02/1","local_id":"690aec134d1040e088ab00122d26b0bd","extra":{"msg_id":"74b8909d6e014bbfa6441205d89de199","rc":0}}
+보냄 #1: 24자
+{"v":2,"device":"ssafy-02","stage":"mic_close","mono_ns":31974935715312,"wall_ms":1794299365966,"session":"s-2d3ae853-4","turn":1,"utt":null,"local_id":null,"extra":{"reason":"self","held_s":6.79,"blocks":339}}
+2026-11-10 17:29:25,966 INFO device.device_b 마이크 닫힘 (발언 1, 사유 self): 6.8초 동안 블록 339개 · 640바이트
+2026-11-10 17:29:25,966 INFO device.device_b 소리 요약 (발언 1): 크기 중앙 -18.5 · 최대 -7.3 dBFS · 문턱(-50) 넘은 1초 6/6 · 말소리 5/6초 · 문장 0개 · 문장 없던 가장 긴 구간 6.8초 (말소리 5/6초 · 크기 중앙 -18.5 dBFS)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31974797319605,"wall_ms":1794299365828,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299365828,"cmd_id":"c-15","type":"floor.release"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31974800319605,"wall_ms":1794299365831,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299365831,"type":"floor.state.participant","status":"idle","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31974864319605,"wall_ms":1794299365895,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299365895,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31974931319605,"wall_ms":1794299365962,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299365962,"type":"utterance","seq":8,"from_device":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31982157034790,"wall_ms":1794299373187,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-16","kind":"floor.request","target":null}}
+보냄: floor_request
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31982157548081,"wall_ms":1794299373188,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-16","accepted":true,"reason":null}}
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31982215389147,"wall_ms":1794299373246,"session":"s-2d3ae853-4","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":35,"kind":"request","target":"ssafy-02","reason":null}}
+발언권: request ssafy-02 · 발언자 - · 발언 1 · 대기열 ssafy-02 · 세션 s-2d3ae853-4 (#35)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31982156150023,"wall_ms":1794299373187,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299373187,"cmd_id":"c-16","type":"floor.request"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31982166150023,"wall_ms":1794299373197,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299373197,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31983496588542,"wall_ms":1794299374527,"session":"s-2d3ae853-4","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":36,"kind":"grant","target":"ssafy-02","reason":null}}
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 2 · 대기열 - · 세션 s-2d3ae853-4 (#36)
+나: 발언 중
+2026-11-10 17:29:34,563 INFO device.audio_in 마이크를 48000Hz 로 열고 3:1 로 내려 잡는다
+2026-11-10 17:29:34,563 INFO device.device_b 마이크 열림 (발언 2, 35ms)
+{"v":2,"device":"ssafy-02","stage":"mic_open","mono_ns":31983532289413,"wall_ms":1794299374563,"session":"s-2d3ae853-4","turn":2,"utt":null,"local_id":null,"extra":{"open_ms":35.0}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31983498726554,"wall_ms":1794299374529,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299374529,"type":"floor.state.participant","status":"speaking"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31983500726554,"wall_ms":1794299374531,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299374531,"type":"floor.state.participant","status":"speaking","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":31987521153228,"wall_ms":1794299378552,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-17","kind":"floor.release","target":null}}
+보냄: floor_release
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":31987521586724,"wall_ms":1794299378552,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-17","accepted":true,"reason":null}}
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31987580560132,"wall_ms":1794299378611,"session":"s-2d3ae853-4","turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":37,"kind":"release","target":"ssafy-02","reason":"self"}}
+발언권: release ssafy-02 self · 발언자 - · 발언 2 · 대기열 - · 세션 s-2d3ae853-4 (#37)
+2026-11-10 17:29:38,835 INFO interp.asr asr_segment lang=ko speech_s=3.45 crest=2.4 decode_s=0.236 rejected=None detected_lang=<|ko|> chars=24
+{"v":2,"device":"ssafy-02","stage":"speech_end","mono_ns":31987505248003,"wall_ms":1794299378536,"session":"s-2d3ae853-4","turn":2,"utt":null,"local_id":"bc275d261bd245e1917a65da7805a14a","extra":{}}
+{"v":2,"device":"ssafy-02","stage":"asr_done","mono_ns":31987804508721,"wall_ms":1794299378835,"session":"s-2d3ae853-4","turn":2,"utt":null,"local_id":"bc275d261bd245e1917a65da7805a14a","extra":{"lang":"ko","stt_ms":299.3,"chars":24}}
+{"v":2,"device":"ssafy-02","stage":"mqtt_pub","mono_ns":31987807071513,"wall_ms":1794299378838,"session":"s-2d3ae853-4","turn":2,"utt":"s-2d3ae853-4/2/ssafy-02/1","local_id":"bc275d261bd245e1917a65da7805a14a","extra":{"msg_id":"81593293af9c4154ba24f487212749ad","rc":0}}
+보냄 #1: 24자{"v":2,"device":"ssafy-02","stage":"mic_close","mono_ns":31987807287530,"wall_ms":1794299378838,"session":"s-2d3ae853-4","turn":2,"utt":null,"local_id":null,"extra":{"reason":"self","held_s":3.99,"blocks":199}}
+2026-11-10 17:29:38,838 INFO device.device_b 마이크 닫힘 (발언 2, 사유 self): 4.0초 동안 블록 199개 · 640바이트
+2026-11-10 17:29:38,838 INFO device.device_b 소리 요약 (발언 2): 크기 중앙 -6.0 · 최대 -5.5 dBFS · 문턱(-50) 넘은 1초 3/3 · 말소리 3/3초 · 문장 0개 · 문장 없던 가장 긴 구간 4.0초 (말소리 3/3초 · 크기 중앙 -6.0 dBFS)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":31987520164037,"wall_ms":1794299378551,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299378551,"cmd_id":"c-17","type":"floor.release"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31987523164037,"wall_ms":1794299378554,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299378554,"type":"floor.state.participant","status":"idle","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31987581164037,"wall_ms":1794299378612,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299378612,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31987807164037,"wall_ms":1794299378838,"session":"s-2d3ae853-4","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299378838,"type":"utterance","seq":9,"from_device":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":31998305630296,"wall_ms":1794299389336,"session":null,"turn":2,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":38,"kind":"session_end","target":null,"reason":null}}
+발언권: session_end · 발언자 - · 발언 2 · 대기열 - · 세션 - (#38)
+나: 세션 대기
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31998306063722,"wall_ms":1794299389337,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299389337,"type":"session","what":"ended","session_id":"s-2d3ae853-4"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":31998306063722,"wall_ms":1794299389337,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299389337,"type":"floor.state.participant","status":"session_idle"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":32048983676974,"wall_ms":1794299440014,"session":"s-2d3ae853-5","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":39,"kind":"session_start","target":null,"reason":null}}
+발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-2d3ae853-5 (#39)
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32048984131973,"wall_ms":1794299440015,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299440015,"type":"session","what":"started","session_id":"s-2d3ae853-5"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32048985131973,"wall_ms":1794299440016,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299440016,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":32059509060664,"wall_ms":1794299450540,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-18","kind":"floor.request","target":null}}
+보냄: floor_request
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":32059509559716,"wall_ms":1794299450540,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-18","accepted":true,"reason":null}}
+나: 요청 중
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":32059567178413,"wall_ms":1794299450598,"session":"s-2d3ae853-5","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":40,"kind":"request","target":"ssafy-02","reason":null}}
+발언권: request ssafy-02 · 발언자 - · 발언 0 · 대기열 ssafy-02 · 세션 s-2d3ae853-5 (#40)
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":32059508164972,"wall_ms":1794299450539,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299450539,"cmd_id":"c-18","type":"floor.request"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32059517164972,"wall_ms":1794299450548,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299450548,"type":"floor.state.participant","status":"requesting"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":32065836383380,"wall_ms":1794299456867,"session":"s-2d3ae853-5","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":41,"kind":"grant","target":"ssafy-02","reason":null}}
+발언권: grant ssafy-02 · 발언자 ssafy-02 · 발언 1 · 대기열 - · 세션 s-2d3ae853-5 (#41)
+나: 발언 중
+2026-11-10 17:30:56,902 INFO device.audio_in 마이크를 48000Hz 로 열고 3:1 로 내려 잡는다
+2026-11-10 17:30:56,903 INFO device.device_b 마이크 열림 (발언 1, 35ms)
+{"v":2,"device":"ssafy-02","stage":"mic_open","mono_ns":32065872244213,"wall_ms":1794299456903,"session":"s-2d3ae853-5","turn":1,"utt":null,"local_id":null,"extra":{"open_ms":34.8}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32065837788416,"wall_ms":1794299456868,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299456868,"type":"floor.state.participant","status":"speaking"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32065842788416,"wall_ms":1794299456873,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299456873,"type":"floor.state.participant","status":"speaking","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"screen_cmd","mono_ns":32071597757974,"wall_ms":1794299462628,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-19","kind":"floor.release","target":null}}
+보냄: floor_release
+{"v":2,"device":"ssafy-02","stage":"screen_result","mono_ns":32071598168359,"wall_ms":1794299462629,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"cmd_id":"c-19","accepted":true,"reason":null}}
+나: 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":32071658698586,"wall_ms":1794299462689,"session":"s-2d3ae853-5","turn":1,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"2d3ae853","seq":42,"kind":"release","target":"ssafy-02","reason":"self"}}
+발언권: release ssafy-02 self · 발언자 - · 발언 1 · 대기열 - · 세션 s-2d3ae853-5 (#42)
+2026-11-10 17:31:02,961 INFO interp.asr asr_segment lang=ko speech_s=4.442 crest=3.1 decode_s=0.291 rejected=None detected_lang=<|ko|> chars=24
+{"v":2,"device":"ssafy-02","stage":"speech_end","mono_ns":32071573283626,"wall_ms":1794299462604,"session":"s-2d3ae853-5","turn":1,"utt":null,"local_id":"e6ada7c687484f4a98ecbd20792a4ecc","extra":{}}
+{"v":2,"device":"ssafy-02","stage":"asr_done","mono_ns":32071930482069,"wall_ms":1794299462961,"session":"s-2d3ae853-5","turn":1,"utt":null,"local_id":"e6ada7c687484f4a98ecbd20792a4ecc","extra":{"lang":"ko","stt_ms":357.2,"chars":24}}
+{"v":2,"device":"ssafy-02","stage":"mic_close","mono_ns":32071933511376,"wall_ms":1794299462964,"session":"s-2d3ae853-5","turn":1,"utt":null,"local_id":null,"extra":{"reason":"self","held_s":5.73,"blocks":286}}
+2026-11-10 17:31:02,964 INFO device.device_b 마이크 닫힘 (발언 1, 사유 self): 5.7초 동안 블록 286개 · 640바이트
+{"v":2,"device":"ssafy-02","stage":"mqtt_pub","mono_ns":32071933734726,"wall_ms":1794299462964,"session":"s-2d3ae853-5","turn":1,"utt":"s-2d3ae853-5/1/ssafy-02/1","local_id":"e6ada7c687484f4a98ecbd20792a4ecc","extra":{"msg_id":"6da590206bdf4d67973ede09cc4cb660","rc":0}}
+2026-11-10 17:31:02,964 INFO device.device_b 소리 요약 (발언 1): 크기 중앙 -9.9 · 최대 -7.4 dBFS · 문턱(-50) 넘은 1초 5/5 · 말소리 4/5초 · 문장 0개 · 문장 없던 가장 긴 구간 5.7초 (말소리 4/5초 · 크기 중앙 -9.9 dBFS)
+보냄 #1: 24자
+{"v":2,"device":"ssafy-02","stage":"client_cmd","mono_ns":32071597049029,"wall_ms":1794299462628,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299462627,"cmd_id":"c-19","type":"floor.release"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32071600049029,"wall_ms":1794299462631,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299462630,"type":"floor.state.participant","status":"idle","speaker":"ssafy-02"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32071660049029,"wall_ms":1794299462691,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299462690,"type":"floor.state.participant","status":"idle"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32071935049029,"wall_ms":1794299462966,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299462965,"type":"utterance","seq":10,"from_device":"ssafy-02"}}
+presence: ssafy-01 offline
+{"v":2,"device":"ssafy-02","stage":"link_down","mono_ns":32076337556837,"wall_ms":1794299467368,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"kind":"moderator","peer":"ssafy-01"}}
+나: 연결 끊김
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32076338663951,"wall_ms":1794299467369,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299467369,"type":"floor.state.participant","status":"disconnected"}}
+{"v":2,"device":"ssafy-02","stage":"client_state","mono_ns":32076340663951,"wall_ms":1794299467371,"session":"s-2d3ae853-5","turn":null,"utt":null,"local_id":null,"extra":{"client_ms":1794299467371,"type":"connection.status","status":"lost"}}
+presence: ssafy-01 online
+{"v":2,"device":"ssafy-02","stage":"link_up","mono_ns":32077653856163,"wall_ms":1794299468684,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"kind":"moderator","peer":"ssafy-01"}}
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":32077699386763,"wall_ms":1794299468730,"session":null,"turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"a62f0469","seq":1,"kind":"resync","target":null,"reason":null}}
+발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#1)
+나: 세션 대기
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":32077700833973,"wall_ms":1794299468731,"session":null,"turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"a62f0469","seq":2,"kind":"resync","target":null,"reason":null}}
+발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#2)
+{"v":2,"device":"ssafy-02","stage":"floor_recv","mono_ns":32077926223271,"wall_ms":1794299468957,"session":"s-a62f0469-1","turn":0,"utt":null,"local_id":null,"extra":{"sender":"ssafy-01","epoch":"a62f0469","seq":3,"kind":"session_start","target":null,"reason":null}}
+발언권: session_start · 발언자 - · 발언 0 · 대기열 - · 세션 s-a62f0469-1 (#3)
+나: 대기
+2026-11-10 17:31:09,224 WARNING device.audio_out 이어폰 출력 이상 2회 (그중 못 받은 것 2회, 누적 2회)
+2026-11-10 17:31:09,270 INFO device.screen_ws 화면이 끊겼다 (화면1, 남은 0개, 답 못 준 명령 0개, 버린 메시지 0개)
+끝

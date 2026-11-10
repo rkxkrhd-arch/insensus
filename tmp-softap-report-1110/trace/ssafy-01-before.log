@@ -1,0 +1,8 @@
+presence: ssafy-02 online
+{"v":2,"device":"ssafy-01","stage":"floor_pub","mono_ns":30742142614790,"wall_ms":1794298133067,"session":null,"turn":0,"utt":null,"local_id":null,"extra":{"epoch":"4ef28c70","seq":4,"kind":"resync","target":null,"reason":null}}
+발언권: resync · 발언자 - · 발언 0 · 대기열 - · 세션 - (#4)
+presence: ssafy-02 offline
+{"v":2,"device":"ssafy-01","stage":"link_down","mono_ns":30822165111063,"wall_ms":1794298213089,"session":null,"turn":null,"utt":null,"local_id":null,"extra":{"kind":"peer","peer":"ssafy-02"}}
+2026-11-10 17:14:04,973 WARNING device.audio_out 이어폰 출력 이상 2회 (그중 못 받은 것 2회, 누적 2회)
+2026-11-10 17:14:05,088 INFO device.screen_ws 화면이 끊겼다 (화면2, 남은 0개, 답 못 준 명령 0개, 버린 메시지 0개)
+끝

@@ -1,0 +1,26 @@
+17:04:11 이 Pi: ssafy-02, 시계 2026-11-10 17:04:11, NTP 동기화 yes ← 세 대의 시계가 같아야 시간표가 맞는다
+17:04:11 돌아올 연결: SSAFY_202 (uuid a94bcb84-8ac9-4da6-81bb-50ed8dc807e7, autoconnect yes)
+17:04:11 SSAFY_202 기준값 대상(진행자 Pi): 없음 → 기준값 건너뜀 (--home-broker 로 줄 수 있다)
+17:04:11 E111-TEST 용 프로필 e111-join 만듦 (autoconnect no, PSK 저장 안 함)
+17:05:32 복귀 보증 타이머 e111-hotspot-guard-170532: 17:40:00 (systemctl list-timers 'e111-hotspot-guard-*')
+17:05:32 시간표 (join, F=20분)
+17:05:32   17:08:00 SSAFY_202 기준값 · 17:11:00 E111-TEST 로 옮김 → 이 SSH 는 그때 끊긴다
+17:05:32   17:14:00 시나리오 시작 · 17:31:00 시나리오 끝냄
+17:05:32   17:32:00 SSAFY_202 로 · 17:35:00 기준값 한 번 더
+17:05:32   17:40:00 아직 안 돌아왔으면 복귀 보증이 다시 붙인다(마지막엔 재부팅)
+17:05:32   로그 /home/ssafy-02/e111-hotspot/20261110-170411-join
+17:05:32 본 실행 pid 21266 (join)
+17:05:32 SSAFY_202 기준값 건너뜀: 진행자 Pi 주소를 모른다(--home-broker)
+17:05:34 본 실행이 떨어져 나가 돈다 (pid 21266). 이 창은 닫아도 된다. 진행: tail -f /home/ssafy-02/e111-hotspot/20261110-170411-join/run.log
+17:11:00 E111-TEST 로 옮김 (안 되면 17:16:00 까지 다시 시도)
+17:11:10 E111-TEST 에 붙음 17:11:10: 10.42.0.33/24
+17:11:30 hotspot ping → 10.42.0.1: 0% packet loss, ms min/avg/max 1.399/8.680/20.387
+17:11:54 hotspot MQTT QoS 0 → 10.42.0.1: 보냄 200 받음 200 잃음 0 | ms min 0.94 p50 7.24 p95 10.57 max 24.82
+17:11:54 hotspot MQTT QoS 1 → 10.42.0.1: 보냄 200 받음 200 잃음 0 | ms min 1.01 p50 5.31 p95 17.52 max 21.03
+17:14:05 시나리오 시작 17:14:05: bash /home/ssafy-02/e111/infra/scripts/selfnet.sh payload --for 20
+17:31:08 시나리오가 아직 돈다 → SIGTERM
+17:31:10 시나리오 끝냄 17:31:10 (종료 코드 143, 143 = SIGTERM, 137 = SIGKILL) → payload.log
+17:32:01 E111-TEST 에서 떨어진 횟수 0, 다시 붙은 횟수 0 (link.csv)
+17:32:11 SSAFY_202 복귀 확인 17:32:11 (게이트웨이 192.168.30.1 ping 됨, 1번째 시도)
+17:32:12 복귀 보증 타이머 e111-hotspot-guard-170532 취소
+17:32:12 끝 → /home/ssafy-02/e111-hotspot/20261110-170411-join/summary.md

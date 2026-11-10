@@ -1,0 +1,287 @@
+\input{preamble.tex}
+\usepackage{graphicx}
+\thispagestyle{fancy}
+\begin{center}
+{\LARGE\bfseries E111 자체망(E111-TEST) 1회차 시험 결과\par}\vspace{4pt}
+{\large 핫스팟·붙음·브로커 전환·복귀, 발화 10개, 부족했던 점과 고도화\par}\vspace{8pt}
+{\normalsize 김상해\par}\vspace{1pt}
+{\small\color{cSec} S15P31E111 팀 백엔드 A·인프라 · 2026-11-10 18:00 KST · develop \cc{2bccdfc} · T=17:10, F=20분 · 01 진행자 en · 02 참여자 ko\par}
+\end{center}
+
+\section{결론}
+\begin{key}
+\textbf{망은 시간표대로 돌았다.} 01 핫스팟, 02 붙음, 브로커 전환, 두 단말 복귀가 모두 됐다. 자체망 안에서 발화 10개가 상대 이어폰까지 갔다. 말 끝 $\to$ 상대 이어폰 첫 소리는 p50 1.98초, p95 2.83초다. 그중 망 구간은 p50 6\,ms 다.
+
+\textbf{시험 17분 중 말한 시간은 짧았다.} 시작까지 11분 48초, 01 USB 오디오 빠짐 6분 17초(세션 없는 구간 9분 18초), 끝난 뒤 단말 사이 끊김 2분 13초가 있었다. 2회차(T=17:38, F=60)는 sudo 자동 입력이 안 돼서 걸리지 않았다.
+\end{key}
+\textbf{다음 할 일 (급한 순).}
+\begin{enumerate}
+\item 시작 입력 단일화(PSK 한 번, sudo 입력란 제거). 2회차를 날린 원인이다(\S\ref{sec:short} 1)
+\item 01 USB 오디오 배선 점검과 카드 빠짐 중 CPU 100\% 원인 조사(\S\ref{sec:short} 5)
+\item 붙음 감지 즉시 전환. 그다음 2회차를 다시 건다
+\end{enumerate}
+\textbf{읽는 법.} 시각은 단말 시계(KST, NTP 동기화 yes)다. 「01」·「02」는 ssafy-01·ssafy-02 다. (의견)은 측정이 아니라는 표시다.
+
+\section{시간선}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\scriptsize]
+\begin{scope}[xshift=1.55cm, x=0.318cm]
+\foreach \m in {0,5,...,45} {\draw[dGray!45, very thin] (\m,-0.45) -- (\m,3.75); \node[below, text=cSec] at (\m,-0.45) {17:\ifnum\m<10 0\fi\m};}
+\node[anchor=east, font=\scriptsize\bfseries] at (-0.6,3.22) {망};
+\node[anchor=east, font=\scriptsize\bfseries] at (-0.6,2.2) {백엔드};
+\node[anchor=east, font=\scriptsize\bfseries] at (-0.6,1.2) {발화};
+\node[anchor=east, font=\scriptsize\bfseries] at (-0.6,0.2) {관제};
+% 망
+\fill[fOra, draw=dOra] (10.07,3.32) rectangle (33.15,3.62); \node at (21.6,3.47) {01 핫스팟 E111-TEST 17:10:04 \til{} 17:33:09};
+\fill[fBlu, draw=dBlu] (11.07,2.85) rectangle (32.02,3.15); \node at (21.6,3.0) {02 붙음 17:11:04 \til{} 17:32:01};
+% 백엔드
+\fill[fRed!70, draw=dRed] (10.17,2.05) rectangle (14.1,2.35); \node[text=dRed] at (12.13,1.88) {02 못 붙음};
+\fill[fGre, draw=dGre] (14.1,2.05) rectangle (31.12,2.35); \node at (22.6,2.2) {두 단말 브로커 10.42.0.1 · 17:14:06 \til{} 17:31:07};
+\fill[fRed!70, draw=dRed] (31.12,2.05) rectangle (33.33,2.35); \node[text=dRed, anchor=west] at (33.6,2.2) {끊김 2분 13초};
+% 발화
+\fill[fRed!70, draw=dRed] (22.63,1.05) rectangle (28.91,1.35); \node[text=dRed] at (25.77,1.55) {01 USB 오디오 없음 6분 17초};
+\foreach \u in {15.68,16.12,16.22} \fill[dOra] (\u,1.2) circle (2.2pt);
+\foreach \u in {16.8,16.98,17.87,19.62,29.42,29.63,31.03} \fill[cNavy] (\u,1.2) circle (2.2pt);
+\node[text=dRed, font=\small\bfseries] at (15.92,0.86) {×};
+\node[anchor=west] at (34.0,1.2) {\textcolor{dOra}{●} 01$\to$02 \ \textcolor{cNavy}{●} 02$\to$01 \ \textcolor{dRed}{×} 마이크 실패};
+\fill[fGre, draw=dGre] (34.28,1.05) rectangle (38.6,1.35); \node at (36.44,0.86) {SSAFY\_202 발화 10개};
+% 관제
+\fill[fGray, draw=dGray] (2.3,0.05) rectangle (6.15,0.35); \node at (4.22,0.2) {준비};
+\fill[fRed!45, draw=dRed] (11.9,0.05) rectangle (31.22,0.35); \node at (21.56,0.2) {02 EC2 올리기 실패 20번 · 노트북은 자체망 밖};
+\fill[fRed!70, draw=dRed] (34.97,0.05) rectangle (42.58,0.35); \node at (38.78,0.2) {2회차 sudo 대기};
+\draw[dRed, dashed, thick] (4.05,-0.15) -- (44.95,-0.15); \node[text=dRed, anchor=west, fill=white, inner sep=1pt] at (4.3,-0.15) {02 버려진 on --at 17:07 (PSK 입력란 대기, root) 17:04 \til{} 17:44};
+% 세로 표시
+\foreach \x/\t in {10/{T 17:10}, 14.1/{전환 17:14}, 31.12/{끝 17:31}} {\draw[cNavy, densely dashed] (\x,-0.3) -- (\x,3.8); \node[above, text=cNavy, font=\scriptsize\bfseries] at (\x,3.78) {\t};}
+\draw[dRed, densely dotted, thick] (38,-0.3) -- (38,3.8); \node[above, text=dRed, font=\scriptsize\bfseries] at (38,3.78) {2회차 T 17:38 (안 걸림)};
+\node[above, text=cSec] at (3,3.78) {1차 T 17:07 (02 sudo 실패)};
+\end{scope}
+\end{tikzpicture}
+\caption{자체망 1회차 시간선. 띠 길이는 단말 로그의 시각 그대로다. 빨강은 막힌 구간이다. 「준비」는 첫 plan 17:02:18 부터 두 단말이 떨어져 나가 돈 17:06:09 까지다. 시험은 17:14:06 \til{} 17:31:07(17분)이다.}\label{fig:timeline}
+\end{figure}
+
+{\footnotesize\tabsetup
+\begin{xltabular}{\linewidth}{@{}P{30mm} Y P{46mm}@{}}\caption{주요 사건. 근거는 이 보고서와 같은 폴더의 \cc{raw/}.}\label{tab:events}\\\toprule
+시각 & 무엇 & 근거\\\midrule\endfirsthead
+\toprule 시각 & 무엇 & 근거\\\midrule\endhead
+\bottomrule\endlastfoot
+17:02:18 & 1차 \cc{softap-go.sh 17:07 20} plan & \cc{softap-go-1707.log}\\
+17:03:26 & 02 sudo 자동 입력 실패로 스크립트 멈춤 & 같은 로그, 02 \cc{sudo[20998]} 인증 실패 17:03:22\\
+17:04:11 $\to$ 17:05:34 & 02 다시 \cc{on --at 17:10 --for 20}. PSK 두 번에 81초 & 02 \cc{run.log}, sudo 로그\\
+17:05:57 $\to$ 17:06:09 & 01 \cc{on --at 17:10 --for 20}. sudo 1번 틀림(17:05:53) & 01 \cc{run.log}, sudo 로그\\
+17:10:00 $\to$ 17:10:04 & 01 핫스팟 켬(4초), mosquitto active & 01 \cc{run.log}, NM 로그\\
+17:11:04 $\to$ 17:11:10 & 02 E111-TEST 붙음(6초, DHCP 3.2초), 10.42.0.33 & 02 NM 로그, \cc{run.log}\\
+17:14:04 $\to$ 17:14:06 & 두 백엔드를 브로커 10.42.0.1 로 다시 띄움. 02 접속 17:14:06.95. 모델 준비 17:14:13 & \cc{payload.log}, mosquitto 로그\\
+17:15:36 \til{} 17:31:02 & 세션 5개, 발언 10번, 발화 10개 & 백엔드 journal\\
+17:31:06 \til{} 17:31:10 & 시나리오 SIGTERM, \cc{backend.env} 되돌림, 백엔드 다시 띄움 & \cc{payload.log}\\
+17:32:11 / 17:33:20 & 02 / 01 SSAFY\_202 복귀 확인. 17:33:20 에 02 가 01 브로커에 다시 붙음 & \cc{run.log}, mosquitto 로그\\
+17:34:58 $\to$ 17:42:35 & 2회차 02 창. sudo 입력란에 아무것도 안 들어감. 창 닫힘 & 02 \cc{sudo[24834] conversation failed}\\
+\end{xltabular}}
+
+\section{근거}
+\subsection{망}
+{\footnotesize\tabsetup
+\begin{xltabular}{\linewidth}{@{}P{48mm} Y@{}}\caption{자체망 망 측정. 02 의 \cc{hotspot/}, \cc{link.csv}, 01 의 \cc{monitor/}.}\label{tab:net}\\\toprule
+항목 & 값\\\midrule\endfirsthead
+\toprule 항목 & 값\\\midrule\endhead
+\bottomrule\endlastfoot
+핫스팟 켜는 데 & 4초 (17:10:00 $\to$ 17:10:04)\\
+02 붙는 데 & 6초 (17:11:04 $\to$ 17:11:10). 핫스팟 켠 뒤로는 66초. 그중 60초는 고정 T+1 대기다\\
+ping 100번 $\to$ 10.42.0.1 & 잃음 0\%, min/avg/max 1.40 / 8.68 / 20.39\,ms\\
+MQTT 왕복 200개, QoS 0 & 잃음 0, p50 7.24, p95 10.57, max 24.82\,ms\\
+MQTT 왕복 200개, QoS 1 & 잃음 0, p50 5.31, p95 17.52, max 21.03\,ms\\
+02 링크 (10초마다) & 신호 $-33$ \til{} $-40$\,dBm, 65 \til{} 72.2\,Mb/s, 떨어짐 0회\\
+01 monitor (10초, 126번) & 붙은 기기 최대 1대(02 MAC), 끊김 0회, 온도 최고 54.3\,°C, throttled 0x0\\
+\end{xltabular}}
+
+\subsection{발화 (자체망 안 백엔드 회차만)}
+도구는 develop \cc{2bccdfc} 의 \cc{python -m tools.utt\_trace.report} 다. 백엔드 pid 별로 나눠 돌렸다(01 13598, 02 21816). 시계 차는 $-0$\,ms, 오차 상한은 $\pm$4\,ms 다. total 은 말 끝 $\to$ 상대 이어폰 첫 샘플이다. 단위는 ms.
+
+{\footnotesize\tabsetup
+\begin{xltabular}{\linewidth}{@{}P{6mm} P{19mm} P{13mm} P{11mm} >{\raggedleft\arraybackslash}p{7mm} >{\raggedleft\arraybackslash}p{8mm} >{\raggedleft\arraybackslash}p{7mm} >{\raggedleft\arraybackslash}p{11mm} >{\raggedleft\arraybackslash}p{11mm} >{\raggedleft\arraybackslash}p{9mm} Y@{}}\caption{자체망 안 발화 10개. 발화 열은 세션/발언/화자/번호.}\label{tab:utt}\\\toprule
+\# & 발화 & 보낸 시각 & 방향 & 글자 & stt & net & MT 첫 구 & TTS 첫 조각 & total & 상태\\\midrule\endfirsthead
+\toprule \# & 발화 & 보낸 시각 & 방향 & 글자 & stt & net & MT 첫 구 & TTS 첫 조각 & total & 상태\\\midrule\endhead
+\bottomrule\endlastfoot
+1 & 1/1/01/1 & 17:15:41 & 01$\to$02 & 29 & 397 & 10 & 296 & 1184 & 1899 & ok\\
+2 & 1/3/01/1 & 17:16:07 & 01$\to$02 & 21 & 702 & 10 & 204 & 1060 & 1983 & ok\\
+3 & 1/3/01/2 & 17:16:13 & 01$\to$02 & 13 & 164 & 8 & 191 & 1076 & 1450 & ok\\
+4 & 2/1/02/1 & 17:16:48 & 02$\to$01 & 5 & 670 & 6 & 214 & 868 & 1769 & ok\\
+5 & 2/2/02/1 & 17:16:59 & 02$\to$01 & 22 & 745 & 6 & 376 & 1285 & 2439 & ok\\
+6 & 2/3/02/1 & 17:17:52 & 02$\to$01 & 23 & 736 & 6 & 386 & 1453 & 2596 & ok\\
+7 & 3/1/02/1 & 17:19:37 & 02$\to$01 & 22 & 301 & 4 & 327 & 1174 & 1817 & ok\\
+8 & 4/1/02/1 & 17:29:25 & 02$\to$01 & 24 & 884 & 4 & 436 & 1505 & 2832 & ok\\
+9 & 4/2/02/1 & 17:29:38 & 02$\to$01 & 24 & 299 & 4 & 428 & 1519 & 2271 & ok\\
+10 & 5/1/02/1 & 17:31:02 & 02$\to$01 & 24 & 357 & 4 & 420 & 1517 & 2308 & \bad{소리 잘림}\\
+\midrule
+\multicolumn{5}{@{}l}{p50 (n=10)} & 397 & 6 & 327 & 1184 & 1983 & \\
+\multicolumn{5}{@{}l}{p95} & 884 & 10 & 436 & 1519 & 2832 & \\
+\end{xltabular}}
+\begin{itemize}
+\item 가장 긴 구간은 TTS 첫 조각(p50 1.18초)이다. 망은 total 의 0.3\% 다.
+\item 10번은 \cc{play\_done} 이 없다. 01 이 17:31:04.912 에 3.0초짜리 소리를 시작했다. 소리 끝 예정은 17:31:07.9 다. 시험 끝 재시작이 17:31:07.18 에 백엔드를 멈추기 시작했다. \cc{dropped} 줄도 없다.
+\item SSAFY\_202 로 돌아온 뒤 17:34 \til{} 17:38 에 같은 단말로 발화 10개가 더 있었다. total p50 2.44초, net p50 8\,ms, p95 20\,ms 다. 문장이 더 길어서 total 은 바로 견주지 않는다.
+\end{itemize}
+
+\subsection{발언권 (자체망 안)}
+{\footnotesize\tabsetup
+\begin{xltabular}{\linewidth}{@{}P{12mm} P{8mm} P{30mm} >{\raggedleft\arraybackslash}p{18mm} >{\raggedleft\arraybackslash}p{22mm} >{\raggedleft\arraybackslash}p{22mm} Y@{}}\caption{발언 10번. 요청 $\to$ 01 받음은 02 「보냄: floor\_request」와 01 「발언권: request」의 차, 승인은 진행자가 화면에서 누른 것이다.}\label{tab:floor}\\\toprule
+세션/발언 & 화자 & 요청 & 요청$\to$01 받음 & 받음$\to$승인(사람) & 승인$\to$마이크 열림 & 반납\\\midrule\endfirsthead
+\toprule 세션/발언 & 화자 & 요청 & 요청$\to$01 받음 & 받음$\to$승인(사람) & 승인$\to$마이크 열림 & 반납\\\midrule\endhead
+\bottomrule\endlastfoot
+1/1 & 01 & 진행자 직접 17:15:36 & - & - & 276\,ms & self\\
+1/2 & 01 & 진행자 직접 17:15:55 & - & - & \bad{실패} & device\_fault\\
+1/3 & 01 & 진행자 직접 17:16:02 & - & - & 41\,ms & self\\
+2/1 & 02 & 17:16:40 & 17\,ms & 1.6초 & 112\,ms & self\\
+2/2 & 02 & 17:16:52 & 27\,ms & 2.9초 & 28\,ms & self\\
+2/3 & 02 & 17:17:45 & 6\,ms & 1.5초 & 43\,ms & self\\
+3/1 & 02 & 17:19:30 & 6\,ms & 1.2초 & 28\,ms & self\\
+4/1 & 02 & 17:29:17 & 5\,ms & 1.8초 & 53\,ms & self\\
+4/2 & 02 & 17:29:33 & 6\,ms & 1.3초 & 45\,ms & self\\
+5/1 & 02 & 17:30:50 & 5\,ms & 6.3초 & 45\,ms & self\\
+\end{xltabular}}
+1/2 실패: 17:15:53 01 커널 \cc{usb usb3-port1: disabled by hub (EMI?), re-enabling}. USB 허브 전체(오디오, 마우스)가 다시 붙었다. 17:15:55 마이크 열기가 \cc{CardGoneError} 로 끝났다. 7초 뒤 다시 누르자 열렸다.
+
+\subsection{Grafana·Loki (EC2)}
+{\footnotesize\tabsetup
+\begin{xltabular}{\linewidth}{@{}P{10mm} Y >{\raggedleft\arraybackslash}p{18mm} >{\raggedleft\arraybackslash}p{18mm}@{}}\caption{17:00 \til{} 17:45 줄 수. 단말 운반 파일, EC2 \cc{/srv/e111-logs}, Loki \cc{count\_over\_time}.}\label{tab:loki}\\\toprule
+단말 & 단말 파일 & EC2 파일 & Loki\\\midrule\endfirsthead
+\toprule 단말 & 단말 파일 & EC2 파일 & Loki\\\midrule\endhead
+\bottomrule\endlastfoot
+01 & 1206 (backend 758, mosquitto 398, status 45, 타이머 5) & 1206 & 1206\\
+02 & 898 (backend 849, status 44, 타이머 5) & 898 & 898\\
+\end{xltabular}}
+\begin{itemize}
+\item 모으기는 망 없이도 1분마다 돌았다. 01 status 는 45분에 45줄이다. 02 는 44줄이다(타이머가 61초 간격이라 한 분 칸이 빈다).
+\item 02 올리기는 17:11:54 \til{} 17:31:13 에 20번 실패했다(\cc{rsync rc=255}). SSAFY\_202 복귀 7초 뒤 17:32:14 에 처음 성공했다. 01 은 cron 출력을 버려서 시각을 모른다.
+\item Loki 는 늦게 온 옛 시각 줄을 다 받았다. Alloy·Loki 로그에 reject·too old 가 없다. EC2 파일 크기와 단말 \cc{synced.json} 크기가 같다.
+\end{itemize}
+
+{\footnotesize\tabsetup
+\begin{xltabular}{\linewidth}{@{}P{38mm} >{\raggedleft\arraybackslash}p{13mm} >{\raggedleft\arraybackslash}p{19mm} >{\raggedleft\arraybackslash}p{13mm} >{\raggedleft\arraybackslash}p{21mm} >{\raggedleft\arraybackslash}p{11mm} Y@{}}\caption{텔레메트리(status 줄, 1분). 저전압 \cc{uv\_seen} 은 두 단말 모두 0.}\label{tab:tele}\\\toprule
+단말 · 구간 & 온도 최고 & CPU 중앙/최대 & 한 코어 최대 & 전력 중앙/최대 & 5V 최저 & throttled\\\midrule\endfirsthead
+\toprule 단말 · 구간 & 온도 최고 & CPU 중앙/최대 & 한 코어 최대 & 전력 중앙/최대 & 5V 최저 & throttled\\\midrule\endhead
+\bottomrule\endlastfoot
+01 전 (17:00 \til{} 17:10) & 44.6\,°C & 0.3 / 0.6\% & 1.1\% & 1.98 / 2.18\,W & 5.19\,V & 0x0\\
+01 자체망 (17:10 \til{} 17:33) & 52.4\,°C & 9.6 / 27.6\% & \bad{100\%} & 2.20 / 3.54\,W & 5.13\,V & 0x0\\
+01 복귀 뒤 (17:33 \til{} 17:45) & 51.2\,°C & 0.8 / 17.0\% & 24.8\% & 2.11 / 6.11\,W & 5.10\,V & 0x0\\
+02 전 & 45.2\,°C & 0.3 / 0.6\% & 0.9\% & 1.97 / 3.07\,W & 5.13\,V & 0x0\\
+02 자체망 & 51.8\,°C & 0.4 / 6.7\% & 10.9\% & 1.88 / 2.88\,W & 5.15\,V & 0x0\\
+02 복귀 뒤 & 46.3\,°C & 0.4 / 4.5\% & 6.8\% & 2.07 / 3.96\,W & 5.16\,V & 0x0\\
+\end{xltabular}}
+01 은 17:23 \til{} 17:28 status 에서 \cc{usb\_audio=0} 이고, 17:24 \til{} 17:29 에 한 코어가 100\% 였다. 01 백엔드는 17:14:05 \til{} 17:31:07(17분)에 CPU 10분 20초를 썼다. 02 백엔드는 같은 시간에 44.7초다. 대시보드 캡처는 부록 그림~\ref{fig:grafana} 에 있다.
+
+\section{부족했던 점 (오늘 실제로 막힌 것)}\label{sec:short}
+\begin{enumerate}
+\item \textbf{2회차가 sudo 자동 입력 실패로 통째로 빠졌다.} 1차(T=17:07)에 02 sudo 입력란 줄이 \cc{20분[sudo] password for ssafy-02:} 였다. 스크립트는 줄 머리가 \cc{[sudo]} 일 때만 친다(부록 코드 1). 그래서 한 번도 치지 않았다. 로그에 「쳤다」 줄이 없다. 17:03:22 에 누가 친 틀린 입력이 \cc{Sorry, try again} 을 냈고 스크립트가 멈췄다. 2회차에도 02 창(17:34:58)의 sudo 입력란에 아무것도 안 들어갔다. T$-$35초(17:37:25)가 지나 01 창은 열리지 않았다. 17:42:35 창이 닫히며 \cc{conversation failed} 가 남았다.
+\item \textbf{버려진 실행이 root 로 40분 남았다.} 1차 02 창에서 17:04:03 에 sudo 가 손으로 통과됐다. 그 \cc{selfnet.sh on --at 17:07} 이 PSK 입력란에서 17:44:57 창이 닫힐 때까지 기다렸다. 그사이 누가 그 창에 PSK 를 쳤으면 02 에 시간표가 두 개 돌았다. 01 도 17:05:53 에 sudo 를 한 번 틀렸다.
+\item \textbf{시작까지 11분 48초.} 첫 plan 17:02:18 $\to$ 시험 가능 17:14:06. 3분 규칙(부록 코드 2), 단말마다 PSK 두 번(02 는 81초, 부록 코드 3), 고정 T+1·T+4 시간표(부록 코드 4) 때문이다. 02 는 17:11:10 에 붙었는데 전환은 17:14:04 였다. 2분 54초를 그냥 기다렸다.
+\item \textbf{끝날 때 2분 13초 끊김과 소리 잘림.} T+F+1(17:31:07)에 두 백엔드가 원래 브로커로 다시 떴다. 그런데 02 는 17:32:07, 01 은 17:33:16 에야 SSAFY\_202 에 붙었다. 02 백엔드는 그동안 \cc{TCP 연결 실패: 192.168.30.58:1883} 을 되풀이했다. 이 재시작이 마지막 발화 소리의 끝을 잘랐다(시작 17:31:04.9, 3.0초, 멈춤 17:31:07.2). 잘렸다는 줄은 남지 않았다.
+\item \textbf{01 USB 오디오가 시험의 절반을 먹었다.} 17:15:53 허브 리셋(EMI?)으로 발언 하나가 실패했다. 17:18:35 \til{} 17:28:54 에 USB 장치를 여러 번 뺐다 꽂았다(허브, 키보드, 마우스). USB 오디오는 17:22:37 \til{} 17:28:54(6분 17초) 없었다. 17:19:56 \til{} 17:29:14(9분 18초)에 세션이 없었다. 이어폰 출력은 재생 때마다 「죽었다」로 잡혀 다시 열렸다(54.9초, 39.8초, 61.9초, 408.1초).
+\item \textbf{시험 중 관제가 아무것도 못 봤다.} 노트북은 E111-TEST 에 붙지 않았다(monitor 최대 1대 = 02). 17:06:49 \til{} 17:34:20 에 두 단말로 들어온 ssh 가 없다. EC2 도 17:11 \til{} 17:32 에 아무 줄도 못 받았다. 5번 문제는 끝난 뒤 로그로만 찾았다.
+\item \textbf{Grafana 가 자체망 구간을 말해 주지 않는다.} 「연결 단말」은 최근 3분 안의 status 줄 수다(부록 코드 5). 실시간으로는 3분 늦게 바뀐다. 복귀 뒤 옛 시각 줄이 채워지면 지난 그래프는 내내 2/2 로 보인다. 01 은 AP 모드라 Wi-Fi 신호 칸이 빈다. 핫스팟 monitor 의 신호 칸도 126번 모두 \cc{-} 였다(부록 코드 6). 「오디오 이상」은 「이어폰 출력이 죽었다」 4번(01)을 세지 않는다. 「백엔드 재시작」은 systemctl 재시작 4번을 0 으로 보인다.
+\item \textbf{SSAFY\_202 기준값이 없다.} 02 \cc{run.log} 17:04:11 「SSAFY\_202 기준값 건너뜀: 진행자 Pi 주소를 모른다(\cc{--home-broker})」. selfnet 이 \cc{--home-broker} 를 넘기지 않는다. 같은 날 같은 도구로 견줄 값이 없다.
+\item \textbf{journal 상한에 가깝다.} 01 181.7M / \cc{SystemMaxUse=200M}(91\%), 02 157.4M. 16:47 \til{} 17:44 줄은 JSON 2.6\,MB 뿐이다. 크기는 주로 journal 파일 단위(01 \cc{user-1000.journal} 26\,MB)로 늘었다. 200M 에 닿으면 오래된 파일부터 지운다. logship out 파일(7일)은 남는다.
+\end{enumerate}
+
+\section{고도화 제안 (효과 큰 순)}
+{\footnotesize\tabsetup
+\begin{xltabular}{\linewidth}{@{}P{5mm} P{48mm} Y P{40mm}@{}}\caption{스토리 초안. 비용은 (의견)이다.}\label{tab:improve}\\\toprule
+순 & 스토리 초안 제목 & 예상 효과 & 비용 (의견)\\\midrule\endfirsthead
+\toprule 순 & 스토리 초안 제목 & 예상 효과 & 비용 (의견)\\\midrule\endhead
+\bottomrule\endlastfoot
+1 & 자체망 시작 입력 단일화: 노트북 한 번 입력 PSK 의 두 단말 전달, sudo 입력란 제거 & 사람 입력 6번(sudo 2, PSK 4) $\to$ 1번. 2회차를 날린 원인 제거. 준비 3분 51초 $\to$ 30초 안 & 1일. PSK 는 ssh 표준 입력으로만 넘긴다(파일 아님). sudo 는 root 소유 경로의 selfnet 하나만 NOPASSWD. 사용자 소유 \cc{\til/e111} 판을 열면 권한 상승이다\\
+2 & 자체망 안 단말 상태 로컬 관측: 01 수집기와 작은 상태 화면 & 01 USB 오디오 6분 빠짐, CPU 100\% 를 10초 안에 본다. 노트북이 E111-TEST 에 붙거나 01 화면으로 본다. 핫스팟 신호 칸 고침 포함 & 1 \til{} 2일. status 줄 모양은 logship 것을 그대로 쓴다\\
+3 & 자체망 전환 시점 개선: 붙음 감지 즉시 백엔드 전환, 망 복귀와 브로커 되돌림 동시 처리 & T $\to$ 시험 가능 4분 $\to$ 약 20초(핫스팟 4초 + 붙음 6초 + 다시 띄우고 모델 올림 7초). 끝 끊김 2분 13초 $\to$ 10초 안(예상). 재생 중 재시작으로 소리 잘림 없음 & 1일. \cc{hotspot\_offline.sh} 의 \cc{tt 1}·\cc{tt 4} 대기를 상태 대기로 바꾸고 가짜 nmcli 시험을 늘린다\\
+4 & 자체망 시험 시나리오 자동 발화: WAV 재생 기반 무인 측정 & 사람 없이 양방향 발화 수십 개. 오늘은 17분에 10개, 01 은 3개뿐이었다. 시계 차 표본도 늘어난다 & 1 \til{} 2일. T+4 시나리오 명령 자리에 넣는다. -197 WAV 재현을 쓴다\\
+5 & 자체망 시험 복귀 뒤 결과 자동 수집과 보고서 생성 & 오늘 손으로 한 일(hotspot 폴더, journal, pid 별 utt\_trace, Loki 줄 수 대조, 텔레메트리 표)을 복귀 1분 안에 끝낸다 & 1일. 이 보고서의 명령을 스크립트로 묶는다\\
+6 & USB 오디오 카드 빠짐 중 백엔드 CPU 한 코어 점유 원인 조사 & 카드가 빠진 6분 동안 한 코어 100\%, 온도 49\,°C. 실제 단말에서 전력·열 위험 & 0.5일. 재현은 재생 중 카드 뽑기\\
+7 & 대시보드 자체망 구간 표시 보완: 마지막 업로드 시각, 이어폰 죽음·systemctl 재시작 집계 & 끝난 뒤 그래프만 보고도 「EC2 와 끊긴 구간」과 「이어폰 죽음」을 읽는다 & 0.5일\\
+\end{xltabular}}
+
+\section{사실과 다른 곳}
+\begin{itemize}
+\item 관제 메모 「02 는 70초 만에 붙었는데」: 핫스팟 켠 뒤 66초다. 그중 60초는 고정 T+1 대기다. 붙는 일 자체는 6초 걸렸다.
+\item 관제 메모 「02 sudo 자동 입력 실패로 다시 걸어 T=17:10」: 맞다. 그런데 첫 창의 \cc{on --at 17:07} 도 17:04:03 에 sudo 를 통과해 PSK 입력란에서 17:44:57 까지 살아 있었다. 실행이 두 개였다.
+\item 관제 메모 「2회차는 02 sudo 입력란에서 대기」: 맞다. 덧붙이면 1차와 2차 모두 스크립트가 sudo 입력란에 한 번도 치지 않았다. 01 창은 2회차에 열리지 않았다.
+\item 관제 메모 「journal 상한 200M 에 180M」: 01 만 181.7M 다. 02 는 157.4M 다.
+\item 관제 메모 「사람이 무엇을 했는지 모른다」: 로그로 찾았다. 세션 5개, 01 발언 3번(1번 실패), 02 발언 7번이다. 01 에서는 USB 장치를 뺐다 꽂았다.
+\item \cc{infra/monitoring/e2e-trace.md} 「운반: 오프라인이면 안 돈다」: 모으기는 돌았다(01 status 45/45). 올리기만 실패했다.
+\item \cc{utt\_trace} 를 백엔드 재시작이 낀 로그 전체에 돌리면 \cc{caption} 이 $-$1,200,656\,ms 처럼 음수가 된다. 자막 줄을 \cc{(단말, seq)} 로만 찾고 처음 것을 쓴다(부록 코드 7). seq 는 백엔드를 다시 띄우면 1 부터 다시 센다. 그래서 앞 회차의 자막 줄과 잇는다. pid 별로 나누면 0 \til{} 2\,ms 다.
+\item \cc{utt\_trace} 명령 표는 02 의 floor.request·release 마다 \cc{ssafy-02:floor\_pub} 를 잃은 줄로 적는다. 참여자는 floor\_pub 줄을 안 쓴다. 기대 목록이 참여자에게 맞지 않는다.
+\end{itemize}
+
+\section{확인하지 않은 것}
+\begin{itemize}
+\item 말한 내용과 번역 품질. \cc{--log-text} 를 켜지 않아 원문이 없다. 01(en) 1번과 2번 첫 문장은 SenseVoice 가 한국어로 감지했다(\cc{detected\_lang=<|ko|>}). 01 화자가 한국어로 말했는지는 모른다.
+\item 17:03:22(02)와 17:05:53(01) sudo 틀린 입력을 누가 무엇으로 쳤는지. 입력란 줄 앞의 「20분」이 어디서 왔는지.
+\item 2회차 softap-go 표준 출력. 파일로 남지 않았다. 2회차 사실은 단말 sshd·sudo 로그로만 맞췄다.
+\item 01 한 코어 100\% 가 어느 프로세스·스레드인지. 백엔드 CPU 시간이 크다는 것까지만 안다.
+\item 17:15:53 허브 리셋이 전자파(핫스팟 송신) 때문인지, 선·허브 문제인지.
+\item 핫스팟 monitor 신호 칸이 비는 이유가 파싱 결함인지, AP 모드 드라이버가 신호를 안 주는지.
+\item 01 logship(cron)이 복귀 뒤 처음 올린 시각. Loki 에 줄이 들어간 시각. 지금 다 있다는 것만 확인했다.
+\item 노트북이 E111-TEST 에 안 붙었다는 판단은 monitor 에 02 MAC 하나만 있고 ssh 기록이 없는 것에 기댄다.
+\end{itemize}
+
+\section{같이 알려 줄 것}
+\begin{itemize}
+\item 17:08:33 \til{} 17:08:50 에 02 가 SSAFY\_202 에서 17초 떨어졌다. 17:08:52 MQTT keepalive 로 끊겼다가 17:08:53 다시 붙었다. 자체망과 상관없다.
+\item 지금 두 단말은 깨끗하다. 17:50 \cc{selfnet.sh status}: SSAFY\_202, 백업 없음, 복귀 보증 타이머 없음, 복원 유닛 inactive. 02 백엔드 브로커는 192.168.30.58, 01 은 localhost 다.
+\item 대시보드 캡처는 EC2 Grafana 가 아니다. EC2 Grafana 는 로그인이 필요하다. EC2 에서 받은 같은 jsonl 두 개를 노트북에 같은 판(Loki 3.7.9, Alloy v1.20.1, Grafana 13.2.5)으로 띄워 찍었다. 줄 수가 EC2 Loki 와 같았다. 찍은 뒤 컨테이너와 볼륨은 지웠다.
+\end{itemize}
+
+\clearpage
+\appendix
+\section{대시보드 캡처 (e111-pi, 17:00 \til{} 17:45)}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{grafana-crop-cpu-audio-net.png}
+\caption{위: 열·성능. 01 가장 바쁜 코어가 17:24 \til{} 17:29 에 100\%. 가운데: 사운드카드 연결. 01 빨간 띠가 USB 오디오 없음(17:22 \til{} 17:29). 「백엔드 재시작」은 0 이다. 아래: Wi-Fi 신호. 01 은 AP 모드라 17:10 \til{} 17:33 에 값이 없고, 02 는 E111-TEST 에서 $-32$ \til{} $-40$\,dBm.}\label{fig:grafana}
+\end{figure}
+
+\section{코드 근거}
+판은 develop \cc{2bccdfc}(배포한 판)이다. softap-go.sh 는 저장소 밖 \cc{evidence/2026-11-10-pi-deploy/} 에 있다.
+
+{\footnotesize
+\textbf{1. softap-go.sh:81} — 마지막 줄이 \cc{[sudo]} 로 시작할 때만 sudo 입력란에 친다. 오늘 줄은 \cc{20분[sudo] …} 였다.
+\begin{verbatim}
+if grep -qE '^\[sudo\] .*(password|암호).*:[[:space:]]*$' <<<"$lastline" && [ "$sent" -lt 1 ] ...
+  orca-ide terminal send --terminal "$H" --text … --enter --json ...
+\end{verbatim}
+\textbf{2. softap-go.sh:32} — T 가 지금부터 180초 안이면 거절한다. selfnet 은 30초 안을 거절한다(\cc{hotspot\_offline.sh:274}).
+\begin{verbatim}
+[ "$PLAN_ONLY" = 1 ] || [ "$LEAD" -gt 180 ] || die "T=$T 가 3분 안이거나 지났다 ..."
+\end{verbatim}
+\textbf{3. infra/scripts/hotspot\_offline.sh:256-259} — 단말마다 PSK 를 두 번 받는다.
+\begin{verbatim}
+read -rsp "핫스팟 PSK (8~63자, 입력 안 보임): " -u 3 a; echo
+read -rsp "한 번 더: " -u 3 b; echo
+[ "$a" = "$b" ] || die "두 번 친 PSK 가 다르다. 다시"
+\end{verbatim}
+\textbf{4. infra/scripts/hotspot\_offline.sh:180, 193} — 붙음과 상관없이 T+1 까지 기다렸다 옮기고, T+4 까지 기다렸다 시나리오(브로커 전환)를 시작한다.
+\begin{verbatim}
+until_ts "$(tt 1)"
+    join_watch "$(tt 4)"; payload_start "${PAYLOAD[@]}"
+\end{verbatim}
+\textbf{5. infra/monitoring/ec2/grafana/dashboards/e111-pi.json:115} — 최근 3분에 status 줄이 있는 단말 수. 줄의 시각 기준이라 늦게 올라온 줄도 그 시각에 「연결」로 센다.
+\begin{verbatim}
+(count(sum by (host) (count_over_time({job="e111", kind="status", host=~"$host"} [3m])))
+  or 0 * ...) * 100 + ...
+\end{verbatim}
+\textbf{6. infra/scripts/hotspot\_test.sh:82} — \cc{iw station dump} 의 \cc{signal:} 줄을 읽는다. 오늘 126번 모두 빈 값이었다.
+\begin{verbatim}
+sig="$(printf '%s' "$dump" | awk '/signal:/{print $2}' | sort -n | head -1)"
+\end{verbatim}
+\textbf{7. backend/tools/utt\_trace/rows.py:114} — 자막 줄 열쇠에 회차(부팅·pid)가 없다. \cc{setdefault} 라 먼저 읽은 회차의 줄이 남는다.
+\begin{verbatim}
+captions.setdefault((device, _extra(line).get("seq")), line)
+\end{verbatim}
+}
+
+\section{자료 위치}
+\cc{\til/1557591/job/projects/S15P31E111/evidence/2026-11-10-softap-report/}
+\begin{itemize}
+\item \cc{raw/hotspot-01/}, \cc{raw/hotspot-02/}: 두 단말 \cc{\til/e111-hotspot} 전체(02 의 버려진 \cc{20261110-170403-join} 포함)
+\item \cc{raw/journal/}: 17:00 \til{} 17:40 백엔드, NetworkManager·mosquitto, 커널, sudo·sshd, journal 크기
+\item \cc{raw/logship/}, \cc{raw/ec2/}: 단말·EC2 운반 파일, Loki 쿼리 결과
+\item \cc{trace/}: pid 별 로그, utt\_trace 출력(\cc{selfnet/}, \cc{after/}, \cc{all/}), 발언권 표, 텔레메트리 CSV
+\item \cc{figs/}: 대시보드 캡처 전체와 발화 추적 줄
+\end{itemize}
+\end{document}

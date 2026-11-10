@@ -1,0 +1,103 @@
+2026-11-10T17:02:18.988098+09:00 ssafy-02 sshd-session[20948]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62825 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:02:18.989309+09:00 ssafy-02 sshd-session[20948]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:02:19.145363+09:00 ssafy-02 sshd-session[20957]: Received disconnect from 192.168.30.126 port 62825:11: disconnected by user
+2026-11-10T17:02:19.145445+09:00 ssafy-02 sshd-session[20957]: Disconnected from user ssafy-02 192.168.30.126 port 62825
+2026-11-10T17:02:19.145876+09:00 ssafy-02 sshd-session[20948]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:02:37.592970+09:00 ssafy-02 sshd-session[20989]: Accepted publickey for ssafy-02 from 192.168.30.126 port 57626 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:02:37.594236+09:00 ssafy-02 sshd-session[20989]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:03:22.026618+09:00 ssafy-02 sudo[20998]: pam_unix(sudo:auth): authentication failure; logname=ssafy-02 uid=1000 euid=0 tty=/dev/pts/0 ruser=ssafy-02 rhost=  user=ssafy-02
+2026-11-10T17:04:03.913210+09:00 ssafy-02 sudo[20998]: ssafy-02 : TTY=pts/0 ; PWD=/home/ssafy-02 ; USER=root ; COMMAND=/usr/bin/bash /home/ssafy-02/e111/infra/scripts/selfnet.sh on --at 17:07 --for 20
+2026-11-10T17:04:03.913674+09:00 ssafy-02 sudo[20998]: pam_unix(sudo:session): session opened for user root(uid=0) by ssafy-02(uid=1000)
+2026-11-10T17:04:11.372215+09:00 ssafy-02 sshd-session[21106]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62823 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:04:11.373491+09:00 ssafy-02 sshd-session[21106]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:04:11.441773+09:00 ssafy-02 sudo[21115]: ssafy-02 : TTY=pts/2 ; PWD=/home/ssafy-02 ; USER=root ; COMMAND=/usr/bin/bash /home/ssafy-02/e111/infra/scripts/selfnet.sh on --at 17:10 --for 20
+2026-11-10T17:04:11.442269+09:00 ssafy-02 sudo[21115]: pam_unix(sudo:session): session opened for user root(uid=0) by ssafy-02(uid=1000)
+2026-11-10T17:05:34.134502+09:00 ssafy-02 sudo[21115]: pam_unix(sudo:session): session closed for user root
+2026-11-10T17:05:34.135399+09:00 ssafy-02 sshd-session[21106]: syslogin_perform_logout: logout() returned an error
+2026-11-10T17:05:34.151763+09:00 ssafy-02 sshd-session[21114]: Received disconnect from 192.168.30.126 port 62823:11: disconnected by user
+2026-11-10T17:05:34.151847+09:00 ssafy-02 sshd-session[21114]: Disconnected from user ssafy-02 192.168.30.126 port 62823
+2026-11-10T17:05:34.152379+09:00 ssafy-02 sshd-session[21106]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:06:49.376520+09:00 ssafy-02 sshd-session[21297]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62915 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:06:49.377858+09:00 ssafy-02 sshd-session[21297]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:06:49.588116+09:00 ssafy-02 sshd-session[21306]: Received disconnect from 192.168.30.126 port 62915:11: disconnected by user
+2026-11-10T17:06:49.588189+09:00 ssafy-02 sshd-session[21306]: Disconnected from user ssafy-02 192.168.30.126 port 62915
+2026-11-10T17:06:49.588576+09:00 ssafy-02 sshd-session[21297]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:34:20.857128+09:00 ssafy-02 sshd-session[24737]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62833 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:34:20.858119+09:00 ssafy-02 sshd-session[24737]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:34:21.045407+09:00 ssafy-02 sshd-session[24745]: Received disconnect from 192.168.30.126 port 62833:11: disconnected by user
+2026-11-10T17:34:21.045487+09:00 ssafy-02 sshd-session[24745]: Disconnected from user ssafy-02 192.168.30.126 port 62833
+2026-11-10T17:34:21.045927+09:00 ssafy-02 sshd-session[24737]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:34:58.605750+09:00 ssafy-02 sshd-session[24825]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62862 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:34:58.607001+09:00 ssafy-02 sshd-session[24825]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:41:29.365646+09:00 ssafy-02 sshd-session[24999]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62861 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:41:29.366897+09:00 ssafy-02 sshd-session[24999]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:41:29.575731+09:00 ssafy-02 sshd-session[25007]: Received disconnect from 192.168.30.126 port 62861:11: disconnected by user
+2026-11-10T17:41:29.575806+09:00 ssafy-02 sshd-session[25007]: Disconnected from user ssafy-02 192.168.30.126 port 62861
+2026-11-10T17:41:29.576226+09:00 ssafy-02 sshd-session[24999]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:42:35.710300+09:00 ssafy-02 sshd-session[24833]: Received disconnect from 192.168.30.126 port 62862:11: disconnected by user
+2026-11-10T17:42:35.710389+09:00 ssafy-02 sshd-session[24833]: Disconnected from user ssafy-02 192.168.30.126 port 62862
+2026-11-10T17:42:35.710980+09:00 ssafy-02 sshd-session[24825]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:42:35.712759+09:00 ssafy-02 sshd-session[24825]: syslogin_perform_logout: logout() returned an error
+2026-11-10T17:42:35.724478+09:00 ssafy-02 sudo[24834]: pam_unix(sudo:auth): conversation failed
+2026-11-10T17:42:35.724488+09:00 ssafy-02 sudo[24834]: pam_unix(sudo:auth): auth could not identify password for [ssafy-02]
+2026-11-10T17:43:47.635615+09:00 ssafy-02 sshd-session[25105]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62867 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:43:47.636793+09:00 ssafy-02 sshd-session[25105]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:43:47.858466+09:00 ssafy-02 sshd-session[25113]: Received disconnect from 192.168.30.126 port 62867:11: disconnected by user
+2026-11-10T17:43:47.858545+09:00 ssafy-02 sshd-session[25113]: Disconnected from user ssafy-02 192.168.30.126 port 62867
+2026-11-10T17:43:47.858996+09:00 ssafy-02 sshd-session[25105]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:44:19.706765+09:00 ssafy-02 sshd-session[25191]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62890 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:44:19.707922+09:00 ssafy-02 sshd-session[25191]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:44:19.769972+09:00 ssafy-02 sshd-session[25199]: Received disconnect from 192.168.30.126 port 62890:11: disconnected by user
+2026-11-10T17:44:19.770061+09:00 ssafy-02 sshd-session[25199]: Disconnected from user ssafy-02 192.168.30.126 port 62890
+2026-11-10T17:44:19.770538+09:00 ssafy-02 sshd-session[25191]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:44:25.494422+09:00 ssafy-02 sshd-session[25211]: Accepted publickey for ssafy-02 from 192.168.30.126 port 57642 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:44:25.495637+09:00 ssafy-02 sshd-session[25211]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:44:25.544516+09:00 ssafy-02 sshd-session[25219]: Received disconnect from 192.168.30.126 port 57642:11: disconnected by user
+2026-11-10T17:44:25.544600+09:00 ssafy-02 sshd-session[25219]: Disconnected from user ssafy-02 192.168.30.126 port 57642
+2026-11-10T17:44:25.545056+09:00 ssafy-02 sshd-session[25211]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:44:57.336743+09:00 ssafy-02 sshd-session[20997]: Read error from remote host 192.168.30.126 port 57626: Connection reset by peer
+2026-11-10T17:44:57.337330+09:00 ssafy-02 sshd-session[20989]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:44:57.339144+09:00 ssafy-02 sshd-session[20989]: syslogin_perform_logout: logout() returned an error
+2026-11-10T17:44:57.350423+09:00 ssafy-02 sudo[20998]: pam_unix(sudo:session): session closed for user root
+2026-11-10T17:44:57.765119+09:00 ssafy-02 sshd-session[25235]: Accepted publickey for ssafy-02 from 192.168.30.126 port 57626 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:44:57.766378+09:00 ssafy-02 sshd-session[25235]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:44:58.368526+09:00 ssafy-02 sshd-session[25243]: Received disconnect from 192.168.30.126 port 57626:11: disconnected by user
+2026-11-10T17:44:58.368630+09:00 ssafy-02 sshd-session[25243]: Disconnected from user ssafy-02 192.168.30.126 port 57626
+2026-11-10T17:44:58.369182+09:00 ssafy-02 sshd-session[25235]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:44:59.229075+09:00 ssafy-02 sshd-session[25246]: Accepted publickey for ssafy-02 from 192.168.30.126 port 57636 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:44:59.230365+09:00 ssafy-02 sshd-session[25246]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:44:59.594558+09:00 ssafy-02 sshd-session[25254]: Received disconnect from 192.168.30.126 port 57636:11: disconnected by user
+2026-11-10T17:44:59.594696+09:00 ssafy-02 sshd-session[25254]: Disconnected from user ssafy-02 192.168.30.126 port 57636
+2026-11-10T17:44:59.595248+09:00 ssafy-02 sshd-session[25246]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:44:59.856413+09:00 ssafy-02 sshd-session[25257]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62878 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:44:59.857559+09:00 ssafy-02 sshd-session[25257]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:44:59.928575+09:00 ssafy-02 sshd-session[25265]: Received disconnect from 192.168.30.126 port 62878:11: disconnected by user
+2026-11-10T17:44:59.928739+09:00 ssafy-02 sshd-session[25265]: Disconnected from user ssafy-02 192.168.30.126 port 62878
+2026-11-10T17:44:59.929230+09:00 ssafy-02 sshd-session[25257]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:45:00.142452+09:00 ssafy-02 sshd-session[25268]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62821 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:45:00.143687+09:00 ssafy-02 sshd-session[25268]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:45:00.190930+09:00 ssafy-02 sshd-session[25276]: Received disconnect from 192.168.30.126 port 62821:11: disconnected by user
+2026-11-10T17:45:00.191036+09:00 ssafy-02 sshd-session[25276]: Disconnected from user ssafy-02 192.168.30.126 port 62821
+2026-11-10T17:45:00.191517+09:00 ssafy-02 sshd-session[25268]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:47:08.308618+09:00 ssafy-02 sshd-session[25312]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62892 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:47:08.309836+09:00 ssafy-02 sshd-session[25312]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:47:08.370916+09:00 ssafy-02 sshd-session[25320]: Received disconnect from 192.168.30.126 port 62892:11: disconnected by user
+2026-11-10T17:47:08.371028+09:00 ssafy-02 sshd-session[25320]: Disconnected from user ssafy-02 192.168.30.126 port 62892
+2026-11-10T17:47:08.371531+09:00 ssafy-02 sshd-session[25312]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:47:08.568116+09:00 ssafy-02 sshd-session[25333]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62821 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:47:08.569322+09:00 ssafy-02 sshd-session[25333]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:47:08.742922+09:00 ssafy-02 sshd-session[25341]: Received disconnect from 192.168.30.126 port 62821:11: disconnected by user
+2026-11-10T17:47:08.743038+09:00 ssafy-02 sshd-session[25341]: Disconnected from user ssafy-02 192.168.30.126 port 62821
+2026-11-10T17:47:08.743630+09:00 ssafy-02 sshd-session[25333]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:48:58.098569+09:00 ssafy-02 sshd-session[25368]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62846 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:48:58.099876+09:00 ssafy-02 sshd-session[25368]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:48:58.178044+09:00 ssafy-02 sshd-session[25376]: Received disconnect from 192.168.30.126 port 62846:11: disconnected by user
+2026-11-10T17:48:58.178135+09:00 ssafy-02 sshd-session[25376]: Disconnected from user ssafy-02 192.168.30.126 port 62846
+2026-11-10T17:48:58.178617+09:00 ssafy-02 sshd-session[25368]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:49:09.776097+09:00 ssafy-02 sshd-session[25383]: Accepted publickey for ssafy-02 from 192.168.30.126 port 57656 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:49:09.777371+09:00 ssafy-02 sshd-session[25383]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)
+2026-11-10T17:49:09.967078+09:00 ssafy-02 sshd-session[25391]: Received disconnect from 192.168.30.126 port 57656:11: disconnected by user
+2026-11-10T17:49:09.967163+09:00 ssafy-02 sshd-session[25391]: Disconnected from user ssafy-02 192.168.30.126 port 57656
+2026-11-10T17:49:09.967657+09:00 ssafy-02 sshd-session[25383]: pam_unix(sshd:session): session closed for user ssafy-02
+2026-11-10T17:49:46.228740+09:00 ssafy-02 sshd-session[25406]: Accepted publickey for ssafy-02 from 192.168.30.126 port 62852 ssh2: ED25519 SHA256:<지움>
+2026-11-10T17:49:46.229987+09:00 ssafy-02 sshd-session[25406]: pam_unix(sshd:session): session opened for user ssafy-02(uid=1000) by ssafy-02(uid=0)

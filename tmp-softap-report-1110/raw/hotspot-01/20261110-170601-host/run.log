@@ -1,0 +1,26 @@
+17:06:01 이 Pi: ssafy-01, 시계 2026-11-10 17:06:01, NTP 동기화 yes ← 세 대의 시계가 같아야 시간표가 맞는다
+17:06:01 돌아올 연결: SSAFY_202 (uuid 998ad1ec-006b-44cc-893a-9d9f5d5e2b2c, autoconnect yes)
+17:06:07 복귀 보증 타이머 e111-hotspot-guard-170607: 17:40:00 (systemctl list-timers 'e111-hotspot-guard-*')
+17:06:07 시간표 (host, F=20분)
+17:06:07   17:10:00 핫스팟 켬 → 이 SSH 는 그때 끊긴다 · monitor 21분
+17:06:07   17:14:00 시나리오 시작 · 17:31:00 시나리오 끝냄
+17:06:07   17:33:00 핫스팟 내리고 SSAFY_202 로
+17:06:07   17:40:00 아직 안 돌아왔으면 복귀 보증이 다시 붙인다(마지막엔 재부팅)
+17:06:07   로그 /home/ssafy-01/e111-hotspot/20261110-170601-host
+17:06:07 본 실행 pid 12252 (host)
+17:06:09 본 실행이 떨어져 나가 돈다 (pid 12252). 이 창은 닫아도 된다. 진행: tail -f /home/ssafy-01/e111-hotspot/20261110-170601-host/run.log
+17:10:00 프로필 생성: e111-hotspot (E111-TEST, bg ch6, PSK 는 저장 안 함)
+17:10:00 mosquitto: active (0.0.0.0:1883)
+17:10:00 핫스팟 켬 (SSAFY_202 경유 SSH 는 지금 끊김)
+17:10:04 SSID=E111-TEST 게이트웨이=10.42.0.1/24
+17:10:04 이제 다른 기기를 E111-TEST 에 붙이고, 이 Pi 에서  bash /home/ssafy-01/e111/infra/scripts/hotspot_test.sh monitor 30
+17:10:04 핫스팟 켬 17:10:04: E111-TEST, mosquitto active
+17:14:04 시나리오 시작 17:14:04: bash /home/ssafy-01/e111/infra/scripts/selfnet.sh payload --for 20
+17:31:06 시나리오가 아직 돈다 → SIGTERM
+17:31:08 시나리오 끝냄 17:31:08 (종료 코드 143, 143 = SIGTERM, 137 = SIGKILL) → payload.log
+17:33:09 monitor: 동시 접속 최대 1대, 끊김(직전 샘플의 MAC 이 사라진 횟수) 0회
+17:33:09 핫스팟 내림. 프로필(e111-hotspot)은 남김(autoconnect no)
+17:33:09 mosquitto 는 start 가 켠 게 아니라 그대로 둠: active
+17:33:20 SSAFY_202 복귀 확인 17:33:20 (게이트웨이 192.168.30.1 ping 됨, 1번째 시도)
+17:33:21 복귀 보증 타이머 e111-hotspot-guard-170607 취소
+17:33:21 끝 → /home/ssafy-01/e111-hotspot/20261110-170601-host/summary.md

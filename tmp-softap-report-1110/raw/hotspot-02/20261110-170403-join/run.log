@@ -1,0 +1,4 @@
+17:04:04 이 Pi: ssafy-02, 시계 2026-11-10 17:04:04, NTP 동기화 yes ← 세 대의 시계가 같아야 시간표가 맞는다
+17:04:04 돌아올 연결: SSAFY_202 (uuid a94bcb84-8ac9-4da6-81bb-50ed8dc807e7, autoconnect yes)
+17:04:04 SSAFY_202 기준값 대상(진행자 Pi): 없음 → 기준값 건너뜀 (--home-broker 로 줄 수 있다)
+17:04:04 E111-TEST 용 프로필 e111-join 만듦 (autoconnect no, PSK 저장 안 함)
