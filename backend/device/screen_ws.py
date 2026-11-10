@@ -506,6 +506,19 @@ class ScreenServer:
                 pass  # 마이크 지시 · 재생 중단은 화면과 상관없다. 조용히 지나간다
         return None
 
+    def mark_configured(self):
+        """설정 파일에 role · lang 을 저장했다 (device/rest_api.py PUT /api/config). **루프 스레드**에서 불린다.
+
+        configured 를 true 로 바꾸고 붙은 화면 모두에 device.info 를 다시 보낸다 (계약 v3 §7).
+        이미 true 여도 보낸다 — PUT 에 대한 답을 화면이 WS 로도 한 번 받는 자리라서, 보내고 안 보내고가
+        저장 전 값에 따라 갈리지 않게 했다.
+
+        ⚠️ role · lang 은 **안 바꾼다.**  저장한 값은 다시 띄운 뒤부터 적용되므로, 그 전까지 화면이 받는
+           역할은 지금 돌고 있는 역할이다 (rest_api.py 머리, 2026-11-09 결정).
+        """
+        self.configured = True
+        self._send_all(self._device_info_message())
+
     def spoken(self, turn, lang, text, suspects=None, local_id=None, hold_s=None):
         """받아 적힌 문장 하나. ⚠️ **받아 적는 쪽의 작업 스레드**에서 불린다.
 
@@ -752,14 +765,7 @@ class ScreenServer:
            흐름이고, 지난 것을 보관하는 자리는 세션 로그(다른 스토리)다.
            계약의 "§5 전부 한 번씩"에서 그 "전부"가 이 넷으로 끝인지는 화면 쪽과 맞출 일이다.
         """
-        bodies = [message("device.info", {
-            "deviceNo": self.device_no,
-            "role": self.role,
-            "lang": self.lang,
-            # 계약상 false 면 설정 화면이다 (frontend/src/types/protocol.ts:17). 지금 화면 앱은 받아 두기만 한다.
-            # 판정은 device/configured.py
-            "configured": self.configured,
-        })]
+        bodies = [self._device_info_message()]
         floor = self._floor_message()
         if floor is not None:
             bodies.append(floor)
@@ -769,6 +775,16 @@ class ScreenServer:
         if self._session is not None:
             bodies.append(self._session_message("started"))
         return bodies
+
+    def _device_info_message(self):
+        return message("device.info", {
+            "deviceNo": self.device_no,
+            "role": self.role,
+            "lang": self.lang,
+            # 계약상 false 면 설정 화면이다 (frontend/src/types/protocol.ts:17). 지금 화면 앱은 받아 두기만 한다.
+            # 판정은 device/configured.py, 저장 뒤 true 로 바꾸는 것은 mark_configured
+            "configured": self.configured,
+        })
 
     def _session_message(self, state):
         return message("session", {"state": state, "sessionId": self._session})

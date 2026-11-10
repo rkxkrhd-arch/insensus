@@ -13,6 +13,8 @@
 #   ⚠️ 이 회차에서는 **표준 입력으로 치는 발화 · /screen · /btn 이 없다.** 가짜 B 가 들던 길이라서다
 #   ⚠️ 대신 **화면 앱이 /ws 로 붙는다** (S15P31E111-163). /screen 으로 치던 승인·회수·세션을
 #      화면 앱이 보낸다 - 가짜 B 판에는 그 자리가 없고, 이 판에만 선다
+#   ⚠️ 설정 저장 · 대화 기록 내보내기 REST(/api/*, device/rest_api.py, S15P31E111-194)도 이 판에만 선다.
+#      저장한 역할 · 언어는 **다시 띄운 뒤부터** 적용된다
 #   ⚠️ 받아 적는 모델(interp)이 있어야 뜬다. backend/requirements.txt 에는 없다 - 저장소의 ai/src 를
 #      경로에 끼워 쓴다 (device/asr_in.py 머리). 못 들이면 **단말이 뜨기 전에** 멈춘다
 #   모델 프로필은 --play 와 **같은** INTERP_PROFILE 을 본다. 깃발로 따로 가르지 않는다 -
@@ -47,8 +49,9 @@ from pathlib import Path
 
 import httpd
 from control import node
-from control.settings import read_config
-from device.configured import is_configured
+from control.device_info import APP_VERSION
+from control.settings import FIELDS, read_config
+from device.configured import given_args, is_configured
 from device.gpio_in import GpioInput
 
 
@@ -111,6 +114,8 @@ def parse_args(argv=None):
     #    합치기 전 값 둘(argv · 파일)로 다시 본다. 파일은 한 번 더 읽는다 - 깨졌다는 줄은 apply_config 가 이미 냈다
     from_file, _ = read_config(args.config)
     args.configured = is_configured(argv, from_file)
+    # 명령 인자로 받은 role · lang. 설정 파일보다 앞서므로 화면에서 저장해도 적용되지 않는 칸이다 (device/rest_api.py RestApi)
+    args.pinned = given_args(argv)
     return args
 
 
@@ -208,6 +213,8 @@ def _device(args):
         def sink(samplerate):
             return WavSink(args.play_wav, samplerate)  # realtime 기본값 - 틈을 재려면 실시간이어야 한다
     session_log = _session_log(args.session_db)
+    # /api/log 가 읽는 자리 (device/rest_api.py). 기록을 끈 회차면 None 이다
+    args.session_log_path = session_log.path if session_log is not None else None
     # device_no · role · configured 는 **화면에 내리는 값**이다 (계약 §5-1 device.info). A 는 제 것을 따로 안다
     return DeviceB(source, transcriber=transcriber, lang=args.lang,
                    mt=mt, tts=tts, glossary=glossary, suggester=suggester, split=split, sink=sink,
@@ -280,6 +287,28 @@ def _models(*, play, lang):
     return mt, tts, Glossary.load(glossary_path), suggester, split_clauses
 
 
+def _routes(args, device):
+    """화면 앱 서버에 더 다는 라우트: /ws(화면 WS) 와 /api/*(설정 저장 · 대화 기록, S15P31E111-194).
+
+    둘 다 진짜 B 회차에만 선다. 화면 앱은 /ws 가 없으면 못 쓰고, 저장 뒤 device.info 를 다시 보낼 곳도
+    device.screen 이라서다.
+    ⚠️ 저장한 role · lang 은 **다시 띄운 뒤부터** 적용된다 (device/rest_api.py 머리)
+    """
+    from device.rest_api import RestApi
+
+    # 받을 값은 설정 파일을 읽을 때 쓰는 허용값 그대로다 (control/settings.py FIELDS). 쓴 값을 읽기가 거부하면 안 된다
+    api = RestApi(config_path=args.config, read_config=read_config, device_no=args.name,
+                  role=args.role, lang=args.lang, roles=FIELDS["role"][1], langs=FIELDS["lang"][1],
+                  app_version=APP_VERSION, screen=device.screen, log_path=args.session_log_path,
+                  pinned=args.pinned)
+
+    def attach(app):
+        device.screen.attach(app)
+        api.attach(app)
+
+    return attach
+
+
 async def _run(args):
     # ⚠️ 단말 입출력 객체를 **서버보다 먼저** 만든다. 깃발·파일이 틀렸으면 아무것도 열기
     #    전에 걸리게 — 서버가 뜬 뒤에 걸리면 키오스크가 대기 화면을 지나간 뒤에 죽는다
@@ -289,10 +318,11 @@ async def _run(args):
     #    (paho 기본 연결 제한 5초). 그동안은 /healthz 도 안 답한다 — 노트북 실측 5.14초,
     #    대조군(붙는 주소) 0.13초. 키오스크는 1초마다 20초를 다시 보므로 결국 넘어온다.
     #    푸는 자리는 control/node.py 의 client.connect 다
-    # 화면 앱이 붙는 /ws 를 **같은 포트에** 더 단다 (S15P31E111-163). 진짜 B 가 그 서버를 들고 있다 -
-    # 가짜 B 회차에는 없고, 그때 화면 조작은 지금까지처럼 표준 입력의 /screen 으로 들어온다
+    # 화면 앱이 붙는 /ws 와 /api/* 를 **같은 포트에** 더 단다 (S15P31E111-163 · -194, 위 _routes).
+    # 진짜 B 가 그 서버를 들고 있다 - 가짜 B 회차에는 둘 다 없고, 그때 화면 조작은 지금까지처럼
+    # 표준 입력의 /screen 으로 들어온다
     server = await httpd.start(args.bundle, args.http_port, args.healthz, device_id=args.name,
-                               ws=device.screen.attach if device is not None else None)
+                               ws=_routes(args, device) if device is not None else None)
     try:
         await node.run(args, device=device, buttons=GpioInput if args.gpio else None)
     finally:

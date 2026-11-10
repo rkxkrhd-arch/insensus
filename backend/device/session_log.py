@@ -1,7 +1,7 @@
 # 세션 로그 — 한 세션 안에서 누가 무엇을 말했고 어떻게 번역됐나를 SQLite 에 쌓는다 (S15P31E111-192)
 #
 # ⚠️ 계측 로그(contract/eventlog.py, 시간 재기용 JSON 줄)와 다른 것이다. 이것은 대화 기록이다.
-#    다음 스토리의 로그 내보내기(GET /api/log)가 이 파일을 읽는다.
+#    로그 내보내기(GET /api/log, device/rest_api.py read_log)가 이 파일을 읽기 전용으로 읽는다.
 #
 # ---- 표 ----
 #

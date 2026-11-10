@@ -238,6 +238,58 @@ def test_the_screen_socket_is_attached_only_with_the_mic_flag(tmp_path, monkeypa
     assert with_mic["first"] == "device.info"  # 붙자마자 이 단말이 무엇인지 온다
 
 
+
+def test_role_and_lang_given_as_arguments_are_pinned_for_the_rest_api():
+    """명령 인자가 설정 파일보다 앞선다. 화면에서 저장해도 적용되지 않는 칸을 RestApi 에 알린다 (S15P31E111-194)."""
+    assert main.parse_args(["--name", "ssafy-02"]).pinned == set()
+    assert main.parse_args(["--name", "ssafy-02", "--lang=en"]).pinned == {"lang"}
+    assert main.parse_args(["--name", "ssafy-02", "--role", "moderator", "--lang", "ko"]).pinned == {"role", "lang"}
+
+
+def test_the_rest_api_is_attached_with_the_mic_flag_and_saves_to_the_config_file(tmp_path, monkeypatch):
+    """/api/* 는 /ws 와 같이 진짜 B 회차에만 선다 (S15P31E111-194). 저장은 --config 파일에 가고,
+    대화 기록은 --session-db 파일에서 읽는다. ⚠️ 돌고 있는 역할은 안 바뀐다 - 다시 띄운 뒤 적용."""
+    fake_interp(monkeypatch)
+    config = tmp_path / "e111" / "device.json"
+    config.parent.mkdir()
+    config.write_text(json.dumps({"schema": 1, "device_id": "ssafy-02"}), encoding="utf-8")  # 첫 부팅
+
+    def run_once(argv):
+        seen = {}
+        args = main.parse_args([*argv, "--config", str(config), "--bundle", str(tmp_path / "없는-번들"),
+                                "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port()),
+                                "--session-db", str(tmp_path / "session.db")])
+
+        async def fake_run(_got, device=None, buttons=None):
+            base = f"http://127.0.0.1:{args.http_port}"
+            async with ClientSession() as session:
+                async with session.put(base + "/api/config", json={"role": "moderator", "lang": "en"}) as r:
+                    seen["put"] = r.status
+                async with session.get(base + "/api/config") as r:
+                    seen["get"] = (r.status, await r.json() if r.status == 200 else None)
+                async with session.get(base + "/api/log") as r:
+                    seen["log"] = r.status
+            if device is not None:
+                seen["running_role"] = device.screen.role
+                seen["configured"] = device.screen.configured
+                device.close()
+
+        monkeypatch.setattr(main.node, "run", fake_run)
+        asyncio.run(main._run(args))
+        return seen
+
+    without = run_once(["--name", "ssafy-02"])
+    assert (without["put"], without["get"][0], without["log"]) == (404, 404, 404), "가짜 B 회차에 /api 가 열렸다"
+    assert "role" not in json.loads(config.read_text(encoding="utf-8"))
+
+    with_mic = run_once(["--mic"])  # 단말 번호는 파일의 device_id 에서 온다
+    assert with_mic["put"] == 200 and with_mic["log"] == 200
+    assert with_mic["get"] == (200, {"deviceNo": "ssafy-02", "role": "moderator", "lang": "en", "langs": ["ko", "en"]})
+    assert (with_mic["running_role"], with_mic["configured"]) == ("participant", True)
+    saved = json.loads(config.read_text(encoding="utf-8"))
+    assert (saved["schema"], saved["device_id"], saved["role"], saved["lang"]) == (1, "ssafy-02", "moderator", "en")
+
+
 def test_mic_wav_stands_in_for_the_device(tmp_path, monkeypatch):
     """노트북에는 USB 사운드카드가 없어도 된다. 파일로 마이크를 대신한다."""
     fake_interp(monkeypatch)

@@ -15,7 +15,7 @@
 #    MQTT 에 둘이 붙는다. 노트북에서 여러 개를 띄울 때는 --http-port 로 포트를 달리한다
 # ⚠️ 여기서는 파일을 내주는 것까지다. **화면 앱이 붙는 /ws 는 부르는 쪽이 단다** —
 #    start(..., ws=...) 에 라우트를 거는 함수를 주면 app 에 더 달아 준다 (device/screen_ws.py).
-#    여기서 device/ 를 들이지 않으려는 것이다. REST(설정 저장)는 다음 스토리다
+#    여기서 device/ 를 들이지 않으려는 것이다. REST(/api/*, 설정 저장 · 대화 기록)도 같은 ws 자리로 main.py 가 단다 (device/rest_api.py)
 
 import html
 import re
@@ -147,8 +147,8 @@ async def start(bundle=BUNDLE, port=PORT, healthz=HEALTHZ, host=HOST, device_id=
     번들은 저장소에 없고 배포 기본 경로(deploy.sh:22 "infra eval backend")에도 없으니
     **번들 없는 단말이 예외가 아니라 지금 기본값이다.**
 
-    ws 를 주면 `ws(app)` 을 한 번 불러 라우트를 더 달게 한다. 화면 앱이 붙는 /ws 를 같은
-    포트에 다는 자리다 - 그래야 화면 앱이 **자기를 내려받은 주소 그대로** ws 로 바꿔 붙는다.
+    ws 를 주면 `ws(app)` 을 한 번 불러 라우트를 더 달게 한다. 화면 앱이 붙는 /ws 와 REST(/api/*)를
+    같은 포트에 다는 자리다 - 그래야 화면 앱이 **자기를 내려받은 주소 그대로** ws 로 바꿔 붙는다.
     부르는 자리는 맨 위(/) 뒤이고 번들의 정적 라우트보다 **앞**인데, **순서는 상관없다**
     (그 줄의 주석).
 
