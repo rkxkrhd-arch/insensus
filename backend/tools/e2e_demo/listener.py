@@ -40,7 +40,7 @@ from control import mqtt_log
 from control.receive_filter import Judgement, Reason, Verdict, check_utterance
 from control.sub import TOPIC as UTTERANCE_ALL
 from tools.e2e_demo import audio_span
-from tools.e2e_demo.common import ACK_FMT, PING_ALL, connect, err, ntp_synced, open_log, use_interp
+from tools.e2e_demo.common import ACK_FMT, PING_ALL, connect, err, ntp_synced, open_log, settings, use_interp
 
 
 def parse_args(argv=None):
@@ -255,7 +255,8 @@ def main(argv=None):
     listener = Listener(args, log, mt, tts, glossary, split_clauses)
     listener.client = connect(args.name, args.host, args.port, [UTTERANCE_ALL, PING_ALL], listener.on_message)
     log.event("e2e_start", role="listener", engine=f"{mt.name}+{tts.name}", load_s=load_s, host=args.host,
-              samplerate=tts.samplerate, play=args.play, sink=sink, ntp_synced=ntp_synced())
+              samplerate=tts.samplerate, play=args.play, sink=sink, ntp_synced=ntp_synced(),
+              settings=settings(config, "mt", "tts", profile=args.profile))
     try:
         listener.run()
     except KeyboardInterrupt:

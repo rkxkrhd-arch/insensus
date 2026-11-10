@@ -35,7 +35,7 @@ from contract.eventlog import Stage
 from control.node import send_utterance
 from control.pub import make_utterance
 from tools.e2e_demo import audio_span
-from tools.e2e_demo.common import ACK_ALL, PING_FMT, connect, err, ntp_synced, open_log, use_interp
+from tools.e2e_demo.common import ACK_ALL, PING_FMT, connect, err, ntp_synced, open_log, settings, use_interp
 
 SAMPLE_RATE = 16_000  # STT 입력 (모델 래퍼 계약 v2 2절)
 BLOCK_MS = 20
@@ -245,7 +245,8 @@ def main(argv=None):
     acks = Acks(log, session)
     client = connect(args.name, args.host, args.port, [ACK_ALL], acks.on_message)
     log.event("e2e_start", session=session, role="speaker", engine=asr.name, load_s=load_s, host=args.host,
-              wavs=[w.name for w, _ in wavs], rounds=args.rounds, ntp_synced=ntp_synced())
+              wavs=[w.name for w, _ in wavs], rounds=args.rounds, ntp_synced=ntp_synced(),
+              settings=settings(config, "asr", profile=args.profile))
     ctx = SimpleNamespace(name=args.name, lang=args.lang, session=session, log=log, client=client, vad=vad,
                           node=SimpleNamespace(name=args.name, log=log), read_pcm16=read_pcm16, turn=0, round=0)
     try:
