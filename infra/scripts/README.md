@@ -171,3 +171,15 @@ cat ~/e111-wifi-ap.txt ~/e111-wifi-sta.txt 2>/dev/null
 sudo systemctl stop e111-wifi-back.timer
 sudo systemctl stop mosquitto   # 진행자. 3번에서 켰을 때만
 ```
+
+## 11/10 추가 — 자체망 전환 (-63)
+```
+infra/scripts/selfnet.sh             bash selfnet.sh plan | sudo bash selfnet.sh on [--at HH:MM] [--for 분] | sudo bash selfnet.sh off | bash selfnet.sh status | restore
+infra/scripts/tests/test_selfnet.py  가짜 nmcli·systemctl·hotspot_offline.sh 시험. .venv/bin/python -m pytest infra/scripts/tests/test_selfnet.py -q
+```
+개발하는 동안은 SSAFY_202 에 두고, 시험 직전에 자체망으로 옮겼다가 끝나면 돌아온다.
+- 망 전환·복귀 보증 타이머·PSK 는 `hotspot_offline.sh`(-155)가 한다. selfnet.sh 는 역할(device.json)로 `host`·`join` 을 고르고, 시각을 안 주면 2분 뒤 정각을 잡는다. 같은 폴더에 -155 판 `hotspot_offline.sh`·`hotspot_test.sh` 가 있어야 한다.
+- 시나리오로 백엔드 브로커를 바꾼다: T+4 에 `~/.config/e111/backend.env` 의 `--host` 를 10.42.0.1 로 바꾸고 백엔드를 다시 띄운다. T+F+1(또는 `off`) 에 원래 파일로 되돌린다. `/etc/e111/common.json` 은 건드리지 않는다(명령 인자가 먼저라 `--host` 가 있는 단말에서는 소용없다).
+- 끝내기: 시간표대로 T+F+2~3 에 SSAFY_202 로 돌아온다. 일찍 끝내려면 `sudo bash selfnet.sh off`(참여자 먼저). 도는 실행이 있으면 `on` 은 멈춘다.
+- 시나리오가 SIGKILL 로 죽어 백업이 남아도 되돌린다: 시나리오가 시작할 때 사용자 유닛 `e111-selfnet-restore.service` 를 두고, T+F+12 타이머와 다음 부팅(백엔드보다 먼저)에서 `restore --auto` 를 부른다. 전환 뒤 누가 backend.env 를 고쳤으면(sha256 다름) 덮지 않고 알린다. 손으로는 `bash selfnet.sh restore`.
+- 시험 중에는 화면에서 역할·언어를 바꾸지 않는다. T+4·끝날 때 백엔드 재시작이 저장된 role·lang 을 적용해, 망과 백엔드 역할이 어긋난다.
