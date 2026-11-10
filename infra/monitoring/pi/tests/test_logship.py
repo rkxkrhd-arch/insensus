@@ -946,3 +946,12 @@ def test_sample_uses_same_format(tmp_path):
     assert all({"pmic_ext5v_v", "cpu_core_max_pct", "usb_audio", "backend_restarts"} <= g.keys()
                for g in got if g["kind"] == "status")
     assert [g["kind"] for g in got].count("spec") == 1 and got[0]["kind"] == "spec"
+
+
+def test_sample_has_trace_lines_in_the_same_shape_as_the_backend(tmp_path):
+    """대시보드 "발화 추적" 패널을 표본으로 본다 (S15P31E111-183). msg 가 계측 JSON 한 줄 그대로다."""
+    ls.sample(tmp_path, ["ssafy-91"], minutes=4)
+    records = [json.loads(x) for f in tmp_path.rglob("*.jsonl") for x in f.read_text(encoding="utf-8").splitlines()]
+    traced = [json.loads(r["msg"]) for r in records if r["kind"] == "log" and r["msg"].startswith("{")]
+    assert {x["stage"] for x in traced} >= {"asr_done", "play_start", "screen_cmd"}
+    assert all(set(x) == {"v", "device", "stage", "mono_ns", "wall_ms", "session", "turn", "utt", "local_id", "extra"} for x in traced)

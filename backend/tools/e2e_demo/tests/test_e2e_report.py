@@ -247,7 +247,20 @@ def test_demo_log_line_has_eventlog_shape():
     DemoLog(SPK, b).event("e2e_ping", session=S, seq=1)
     plain, demo = json.loads(a.getvalue()), json.loads(b.getvalue())
     assert list(demo) == list(plain)
-    assert demo["stage"] == "e2e_ping" and demo["extra"] == {"session": S, "seq": 1}
+    assert demo["stage"] == "e2e_ping" and demo["session"] == S and demo["extra"] == {"seq": 1}
+
+
+def test_report_reads_session_and_turn_from_the_line_itself():
+    """EventLog 가 session·turn 을 줄 맨 위에 쓴다 (-183). 옛 로그는 extra 에 있다. 둘 다 읽는다."""
+    out = io.StringIO()
+    log = DemoLog(SPK, out, keep_text=True)
+    log.event("speech_end", session=S, turn=1, wav="a.wav")
+    log.event("asr_done", local_id="L", session=S, turn=1, text="문장")
+    log.event("mqtt_pub", f"{S}/1/{SPK}/1", local_id="L", msg_id="m", rc=0)
+    lines = [json.loads(x) for x in out.getvalue().splitlines()]
+    (row,), counts, _ = report.build(lines, S)
+    assert counts["turns"] == 1 and counts["empty_turns"] == 0
+    assert row["wav"] == "a.wav" and row["text"] == "문장" and row["stt"] is not None
 
 
 def test_demo_log_still_rejects_unknown_stage():

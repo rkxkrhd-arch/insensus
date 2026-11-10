@@ -20,6 +20,9 @@ class Utterance(NamedTuple):
 
     text: str
     lang: Lang
+    # 이 문장의 말소리 구간이 끝난 자리(초). start() 뒤 넣은 소리를 기준으로 센다. 모르면 None (S15P31E111-183).
+    # 말 끝 → 첫 소리의 시작점이다. VAD 가 끝을 안 뒤에야 이 문장이 오므로 백엔드 혼자서는 이 값을 모른다.
+    speech_end_s: float | None = None
 
 
 def other(lang: Lang) -> Lang:

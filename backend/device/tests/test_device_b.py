@@ -920,7 +920,8 @@ def test_a_play_without_an_open_ear_still_shows_the_subtitle(started, caplog):
         b.handle(play(text="안 들린다"))
         assert wait_until(lambda: "소리를 못 낸다" in caplog.text)
 
-    assert "[ssafy-03] 안 들린다" in caplog.text
+    assert "[ssafy-03] 5자" in caplog.text  # 원문은 --log-text 일 때만 (S15P31E111-183)
+    assert "안 들린다" not in caplog.text
     assert [text for _, text, done, _ in seen if done] == ["x."], "소리는 못 내도 자막은 갔어야 한다"
 
 

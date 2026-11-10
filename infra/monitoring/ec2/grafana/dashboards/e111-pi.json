@@ -11,7 +11,7 @@
   "graphTooltip": 1,
   "refresh": "1m",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "time": {
     "from": "now-6h",
     "to": "now"
@@ -47,6 +47,26 @@
           ]
         },
         "sort": 1
+      },
+      {
+        "name": "utt",
+        "label": "발화 키",
+        "description": "세션/발언/단말/번호. 비우면 전부",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "selected": false,
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "hide": 0
       }
     ]
   },
@@ -5317,6 +5337,716 @@
       "timeFrom": "7d"
     },
     {
+      "id": 109,
+      "type": "row",
+      "title": "발화 추적",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 86
+      },
+      "panels": [
+        {
+          "id": 50,
+          "type": "timeseries",
+          "title": "계측 줄 수",
+          "description": "단말별 계측 줄 수. 백엔드를 --log 로 띄운 단말만 찬다",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 12,
+            "x": 0,
+            "y": 87
+          },
+          "interval": "1m",
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |= \"\\\"stage\\\":\" [$__interval]))",
+              "legendFormat": "{{host}}",
+              "queryType": "range",
+              "editorMode": "code"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "bars",
+                "lineWidth": 1,
+                "fillOpacity": 90,
+                "pointSize": 4,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none"
+                }
+              },
+              "min": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-01( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "green"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-02( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-03( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-04( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 51,
+          "type": "timeseries",
+          "title": "버림·안 보냄",
+          "description": "dropped(B 가 버림)·mqtt_drop·mqtt_unsent 줄 수",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 12,
+            "x": 12,
+            "y": 87
+          },
+          "interval": "1m",
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |= \"\\\"stage\\\":\\\"dropped\\\"\" [$__interval]))",
+              "queryType": "range",
+              "editorMode": "code",
+              "legendFormat": "{{host}} B 가 버림"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |= \"\\\"stage\\\":\\\"mqtt_drop\\\"\" [$__interval]))",
+              "queryType": "range",
+              "editorMode": "code",
+              "legendFormat": "{{host}} 수신 판정이 버림"
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |= \"\\\"stage\\\":\\\"mqtt_unsent\\\"\" [$__interval]))",
+              "queryType": "range",
+              "editorMode": "code",
+              "legendFormat": "{{host}} 안 보냄"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "bars",
+                "lineWidth": 1,
+                "fillOpacity": 60,
+                "pointSize": 4,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none"
+                }
+              },
+              "min": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-01( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "green"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-02( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-03( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-04( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": ".* 수신 판정이 버림$"
+                },
+                "properties": [
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 30
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": ".* 안 보냄$"
+                },
+                "properties": [
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 15
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 52,
+          "type": "timeseries",
+          "title": "말 끝→STT 결과",
+          "description": "asr_done 의 stt_ms p50·p95(점선). 같은 단말 안 구간",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 12,
+            "x": 0,
+            "y": 97
+          },
+          "interval": "2m",
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "max by (host) (quantile_over_time(0.5, {job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |= \"\\\"stage\\\":\\\"asr_done\\\"\" | json v=\"extra.stt_ms\" | unwrap v | __error__=\"\" [$__interval]))",
+              "queryType": "range",
+              "editorMode": "code",
+              "legendFormat": "{{host}} p50"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "max by (host) (quantile_over_time(0.95, {job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |= \"\\\"stage\\\":\\\"asr_done\\\"\" | json v=\"extra.stt_ms\" | unwrap v | __error__=\"\" [$__interval]))",
+              "queryType": "range",
+              "editorMode": "code",
+              "legendFormat": "{{host}} p95"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "decimals": 0,
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "pointSize": 4,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none"
+                },
+                "lineInterpolation": "smooth",
+                "gradientMode": "opacity"
+              },
+              "min": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-01( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "green"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-02( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-03( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-04( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": ".* p95$"
+                },
+                "properties": [
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "fill": "dash",
+                      "dash": [
+                        10,
+                        10
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "min",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 53,
+          "type": "timeseries",
+          "title": "재생 지시→첫 샘플",
+          "description": "play_start 의 from_cmd_ms p50·p95(점선). 같은 단말 안 구간",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 12,
+            "x": 12,
+            "y": 97
+          },
+          "interval": "2m",
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "max by (host) (quantile_over_time(0.5, {job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |= \"\\\"stage\\\":\\\"play_start\\\"\" | json v=\"extra.from_cmd_ms\" | unwrap v | __error__=\"\" [$__interval]))",
+              "queryType": "range",
+              "editorMode": "code",
+              "legendFormat": "{{host}} p50"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "max by (host) (quantile_over_time(0.95, {job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |= \"\\\"stage\\\":\\\"play_start\\\"\" | json v=\"extra.from_cmd_ms\" | unwrap v | __error__=\"\" [$__interval]))",
+              "queryType": "range",
+              "editorMode": "code",
+              "legendFormat": "{{host}} p95"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "decimals": 0,
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "pointSize": 4,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none"
+                },
+                "lineInterpolation": "smooth",
+                "gradientMode": "opacity"
+              },
+              "min": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-01( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "green"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-02( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-03( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^ssafy-04( .*)?$"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": ".* p95$"
+                },
+                "properties": [
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "fill": "dash",
+                      "dash": [
+                        10,
+                        10
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "min",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 54,
+          "type": "logs",
+          "title": "한 발화의 줄",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 107
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "{job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |= \"\\\"stage\\\":\" |= \"$utt\" | json | line_format \"{{.wall_ms}} {{.device}} {{.stage}} {{.utt}} {{.local_id}}\"",
+              "queryType": "range",
+              "editorMode": "code"
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "sortOrder": "Ascending",
+            "enableLogDetails": true,
+            "dedupStrategy": "none",
+            "prettifyLogMessage": false
+          },
+          "description": "변수 「발화 키」로 거른 계측 줄. 말 끝→첫 소리는 tools/utt_trace"
+        },
+        {
+          "id": 55,
+          "type": "logs",
+          "title": "화면 명령",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 117
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "e111-loki"
+              },
+              "expr": "{job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |~ \"\\\"stage\\\":\\\"(screen_cmd|screen_result|client_cmd|client_ws)\\\"\" | json | line_format \"{{.wall_ms}} {{.device}} {{.stage}} {{.extra_cmd_id}} {{.extra_kind}}{{.extra_type}} {{.extra_what}} {{.extra_reason}}\"",
+              "queryType": "range",
+              "editorMode": "code"
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "sortOrder": "Ascending",
+            "enableLogDetails": true,
+            "dedupStrategy": "none",
+            "prettifyLogMessage": false
+          },
+          "description": "screen_cmd·screen_result·client_cmd·client_ws 계측 줄"
+        }
+      ]
+    },
+    {
       "id": 108,
       "type": "row",
       "title": "로그",
@@ -5325,7 +6055,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 86
+        "y": 87
       },
       "panels": [
         {
@@ -5341,7 +6071,7 @@
             "h": 7,
             "w": 24,
             "x": 0,
-            "y": 87
+            "y": 88
           },
           "targets": [
             {
@@ -5378,7 +6108,7 @@
             "h": 12,
             "w": 24,
             "x": 0,
-            "y": 94
+            "y": 95
           },
           "targets": [
             {

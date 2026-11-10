@@ -12,14 +12,18 @@
 
 import asyncio
 import base64
+import io
 import logging
 import json
+import pathlib
+import re
 import time
 
 import pytest
 from aiohttp import ClientSession, web
 
 import httpd
+from contract.eventlog import EventLog
 from contract.events import (
     ButtonIntent,
     ButtonPress,
@@ -40,7 +44,8 @@ from contract.events import (
     SessionEnded,
     SessionStarted,
 )
-from device.screen_ws import MODERATOR, PARTICIPANT, V, ScreenServer, to_event
+from device import screen_ws
+from device.screen_ws import COMMANDS, MODERATOR, PARTICIPANT, SCREEN_TYPES, SUGGEST_COMMANDS, V, ScreenServer, to_event
 
 ME = "ssafy-01"
 OTHER = "ssafy-02"
@@ -1445,3 +1450,288 @@ def test_the_end_reason_does_not_outlive_the_speech_it_describes():
     assert ended["lastEndReason"] == "timeout"  # ⚠️ 대조군 - 애초에 실리긴 하나
     assert "lastEndReason" not in speaking, speaking
     assert "lastEndReason" not in fresh, fresh
+
+
+# ---- 계측 줄 (S15P31E111-183) ----
+
+
+async def until(predicate, seconds=WAIT_S):
+    end = time.monotonic() + seconds
+    while not predicate():
+        assert time.monotonic() < end, "기다리던 일이 안 일어났다"
+        await asyncio.sleep(0.002)
+
+
+async def wait_for_sent(run, count=1):
+    await until(lambda: len(run.sent) >= count)
+
+
+def traced(role=MODERATOR):
+    out = io.StringIO()
+    return ScreenServer(ME, role, "ko", log=EventLog(ME, out)), out
+
+
+def lines_of(out):
+    return [json.loads(x) for x in out.getvalue().splitlines()]
+
+
+def by_stage(out, stage):
+    return [x for x in lines_of(out) if x["stage"] == stage]
+
+
+def test_a_command_is_a_screen_cmd_line_with_its_cmd_id():
+    srv, out = traced()
+
+    async def scenario(run, session):
+        srv.handle(SessionStarted("s-1"))
+        ws = await run.open(session)
+        await ws.send_json({"type": "floor.grant", "v": V, "cmd_id": "c-7", "payload": {"deviceNo": OTHER}})
+        await wait_for_sent(run)
+
+    serve(srv, scenario)
+    [line] = by_stage(out, "screen_cmd")
+    assert line["session"] == "s-1"
+    assert line["extra"] == {"cmd_id": "c-7", "kind": "floor.grant", "target": OTHER}
+
+
+def test_a_command_that_never_reaches_a_says_why():
+    """버리는 까닭 둘 (-187 부터 참여자 명령도 A 로 가서 not_yet 은 없다)."""
+    srv, out = traced()
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        await ws.send_json({"type": "floor.grant", "v": V, "cmd_id": "c-2", "payload": {}})
+        await ws.send_json({"type": "새 이름", "v": V, "cmd_id": "c-3"})
+        await until(lambda: len(by_stage(out, "screen_cmd")) == 2)
+
+    serve(srv, scenario)
+    got = {x["extra"]["cmd_id"]: x["extra"]["dropped"] for x in by_stage(out, "screen_cmd")}
+    assert got == {"c-2": "bad_shape", "c-3": "unknown"}
+
+
+def test_a_result_is_a_screen_result_line_with_the_same_cmd_id():
+    srv, out = traced()
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        await ws.send_json({"type": "session.start", "v": V, "cmd_id": "c-1"})
+        await ws.send_json({"type": "floor.grant", "v": V, "cmd_id": "c-2", "payload": {"deviceNo": OTHER}})
+        await wait_for_sent(run, 2)
+        srv.handle(CommandResult(run.sent[0], True, None))
+        srv.handle(CommandResult(run.sent[1], False, RejectReason.NOT_IN_QUEUE))
+
+    serve(srv, scenario)
+    got = {x["extra"]["cmd_id"]: (x["extra"]["accepted"], x["extra"]["reason"]) for x in by_stage(out, "screen_result")}
+    assert got == {"c-1": (True, None), "c-2": (False, "not_in_queue")}
+
+
+def client_log(*entries, **fields):
+    return {"type": "client.log", "v": V, "payload": {"entries": list(entries), **fields}}
+
+
+def test_client_log_entries_become_lines_and_do_not_reach_a():
+    srv, out = traced()
+    t_ms = time.time_ns() // 1_000_000 - 500
+
+    async def scenario(run, session):
+        srv.handle(SessionStarted("s-1"))
+        ws = await run.open(session)
+        await ws.send_json(client_log(
+            {"ev": "cmd", "t_ms": t_ms, "cmd_id": "c-1", "type": "floor.grant", "device": OTHER},
+            {"ev": "state", "t_ms": t_ms + 10, "type": "floor.state.moderator", "status": "running", "turn": 3},
+            {"ev": "ws", "t_ms": t_ms + 20, "what": "open", "attempt": 0},
+        ))
+        await until(lambda: len(lines_of(out)) == 3)
+        assert run.sent == []
+
+    serve(srv, scenario)
+    cmd, state_, ws_ = by_stage(out, "client_cmd")[0], by_stage(out, "client_state")[0], by_stage(out, "client_ws")[0]
+    assert cmd["extra"] == {"client_ms": t_ms, "cmd_id": "c-1", "type": "floor.grant", "device": OTHER}
+    assert (state_["session"], state_["turn"]) == ("s-1", 3)
+    assert state_["extra"]["status"] == "running"
+    assert ws_["extra"]["what"] == "open" and ws_["extra"]["attempt"] == 0
+
+
+def test_client_log_lines_are_stamped_with_the_time_the_screen_saw_it():
+    srv, out = traced()
+    t_ms = time.time_ns() // 1_000_000 - 700
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        await ws.send_json(client_log({"ev": "ws", "t_ms": t_ms, "what": "open"}))
+        await until(lambda: lines_of(out))
+
+    serve(srv, scenario)
+    [line] = lines_of(out)
+    assert abs(line["wall_ms"] - t_ms) <= 2
+
+
+def test_client_log_keeps_only_known_fields_so_the_text_cannot_slip_in():
+    srv, out = traced()
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        await ws.send_json(client_log({"ev": "state", "t_ms": 1, "type": "utterance", "seq": 2, "original": "안전모",
+                                       "text": "안전모", "payload": {"original": "안전모"}, "status": "x" * 200}))
+        await until(lambda: lines_of(out))
+
+    serve(srv, scenario)
+    assert "안전모" not in out.getvalue()
+    [line] = lines_of(out)
+    assert line["extra"] == {"client_ms": 1, "type": "utterance", "seq": 2, "cut": "status"}, "너무 긴 값도 안 쓴다"
+
+
+def test_client_log_cuts_a_short_caption_in_any_field_and_names_the_field():
+    """글자 수만 보면 64자 아래 자막이 what · reason 같은 칸으로 들어온다 (!116 리뷰 1). 낱말 칸은 정한 낱말만,
+    번호 칸은 번호 꼴만 받고, 뺀 칸은 이름만 cut 에 남긴다."""
+    srv, out = traced()
+    captions = ("안전모 쓰세요", "Wear it.", "Hello", "짧은 자막", "it")
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        await ws.send_json(client_log({
+            "ev": "state", "t_ms": 1, "type": "session", "cmd_id": "c-3", "session_id": "s-1", "from_device": OTHER,
+            "what": captions[0], "status": captions[2], "reason": captions[3], "speaker": captions[1],
+            "device": captions[4], "seq": "3", "attempt": True, "queue": 2.5,
+        }))
+        await until(lambda: lines_of(out))
+
+    serve(srv, scenario)
+    for caption in captions:
+        assert caption not in out.getvalue()
+    [line] = lines_of(out)
+    assert line["extra"] == {"client_ms": 1, "cmd_id": "c-3", "type": "session", "from_device": OTHER,
+                             "session_id": "s-1", "cut": "what,attempt,seq,status,speaker,reason,device,queue"}
+
+
+def test_client_log_keeps_every_value_the_screen_app_sends():
+    """화면 앱(frontend/src/net/clientLog.ts)이 실제로 싣는 값은 하나도 안 잘린다. 잘리면 cut 이 생긴다."""
+    srv, out = traced()
+    entries = [{"ev": "ws", "t_ms": 1, "what": what, "attempt": 2} for what in ("open", "close")]
+    entries += [{"ev": "cmd", "t_ms": 1, "cmd_id": "c-12", "type": kind, "device": OTHER}
+                for kind in (*COMMANDS, *SUGGEST_COMMANDS)]
+    entries += [{"ev": "state", "t_ms": 1, "type": "floor.state.participant", "status": status, "speaker": OTHER}
+                for status in ("session_idle", "idle", "requesting", "speaking", "disconnected")]
+    entries += [{"ev": "state", "t_ms": 1, "type": "floor.state.moderator", "status": status, "speaker": None,
+                 "turn": 3, "queue": 0} for status in ("running", "none")]
+    entries += [{"ev": "state", "t_ms": 1, "type": "connection.status", "status": status} for status in ("ok", "lost")]
+    entries += [{"ev": "state", "t_ms": 1, "type": "session", "what": what, "session_id": "s-e0000001-1"}
+                for what in ("started", "ended")]
+    entries += [{"ev": "state", "t_ms": 1, "type": "command.rejected", "cmd_id": "c-4", "reason": reason.value,
+                 "device": OTHER} for reason in RejectReason]
+    entries += [{"ev": "state", "t_ms": 1, "type": kind} for kind in SCREEN_TYPES]
+    entries += [{"ev": "state", "t_ms": 1, "type": "utterance", "seq": 7, "from_device": OTHER}]
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        await ws.send_json(client_log(*entries))
+        await until(lambda: len(lines_of(out)) == len(entries))
+
+    serve(srv, scenario)
+    assert [x["extra"]["cut"] for x in lines_of(out) if "cut" in x["extra"]] == []
+
+
+def test_screen_types_are_the_messages_the_server_sends():
+    """SCREEN_TYPES 가 message(...) 로 보내는 이름과 같다. 새 메시지를 더하고 목록을 안 고치면 그 type 이 cut 으로 잘린다."""
+    source = pathlib.Path(screen_ws.__file__).read_text(encoding="utf-8")
+    sent = set(re.findall(r'(?<![\w.])message\("([^"]+)"', source))
+    assert sent == set(SCREEN_TYPES)
+
+
+def test_bad_client_log_is_ignored_and_the_screen_stays_connected(caplog):
+    srv, out = traced()
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        with caplog.at_level(logging.INFO, logger="device.screen_ws"):
+            for bad in ({"type": "client.log"}, {"type": "client.log", "payload": 3},
+                        {"type": "client.log", "payload": {"entries": "x"}},
+                        client_log(3, {"ev": "모름", "t_ms": 1}, {"t_ms": 1})):
+                await ws.send_json(bad)
+            await ws.send_json(client_log({"ev": "ws", "what": "open"}))  # 시각이 없어도 받은 때로 적는다
+            await until(lambda: lines_of(out))
+        assert not ws.closed
+
+    serve(srv, scenario)
+    assert [x["stage"] for x in lines_of(out)] == ["client_ws"]
+    assert "모르는 명령" not in caplog.text
+
+
+def test_a_huge_client_log_is_cut_and_says_so(monkeypatch):
+    monkeypatch.setattr("device.screen_ws.CLIENT_LOG_MAX", 3)
+    srv, out = traced()
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        await ws.send_json(client_log(*[{"ev": "ws", "t_ms": 1, "what": "open"} for _ in range(5)], dropped=7))
+        await until(lambda: len(lines_of(out)) == 4)
+
+    serve(srv, scenario)
+    [note] = [x for x in lines_of(out) if x["extra"].get("what") == "dropped"]
+    assert note["extra"]["n"] == 9, "화면이 버린 7개 + 여기서 자른 2개"
+
+
+def test_without_a_log_client_log_is_silently_ignored(caplog):
+    srv = server()
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        with caplog.at_level(logging.INFO, logger="device.screen_ws"):
+            await ws.send_json(client_log({"ev": "ws", "t_ms": 1, "what": "open"}))
+            await asyncio.sleep(0.05)
+        assert run.sent == [] and not ws.closed
+
+    serve(srv, scenario)
+    assert "모르는 명령" not in caplog.text
+
+
+def test_the_end_of_another_session_keeps_this_session_on_the_caption_key():
+    """다른 번호의 SessionEnded 는 세션을 안 비운다 (!116 리뷰 3). B(device_b.py _session_id)·session_log.ended 와 같다.
+
+    화면에는 그 끝을 그대로 알린다 - 받은 번호를 싣고 가서, 고를지는 화면이 정한다.
+    """
+    srv, out = traced()
+
+    async def scenario(run, session):
+        srv.handle(SessionStarted("s-2"))
+        async with await run.open(session) as ws:
+            await collect_until_quiet(ws)
+            srv.handle(SessionEnded("s-1"))  # 늦게 온 앞 세션의 끝
+            srv.handle(Play(OTHER, 4, 2, "en", "Hello.", True, None))
+            srv.handle(SessionEnded("s-2"))
+            got = await take(ws, 3)
+            return [body["payload"] for body in got if body["type"] == "session"], srv._session
+
+    ended, after = serve(srv, scenario)
+    assert ended == [{"state": "ended", "sessionId": "s-1"}, {"state": "ended", "sessionId": "s-2"}]
+    assert [x["utt"] for x in by_stage(out, "screen_push")] == [f"s-2/4/{OTHER}/2"]
+    assert after is None, "같은 번호의 끝은 비운다"
+
+
+def test_a_caption_push_ties_the_seq_to_the_utterance_key():
+    srv, out = traced()
+
+    async def scenario(run, session):
+        srv.handle(SessionStarted("s-1"))
+        await run.open(session)
+        srv.handle(Play(OTHER, 4, 2, "en", "Hello.", True, None))
+
+    serve(srv, scenario)
+    [line] = by_stage(out, "screen_push")
+    assert line["utt"] == f"s-1/4/{OTHER}/2"
+    assert line["extra"] == {"seq": 1}
+    assert "Hello" not in out.getvalue()
+
+
+@pytest.mark.parametrize("ev", [[], {}, 3, None, True])
+def test_a_client_log_entry_with_a_strange_ev_does_not_cut_the_screen(ev):
+    srv, out = traced()
+
+    async def scenario(run, session):
+        ws = await run.open(session)
+        await ws.send_json(client_log({"ev": ev, "t_ms": 1}, {"ev": "ws", "what": "open"}))
+        await until(lambda: lines_of(out))
+        assert not ws.closed
+
+    serve(srv, scenario)
+    assert [x["stage"] for x in lines_of(out)] == ["client_ws"]

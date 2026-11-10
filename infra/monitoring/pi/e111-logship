@@ -902,6 +902,17 @@ def cleanup(base, host, keep_days, today=None):
 # ---------- 표본 (노트북에서 대시보드 확인용) ----------
 
 
+# 계측 줄 표본 (S15P31E111-183). 진짜 모양은 backend/contract/eventlog.py 다. 대시보드 "발화 추적" 패널을 볼 때 쓴다
+SAMPLE_TRACE = (("asr_done", {"stt_ms": 420.0, "chars": 8}), ("mqtt_pub", {"rc": 0}), ("play_start", {"from_cmd_ms": 3200.0}),
+                ("play_done", {"audio_s": 2.5, "starved": 0}), ("screen_cmd", {"cmd_id": "c-1", "kind": "floor.grant"}))
+
+
+def sample_trace(host, stage, us, minute, extra):
+    return json.dumps({"v": 2, "device": host, "stage": stage, "mono_ns": us * 1000, "wall_ms": us // 1000, "session": "s-sample-1",
+                       "turn": minute, "utt": f"s-sample-1/{minute}/{host}/1", "local_id": None, "extra": extra},
+                      ensure_ascii=False, separators=(",", ":"))
+
+
 def sample(folder, hosts, minutes=90):
     """가짜 단말들의 지난 minutes 분 치 줄을 <폴더>/<단말>/<단말>-<날짜>.jsonl 로 쓴다 (EC2 에 올라간 모양).
     로그 줄은 가짜 journald 항목을 to_record 에 넣어 만든다. 실제 운반과 같은 형식이 나온다."""
@@ -929,6 +940,8 @@ def sample(folder, hosts, minutes=90):
             t = now - datetime.timedelta(minutes=m)
             us = int(t.timestamp()) * 1_000_000
             lines = [(6, f"보냄 #{m}: 시험 발화 {m}")] if m % 2 == 0 else []
+            if m % 2 == 0:
+                lines += [(6, sample_trace(host, stage, us, m, extra)) for stage, extra in SAMPLE_TRACE]
             if m % 7 == i:
                 lines.append((4, "버림: duplicate"))
             if m % 30 == 5 + i:

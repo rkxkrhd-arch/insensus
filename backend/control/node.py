@@ -20,6 +20,7 @@
 # 표준 출력에는 재생할 발화([보낸 단말] 원문)만 찍는다(가짜 B 의 Play). 접속·발언권·보냄·버림은 표준 오류로 간다.
 # 그래서 `... 2>/dev/null` 로 돌리면 "찍힌 발화"만 남아 횟수를 셀 수 있다.
 # --log 를 주면 계측 로그 JSON 줄({ 로 시작)도 표준 출력에 섞인다 (-55, control/mqtt_log.py)
+# --log-text 를 주면 원문을 줄에 남긴다. 없으면 계측 줄과 진짜 B 판의 사람용 줄에는 글자 수만 남는다 (-183, contract/eventlog.py)
 #
 # 상태를 만지는 것은 루프 스레드 하나뿐이다 (mqtt-protocol §8, python-backend.md §3)
 #
@@ -138,15 +139,17 @@ def parse_args(argv=None, parents=()):
     parser.add_argument("--config", type=Path, default=config_path())
     parser.add_argument("--common", type=Path, default=COMMON_PATH)  # 공통 설정. 브로커 주소·끊김 값 (-139)
     parser.add_argument("--log", action="store_true")  # 계측 로그를 표준 출력에 쓴다 (N-02, F-04-AC2)
+    parser.add_argument("--log-text", action="store_true")  # 원문도 남긴다. 기본은 글자 수만 (-183)
     return apply_config(parser.parse_args(argv), err)
 
 
 class Node:
     """루프 스레드에서만 만지는 단말 상태. 다른 스레드는 이것을 모른다."""
 
-    def __init__(self, name, role=PARTICIPANT, lang="ko", epoch=None, log=None):
+    def __init__(self, name, role=PARTICIPANT, lang="ko", epoch=None, log=None, show_text=True):
         self.name = name
         self.log = log or EventLog(name)
+        self.show_text = show_text  # 사람용 "보냄" 줄에 원문을 쓰나. 진짜 B 판은 --log-text 가 있을 때만 (make_node)
         self.role = role
         self.lang = lang
         self.view = LocalFloor(name)  # 진행자 단말도 자기가 보낸 상태를 여기에 넣는다
@@ -300,6 +303,7 @@ def state_line(view):
 def publish_state(node, client, msg):
     """진행자: floor_state 를 retained·QoS 1 로 보내고 내 LocalFloor 에도 넣는다."""
     client.publish(FLOOR_STATE, json.dumps(msg, ensure_ascii=False), qos=1, retain=True)
+    mqtt_log.floor_published(node.log, msg)
     node.take_state(msg)
     err(state_line(node.view))
 
@@ -315,7 +319,7 @@ def send_utterance(node, client, msg, local_id=None):
     info = client.publish(TOPIC_FMT.format(node.name), payload, qos=1)
     mqtt_log.published(node.log, msg, info.rc, local_id)  # local_id: B 의 asr_done 줄과 잇는 값
     if info.rc == mqtt.MQTT_ERR_SUCCESS:
-        err(f"보냄 #{msg['index']}: {msg['text']}")
+        err(f"보냄 #{msg['index']}: {msg['text'] if node.show_text else str(len(msg['text'])) + '자'}")
     elif info.rc == mqtt.MQTT_ERR_NO_CONN:
         # paho 가 메시지를 들고 있다가 다시 접속하면 보낸다 (client.py publish, QoS 1 이상)
         err(f"연결 없음 #{msg['index']}: 다시 접속하면 보낸다")
@@ -523,6 +527,7 @@ def on_state(node, client, payload):
         return
     if not node.take_state(data):
         return
+    mqtt_log.floor_received(node.log, data)
     err(state_line(node.view))
     cmd = node.view.give_back()
     if cmd:
@@ -600,7 +605,14 @@ async def consume(inbox, node, client, link):
             err(f"나: {STATUS_KO[node.view.status]}")
 
 
-async def run(args, stdin=sys.stdin, device=None, buttons=None):
+def make_node(args, device, log=None):
+    """이 회차의 Node. log: A 와 B 가 같은 EventLog 하나에 쓴다. 진짜 B 를 붙이는 main.py 가 만들어 양쪽에 준다."""
+    log = log or EventLog(args.name, sys.stdout if args.log else None, keep_text=args.log_text)
+    # 가짜 B 판의 원문은 사람이 키보드로 친 시험 문장이다. 진짜 B 판의 원문은 회의 내용이다
+    return Node(args.name, args.role, args.lang, log=log, show_text=device is None or args.log_text)
+
+
+async def run(args, stdin=sys.stdin, device=None, buttons=None, log=None):
     loop = asyncio.get_running_loop()
     inbox = asyncio.Queue()
 
@@ -612,7 +624,7 @@ async def run(args, stdin=sys.stdin, device=None, buttons=None):
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, inbox.put_nowait, (STOP, None))
 
-    node = Node(args.name, args.role, args.lang, log=EventLog(args.name, sys.stdout if args.log else None))
+    node = make_node(args, device, log)
     client = make_client(args.name, put, args.role, args.lang, (args.reconnect_min, args.reconnect_max))
     props = prepare(client, args.name, args.will_delay, args.session_expiry)  # Will 과 Session Expiry. connect() 전에
 

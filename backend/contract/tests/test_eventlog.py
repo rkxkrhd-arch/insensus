@@ -17,6 +17,9 @@ SRS_STAGES = {
     "mqtt_pub", "mqtt_recv", "mqtt_drop", "mqtt_unsent", "link_down", "link_up",
     "play_cmd", "mt_start", "mt_first_token", "mt_first_fragment", "mt_done", "mt_failed",
     "tts_first_in", "tts_first_audio", "play_done", "dropped",
+    # S15P31E111-183: 진짜 경로를 잇는 줄
+    "floor_pub", "floor_recv", "mic_open", "mic_close", "play_start",
+    "screen_cmd", "screen_result", "screen_push", "client_cmd", "client_state", "client_ws",
 }
 
 
@@ -33,8 +36,8 @@ def test_줄에_SRS_필드가_순서대로_있다():
     EventLog("ssafy-03", out).event(Stage.MT_FIRST_TOKEN, "s-1/7/ssafy-02/2", n_in=92, prompt="mt-v3")
 
     [line] = lines(out)
-    assert list(line) == ["v", "device", "stage", "mono_ns", "wall_ms", "utt", "local_id", "extra"]
-    assert line["v"] == 1
+    assert list(line) == ["v", "device", "stage", "mono_ns", "wall_ms", "session", "turn", "utt", "local_id", "extra"]
+    assert line["v"] == 2
     assert line["device"] == "ssafy-03"
     assert line["stage"] == "mt_first_token"
     assert isinstance(line["mono_ns"], int) and isinstance(line["wall_ms"], int)
@@ -106,3 +109,95 @@ def test_여러_스레드의_줄이_섞이지_않는다():
 
 def test_utt_키_모양():
     assert utt_key("s-7f3a9c21-1", 7, "ssafy-02", 2) == "s-7f3a9c21-1/7/ssafy-02/2"
+
+
+def test_session_and_turn_come_from_the_utt_key():
+    out = io.StringIO()
+    EventLog("ssafy-03", out).event(Stage.MQTT_RECV, "s-1/7/ssafy-02/2")
+    [line] = lines(out)
+    assert (line["session"], line["turn"]) == ("s-1", 7)
+
+
+def test_session_and_turn_can_be_given_without_a_utt_key():
+    out = io.StringIO()
+    EventLog("ssafy-02", out).event(Stage.MIC_OPEN, session="s-1", turn=3, open_ms=30)
+    [line] = lines(out)
+    assert (line["session"], line["turn"], line["utt"]) == ("s-1", 3, None)
+    assert line["extra"] == {"open_ms": 30}
+
+
+def test_a_line_without_a_key_has_empty_session_and_turn():
+    out = io.StringIO()
+    EventLog("ssafy-02", out).event(Stage.LINK_UP, kind="broker")
+    [line] = lines(out)
+    assert (line["session"], line["turn"]) == (None, None)
+
+
+def test_a_broken_utt_key_does_not_break_the_line():
+    out = io.StringIO()
+    EventLog("ssafy-02", out).event(Stage.MQTT_RECV, "이상한 키")
+    [line] = lines(out)
+    assert (line["session"], line["turn"], line["utt"]) == (None, None, "이상한 키")
+
+
+def test_at_ns_moves_both_clocks_back_by_the_same_amount():
+    out = io.StringIO()
+    log = EventLog("ssafy-02", out)
+    log.event(Stage.ASR_DONE)
+    now = lines(out)[0]
+    log.event(Stage.SPEECH_END, at_ns=now["mono_ns"] - 700_000_000)
+    past = lines(out)[1]
+    assert past["mono_ns"] == now["mono_ns"] - 700_000_000
+    assert 650 < now["wall_ms"] - past["wall_ms"] < 750
+
+
+def test_text_is_replaced_by_its_length_by_default():
+    out = io.StringIO()
+    EventLog("ssafy-02", out).event(Stage.ASR_DONE, local_id="a", text="안전모를 쓰세요")
+    assert "안전모" not in out.getvalue()
+    assert lines(out)[0]["extra"] == {"chars": 8}
+
+
+def test_clause_is_replaced_by_its_length_by_default():
+    out = io.StringIO()
+    EventLog("ssafy-03", out).event(Stage.TTS_FIRST_IN, "s-1/1/ssafy-02/1", clause="Wear it")
+    assert "Wear" not in out.getvalue()
+    assert lines(out)[0]["extra"] == {"chars": 7}
+
+
+def test_keep_text_writes_the_text_and_its_length():
+    out = io.StringIO()
+    EventLog("ssafy-02", out, keep_text=True).event(Stage.ASR_DONE, text="안전모")
+    assert lines(out)[0]["extra"] == {"chars": 3, "text": "안전모"}
+
+
+def test_enabled_says_whether_lines_are_written():
+    assert EventLog("ssafy-02", io.StringIO()).enabled is True
+    assert EventLog("ssafy-02").enabled is False
+
+
+class BrokenOut:
+    """표준 출력이 닫힌 자리. systemd 를 내리는 중이거나 파이프를 읽는 쪽이 죽었다."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def write(self, _text):
+        raise self.error
+
+    def flush(self):
+        pass
+
+
+@pytest.mark.parametrize("error", [BrokenPipeError("읽는 쪽이 없다"), ValueError("I/O operation on closed file")])
+def test_a_failed_write_does_not_reach_the_caller(error):
+    """로그 때문에 단말이 멈추면 안 된다. 받아 적은 문장은 줄을 쓴 뒤에 나간다 (device_b.py _on_text)."""
+    log = EventLog("ssafy-02", BrokenOut(error))
+    log.event(Stage.ASR_DONE, local_id="a")
+    log.event(Stage.ASR_DONE, local_id="b")
+    assert log.failed == 2
+
+
+def test_an_unknown_stage_still_raises_even_when_writing_is_broken():
+    with pytest.raises(ValueError):
+        EventLog("ssafy-02", BrokenOut(BrokenPipeError())).event("이상한 이름")

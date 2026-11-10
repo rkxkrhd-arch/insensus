@@ -89,7 +89,13 @@ def _add(*parts):
 
 def _session_of(line):
     utt = line.get("utt")
-    return utt.split("/", 1)[0] if utt else (line.get("extra") or {}).get("session")
+    return utt.split("/", 1)[0] if utt else _field(line, "session")
+
+
+def _field(line, name):
+    """session · turn. v2 줄은 맨 위에, v1 줄은 extra 에 있다 (contract/eventlog.py)."""
+    value = line.get(name)
+    return (line.get("extra") or {}).get(name) if value is None else value
 
 
 def index(lines, session=None):
@@ -100,14 +106,14 @@ def index(lines, session=None):
             continue
         stage, ex, utt = line["stage"], line.get("extra") or {}, line.get("utt")
         if stage in ("speech_start", "speech_end"):
-            key = (ex.get("session"), ex.get("turn"))
+            key = (_field(line, "session"), _field(line, "turn"))
         elif stage == "asr_done":
             key = line.get("local_id")
         elif stage == "e2e_ping":
-            key = (ex.get("session"), ex.get("seq"))
+            key = (_field(line, "session"), ex.get("seq"))
         elif stage == "e2e_ack":
             stage = f"ack_{ex.get('kind')}"
-            key = (ex.get("session"), ex.get("key")) if ex.get("kind") == "pong" else utt
+            key = (_field(line, "session"), ex.get("key")) if ex.get("kind") == "pong" else utt
         elif stage == "mqtt_drop":
             drops += 1
             continue

@@ -6,22 +6,29 @@
 # Grafana·Loki 없이 파일만 본다. 쿼리가 실제로 값을 내는지는 infra/monitoring/README.md "노트북에서 확인하기" 로 본다.
 # 칸 이름은 e111-logship sample 이 내는 줄과 맞춘다. sample 의 칸이 진짜 읽기 함수와 같은지는 test_logship.py 가 본다.
 # 접힌 row 의 패널은 row 의 "panels" 안에 든다 (Grafana 저장 형식). 그래서 패널을 볼 때는 row 안까지 펼친다.
+# 발화 추적 row (S15P31E111-183): 쿼리의 계측 줄 이름이 계약(contract.eventlog.Stage)에 있는지, 발화 키 변수로 거르는지.
 
 import importlib.machinery
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
+sys.path.insert(0, str(REPO / "backend"))
+
+from contract.eventlog import Stage  # noqa: E402
+
 DASHBOARD = json.loads((ROOT / "ec2/grafana/dashboards/e111-pi.json").read_text(encoding="utf-8"))
 ALLOY = (ROOT / "ec2/alloy.alloy").read_text(encoding="utf-8")
 LABELS = {"job", "host", "kind", "unit", "level"}  # 스트림 라벨. 늘리면 Loki 스트림이 그만큼 곱절이 된다
 
-# 위에서 아래로 row 순서와 그 안의 패널 (11/10 관제 요청: 한눈에 → … → 로그, 로그만 기본 접힘)
+# 위에서 아래로 row 순서와 그 안의 패널 (11/10 관제 요청: 한눈에 → … → 로그, 로그만 기본 접힘).
+# 발화 추적(-183)은 백엔드를 --log 로 띄운 단말만 차서 로그 바로 위에 접어 둔다
 LAYOUT = {
     "한눈에": ["연결 단말", "최저 입력 전압", "최고 온도", "백엔드 재시작 합", "단말 현황"],
     "전원": ["입력 전압·저전압", "코어·레일 합 전력"],
@@ -30,6 +37,7 @@ LAYOUT = {
     "오디오·백엔드": ["사운드카드 연결", "백엔드 재시작 추이", "오디오 이상", "백엔드 상태"],
     "네트워크": ["단말 주소", "Wi-Fi 신호", "접속·끊김", "MQTT 사건"],
     "고정 제원": ["고정 제원표"],
+    "발화 추적": ["계측 줄 수", "버림·안 보냄", "말 끝→STT 결과", "재생 지시→첫 샘플", "한 발화의 줄", "화면 명령"],
     "로그": ["백엔드 종료 기록", "E111 로그"],
 }
 HOST_COLORS = {"ssafy-01": "green", "ssafy-02": "blue", "ssafy-03": "orange", "ssafy-04": "purple"}
@@ -179,9 +187,9 @@ def test_rows_in_order_and_every_panel_in_a_row():
     assert layout() == LAYOUT
 
 
-def test_only_logs_row_is_collapsed_and_last():
-    assert [(r["title"], r["collapsed"]) for r in rows()][-1] == ("로그", True)
-    assert all(not r["collapsed"] and r["panels"] == [] for r in rows()[:-1])
+def test_only_trace_and_logs_rows_are_collapsed_and_logs_last():
+    assert [(r["title"], r["collapsed"]) for r in rows()][-2:] == [("발화 추적", True), ("로그", True)]
+    assert all(not r["collapsed"] and r["panels"] == [] for r in rows()[:-2])
     assert DASHBOARD["panels"][-1]["title"] == "로그"
 
 
@@ -442,3 +450,26 @@ def test_exit_panel_matches_systemd_manager_lines():
     assert 'unit="e111-backend.service"' in expr
     pattern = re.search(r'\|~ "([^"]+)"', expr).group(1)
     assert re.search(pattern, "e111-backend.service: Main process exited, code=dumped, status=6/ABRT")
+
+
+# ---------- 발화 추적 (S15P31E111-183) ----------
+
+
+def trace_panels():
+    [row] = [r for r in rows() if r["title"] == "발화 추적"]
+    return row["panels"]
+
+
+def test_the_utterance_panel_filters_by_the_key_variable():
+    assert "$utt" in panel("한 발화의 줄")["targets"][0]["expr"]
+    assert "utt" in [v["name"] for v in DASHBOARD["templating"]["list"]]
+
+
+def test_stage_names_in_queries_exist_in_the_contract():
+    known, seen = {s.value for s in Stage}, set()
+    for p in trace_panels():
+        for target in p.get("targets", []):
+            for name in re.findall(r'\\"stage\\":\\"\(?([a-z_|]+)\)?\\"', target["expr"]):  # LogQL 안의 \"stage\":\"이름\"
+                assert set(name.split("|")) <= known, target["expr"]
+                seen |= set(name.split("|"))
+    assert {"asr_done", "play_start", "dropped", "screen_cmd"} <= seen  # 이름을 하나도 못 찾고 통과하지 않게

@@ -290,7 +290,7 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 
 `backend_git` `backend_deployed_at` `backend_dirty`(`~/e111/DEPLOYED`. 없으면 이 저장소의 `git rev-parse`) `python` `backend_python`(`~/e111/venv-backend/pyvenv.cfg`).
 일련번호·MAC·배포한 노트북 이름(`DEPLOYED` 의 `from`)은 싣지 않는다.
 
-대시보드 `E111 단말 (개발용)` 는 접을 수 있는 row 8개다. 위에서 아래로 (11/10 재배치, `tests/test_dashboard.py` 의 `LAYOUT` 이 정본):
+대시보드 `E111 단말 (개발용)` 는 접을 수 있는 row 9개다. 위에서 아래로 (11/10 재배치, `tests/test_dashboard.py` 의 `LAYOUT` 이 정본):
 
 | row | 패널 |
 |---|---|
@@ -301,6 +301,7 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 
 | 오디오·백엔드 | 사운드카드 연결 · 백엔드 재시작 추이 · 오디오 이상 · 백엔드 상태(표) |
 | 네트워크 | 단말 주소(표) · Wi-Fi 신호 · 접속·끊김 · MQTT 사건 |
 | 고정 제원 | 고정 제원표 (지난 7일 안 단말별 최신 spec) |
+| 발화 추적 (기본 접힘) | 계측 줄 수 · 버림·안 보냄 · 말 끝→STT 결과 · 재생 지시→첫 샘플 · 한 발화의 줄(변수 `발화 키`) · 화면 명령. 백엔드를 `--log` 로 띄운 단말만 찬다 (-183, [e2e-trace.md](e2e-trace.md)) |
 | 로그 (기본 접힘) | 백엔드 종료 기록 · E111 로그 |
 
 - 디자인 규칙 (11/10 관제형 정리): **정상은 무채색, 이상만 주황·빨강.** 배경 칠하기 없음(stat 은 글자 색, 표 칸은 글자 색, 시계열 임계는 점선). 설명은 한 줄.
@@ -310,6 +311,9 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 
 - 단말 색 고정은 시계열에만: ssafy-01 초록 · 02 파랑 · 03 주황 · 04 보라. 한 패널에 두 값이면 둘째 값은 점선이다. 범례는 표(값 패널 last·min·max, 횟수 막대 합).
 
 「오디오 이상」은 백엔드 device 로거 경고 `이어폰 출력 이상 N회` · `마이크 입력 이상 N회` · `켜 있는 동안 소리가 N번 끊겼다` 의 N 을 더한다. 출력·입력을 닫을 때 한 번 찍히는 줄이라 닫은 시각에 몰려 보이고, 문구가 바뀌면 0 이 된다 (`tests/test_dashboard.py` 가 문구를 본다).
+
+**라벨을 늘리지 않았다.** 계측 줄은 로그 줄(msg)에 JSON 그대로 들어가고, 패널이 조회할 때 `| json` 으로 펼친다. 발화 키·세션·줄 이름을 라벨로 올리면 Loki 스트림이 그 수만큼 곱절이 된다. `tests/test_dashboard.py` 가 이 라벨 집합을 지킨다.
+단말을 건너는 구간은 LogQL 로 못 잇는다. 그래서 대시보드에는 같은 단말 구간만 있다. 말 끝 → 첫 소리는 `tools/utt_trace` 로 낸다.
 
 ### 단말 주소 보는 법 (-183)
 
@@ -345,6 +349,8 @@ docker rm -f e111-nginx-test
 
 EC2_LOG_DIR=/tmp/e111-logs docker compose -f infra/monitoring/ec2/compose.yaml -p e111-logs-test down -v
 ```
+
+표본 대신 진짜 회차의 계측 로그를 넣어 패널을 보려면 `e2e-trace.md` "대시보드로 보기" 를 따른다.
 
 시험: `.venv/bin/python -m pytest infra/monitoring -q` (journald·vcgencmd·EC2 없이 돈다). `tests/test_dashboard.py` 는 쿼리가 읽는 칸이 운반기 줄에 있는지도 본다.
 

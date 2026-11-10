@@ -28,6 +28,7 @@ class MockTranscriber(Transcriber):
         self._lang: Lang | None = None
         self._on: OnUtterance | None = None
         self._bytes = 0
+        self._fed = 0  # start() 뒤 넣은 바이트. 말 끝 자리를 알려 준다
 
     def load(self) -> None:
         self.is_ready = True
@@ -39,7 +40,7 @@ class MockTranscriber(Transcriber):
         if self._lang is not None:
             raise WrapperError("이미 시작된 상태입니다 (stop() 먼저)")
         self._cycle = itertools.cycle(self._script or DEFAULT_SCRIPT[lang])
-        self._lang, self._on, self._bytes = lang, on_utterance, 0
+        self._lang, self._on, self._bytes, self._fed = lang, on_utterance, 0, 0
 
     def feed(self, pcm: bytes) -> None:
         if not self.is_ready:
@@ -47,11 +48,15 @@ class MockTranscriber(Transcriber):
         if self._lang is None:
             raise WrapperError("start() 전에 feed() 를 불렀습니다")
         self._bytes += len(pcm)
+        self._fed += len(pcm)
         while self._bytes >= self._every_bytes:
             self._bytes -= self._every_bytes
-            self._on(Utterance(next(self._cycle), self._lang))
+            self._say(self._fed - self._bytes)
 
     def stop(self) -> None:
         if self._lang is not None and self._bytes:
-            self._on(Utterance(next(self._cycle), self._lang))
+            self._say(self._fed)
         self._lang = None
+
+    def _say(self, end_bytes: int) -> None:
+        self._on(Utterance(next(self._cycle), self._lang, end_bytes / (SAMPLE_RATE * SAMPLE_WIDTH)))

@@ -12,13 +12,16 @@
 # 시험 이름은 영어로 쓴다 (2026-11-03 결정).
 
 import asyncio
+import io
 import json
 import threading
 import time
 import wave
+from types import SimpleNamespace
 
 import paho.mqtt.client as mqtt
 
+from contract.eventlog import EventLog
 from contract.events import EndReason
 from control.device_link import DeviceLink
 from control.floor import Change, FloorState, Kind
@@ -434,3 +437,112 @@ def test_a_received_utterance_reaches_the_screen_as_original_then_translation(tm
     assert [body["payload"]["translated"] for body in lines[1:]] == [
         "안녕하세요,", "안녕하세요, 여러분.", "안녕하세요, 여러분."]
     assert [body["payload"]["done"] for body in lines[1:]] == [False, False, True]
+
+
+# ---- 한 키로 따라가기 (S15P31E111-183): A 와 B 가 같은 EventLog 에 쓴다 ----
+
+
+class SayingAsr:
+    """블록이 50개 쌓이면 문장 하나를 낸다. 말 끝은 넣은 소리의 0.5초 앞이다."""
+
+    name = "fake"
+
+    def load(self):
+        pass
+
+    def start(self, lang, on_utterance):
+        self.on, self.fed, self.lang = on_utterance, 0, lang
+
+    def feed(self, pcm):
+        self.fed += 1
+        if self.fed == 50:
+            self.on(SimpleNamespace(text="안전모를 쓰세요", lang=self.lang, speech_end_s=0.5))
+
+    def stop(self):
+        pass
+
+
+def key_lines(out):
+    return [json.loads(x) for x in out.getvalue().splitlines()]
+
+
+def run_scene(b, node, steps):
+    """진짜 consume 위에 사건을 넣는다. steps(put) 은 다른 스레드에서 돈다."""
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        inbox = asyncio.Queue()
+
+        def put(event):
+            loop.call_soon_threadsafe(inbox.put_nowait, event)
+
+        link = DeviceLink(node, b, LIMIT)
+        link.start(lambda event: put((FROM_B, event)))
+
+        def outside():
+            steps(put)
+            put((STOP, None))
+
+        feeder = threading.Thread(target=outside, name="outside")
+        feeder.start()
+        try:
+            await asyncio.wait_for(consume(inbox, node, FakeClient(), link), timeout=10)
+        finally:
+            feeder.join()
+            link.close()
+
+    asyncio.run(scenario())
+
+
+def test_a_spoken_sentence_is_one_key_from_the_mic_to_mqtt(tmp_path):
+    out = io.StringIO()
+    log = EventLog(ME, out)
+    b = DeviceB(WavSource(write_wav(tmp_path / "ko.wav", BLOCK_FRAMES * 60), realtime=True), transcriber=SayingAsr(),
+                lang="ko", log=log, device_no=ME)
+    node = Node(ME, lang="ko", log=log, show_text=False)
+
+    def steps(put):
+        put(state(1, kind=Kind.SESSION_START))
+        put(state(2, speaker=ME, turn=1, kind=Kind.GRANT, device=ME))
+        assert wait_until(lambda: "mqtt_pub" in out.getvalue(), 5.0), "발화가 안 나갔다"
+
+    run_scene(b, node, steps)
+
+    by = {x["stage"]: x for x in key_lines(out)}
+    utt = f"{SESSION}/1/{ME}/1"
+    assert by["mqtt_pub"]["utt"] == utt
+    assert by["speech_end"]["local_id"] == by["asr_done"]["local_id"] == by["mqtt_pub"]["local_id"]
+    for stage in ("floor_recv", "mic_open", "speech_end", "asr_done", "mqtt_pub", "mic_close"):
+        assert (by[stage]["session"], by[stage]["turn"]) == (SESSION, 1), stage
+    assert by["speech_end"]["mono_ns"] < by["asr_done"]["mono_ns"] < by["mqtt_pub"]["mono_ns"]
+    assert "안전모" not in out.getvalue()
+
+
+def test_a_heard_sentence_is_one_key_from_mqtt_to_the_ear(tmp_path):
+    out = io.StringIO()
+    log = EventLog(ME, out)
+    mt, tts = FakeTranslator(["안녕하세요, ", "여러분."]), FakeSynthesizer()
+    b = DeviceB(WavSource(write_wav(tmp_path / "mic.wav", BLOCK_FRAMES)), lang="ko", mt=mt, tts=tts, split=split,
+                sink=lambda rate: WavSink(tmp_path / "ear.wav", rate), log=log, device_no=ME)
+    node = Node(ME, lang="ko", log=log, show_text=False)
+    peer = "ssafy-03"
+
+    def steps(put):
+        put(state(1, kind=Kind.SESSION_START))
+        put(state(2, speaker=peer, turn=1, kind=Kind.GRANT, device=peer))
+        put(utterance(peer, 1, 1, "en", "Hello everyone."))
+        assert wait_until(lambda: '"play_done"' in out.getvalue(), 5.0), "소리가 끝나지 않았다"
+
+    run_scene(b, node, steps)
+
+    utt = f"{SESSION}/1/{peer}/1"
+    lines = [x for x in key_lines(out) if x["utt"] == utt]
+    assert sorted(x["stage"] for x in lines) == sorted(
+        ["mqtt_recv", "play_cmd", "screen_push", "mt_start", "mt_first_fragment", "mt_done", "tts_first_in", "tts_first_audio",
+         "play_start", "play_done"])
+    by = {x["stage"]: x for x in lines}
+    order = ["mqtt_recv", "play_cmd", "mt_start", "mt_first_fragment", "tts_first_in", "tts_first_audio", "play_start",
+             "play_done"]
+    times = [by[s]["mono_ns"] for s in order]
+    assert times == sorted(times), "시각 순서가 경로 순서와 달라졌다"
+    assert "Hello" not in out.getvalue() and "안녕" not in out.getvalue()
