@@ -57,7 +57,17 @@ export function HostScreen({ onRejoin }: { onRejoin?: () => void }) {
           )}
         </div>
       ) : (
-        <StatusBanner tone="idle" title={t.hostIdleTitle} subtitle={t.hostIdleSubtitle} />
+        // 세션 종료는 오른쪽 위 나가기와 같은 일을 한다 — 세션을 끝내고 참여자까지 모두 설정 화면으로 (S15P31E111-217)
+        <StatusBanner
+          tone="idle"
+          title={t.hostIdleTitle}
+          subtitle={t.hostIdleSubtitle}
+          right={
+            <Button variant="subtle" className="host-screen__end-session" onClick={leave}>
+              {t.endSession}
+            </Button>
+          }
+        />
       )}
 
       <div className="host-screen__queue">
