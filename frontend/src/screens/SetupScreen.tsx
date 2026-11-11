@@ -20,7 +20,7 @@ const QUIT: RowIndex = 5;
 const LAST: RowIndex = QUIT;
 
 export function SetupScreen() {
-  const { state, setRole, setLang, setSuggestEnabled, setTtsVoice, join, subscribeDial } = useSession();
+  const { state, setRole, setLang, setSuggestEnabled, setTtsVoice, join, dismissJoinStatus, subscribeDial } = useSession();
   const t = useT();
   const [focusedIndex, setFocusedIndex] = useState<RowIndex>(0);
   const [editing, setEditing] = useState(false);
@@ -64,7 +64,16 @@ export function SetupScreen() {
     else if (index === 3) setTtsVoice(state.ttsVoice === "female" ? "male" : "female");
   };
 
+  // Join 저장 덮개 (S15P31E111-227). 역할 바꾸는 중에는 기다릴 뿐이고, 실패면 닫기 하나다
+  const joinStatus = state.joinStatus;
+  const joinFailed = joinStatus === "saveFailed" || joinStatus === "roleFailed";
+
   const onDial = (input: DialInput) => {
+    if (joinStatus === "restarting" || joinStatus === "saving") return;
+    if (joinFailed) {
+      if (input.type === "input.select") dismissJoinStatus();
+      return;
+    }
     if (quitStep === "confirm") {
       if (input.type === "input.dial") setQuitChoice(input.payload.step > 0 ? "quit" : "cancel");
       else if (quitChoice === "quit") void confirmQuit();
@@ -176,6 +185,22 @@ export function SetupScreen() {
           {(quitStep === "unsupported" || quitStep === "failed") && (
             <div className="setup-screen__quit-actions">
               <Button variant="outline" className="setup-screen__quit-choice--focused" onClick={() => setQuitStep(null)}>
+                {t.quitClose}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 종료 덮개와 같은 모양을 쓴다. 저장 답은 금방 오므로 saving 에는 덮개를 안 띄운다 */}
+      {(joinStatus === "restarting" || joinFailed) && (
+        <div className="setup-screen__quit-overlay">
+          <div className="setup-screen__quit-text">
+            {joinStatus === "restarting" ? t.joinSwitching : joinStatus === "saveFailed" ? t.joinSaveFailed : t.joinRoleFailed}
+          </div>
+          {joinFailed && (
+            <div className="setup-screen__quit-actions">
+              <Button variant="outline" className="setup-screen__quit-choice--focused" onClick={dismissJoinStatus}>
                 {t.quitClose}
               </Button>
             </div>

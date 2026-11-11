@@ -30,6 +30,11 @@ export interface AppState {
   role: Role;
   lang: Lang;
   configured: boolean;
+  // 지금 돌고 있는 백엔드의 역할 = 마지막 device.info 의 role. role 은 설정 화면에서 바꾸면 따라 바뀌지만 이 값은 그대로다.
+  // Join 때 이것과 다르면 백엔드가 다시 뜬다 (S15P31E111-227). 아직 못 받았으면 null
+  deviceRole: Role | null;
+  // Join 의 설정 저장 (PUT /api/config, S15P31E111-227). 설정 화면이 이 값으로 덮개를 그린다
+  joinStatus: JoinStatus;
   // 진행자 단말을 봤는가 = connection.status가 ok인가 (백엔드 회신 2026-11-06, floor_link.py status).
   // 아직 못 받았거나 화면 연결이 끊기면 false — 참여자는 이 값이 true일 때만 Join 된다
   hostDetected: boolean;
@@ -83,6 +88,10 @@ export interface AppState {
 
 export type TtsVoice = "female" | "male";
 
+// idle 아무 일 없음 · saving PUT 답 기다림 · restarting 역할이 바뀌어 백엔드가 다시 뜨는 중 ·
+// saveFailed 400·500 · roleFailed 다시 뜬 백엔드가 새 역할로 안 왔다(시한) 또는 역할이 명령 인자로 묶였다
+export type JoinStatus = "idle" | "saving" | "restarting" | "saveFailed" | "roleFailed";
+
 export interface Suggestion {
   localId: string;
   original: string;
@@ -115,6 +124,8 @@ const initialState: AppState = {
   role: "participant",
   lang: "ko",
   configured: true,
+  deviceRole: null,
+  joinStatus: "idle",
   hostDetected: false,
 
   connection: null,
@@ -147,6 +158,12 @@ const RECEIVING_HOLD_MS = 5000;
 const SUGGEST_GIVEUP_MS = 15000;
 // 마이크 열기 실패 안내를 보이는 시간. 명령 거부 배너(3초)와 같다
 const FAULT_NOTICE_MS = 3000;
+// 역할을 바꾼 Join 에서 새 역할의 device.info 를 기다리는 시간. 백엔드가 0.5초 뒤 끝나고 → 유닛이 6초 기다려 다시 띄우고 →
+// 모델까지 올리는 시간이다 (-227 리뷰). Pi 실측은 아직 없다 — 넘으면 늘린다.
+// !140 전 백엔드는 저장만 하고 다시 뜨지 않는다 — 그때 이 시한 뒤 「역할을 바꾸지 못했습니다」를 보인다
+const ROLE_RESTART_GIVEUP_MS = 60000;
+// PUT 답을 기다리는 시간. 넘으면 네트워크 오류와 같이 본다
+const SAVE_TIMEOUT_MS = 5000;
 
 type Action =
   | { kind: "SET_ROLE"; role: Role }
@@ -154,6 +171,7 @@ type Action =
   | { kind: "SET_SUGGEST_ENABLED"; value: boolean }
   | { kind: "SET_TTS_VOICE"; voice: TtsVoice }
   | { kind: "JOIN" }
+  | { kind: "SET_JOIN_STATUS"; status: JoinStatus }
   | { kind: "LEAVE" }
   | { kind: "WS_OPEN" }
   | { kind: "WS_CLOSE"; attempt: number }
@@ -184,7 +202,9 @@ function reducer(state: AppState, action: Action): AppState {
     case "SET_TTS_VOICE":
       return { ...state, ttsVoice: action.voice };
     case "JOIN":
-      return { ...state, phase: "session" };
+      return { ...state, phase: "session", joinStatus: "idle" };
+    case "SET_JOIN_STATUS":
+      return { ...state, joinStatus: action.status };
     case "LEAVE":
       return backToSetup(state);
     case "WS_OPEN":
@@ -291,6 +311,7 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
         ...state,
         deviceNo: event.payload.deviceNo,
         role: event.payload.role,
+        deviceRole: event.payload.role,
         lang: event.payload.lang,
         configured: event.payload.configured,
       };
@@ -389,7 +410,8 @@ interface SessionContextValue {
   setLang: (lang: Lang) => void;
   setSuggestEnabled: (value: boolean) => void;
   setTtsVoice: (voice: TtsVoice) => void;
-  join: () => void;
+  join: () => void; // 설정을 저장하고 들어간다 (S15P31E111-227). 결과는 state.joinStatus
+  dismissJoinStatus: () => void; // 「저장 실패」·「역할을 바꾸지 못했습니다」 닫기
   leave: () => void; // 나가기 버튼. 진행자는 세션을 끝내고, 참여자는 이 단말만 설정 화면으로 간다
   sendCommand: (cmd: ClientCommand) => void;
   requestFloor: () => void; // "대화 신청" 버튼. 명령을 보내고 낙관적으로 바로 보여준다 (계약 §8)
@@ -412,6 +434,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const socketRef = useRef<ScreenSocket | null>(null);
   // 세션이 없는 동안 session.start를 이미 보냈다 — 답(floor.state.moderator)이 오기 전에 또 보내지 않는다
   const sessionStartSent = useRef(false);
+  // 역할을 바꾼 Join 에서 기다리는 새 역할 (joinStatus restarting 동안만 뜻이 있다)
+  const pendingRole = useRef<Role | null>(null);
+  // 역할을 바꿔 다시 뜬 참여자 백엔드에서 진행자 단말 감지를 기다린다 (아래 효과)
+  const joinOnHost = useRef(false);
+  // GET /api/config 가 한 번이라도 답했다 = 단말이다. 단말은 백엔드가 화면 앱을 내주므로 화면이 떠 있으면 백엔드도 떠 있다 —
+  // 그때 저장이 안 되면 들어가지 않는다. 미리보기(infra/preview/server.py)에는 /api/config 가 없어 false 로 남는다 (-227 리뷰)
+  const configApi = useRef(false);
   const dialListeners = useRef(new Set<(input: DialInput) => void>());
   // 렌더마다 새 함수면 받는 쪽 효과가 매번 끊었다 다시 건다 — 한 번 만들어 둔다
   const subscribeDial = useCallback((listener: (input: DialInput) => void) => {
@@ -446,13 +475,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, []);
 
-  // 연결될 때마다 백엔드에 저장된 목소리로 맞춘다 (device.json voice). 없으면(옛 백엔드 · 아직 안 고름) 화면 값 그대로
+  // 연결될 때마다 백엔드에 저장된 목소리로 맞춘다 (device.json voice). 없으면(옛 백엔드 · 아직 안 고름) 화면 값 그대로.
+  // 답이 오면 이 화면은 단말 백엔드가 내준 것이다 — Join 이 저장 없이 들어가지 못하게 표시해 둔다 (configApi)
   useEffect(() => {
     if (!state.wsConnected) return;
     let gone = false;
     fetch("/api/config")
       .then((r) => (r.ok ? r.json() : null))
       .then((c: { voice?: TtsVoice | null } | null) => {
+        if (c) configApi.current = true;
         if (!gone && (c?.voice === "female" || c?.voice === "male")) dispatch({ kind: "SET_TTS_VOICE", voice: c.voice });
       })
       .catch(() => {});
@@ -480,6 +511,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     sessionStartSent.current = true;
     socketRef.current?.send({ type: "session.start" });
   }, [state.phase, state.role, state.moderatorFloorSynced, state.moderatorFloor.session]);
+
+  // 역할을 바꾼 Join — 백엔드가 끝나고 다시 떠서 새 역할의 device.info 를 보내면 들어간다 (S15P31E111-227).
+  // 그 전에 들어가면 진행자 session.start 가 곧 내려갈 옛 백엔드로 간다.
+  // 참여자는 진행자 단말 감지(connection.status)가 device.info 뒤에 따로 온다 — 덮개는 걷고, 감지되면 들어간다(아래 효과)
+  useEffect(() => {
+    if (state.joinStatus !== "restarting") return;
+    if (!state.wsConnected || state.deviceRole !== pendingRole.current) return;
+    if (state.deviceRole === "moderator" || state.hostDetected) {
+      dispatch({ kind: "JOIN" });
+      return;
+    }
+    joinOnHost.current = true;
+    dispatch({ kind: "SET_JOIN_STATUS", status: "idle" });
+  }, [state.joinStatus, state.wsConnected, state.deviceRole, state.hostDetected]);
+
+  // 이미 Join 을 눌렀다 — 진행자 단말이 감지되면 다시 누르지 않아도 들어간다. 그 사이 설정을 바꾸면 그만둔다(setRole·setLang)
+  useEffect(() => {
+    if (!joinOnHost.current || state.phase !== "setup" || !state.hostDetected) return;
+    joinOnHost.current = false;
+    dispatch({ kind: "JOIN" });
+  }, [state.phase, state.hostDetected]);
+
+  useEffect(() => {
+    if (state.joinStatus !== "restarting") return;
+    const timer = setTimeout(() => dispatch({ kind: "SET_JOIN_STATUS", status: "roleFailed" }), ROLE_RESTART_GIVEUP_MS);
+    return () => clearTimeout(timer);
+  }, [state.joinStatus]);
 
   // 참여자 발언이 끝난 뒤의 수신 화면 유지를 RECEIVING_HOLD_MS 뒤에 끝낸다
   useEffect(() => {
@@ -530,8 +588,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value: SessionContextValue = {
     state,
-    setRole: (role) => dispatch({ kind: "SET_ROLE", role }),
-    setLang: (lang) => dispatch({ kind: "SET_LANG", lang }),
+    setRole: (role) => {
+      joinOnHost.current = false;
+      dispatch({ kind: "SET_ROLE", role });
+    },
+    setLang: (lang) => {
+      joinOnHost.current = false;
+      dispatch({ kind: "SET_LANG", lang });
+    },
     setSuggestEnabled: (value) => {
       try {
         localStorage.setItem(SUGGEST_ENABLED_KEY, value ? "on" : "off");
@@ -546,10 +610,40 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       fetch("/api/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice }) }).catch(() => {});
     },
     join: () => {
-      // 참여자는 진행자 단말이 감지됐을 때만 들어간다. 진행자는 자기가 진행자 단말이라 기다릴 것이 없다
-      if (state.role !== "moderator" && !state.hostDetected) return;
-      dispatch({ kind: "JOIN" }); // 진행자 session.start는 위 효과가 보낸다
+      // 설정 화면에서 고른 역할·언어를 백엔드에 저장하고 들어간다 (S15P31E111-227, 백엔드 요청 11/11).
+      // 저장 안 하면 화면만 고른 역할로 돌고 백엔드는 device.json 역할 그대로다 — 자체망 2회차에 세션이 한 번도 안 열렸다
+      if (state.joinStatus === "saving" || state.joinStatus === "restarting") return;
+      const { role, lang, deviceRole } = state;
+      const switching = deviceRole !== null && role !== deviceRole;
+      // 참여자는 진행자 단말이 감지됐을 때만 들어간다. 진행자는 자기가 진행자 단말이라 기다릴 것이 없다.
+      // 역할을 바꾸는 Join 이면 감지 여부는 옛 역할 백엔드의 값이라 보지 않는다 — 다시 뜬 뒤 본다 (위 효과)
+      if (!switching && role !== "moderator" && !state.hostDetected) return;
+      dispatch({ kind: "SET_JOIN_STATUS", status: "saving" });
+      fetch("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role, lang }),
+        signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+      })
+        .then(async (res) => {
+          // 400 틀린 값 · 500 파일을 못 썼다 (backend/device/rest_api.py:4) — 설정 화면에 남는다
+          if (res.status === 400 || res.status >= 500) return dispatch({ kind: "SET_JOIN_STATUS", status: "saveFailed" });
+          const saved: { role?: Role } | null = res.ok ? await res.json().catch(() => null) : null;
+          // 404·405·JSON 아닌 답: 미리보기면 /api/config 가 없는 서버라 저장 없이 들어간다. 단말이면 저장 실패다
+          if (!saved) return dispatch(configApi.current ? { kind: "SET_JOIN_STATUS", status: "saveFailed" } : { kind: "JOIN" });
+          // 답의 role 은 「다시 뜨면 돌 역할」이다. 고른 역할과 다르면 명령 인자 --role 이 묶고 있어 바꿀 수 없다
+          if (saved.role !== role) return dispatch({ kind: "SET_JOIN_STATUS", status: "roleFailed" });
+          // 지금 돌고 있는 역할과 다르면 백엔드가 0.5초 뒤 끝나고 단말 유닛이 다시 띄운다 (S15P31E111-221). 새 역할로 오면 위 효과가 들어간다
+          if (deviceRole !== null && saved.role !== deviceRole) {
+            pendingRole.current = saved.role;
+            return dispatch({ kind: "SET_JOIN_STATUS", status: "restarting" });
+          }
+          dispatch({ kind: "JOIN" }); // 진행자 session.start는 위 효과가 보낸다
+        })
+        // 네트워크 오류·시한 초과도 같다 — 미리보기만 들어가고 단말은 저장 실패다
+        .catch(() => dispatch(configApi.current ? { kind: "SET_JOIN_STATUS", status: "saveFailed" } : { kind: "JOIN" }));
     },
+    dismissJoinStatus: () => dispatch({ kind: "SET_JOIN_STATUS", status: "idle" }),
     leave: () => {
       if (state.role === "moderator") {
         // 세션을 끝내면 참여자도 ended를 받아 설정 화면으로 간다. 세션이 없으면 보낼 것이 없다(no_session 거부)
