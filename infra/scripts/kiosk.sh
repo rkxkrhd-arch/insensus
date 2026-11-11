@@ -58,12 +58,15 @@ log "화면: $START (healthz=$HEALTH, 소켓=$SOCK)"
 # 3. Chromium. /etc/chromium.d 의 기본 플래그는 chromium 래퍼가 알아서 붙인다
 #    래퍼는 --enable-remote-extensions 가 없을 때만 백그라운드 통신을 끄는데, /etc/chromium.d/extensions 와 rpi-chromium-mods 가 그 플래그를 넣는다
 #    --disable-* 만으로는 외부 이름 조회가 0 이 안 된다. 그래서 화면 앱 주소 밖의 이름을 아예 풀지 않는다 (쌍따옴표 안 공백까지 인자 하나다)
+#    번역 제안 창을 끄는 기능 이름은 지금 Chromium 에서 Translate 다. TranslateUI 는 옛 이름이라 같이 둔다 (-235)
 APP_HOST="$(printf '%s' "$URL" | sed -E 's#^[a-z]+://(\[[^]]*\]|[^/:]*).*#\1#')"
 NO_OUTSIDE="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"
 case "$APP_HOST" in 127.0.0.1|localhost|"") ;; *) NO_OUTSIDE="$NO_OUTSIDE, EXCLUDE $APP_HOST" ;; esac
+# 번역 창: 기능 이름이 Chromium 판에 따라 다르다. 단말의 154~155 는 Translate, 옛 판은 TranslateUI 라 둘 다 적는다
+#   (S15P31E111-235 — TranslateUI 만 있을 때 화면 오른쪽 위에 「번역할까요?」 가 떴다). 페이지도 번역을 거절한다 (frontend/index.html)
 # shellcheck disable=SC2086
 exec chromium --kiosk --ozone-platform=wayland \
-  --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble --disable-features=TranslateUI \
+  --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble --disable-features=Translate,TranslateUI \
   --check-for-update-interval=31536000 --overscroll-history-navigation=0 --touch-events=enabled \
   --autoplay-policy=no-user-gesture-required --password-store=basic \
   --disable-background-networking --disable-component-update --disable-extensions \
