@@ -65,6 +65,10 @@ const KO = {
   quitUnsupported: "아직 이 단말에서 종료할 수 없습니다",
   quitFailed: "종료하지 못했습니다",
   quitClose: "닫기",
+  // Join 때 설정 저장 (S15P31E111-227). 역할이 바뀌면 백엔드가 다시 뜬다
+  joinSwitching: "역할 바꾸는 중…",
+  joinSaveFailed: "저장 실패 — 설정을 저장하지 못했습니다",
+  joinRoleFailed: "역할을 바꾸지 못했습니다",
   devicesChip: (n: number) => `단말 ${n}대`,
 
   sessionWaitTitle: "세션 대기 중",
@@ -155,6 +159,9 @@ const EN: typeof KO = {
   quitUnsupported: "This device can't quit the app yet",
   quitFailed: "Couldn't quit the app",
   quitClose: "Close",
+  joinSwitching: "Switching role…",
+  joinSaveFailed: "Couldn't save the settings",
+  joinRoleFailed: "Couldn't switch the role",
   devicesChip: (n) => `${n} device${n === 1 ? "" : "s"}`,
 
   sessionWaitTitle: "Waiting for session",
