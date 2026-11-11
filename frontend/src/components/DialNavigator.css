@@ -1,0 +1,6 @@
+/* 다이얼 커서 (S15P31E111-234). index.css button:focus 와 같은 주황 테두리 */
+[data-dial-focus] {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
