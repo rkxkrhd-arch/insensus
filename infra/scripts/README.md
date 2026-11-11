@@ -86,8 +86,9 @@ infra/systemd/README.md              부팅 순서 그림, AC 검증 절차, 10/
 
 ## 11/03 추가 — 핫스팟 오프라인 3대 무인 실행 (-155)
 ```
-infra/scripts/hotspot_offline.sh   진행자:  sudo bash ~/e111/infra/scripts/hotspot_offline.sh host --at 12:10 [--for 30] [-- 시나리오 명령 …]
-                                    참여자:  sudo bash ~/e111/infra/scripts/hotspot_offline.sh join --at 12:10 [--for 30] [-- 시나리오 명령 …]
+infra/scripts/hotspot_offline.sh   진행자:  sudo bash ~/e111/infra/scripts/hotspot_offline.sh host [--at 12:10] [--for 30] [-- 시나리오 명령 …]
+                                    참여자:  sudo bash ~/e111/infra/scripts/hotspot_offline.sh join [--at 12:10] [--for 30] [-- 시나리오 명령 …]
+                                    -215 부터 --at 은 고를 수 있다. 시각표 대신 상태 확인으로 넘어간다(아래 11/11 절)
 backend/tools/mqtt_rtt.py          MQTT 왕복(단말 → 브로커 → 같은 단말, QoS 0·1). backend/ 에서 python -m tools.mqtt_rtt --host <브로커>
 ```
 노트북은 E111-TEST 에 붙을 수 없어서, 세 Pi 가 같은 시각표대로 스스로 핫스팟으로 옮겨 가 시험하고 SSAFY_202 로 돌아온다.
@@ -180,17 +181,40 @@ infra/scripts/portability_test.sh    setup_base.sh 를 Debian trixie·bookworm·
 infra/scripts/tests/test_setup_base_os.py  OS 판정 시험. 가짜 명령만 PATH 에 둔다: .venv/bin/python -m pytest infra/scripts/tests -q
 ```
 
+## 11/11 추가 — 자체망 실시간 전환, sudo 비밀번호 없이 시작 (-215)
+```
+infra/scripts/selfnet.sh                    sudo /usr/local/lib/e111-selfnet/selfnet.sh on [--for 분] | … off   (설치 뒤, 비밀번호 없음)
+infra/scripts/install_selfnet_sudo.sh       bash … plan | sudo bash … install | sudo bash … remove | bash … status
+infra/scripts/tests/test_hotspot_offline.py 진행자·참여자가 가짜 무선(fake_air.py)을 같이 쓰는 시험: 바로 붙음, SSID 늦게 보임, 끝 끊김 10초 안
+infra/scripts/tests/test_install_selfnet_sudo.py  drop-in 이 root 소유 복사본의 on·off 만 여는지, 사용자 홈·링크·그룹 쓰기 자리를 거절하는지
+```
+11/10 1회차는 시작까지 11분 48초, 끝 끊김 2분 13초였다. 고정 T+1·T+4 대기, 「T 가 3분 넘게 뒤」 규칙, 단말마다 sudo 비밀번호, 백엔드를 망보다 먼저 되돌린 순서 때문이다.
+- `on` 은 바로 시작한다. `--at` 을 주면 그 시각까지 기다렸다 시작한다. 단계는 상태 확인으로 넘어간다.
+  - 진행자: 핫스팟 켬 → AP activated · `10.42.0.1:1883` 에 TCP 로 붙어짐 → 백엔드 브로커 전환(재시작)
+  - 참여자: E111-TEST 가 보일 때까지 스캔(시작 뒤 5분까지, 기다리는 동안 SSAFY_202) → 붙음 → `ping 10.42.0.1` · 1883 → 백엔드 브로커 전환
+  - `--for F` 는 망이 선 뒤부터 센다. 참여자를 진행자보다 먼저 띄워도 끝이 맞는다.
+- 끝(F분, `off`, 신호, 참여자는 E111-TEST 가 30초 넘게 사라짐도): 참여자는 SSAFY_202 에 붙고 게이트웨이 ping 을 확인한 뒤 백엔드를 되돌린다. 진행자는 붙은 참여자가 0대가 되거나 2분이 지나면 핫스팟을 끄고, SSAFY_202 를 확인한 뒤 백엔드를 되돌린다. 참여자 = `iw station dump` 의 기기 중 DHCP 이름이 `ssafy-*` 이거나 이름을 모르는 것. 관제 노트북·휴대폰은 기다리지 않는다.
+- 각 단계 시각은 run.log·summary.md 에 「<무엇> HH:MM:SS」 줄로 남는다(핫스팟 켬, AP·브로커 확인, E111-TEST 보임·붙음, ping·1883 확인, 시나리오 시작, 끝냄, 참여자 0대, 핫스팟 끔, SSAFY_202 복귀 확인, 시나리오 끝냄).
+- `off` 는 신호를 보내지 않고 로그 폴더에 `stop` 을 만든다. 본 실행이 1초마다 본다. bash 5.2 는 `$(...)` 를 펼치는 도중 온 신호의 trap 을 잃는다(!129. 노트북 bash 5.2.21 에서 신호 2,301번 중 6번).
+- 복귀 보증 타이머는 그대로다. 시각만 시작 기준(시작+F+10분)으로 다시 셌다. 백엔드 복원 타이머는 그 2분 뒤.
+- 로그는 root 소유 `/var/log/e111-hotspot/<일시>-<역할>/` 에 쓴다. 끝나면 사용자 권한으로 `~/e111-hotspot/` 에 복사한다. 진행 중에는 `bash selfnet.sh status` 가 그 자리를 알려 준다.
+- sudo 비밀번호 없이: `sudo bash ~/e111/infra/scripts/install_selfnet_sudo.sh install` (비밀번호 한 번, 사람이 보는 창에서). `selfnet.sh`·`hotspot_offline.sh`·`hotspot_test.sh` 를 root 소유 `/usr/local/lib/e111-selfnet` 에 복사하고, `/etc/sudoers.d/e111-selfnet`(0440, `visudo -cf` 검사)에 그 복사본의 `on`·`on <인자>`·`off` 만 NOPASSWD 로 연다. 되돌리기: `sudo bash … remove`.
+  - 사용자 홈의 스크립트를 NOPASSWD 로 열지 않는다. 그 사용자 권한으로 도는 아무 프로그램이나 파일을 고쳐 root 로 돌릴 수 있다(권한 상승). 설치 자리와 위 폴더가 root 소유가 아니거나, 그룹·남이 쓸 수 있거나, 링크거나, 사용자 홈 안이면 설치하지 않는다.
+  - 같은 까닭으로 root 로 도는 본 실행은 사용자 경로에 쓰지 않는다(로그 자리를 옮긴 이유). 예전에는 `~/e111-hotspot` 을 `/etc` 로 가는 링크로 바꿔 두면 root 의 `chown` 이 `/etc` 를 사용자 것으로 바꿨다.
+  - 배포(`e111 deploy`) 뒤에는 설치를 다시 한다. 설치본은 저장소 판을 따라오지 않는다. `selfnet.sh plan`·`status` 가 다르면 알린다.
+  - 앞에 `bash` 를 붙이면(`sudo bash /usr/local/…/selfnet.sh`) 규칙과 맞지 않아 비밀번호를 묻는다. PSK 는 지금처럼 사람이 두 번 친다.
+
 ## 11/10 추가 — 자체망 전환 (-63)
 ```
 infra/scripts/selfnet.sh             bash selfnet.sh plan | sudo bash selfnet.sh on [--at HH:MM] [--for 분] | sudo bash selfnet.sh off | bash selfnet.sh status | restore
 infra/scripts/tests/test_selfnet.py  가짜 nmcli·systemctl·hotspot_offline.sh 시험. .venv/bin/python -m pytest infra/scripts/tests/test_selfnet.py -q
 ```
 개발하는 동안은 SSAFY_202 에 두고, 시험 직전에 자체망으로 옮겼다가 끝나면 돌아온다.
-- 망 전환·복귀 보증 타이머·PSK 는 `hotspot_offline.sh`(-155)가 한다. selfnet.sh 는 역할(device.json)로 `host`·`join` 을 고르고, 시각을 안 주면 2분 뒤 정각을 잡는다. 같은 폴더에 -155 판 `hotspot_offline.sh`·`hotspot_test.sh` 가 있어야 한다.
-- 시나리오로 백엔드 브로커를 바꾼다: T+4 에 `~/.config/e111/backend.env` 의 `--host` 를 10.42.0.1 로 바꾸고 백엔드를 다시 띄운다. T+F+1(또는 `off`) 에 원래 파일로 되돌린다. `/etc/e111/common.json` 은 건드리지 않는다(명령 인자가 먼저라 `--host` 가 있는 단말에서는 소용없다).
-- 끝내기: 시간표대로 T+F+2~3 에 SSAFY_202 로 돌아온다. 일찍 끝내려면 `sudo bash selfnet.sh off`(참여자 먼저). 도는 실행이 있으면 `on` 은 멈춘다.
-- 시나리오가 SIGKILL 로 죽어 백업이 남아도 되돌린다: 시나리오가 시작할 때 사용자 유닛 `e111-selfnet-restore.service` 를 두고, T+F+12 타이머와 다음 부팅(백엔드보다 먼저)에서 `restore --auto` 를 부른다. 전환 뒤 누가 backend.env 를 고쳤으면(sha256 다름) 덮지 않고 알린다. 손으로는 `bash selfnet.sh restore`.
-- 시험 중에는 화면에서 역할·언어를 바꾸지 않는다. T+4·끝날 때 백엔드 재시작이 저장된 role·lang 을 적용해, 망과 백엔드 역할이 어긋난다.
+- 망 전환·복귀 보증 타이머·PSK 는 `hotspot_offline.sh`(-155)가 한다. selfnet.sh 는 역할(device.json)로 `host`·`join` 을 고른다(-215 부터 시각을 안 주면 바로 시작, 위 11/11 절). 같은 폴더에 -155 판 `hotspot_offline.sh`·`hotspot_test.sh` 가 있어야 한다.
+- 시나리오로 백엔드 브로커를 바꾼다: 망을 확인한 뒤(-215, 예전 T+4) `~/.config/e111/backend.env` 의 `--host` 를 10.42.0.1 로 바꾸고 백엔드를 다시 띄운다. 끝(F분 또는 `off`, 참여자는 SSAFY_202 확인 뒤)에 원래 파일로 되돌린다. `/etc/e111/common.json` 은 건드리지 않는다(명령 인자가 먼저라 `--host` 가 있는 단말에서는 소용없다).
+- 끝내기: 망이 선 뒤 F분에 SSAFY_202 로 돌아온다. 일찍 끝내려면 `sudo … selfnet.sh off`(참여자 먼저). 도는 실행이 있으면 `on` 은 멈춘다.
+- 시나리오가 SIGKILL 로 죽어 백업이 남아도 되돌린다: 시나리오가 시작할 때 사용자 유닛 `e111-selfnet-restore.service` 를 두고, 복귀 보증 2분 뒤 타이머와 다음 부팅(백엔드보다 먼저)에서 `restore --auto` 를 부른다. 전환 뒤 누가 backend.env 를 고쳤으면(sha256 다름) 덮지 않고 알린다. 손으로는 `bash selfnet.sh restore`.
+- 시험 중에는 화면에서 역할·언어를 바꾸지 않는다. 시작·끝날 때 백엔드 재시작이 저장된 role·lang 을 적용해, 망과 백엔드 역할이 어긋난다.
 
 ## 11/06 추가 — 외부 접속 차단 (-65, WP-129, T-OPS-02)
 ```
