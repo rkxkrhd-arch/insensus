@@ -119,6 +119,10 @@ export interface SessionEvent {
   sessionId: string;
 }
 
+// 다이얼 (S15P31E111-206 백엔드 · -222 화면). 한 스텝에 하나씩 온다 — 시계방향 +1. 뜻(이동·값 바꾸기)은 화면이 정한다
+// (backend/device/screen_ws.py 머리 「다이얼」). 쓰는 곳은 설정 화면뿐이다 — 다른 화면은 터치와 발언 버튼이 있다
+export type DialInput = { type: "input.dial"; payload: { step: 1 | -1 } } | { type: "input.select"; payload: Record<string, never> };
+
 export type RejectReason =
   | "not_moderator"
   | "no_session"
@@ -148,7 +152,8 @@ export type ServerEvent =
   | { type: "connection.status"; payload: ConnectionStatusPayload }
   | { type: "session"; payload: SessionEvent }
   | { type: "command.rejected"; payload: CommandRejected }
-  | { type: "suggest.done"; payload: SuggestDone };
+  | { type: "suggest.done"; payload: SuggestDone }
+  | DialInput;
 
 // 화면 -> 서버(백엔드). cmd_id는 전송 계층(net/screenSocket.ts)이 붙인다 — 여기 타입엔 없다.
 // ⚠️ 참여자 명령(floor.request·floor.cancel·floor.release)은 계약엔 있으나 백엔드가 아직

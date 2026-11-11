@@ -1,27 +1,35 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "../state/sessionStore";
 import { useT } from "../i18n/useT";
 import { Button } from "../components/Button";
 import { requestQuit } from "../net/quitApp";
+import type { DialInput } from "../types/protocol";
 import "./SetupScreen.css";
 
 // 종료 덮개 단계. 확인 → 보내는 중 → (끄지 못했으면) 안내. 끄는 데 성공하면 백엔드가 내려가 연결 중 덮개가 이어 받는다
 type QuitStep = "confirm" | "quitting" | "unsupported" | "failed";
 const QUIT_GIVEUP_MS = 10000;
 
-// 다이얼 엔코더 입력(상하: 행 이동, 좌우: 값 변경, 누름: 확정) 대응을 위해
-// 목록형 레이아웃으로 구성. focusedIndex가 "다이얼 커서"가 현재 가리키는 행이다.
+// 목록형 레이아웃이다. focusedIndex 가 "다이얼 커서"가 지금 가리키는 자리다.
 // 문장 교정(2)·목소리(3)는 한 줄에 반씩 놓는다 — 다섯 줄을 다 쌓으면 Join 줄이 화면 밖으로 밀린다 (S15P31E111-209)
-type RowIndex = 0 | 1 | 2 | 3 | 4;
+// 다이얼은 한 축이다 (S15P31E111-222). 돌리면 커서가 위에서 아래 순서(0 → 5)로 움직이고, 누르면 그 자리를 실행한다.
+// 값 줄(0~3)은 누르면 편집 모드 — 돌려서 값을 바꾸고 다시 눌러서 확정한다. 편집 중에는 커서가 안 움직인다
+type RowIndex = 0 | 1 | 2 | 3 | 4 | 5;
+const JOIN: RowIndex = 4;
+const QUIT: RowIndex = 5;
+const LAST: RowIndex = QUIT;
 
 export function SetupScreen() {
-  const { state, setRole, setLang, setSuggestEnabled, setTtsVoice, join } = useSession();
+  const { state, setRole, setLang, setSuggestEnabled, setTtsVoice, join, subscribeDial } = useSession();
   const t = useT();
   const [focusedIndex, setFocusedIndex] = useState<RowIndex>(0);
+  const [editing, setEditing] = useState(false);
   // 참여자는 진행자 단말이 감지돼야 들어간다 (join()이 한 번 더 막는다). 진행자는 기다릴 것이 없다
   const isModerator = state.role === "moderator";
   const canJoin = isModerator || state.hostDetected;
   const [quitStep, setQuitStep] = useState<QuitStep | null>(null);
+  // 종료 확인창에서 다이얼이 가리키는 버튼. 처음엔 취소다 — 잘못 두 번 눌러 꺼지지 않게
+  const [quitChoice, setQuitChoice] = useState<"cancel" | "quit">("cancel");
 
   const confirmQuit = async () => {
     setQuitStep("quitting");
@@ -37,6 +45,65 @@ export function SetupScreen() {
     return () => clearTimeout(timer);
   }, [quitStep]);
 
+  const openQuit = () => {
+    setQuitChoice("cancel");
+    setQuitStep("confirm");
+  };
+
+  // 터치로 다른 자리를 잡으면 편집은 끝난다
+  const focus = (index: RowIndex) => {
+    setFocusedIndex(index);
+    setEditing(false);
+  };
+
+  // 값 줄의 값을 하나 넘긴다. 넷 다 둘 중 하나라 방향과 상관없이 바꾼다
+  const cycle = (index: RowIndex) => {
+    if (index === 0) setRole(state.role === "moderator" ? "participant" : "moderator");
+    else if (index === 1) setLang(state.lang === "ko" ? "en" : "ko");
+    else if (index === 2) setSuggestEnabled(!state.suggestEnabled);
+    else if (index === 3) setTtsVoice(state.ttsVoice === "female" ? "male" : "female");
+  };
+
+  const onDial = (input: DialInput) => {
+    if (quitStep === "confirm") {
+      if (input.type === "input.dial") setQuitChoice(input.payload.step > 0 ? "quit" : "cancel");
+      else if (quitChoice === "quit") void confirmQuit();
+      else setQuitStep(null);
+      return;
+    }
+    if (quitStep === "unsupported" || quitStep === "failed") {
+      if (input.type === "input.select") setQuitStep(null); // 닫기 하나뿐이다
+      return;
+    }
+    if (quitStep === "quitting") return;
+
+    if (input.type === "input.dial") {
+      if (editing) cycle(focusedIndex);
+      else setFocusedIndex((i) => Math.min(LAST, Math.max(0, i + input.payload.step)) as RowIndex);
+      return;
+    }
+    if (focusedIndex === JOIN) join();
+    else if (focusedIndex === QUIT) openQuit();
+    else setEditing((e) => !e);
+  };
+
+  // 다이얼 입력은 이 화면이 떠 있는 동안만 받는다. 처리기는 매번 새 상태를 보도록 ref 로 건넨다
+  const onDialRef = useRef(onDial);
+  useEffect(() => {
+    onDialRef.current = onDial;
+  });
+  useEffect(() => subscribeDial((input) => onDialRef.current(input)), [subscribeDial]);
+
+  const rowProps = (index: RowIndex) => ({
+    focused: focusedIndex === index,
+    editing: editing && focusedIndex === index,
+    onFocus: () => focus(index),
+    onCycle: () => {
+      focus(index);
+      cycle(index);
+    },
+  });
+
   return (
     <div className="setup-screen">
       <header className="setup-screen__header">
@@ -45,56 +112,18 @@ export function SetupScreen() {
       </header>
 
       <ul className="setup-screen__list">
-        <SetupRow
-          focused={focusedIndex === 0}
-          label="역할 · ROLE"
-          value={state.role === "moderator" ? "진행자" : "참여자"}
-          onFocus={() => setFocusedIndex(0)}
-          onCycle={() => {
-            setFocusedIndex(0);
-            setRole(state.role === "moderator" ? "participant" : "moderator");
-          }}
-        />
-        <SetupRow
-          focused={focusedIndex === 1}
-          label="언어 · LANGUAGE"
-          value={state.lang === "ko" ? "한국어" : "English"}
-          onFocus={() => setFocusedIndex(1)}
-          onCycle={() => {
-            setFocusedIndex(1);
-            setLang(state.lang === "ko" ? "en" : "ko");
-          }}
-        />
+        <SetupRow {...rowProps(0)} label="역할 · ROLE" value={state.role === "moderator" ? "진행자" : "참여자"} />
+        <SetupRow {...rowProps(1)} label="언어 · LANGUAGE" value={state.lang === "ko" ? "한국어" : "English"} />
         {/* 교정은 화면에만 남고, 목소리는 백엔드에 저장돼 바로 바뀐다 (sessionStore suggestEnabled · ttsVoice) */}
         <li className="setup-screen__pair">
-          <SetupRow
-            compact
-            focused={focusedIndex === 2}
-            label={t.setupSuggest}
-            value={state.suggestEnabled ? t.setupOn : t.setupOff}
-            onFocus={() => setFocusedIndex(2)}
-            onCycle={() => {
-              setFocusedIndex(2);
-              setSuggestEnabled(!state.suggestEnabled);
-            }}
-          />
-          <SetupRow
-            compact
-            focused={focusedIndex === 3}
-            label={t.setupVoice}
-            value={state.ttsVoice === "female" ? t.setupFemale : t.setupMale}
-            onFocus={() => setFocusedIndex(3)}
-            onCycle={() => {
-              setFocusedIndex(3);
-              setTtsVoice(state.ttsVoice === "female" ? "male" : "female");
-            }}
-          />
+          <SetupRow {...rowProps(2)} compact label={t.setupSuggest} value={state.suggestEnabled ? t.setupOn : t.setupOff} />
+          <SetupRow {...rowProps(3)} compact label={t.setupVoice} value={state.ttsVoice === "female" ? t.setupFemale : t.setupMale} />
         </li>
         <li
-          className={`setup-screen__row setup-screen__row--action ${focusedIndex === 4 ? "setup-screen__row--focused" : ""} ${canJoin ? "" : "setup-screen__row--disabled"}`}
+          className={`setup-screen__row setup-screen__row--action ${focusedIndex === JOIN ? "setup-screen__row--focused" : ""} ${canJoin ? "" : "setup-screen__row--disabled"}`}
           aria-disabled={!canJoin}
           onClick={() => {
-            setFocusedIndex(4);
+            focus(JOIN);
             join();
           }}
         >
@@ -104,14 +133,21 @@ export function SetupScreen() {
       </ul>
 
       <footer className="setup-screen__footer">
-        <Button variant="subtle" className="setup-screen__quit" onClick={() => setQuitStep("confirm")}>
+        <Button
+          variant="subtle"
+          className={`setup-screen__quit ${focusedIndex === QUIT ? "setup-screen__quit--focused" : ""}`}
+          onClick={() => {
+            focus(QUIT);
+            openQuit();
+          }}
+        >
           {t.quit}
         </Button>
         {/* 진행자 단말 감지는 참여자에게만 보인다. 진행자 단말 이름은 아직 화면에 안 와서 이름 없이 둔다 */}
         {!isModerator && (
           <div className="setup-screen__footer-text">{state.hostDetected ? t.hostDetected : t.hostSearching}</div>
         )}
-        <div className="setup-screen__dial-hint">▲▼ 이동 · ◀▶ 변경 · 눌러서 확정</div>
+        <div className="setup-screen__dial-hint">{editing ? t.dialHintEditing : t.dialHint}</div>
       </footer>
 
       {quitStep && (
@@ -121,17 +157,25 @@ export function SetupScreen() {
           </div>
           {quitStep === "confirm" && (
             <div className="setup-screen__quit-actions">
-              <Button variant="outline" onClick={() => setQuitStep(null)}>
+              <Button
+                variant="outline"
+                className={quitChoice === "cancel" ? "setup-screen__quit-choice--focused" : ""}
+                onClick={() => setQuitStep(null)}
+              >
                 {t.quitCancel}
               </Button>
-              <Button variant="primary" className="setup-screen__quit-confirm" onClick={confirmQuit}>
+              <Button
+                variant="primary"
+                className={`setup-screen__quit-confirm ${quitChoice === "quit" ? "setup-screen__quit-choice--focused" : ""}`}
+                onClick={confirmQuit}
+              >
                 {t.quit}
               </Button>
             </div>
           )}
           {(quitStep === "unsupported" || quitStep === "failed") && (
             <div className="setup-screen__quit-actions">
-              <Button variant="outline" onClick={() => setQuitStep(null)}>
+              <Button variant="outline" className="setup-screen__quit-choice--focused" onClick={() => setQuitStep(null)}>
                 {t.quitClose}
               </Button>
             </div>
@@ -145,6 +189,7 @@ export function SetupScreen() {
 function SetupRow({
   compact = false,
   focused,
+  editing,
   label,
   value,
   onFocus,
@@ -152,6 +197,7 @@ function SetupRow({
 }: {
   compact?: boolean; // 반 줄짜리 — 바깥 줄(setup-screen__pair) 안에 둘이 들어가므로 li 가 아니다
   focused: boolean;
+  editing: boolean; // 다이얼로 값을 바꾸는 중 (S15P31E111-222)
   label: string;
   value: string;
   onFocus: () => void;
@@ -160,7 +206,7 @@ function SetupRow({
   const Tag = compact ? "div" : "li";
   return (
     <Tag
-      className={`setup-screen__row ${compact ? "setup-screen__row--compact" : ""} ${focused ? "setup-screen__row--focused" : ""}`}
+      className={`setup-screen__row ${compact ? "setup-screen__row--compact" : ""} ${focused ? "setup-screen__row--focused" : ""} ${editing ? "setup-screen__row--editing" : ""}`}
       onClick={onFocus}
     >
       <span className="setup-screen__row-label">{label}</span>
