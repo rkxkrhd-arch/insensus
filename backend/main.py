@@ -6,7 +6,7 @@
 #   ⚠️ **윈도에서는 이 파일이 안 뜬다** — 깃발과 상관없이 그렇다. node.run 이 부르는
 #      loop.add_signal_handler 를 윈도 asyncio 가 안 갖는다 (device_b.py 머리에 자세히)
 #
-# --gpio: 버튼(택트 스위치, device/gpio_in.py)을 붙인다. 가짜 B 면 누름이 친 /btn 과 같은 길로 가고(fake_b.py),
+# --gpio: 버튼(아케이드 버튼, device/gpio_in.py)을 붙인다. 가짜 B 면 누름이 친 /btn 과 같은 길로 가고(fake_b.py),
 #         --mic 이면 진짜 B 가 핀을 열어 누름을 ButtonPress 로 A 에 보낸다(device_b.py). 기본은 꺼짐
 #         --mic 이면 진짜 B 가 **상태 LED**(device/gpio_led.py)도 연다 (S15P31E111-174). 가짜 B 회차에는 LED 가 없다
 #         --mic 이면 다이얼(회전 · 누름)도 붙는다. A 를 안 거치고 화면 /ws 로 간다(screen_ws.py 머리 "다이얼")
@@ -85,7 +85,7 @@ class FieldsFormatter(logging.Formatter):
 
 def parse_args(argv=None):
     extra = argparse.ArgumentParser(add_help=False)
-    extra.add_argument("--gpio", action="store_true", help="버튼(택트 스위치)을 붙인다. --mic 이면 다이얼도 붙는다. 기본은 꺼짐")
+    extra.add_argument("--gpio", action="store_true", help="버튼(아케이드 버튼)을 붙인다. --mic 이면 다이얼도 붙는다. 기본은 꺼짐")
     extra.add_argument(
         "--mic",
         action="store_true",

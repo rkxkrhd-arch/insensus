@@ -41,6 +41,14 @@ from device.log_gate import DEFAULT_SETTLE_S
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
+# 다이얼·버튼·LED 가 집으면 안 되는 BCM 번호
+#   GPIO7·8·9·10·11  화면 터치 SPI · GPIO25 터치 IRQ (단말 config.txt 의 ads7846 cs=1,penirq=25)
+#   GPIO2·3·6·16     UPS HAT(Geekworm X1200)
+#   GPIO0·1          HAT 식별용 (infra/os-install.md 235행)
+RESERVED_PINS = frozenset({0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 16, 25})
+# 40핀 헤더에 나와 있는 BCM 번호는 GPIO0~27 이다. 그중 남이 안 쓰는 것만 고를 수 있다
+FREE_PINS = frozenset(range(28)) - RESERVED_PINS
+
 
 class FakeClock:
     """가짜 시계. 판마다 새로 만든다 — 진짜 시계를 보면 시험이 느려지거나 흔들린다."""
@@ -83,7 +91,7 @@ class BrokenFactory(MockFactory):
 
     ⚠️ 앞 판은 `pin_factory=None` 으로 두고 「노트북에는 핀 공장이 없으니 못 열린다」에
     기댔다. 그건 코드가 아니라 **환경**에 기댄 것이다 — 파이에서 `pytest backend` 를
-    돌리면 네 시험이 빨개지고, 빨개지기 전에 **진짜 GPIO 12·19·20 을 잡아 쓴다.**
+    돌리면 네 시험이 빨개지고, 빨개지기 전에 **진짜 GPIO18·23·24 를 잡아 쓴다.**
     `GPIOZERO_PIN_FACTORY=mock` 이 켜져 있으면 반대로 조용히 통과하면서 아무것도 안 지킨다.
     """
 
@@ -131,7 +139,7 @@ def test_잡는_동안_아무_색도_안_켜진다(factory):
     `open()` 안의 `_repick(force=True)` 가 돌아오기 **전에** 소등을 다시 써서, 위 줄에
     올 때는 이미 0 이다 — `backend/device` 가 통째로 통과한다 (김상해님 지적, MR !54).
 
-    **쓰인 값의 기록을 본다.** `(1, 1, 1)` 로 바꾼 사본에서는 GPIO12 에 `[False, 1.0, 0.0]`
+    **쓰인 값의 기록을 본다.** `(1, 1, 1)` 로 바꾼 사본에서는 빨강 핀에 `[False, 1.0, 0.0]`
     이 남는다 = 핀을 잡는 순간 **흰색이 한 번 켜졌다 꺼진다.** 실물에서는 번쩍임이다.
     """
     with StatusLed(pin_factory=factory) as led:
@@ -159,20 +167,19 @@ def test_yellow_is_a_mix_of_three_channels(factory):
         assert 0.0 < written[1] < 1.0, f"가운데 칸이 {written[1]} — PWM 없이도 낼 수 있는 값이다"
 
 
-def test_기본값이_실물에_꽂힌_번호다():
-    """핀 번호를 설정으로 넘기지 않고 **기본값 그대로** 돌리는 것이 S15P31E111-154 다.
+def test_기본값이_배선_청사진_번호다():
+    """핀 번호를 설정으로 넘기지 않고 **기본값 그대로** 돌린다 (S15P31E111-154 부터).
+    기본값은 W-01 배선 청사진(2026-11-11 r3)의 번호다 (S15P31E111-223).
 
     ⚠️ 이 시험이 없으면 둘 다 조용히 틀린다. 핀 번호는 틀려도 open() 이 True 를 답하고
     (gpio_in.py 머리), 노랑은 틀려도 색이 나오기는 한다.
-
-    ⚠️ **LedPins.blue 13 과 GpioPins.dial_switch 20 은 서로 맞바뀐 자리다.** 한쪽만 되돌리면
-    두 부품이 같은 핀을 집는다 — 아래 겹침 검사가 그것을 잡는다.
     """
     from device.gpio_in import GpioPins
 
     led, gpio = LedPins(), GpioPins()
-    assert (led.red, led.green, led.blue) == (12, 19, 13)
-    assert (gpio.button, gpio.dial_a, gpio.dial_b, gpio.dial_switch) == (21, 26, 5, 20)
+    assert (led.red, led.green, led.blue) == (18, 23, 24)
+    # dial_a 가 모듈의 S2(GPIO27), dial_b 가 S1(GPIO17) 이다 — 맞바꿔 받는다 (gpio_in.py 머리)
+    assert (gpio.button, gpio.dial_a, gpio.dial_b, gpio.dial_switch) == (5, 27, 17, 22)
     # 요청 중은 노랑이다 (S15P31E111-174). 주황 (1.0, 0.02, 0.0) 은 번역 중에 빨강으로 보여 버렸다
     assert LedColors().yellow == (1.0, 0.35, 0.0)
 
@@ -180,8 +187,8 @@ def test_기본값이_실물에_꽂힌_번호다():
     used = [led.red, led.green, led.blue, gpio.button, gpio.dial_a, gpio.dial_b, gpio.dial_switch]
     assert len(set(used)) == len(used), f"두 부품이 같은 핀을 집는다: {sorted(used)}"
 
-    # 화면의 26핀 커넥터가 헤더 1~26번 핀을 덮는다. 남는 칸이 이 아홉이다
-    assert set(used) <= {5, 6, 12, 13, 16, 19, 20, 21, 26}, "화면이 덮는 구간의 핀이 섞였다"
+    # 헤더에 있는 핀이고, 남이 쓰는 핀이 아니다 — 집으면 터치나 UPS 가 깨진다
+    assert set(used) <= FREE_PINS, f"고를 수 없는 핀이다: {sorted(set(used) - FREE_PINS)}"
 
 
 def test_점멸이면_점멸_스레드가_돈다(factory):
@@ -420,8 +427,7 @@ def test_led_핀_기본값이_입력_핀과_안_겹친다():
     in_set = {in_pins.button, in_pins.dial_a, in_pins.dial_b, in_pins.dial_switch}
     out_set = {out_pins.red, out_pins.green, out_pins.blue}
     assert not (in_set & out_set), f"겹친다: {in_set & out_set}"
-    # 화면 커넥터가 헤더 1~26번 핀을 덮는다. 27~40번 핀만 쓴다 (infra/os-install.md 235행)
-    assert out_set <= {5, 6, 12, 13, 16, 19, 20, 21, 26}
+    assert (in_set | out_set) <= FREE_PINS, f"고를 수 없는 핀이다: {sorted((in_set | out_set) - FREE_PINS)}"
 
 
 def test_active_high_가_참거짓이_아니면_되돌리고_적는다(caplog):

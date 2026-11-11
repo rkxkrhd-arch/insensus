@@ -116,7 +116,7 @@ def test_회전과_누름이_서로_다른_사건이다(rig):
 
     assert events.rotations == [+1, +1]
     assert len(events.selects) == 1
-    assert events.presses == []  # 다이얼 누름은 버튼(택트 스위치)이 아니다 (D-97)
+    assert events.presses == []  # 다이얼 누름은 버튼이 아니다 (D-97)
 
 
 # --- 버튼 ------------------------------------------------------------------
@@ -272,9 +272,9 @@ def test_핀_번호를_설정값으로_받는다(factory):
     """실물 배선이 바뀌면 코드가 아니라 이 값만 바꾼다.
 
     ⚠️ 네 번호를 **기본값과 겹치지 않게** 고른다. 하나라도 겹치면 그 핀은 안 넘겨도 통과해서
-    「설정값을 받는다」를 안 보게 된다 (기본값은 21·26·5·20 이다).
+    「설정값을 받는다」를 안 보게 된다 (기본값은 GPIO5·27·17·22 이다).
     """
-    pins = GpioPins(button=6, dial_a=16, dial_b=13, dial_switch=19)
+    pins = GpioPins(button=12, dial_a=26, dial_b=13, dial_switch=19)
     dial = MockDial(pins, factory=factory)
     events = Events()
     gpio = GpioInput(pins=pins, pin_factory=factory, **events.callbacks())
@@ -370,16 +370,17 @@ def test_붙이다_예외가_나면_핀을_해제한다():
     길이 영영 GPIOPinInUse 로 막힌다."""
     from gpiozero.pins.mock import MockFactory, MockPin
 
+    pins = GpioPins()
+
     class NoBouncePin(MockPin):
         def _set_bounce(self, value):
-            # ⚠️ info.number 는 BCM 번호가 아니라 **헤더의 물리 핀 번호**다 (GPIO5 는 29번).
+            # ⚠️ info.number 는 BCM 번호가 아니라 **헤더의 물리 핀 번호**다 (GPIO27 은 물리 13번).
             #    번호로 고르면 엉뚱한 핀을 집는다 — 이름으로 고른다
-            if self.info.name in ("GPIO5", "GPIO6"):  # 다이얼 두 상. 버튼은 멀쩡하다
+            if self.info.name in (f"GPIO{pins.dial_a}", f"GPIO{pins.dial_b}"):  # 다이얼 두 상. 버튼은 멀쩡하다
                 raise RuntimeError("이 핀은 디바운스를 못 건다")
             super()._set_bounce(value)
 
     factory = MockFactory(pin_class=NoBouncePin)
-    pins = GpioPins()
     gpio = GpioInput(pins=pins, pin_factory=factory)
 
     assert gpio.open() is False
