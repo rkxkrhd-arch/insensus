@@ -7,6 +7,7 @@
 # 칸 이름은 e111-logship sample 이 내는 줄과 맞춘다. sample 의 칸이 진짜 읽기 함수와 같은지는 test_logship.py 가 본다.
 # 접힌 row 의 패널은 row 의 "panels" 안에 든다 (Grafana 저장 형식). 그래서 패널을 볼 때는 row 안까지 펼친다.
 # 발화 추적 row (S15P31E111-183): 쿼리의 계측 줄 이름이 계약(contract.eventlog.Stage)에 있는지, 발화 키 변수로 거르는지.
+# 자체망 2회차 관측 (S15P31E111-220): 재시작은 systemd Started 줄로, 이어폰 출력 재시작, -218 오디오 장치 줄 약속, 새 표 셋.
 
 import importlib.machinery
 import importlib.util
@@ -32,10 +33,10 @@ LABELS = {"job", "host", "kind", "unit", "level"}  # 스트림 라벨. 늘리면
 LAYOUT = {
     "한눈에": ["연결 단말", "최저 입력 전압", "최고 온도", "백엔드 재시작 합", "단말 현황"],
     "전원": ["입력 전압·저전압", "코어·레일 합 전력"],
-    "열·성능": ["온도·팬", "CPU%·코어 최대", "클럭·스로틀"],
+    "열·성능": ["온도·팬", "CPU%·코어 최대", "클럭·스로틀", "스레드 CPU 상위"],
     "메모리·저장": ["남은 메모리 추이", "스왑 사용", "SD 쓰기", "디스크 여유"],
-    "오디오·백엔드": ["사운드카드 연결", "백엔드 재시작 추이", "오디오 이상", "백엔드 상태"],
-    "네트워크": ["단말 주소", "Wi-Fi 신호", "접속·끊김", "MQTT 사건"],
+    "오디오·백엔드": ["사운드카드 연결", "USB 끊김·리셋", "오디오 이상", "백엔드 재시작 추이", "오디오 장치", "백엔드 상태"],
+    "네트워크": ["단말 주소", "마지막 전송", "Wi-Fi 신호", "접속·끊김", "MQTT 사건"],
     "고정 제원": ["고정 제원표"],
     "발화 추적": ["계측 줄 수", "버림·안 보냄", "말 끝→STT 결과", "재생 지시→첫 샘플", "한 발화의 줄", "화면 명령"],
     "로그": ["백엔드 종료 기록", "E111 로그"],
@@ -45,12 +46,14 @@ HOST_COLORS = {"ssafy-01": "green", "ssafy-02": "blue", "ssafy-03": "orange", "s
 STATE_COLORS = {"text", "transparent", "orange", "red", "#6e7079"}
 # 「단말 현황」 열 순서 (DESIGN.md)
 FLEET_COLUMNS = ["단말", "상태", "마지막 수신 s", "온도 °C", "입력 전압 V", "전력 W", "CPU 최대 %", "남은 메모리 GB",
-                 "사운드카드", "백엔드", "재시작", "IP", "Wi-Fi dBm"]
+                 "사운드카드", "백엔드", "자동 재시작", "IP", "Wi-Fi dBm"]
 
 # 재배치 전(43175a0) 대시보드가 읽던 것. 재배치 뒤에도 같은 집계로 남아 있어야 한다 ("기존 쿼리는 살린다")
+# 뺀 것 (-220): 「백엔드 재시작 추이」의 max(backend_restarts). NRestarts 는 손으로 재시작하면 0 부터라 11/10 자체망의
+# systemctl 재시작 4번을 0 으로 보였다. 지금은 systemd Started 줄을 센다 (아래 test_backend_restarts_count_started_lines)
 OLD_FIELD_QUERIES = {
     ("max", "avg_over_time", "cpu_pct"), ("max", "avg_over_time", "pmic_core_w"), ("max", "avg_over_time", "pmic_total_w"),
-    ("max", "max_over_time", "backend_restarts"), ("max", "max_over_time", "cap_now"),
+    ("max", "max_over_time", "cap_now"),
     ("max", "max_over_time", "cpu_core_max_pct"), ("max", "max_over_time", "disk_write_mb_min"),
     ("max", "max_over_time", "fan_rpm"), ("max", "max_over_time", "soft_now"), ("max", "max_over_time", "swap_used_mb"),
     ("max", "max_over_time", "temp_c"), ("max", "max_over_time", "thr_now"), ("max", "max_over_time", "uv_now"),
@@ -432,7 +435,8 @@ AUDIO_FORMATS = {  # 백엔드가 내는 경고 문구 (이 문구가 바뀌면 
 
 
 def test_audio_panel_regexes_match_backend_messages():
-    regexes = [re.search(r'\| regexp "([^"]+)"', t["expr"]).group(1) for t in panel("오디오 이상")["targets"]]
+    regexes = [m.group(1) for t in panel("오디오 이상")["targets"] if (m := re.search(r'\| regexp "([^"]+)"', t["expr"]))]
+    assert len(regexes) == 3
     messages = []
     for rel, formats in AUDIO_FORMATS.items():
         source = (REPO / rel).read_text(encoding="utf-8")
@@ -442,6 +446,105 @@ def test_audio_panel_regexes_match_backend_messages():
     for rx in regexes:
         hits = [re.search(rx, msg) for msg in messages]
         assert [h.group("n") for h in hits if h] == ["3"], rx  # 문구 하나에만, 앞 숫자를 뽑는다
+
+
+EAR_RESTART = "이어폰 출력이 죽었다 - 장치가 %.1f초 동안 소리를 안 가져갔다. 닫고 쌓인 소리 %.1f초를 버린다"
+
+
+def test_earphone_restart_is_counted_from_the_device_b_warning():
+    """11/10 01 의 「이어폰 출력이 죽었다」 4번이 「오디오 이상」에 안 잡혔다 (-220). 이 경고 한 줄 = 출력 한 번 다시 열기."""
+    assert EAR_RESTART in (REPO / "backend/device/device_b.py").read_text(encoding="utf-8")
+    [t] = [t for t in panel("오디오 이상")["targets"] if t["legendFormat"].endswith("이어폰 출력 재시작")]
+    assert "count_over_time" in t["expr"]
+    pattern = re.search(r'\|~ "([^"]+)"', t["expr"]).group(1)
+    line = "2026-11-10 17:16:48,026 WARNING device.device_b " + EAR_RESTART % (54.9, 0.0)  # 11/10 ssafy-01 첫 번째
+    assert re.search(pattern, line)
+    assert not re.search(pattern, "2026-11-10 17:16:48,045 INFO device.device_b 이어폰 출력을 다시 열었다 (44100Hz, …)")
+
+
+# 11/11 노트북 systemd 255 사용자 유닛으로 뽑은 관리자 줄. 자동 재시작(Restart=on-failure)에는 Stopped 줄이 없다.
+# 그래서 손 재시작·자동 재시작·부팅을 다 잡는 줄은 Started 하나다
+SYSTEMD_LINES = {
+    "start": "Started e111-backend.service - E111 단말 백엔드 (MQTT 제어 + 버튼·LED).",
+    "stopping": "Stopping e111-backend.service - E111 단말 백엔드 (MQTT 제어 + 버튼·LED)...",
+    "stopped": "Stopped e111-backend.service - E111 단말 백엔드 (MQTT 제어 + 버튼·LED).",
+    "exited": "e111-backend.service: Main process exited, code=dumped, status=6/ABRT",
+    "failed": "e111-backend.service: Failed with result 'core-dump'.",
+    "scheduled": "e111-backend.service: Scheduled restart job, restart counter is at 1.",
+}
+
+
+def line_filter(expr):
+    m = re.search(r'\|~ "((?:[^"\\]|\\.)+)"', expr)
+    return m.group(1).replace("\\\\", "\\")  # LogQL 문자열 안의 \\. → 정규식 \.
+
+
+def test_backend_restarts_count_started_lines():
+    """KPI·추이가 NRestarts 대신 백엔드 유닛의 Started 줄을 센다. 추이의 둘째 값은 비정상 종료(Main process exited)."""
+    kpi = panel("백엔드 재시작 합")["targets"][0]["expr"]
+    start, crash = (t["expr"] for t in panel("백엔드 재시작 추이")["targets"])
+    for expr in (kpi, start, crash):
+        assert 'kind="log", unit="e111-backend.service"' in expr and "backend_restarts" not in expr
+    assert "[$__range]" in kpi and "[$__interval]" in start
+    for expr, want in ((kpi, {"start"}), (start, {"start"}), (crash, {"exited"})):
+        assert {k for k, line in SYSTEMD_LINES.items() if re.search(line_filter(expr), line)} == want, expr
+
+
+CARD_LINES = [  # -218 과 정한 줄 약속 (11/11 관제 지시). 백엔드 로거 INFO 한 줄. 바꾸려면 -218 과 같이 바꾼다
+    ("2026-11-11 10:00:00,000 INFO device.alsa_card 오디오 장치 빠짐 card=2 id=Device",
+     {"event": "빠짐", "card": "2", "alsa_id": "Device", "gone_s": None}),
+    ("2026-11-11 10:06:17,000 INFO device.alsa_card 오디오 장치 돌아옴 card=3 id=Device 빠져 있던 시간=377.0s",
+     {"event": "돌아옴", "card": "3", "alsa_id": "Device", "gone_s": "377.0"}),
+]
+
+
+def test_audio_device_table_reads_the_218_line_contract():
+    expr = panel("오디오 장치")["targets"][0]["expr"]
+    regex = re.search(r'\| regexp "([^"]+)"', expr).group(1)
+    for line, want in CARD_LINES:
+        assert re.search(line_filter(expr), line)
+        assert re.search(regex, line).groupdict() == want
+    assert not re.search(regex, "2026-11-10 17:16:02,563 INFO device.alsa_card 마이크 카드가 돌아왔다: card2 (…)")
+    names = next(t for t in panel("오디오 장치")["transformations"] if t["id"] == "filterFieldsByName")
+    assert set(names["options"]["include"]["names"]) == {"Time", "host"} | set(re.findall(r"\(\?P<(\w+)>", regex))
+
+
+@pytest.mark.parametrize("title,kind", [("스레드 CPU 상위", "threads"), ("오디오 장치", "log")])
+def test_event_tables_list_lines_newest_first_with_only_chosen_columns(title, kind):
+    """한 줄 = 한 사건이라 묶지 않는다. 고른 열만 남기고(라벨·원문 줄은 뺀다) 새것이 위."""
+    table = panel(title)
+    assert kind_of(table["targets"][0]["expr"]) == kind
+    tr = {t["id"]: t["options"] for t in table["transformations"]}
+    assert "groupBy" not in tr
+    shown = tr["filterFieldsByName"]["include"]["names"]
+    assert set(tr["organize"]["indexByName"]) == set(shown) and set(tr["organize"]["renameByName"]) == set(shown)
+    if kind != "log":
+        assert set(json_fields(table["targets"][0]["expr"])) == set(shown) - {"Time", "host"}
+    assert table["options"]["sortBy"] == [{"displayName": "시각", "desc": True}]
+
+
+def test_last_ship_table_one_row_per_host_with_age_and_longest_gap():
+    """마지막 전송 = 단말마다 마지막 kind=ship 줄 시각. 지난 s 180 넘으면 빨강, 범위 안 최대 간격 180 넘으면 주황."""
+    table = panel("마지막 전송")
+    expr = table["targets"][0]["expr"]
+    assert kind_of(expr) == "ship" and json_fields(expr) == {"sent": "sent_bytes", "gap": "gap_s"}
+    group = next(t for t in table["transformations"] if t["id"] == "groupBy")["options"]["fields"]
+    assert {k: v["aggregations"] for k, v in group.items()} == {"host": [], "sent": ["last"], "gap": ["max"], "Time": ["max"]}
+    calc = next(t for t in table["transformations"] if t["id"] == "calculateField")["options"]["binary"]
+    assert calc["left"] == {"fixed": "${__to}"} and calc["right"]["matcher"]["options"] == "Time (max)"
+    assert threshold_steps(table, "지난 s") == [(None, "text"), (180, "red")]
+    assert threshold_steps(table, "최대 간격 s") == [(None, "text"), (180, "orange")]
+
+
+def threshold_steps(table, column):
+    [value] = [x["value"] for x in override_props(table, column) if x["id"] == "thresholds"]
+    return [(s["value"], s["color"]) for s in value["steps"]]
+
+
+def test_usb_panel_sums_the_per_minute_counts():
+    queries = [t["expr"] for t in panel("USB 끊김·리셋")["targets"]]
+    assert [json_fields(e)["v"] for e in queries] == ["usb_disconnect", "usb_hub_reset"]
+    assert all(e.startswith("sum by (host) (sum_over_time(") for e in queries)  # 칸이 이미 1분 동안의 수다
 
 
 def test_exit_panel_matches_systemd_manager_lines():

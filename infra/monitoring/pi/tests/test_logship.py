@@ -564,6 +564,7 @@ ActiveState=active
 SubState=running
 NRestarts=66
 ExecMainStartTimestampMonotonic=94339332197
+MainPID=1234
 """
 
 
@@ -573,17 +574,17 @@ def test_backend_unit_state_and_cron_env(tmp_path, monkeypatch):
     calls = tmp_path / "calls"
     sc = fake_cmd(tmp_path, "systemctl", {"--user": SHOW_RUNNING}, calls=calls)
     got = ls.backend(tmp_path / "state", systemctl=sc, mono_now=94339.332197 + 312.4)
-    assert got == {"backend_state": "active/running", "backend_restarts": 66, "backend_up_s": 312}
+    assert got == {"backend_state": "active/running", "backend_restarts": 66, "backend_up_s": 312, "backend_pid": 1234}
     [call] = called(calls)
     assert call.startswith("systemctl --user show e111-backend.service -p LoadState")
     assert call.endswith(f"XDG=/run/user/{os.getuid()}")
 
 
 def test_backend_waiting_to_restart_has_no_uptime(tmp_path):
-    show = SHOW_RUNNING.replace("active\n", "activating\n").replace("running", "auto-restart")
+    show = SHOW_RUNNING.replace("active\n", "activating\n").replace("running", "auto-restart").replace("MainPID=1234", "MainPID=0")
     sc = fake_cmd(tmp_path, "systemctl", {"--user": show})
     got = ls.backend(tmp_path / "state", systemctl=sc, mono_now=99999.0)
-    assert got == {"backend_state": "activating/auto-restart", "backend_restarts": 66}
+    assert got == {"backend_state": "activating/auto-restart", "backend_restarts": 66}  # 다시 뜨기 전이라 pid 도 없다
 
 
 def test_backend_unit_missing(tmp_path):
@@ -626,6 +627,149 @@ def test_exit_label():
     assert ls.exit_label("killed", "9") == "SIGKILL"
     assert ls.exit_label("exited", "1") == "exit 1"
     assert ls.exit_label("killed", "200") == "signal 200"
+
+
+# ---------- 커널 USB 사건·백엔드 스레드 CPU (S15P31E111-220) ----------
+
+# 11/10 자체망 1회차 ssafy-01 커널 줄 (evidence raw/journal/ssafy-01-kernel.log 17:15:53~17:17:13 에서 골랐다)
+KERNEL_1110 = [
+    "usb usb3-port1: disabled by hub (EMI?), re-enabling...",
+    "usb 3-1: USB disconnect, device number 5",
+    "usb 3-1.3: USB disconnect, device number 6",
+    "usb 3-1.4: USB disconnect, device number 7",
+    "usb 3-1: new full-speed USB device number 8 using xhci-hcd",
+    "hub 3-1:1.0: USB hub found",
+    "usb 3-1.3: Product: USB Audio Device",
+    "hdmi-audio-codec hdmi-audio-codec.4.auto: HDMI: Unknown ELD version 0",
+]
+
+
+def fake_journalctl(tmp_path, messages, calls=None):
+    """journalctl -o json _TRANSPORT=kernel 흉내. --after-cursor 가 있으면 messages 를 k1, k2 … 커서로, 없으면(-n 1) 한 줄 k0."""
+    after = "".join(json.dumps({"__CURSOR": f"k{n}", "_TRANSPORT": "kernel", "MESSAGE": m}, ensure_ascii=False) + "\n"
+                    for n, m in enumerate(messages, 1))
+    first = json.dumps({"__CURSOR": "k0", "_TRANSPORT": "kernel", "MESSAGE": "Booting Linux"}) + "\n"
+    log = f'echo "$*" >> "{calls}"\n' if calls else ""
+    p = tmp_path / "bin" / "journalctl"
+    p.parent.mkdir(exist_ok=True)
+    p.write_text(f"#!/bin/sh\n{log}case \"$*\" in\n  *--after-cursor=bad*) exit 1 ;;\n"
+                 f"  *--after-cursor=*) cat <<'EOF'\n{after}EOF\n  ;;\n  *) cat <<'EOF'\n{first}EOF\n  ;;\nesac\n")
+    p.chmod(0o755)
+    return str(p)
+
+
+def test_usb_events_count_disconnects_and_hub_resets_after_the_first_run(tmp_path):
+    state, calls = tmp_path / "state", tmp_path / "calls"
+    jc = fake_journalctl(tmp_path, KERNEL_1110 + ["usb 3-1.3: reset full-speed USB device number 9 using xhci-hcd"], calls)
+    assert ls.usb_events(state, jc) == {}  # 처음: 커서만 잡는다
+    assert (state / "kernel.cursor").read_text().strip() == "k0"
+    assert ls.usb_events(state, jc) == {"usb_disconnect": 3, "usb_hub_reset": 2}  # EMI 1 + 장치 다시 초기화 1. new … 는 안 센다
+    assert (state / "kernel.cursor").read_text().strip() == "k9"
+    first, second = called(calls)
+    assert "_TRANSPORT=kernel" in first and "-n 1" in first and "--after-cursor=k0" in second
+
+
+def test_usb_events_quiet_minute_unreadable_journal_and_broken_cursor(tmp_path):
+    state = tmp_path / "state"
+    quiet = fake_journalctl(tmp_path, [])
+    ls.usb_events(state, quiet)
+    assert ls.usb_events(state, quiet) == {"usb_disconnect": 0, "usb_hub_reset": 0}
+    (state / "kernel.cursor").write_text("bad\n")
+    assert ls.usb_events(state, quiet) == {} and not (state / "kernel.cursor").exists()  # 다음 번에 처음부터
+    assert ls.usb_events(state, "없는-명령") == {}
+    empty = tmp_path / "empty"  # adm 그룹이 아니면 journalctl -q 는 rc=0 으로 아무것도 안 준다
+    empty.write_text("#!/bin/sh\nexit 0\n")
+    empty.chmod(0o755)
+    assert [ls.usb_events(tmp_path / "s2", str(empty)) for _ in range(2)] == [{}, {}]
+
+
+def test_status_line_carries_usb_counts(tmp_path):
+    root = fake_root(tmp_path, "cpu  100 0 100 700 100 0 0 0 0 0")
+    jc = fake_journalctl(tmp_path, KERNEL_1110)
+    state = tmp_path / "state"
+    assert "usb_disconnect" not in ls.read_status("ssafy-01", state, root=root, vcgencmd="없는-명령", journalctl=jc)
+    got = ls.read_status("ssafy-01", state, root=root, vcgencmd="없는-명령", journalctl=jc)
+    assert (got["usb_disconnect"], got["usb_hub_reset"]) == (3, 1)
+
+
+def task_files(pid, threads, name="python"):
+    """{tid: (utime+stime 틱, 시작 틱)} → 가짜 /proc/<pid>/task/<tid>/stat. 마지막 코어는 tid % 4."""
+    files = {}
+    for tid, (ticks, start) in threads.items():
+        # ')' 뒤 칸: 0=state … 11=utime 12=stime 19=starttime 36=processor, 모두 50칸 (커널 6.x 의 52칸 stat)
+        rest = ["S"] + ["0"] * 10 + [str(ticks), "0"] + ["0"] * 6 + [str(start)] + ["0"] * 16 + [str(tid % 4)] + ["0"] * 13
+        files[f"proc/{pid}/task/{tid}/stat"] = f"{tid} ({name}) {' '.join(rest)}\n"
+    return files
+
+
+def test_task_stat_reads_ticks_start_and_core_even_with_odd_names():
+    text = task_files(9, {77: (123, 4567)}, name="a) b (c")["proc/9/task/77/stat"]
+    assert ls.task_stat(text) == ("a) b (c", 123, 4567, 1)
+
+
+def test_threads_line_only_when_a_core_is_over_90(tmp_path):
+    """1분(6000 틱)에 1240 이 6000 틱 → 100%. 상위 5개만, 높은 순. 넘지 않은 분에도 표본은 남긴다."""
+    state, root = tmp_path / "state", tmp_path / "root"
+    put_files(root, {"proc/uptime": "1000.0 1.0\n",
+                     **task_files(1234, {1234: (500, 100), 1240: (100, 200), **{t: (10, 300) for t in range(1250, 1256)}})})
+    assert ls.read_threads("ssafy-01", state, {"backend_pid": 1234, "cpu_core_max_pct": 100.0}, root=root, hz=100) is None
+    put_files(root, {"proc/uptime": "1060.0 1.0\n",
+                     **task_files(1234, {1234: (560, 100), 1240: (6100, 200), 1250: (40, 300), 1251: (25, 300),
+                                         **{t: (10, 300) for t in range(1252, 1256)}})})
+    assert ls.read_threads("ssafy-01", state, {"backend_pid": 1234, "cpu_core_max_pct": 88.0}, root=root, hz=100) is None
+    put_files(root, {"proc/uptime": "1120.0 1.0\n",
+                     **task_files(1234, {1234: (620, 100), 1240: (12100, 200), 1250: (70, 300), 1251: (40, 300),
+                                         **{t: (10, 300) for t in range(1252, 1256)}})})
+    got = ls.read_threads("ssafy-01", state, {"backend_pid": 1234, "cpu_core_max_pct": 100.0}, root=root, hz=100,
+                          now=NOW)
+    assert got == {"ts": "2026-10-28T12:35:40.000000+09:00", "host": "ssafy-01", "kind": "threads",
+                   "cpu_core_max_pct": 100.0, "backend_pid": 1234, "backend_cpu_pct": 101.8, "span_s": 60.0,
+                   "threads": 8, "top": "1240 python 100% 코어0; 1234 python 1% 코어2; 1250 python 0% 코어2; "
+                                        "1251 python 0% 코어3; 1255 python 0% 코어3"}
+
+
+def test_threads_after_restart_and_without_backend(tmp_path):
+    """백엔드가 다시 떴으면 지난 표본 뒤에 생긴 스레드는 틱 전부를 쓴다. 지난 표본 전부터 있던 모르는 스레드는 뺀다."""
+    state, root = tmp_path / "state", tmp_path / "root"
+    put_files(root, {"proc/uptime": "1000.0 1.0\n", **task_files(1234, {1234: (500, 100)})})
+    ls.read_threads("ssafy-01", state, {"backend_pid": 1234}, root=root, hz=100)
+    put_files(root, {"proc/uptime": "1060.0 1.0\n", **task_files(2000, {2000: (3000, 103000), 2001: (50, 90000)})})
+    got = ls.read_threads("ssafy-01", state, {"backend_pid": 2000, "cpu_core_max_pct": 95.0}, root=root, hz=100)
+    assert got["top"] == "2000 python 50% 코어0" and got["threads"] == 2  # 2001 은 1000초 전에 생겼는데 표본에 없다
+    assert ls.read_threads("ssafy-01", state, {"cpu_core_max_pct": 100.0}, root=root) is None  # 유닛 없음·멈춤
+    assert not (state / "threads.prev").exists()
+
+
+def test_threads_on_real_proc_finds_the_busy_thread(tmp_path):
+    """진짜 /proc 로: 한 스레드만 바쁘게 도는 python 의 tid 가 맨 앞에 온다 (11/11 노트북 WSL 에서 task 파일 모양 확인)."""
+    code = ("import threading,sys\n"
+            "def spin():\n    while True: pass\n"
+            "t=threading.Thread(target=spin,daemon=True); t.start()\n"
+            "print(t.native_id, flush=True); sys.stdin.read()\n")
+    proc = subprocess.Popen(["python3", "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        busy = int(proc.stdout.readline())
+        state = tmp_path / "state"
+        ls.read_threads("ssafy-01", state, {"backend_pid": proc.pid})
+        time.sleep(0.5)
+        got = ls.read_threads("ssafy-01", state, {"backend_pid": proc.pid, "cpu_core_max_pct": 100.0})
+    finally:
+        proc.kill()
+        proc.wait()
+    assert got["top"].split()[0] == str(busy) and got["threads"] == 2
+
+
+def test_collect_adds_the_threads_line_after_status_and_survives_its_failure(tmp_path, capsys):
+    day = datetime.date(2026, 10, 28)
+    line = {"ts": "t", "host": "ssafy-01", "kind": "threads", "top": "1 python 99% 코어0"}
+    ls.collect(tmp_path, "ssafy-01", journal=lambda c: [], status=fake_status, today=day,
+               threads=lambda h, state, status: line if status["kind"] == "status" else None)
+    ls.collect(tmp_path, "ssafy-01", journal=lambda c: [], status=fake_status, today=day, threads=lambda h, s, st: None)
+    ls.collect(tmp_path, "ssafy-01", journal=lambda c: [], status=fake_status, today=day,
+               threads=lambda h, s, st: 1 / 0)
+    got = lines(tmp_path / "out" / "ssafy-01-2026-10-28.jsonl")
+    assert [g["kind"] for g in got] == ["status", "threads", "status", "status"]
+    assert "백엔드 스레드 CPU 를 못 읽었다" in capsys.readouterr().err
 
 
 def test_status_without_any_207_source_keeps_old_fields(tmp_path):
@@ -780,14 +924,28 @@ def test_sample_fields_are_what_the_readers_emit(tmp_path):
                      "proc/diskstats": DISKSTATS.format(w=1), "proc/uptime": "100.0 1.0\n",
                      "sys/class/hwmon/hwmon2/name": "pwmfan\n", "sys/class/hwmon/hwmon2/fan1_input": "0\n"})
     state = tmp_path / "state"
+    jc = fake_journalctl(tmp_path, KERNEL_1110)
     ls.note_backend_exit([exited("dumped", 6, "c1")], state)
-    ls.read_status("ssafy-91", state, root=root, vcgencmd=vc, systemctl=sc, mono_now=94400.0)
+    ls.read_status("ssafy-91", state, root=root, vcgencmd=vc, systemctl=sc, mono_now=94400.0, journalctl=jc)
     put_files(root, {"proc/stat": proc_stat((5, 15), (2, 18)), "proc/diskstats": DISKSTATS.format(w=9),
                      "proc/uptime": "160.0 1.0\n"})
-    real = ls.read_status("ssafy-91", state, root=root, vcgencmd=vc, systemctl=sc, mono_now=94400.0)
+    real = ls.read_status("ssafy-91", state, root=root, vcgencmd=vc, systemctl=sc, mono_now=94400.0, journalctl=jc)
     new_in_sample = {k for k in sample_status if k.startswith(("pmic_", "fan_", "cpu_core", "swap_", "disk_write",
-                                                                 "usb_audio", "backend_"))}
-    assert len(new_in_sample) == 15 and new_in_sample <= set(real)
+                                                                 "usb_", "backend_"))}
+    assert len(new_in_sample) == 18 and new_in_sample <= set(real)
+    # 스레드 줄·전송 줄도 진짜 함수가 내는 칸과 같다 (-220)
+    [sample_threads] = {tuple(sorted(g)) for g in got if g["kind"] == "threads"}
+    put_files(root, task_files(1234, {1234: (50, 10), 1240: (100, 10)}))
+    ls.read_threads("ssafy-91", state, {"backend_pid": 1234}, root=root, hz=100)
+    put_files(root, {"proc/uptime": "220.0 1.0\n", **task_files(1234, {1234: (60, 10), 1240: (6100, 10)})})
+    assert set(sample_threads) == set(ls.read_threads("ssafy-91", state, {"backend_pid": 1234, "cpu_core_max_pct": 100.0},
+                                                      root=root, hz=100))
+    [sample_ship] = {tuple(sorted(g)) for g in got if g["kind"] == "ship"}
+    put(tmp_path / "base", "ssafy-91-2026-10-28.jsonl")
+    ok = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "", "")
+    for _ in range(2):
+        ls.sync(CONF, tmp_path / "base", "ssafy-91", run=ok, now=NOW)
+    assert set(sample_ship) == set(lines(tmp_path / "base/out/ssafy-91-2026-10-28.jsonl")[-1])
 
 
 def test_spec_failure_keeps_status_and_retries_a_day_later_warning_once(tmp_path, capsys):
@@ -845,6 +1003,7 @@ def test_spec_retry_due_ignores_a_broken_or_future_record(tmp_path):
 
 CONF = {"EC2_HOST": "203.0.113.10", "EC2_USER": "e111", "EC2_KEY": "~/.ssh/e111_logship", "EC2_SSH_PORT": "",
         "EC2_LOG_DIR": ""}
+NOW = datetime.datetime(2026, 10, 28, 12, 35, 40, tzinfo=datetime.timezone(datetime.timedelta(hours=9)))
 
 
 def put(base, name, text="{}\n"):
@@ -875,8 +1034,28 @@ def test_sync_failure_keeps_record_and_is_not_an_error(tmp_path):
 def test_sync_success_records_sizes(tmp_path):
     put(tmp_path, "ssafy-02-2026-10-28.jsonl", "{}\n{}\n")
     ok = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "", "")
-    assert ls.sync(CONF, tmp_path, "ssafy-02", run=ok) is True
+    assert ls.sync(CONF, tmp_path, "ssafy-02", run=ok, now=NOW) is True
     assert json.loads((tmp_path / "state" / "synced.json").read_text()) == {"ssafy-02-2026-10-28.jsonl": 6}
+
+
+def test_sync_success_leaves_a_ship_line_with_size_and_gap(tmp_path):
+    """올리기에 성공할 때마다 전송 줄 하나 (-220). 보낸 크기는 지난 성공 뒤 늘어난 바이트, gap_s 는 지난 성공 뒤 초."""
+    out = put(tmp_path, "ssafy-02-2026-10-28.jsonl", "{}\n{}\n")
+    ok = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "", "")
+    ls.sync(CONF, tmp_path, "ssafy-02", run=ok, now=NOW)
+    first = lines(out)[-1]
+    assert first == {"ts": "2026-10-28T12:35:40.000000+09:00", "host": "ssafy-02", "kind": "ship", "sent_bytes": 6}
+    size_after_first = out.stat().st_size  # 전송 줄까지 붙은 크기
+    synced = tmp_path / "state" / "synced.json"
+    os.utime(synced, (NOW.timestamp() - 1260, NOW.timestamp() - 1260))  # 지난 성공이 21분 전 (11/10 02 처럼 끊겼다 돌아옴)
+    fail = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 255, "", "Network is unreachable")
+    assert ls.sync(CONF, tmp_path, "ssafy-02", run=fail, now=NOW) is False
+    assert lines(out)[-1] == first  # 실패하면 줄을 안 남긴다
+    with open(out, "a") as f:
+        f.write('{"n":1}\n')
+    ls.sync(CONF, tmp_path, "ssafy-02", run=ok, now=NOW)
+    second = lines(out)[-1]
+    assert second["sent_bytes"] == size_after_first - 6 + len('{"n":1}\n') and second["gap_s"] == 1260.0
 
 
 def test_sync_without_host_only_keeps_files(tmp_path):
@@ -938,7 +1117,7 @@ def test_sample_uses_same_format(tmp_path):
     files = list((tmp_path / "ssafy-91").glob("ssafy-91-*.jsonl"))
     got = lines(files[0])
     kinds = {g["kind"] for g in got}
-    assert kinds == {"log", "status", "spec"}
+    assert kinds == {"log", "status", "spec", "threads", "ship"}
     assert all(g["host"] == "ssafy-91" for g in got)
     assert any(g.get("msg", "").startswith("보냄 #") for g in got)
     assert all("wlan0_mac" in g for g in got if g["kind"] == "status")  # 「단말 주소」 표 확인용 (-183)
