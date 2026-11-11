@@ -110,7 +110,7 @@
 #   장치가 빠진 것을 알아채기     마이크는 조용히 죽는다(뽑아도 예외가 발생하지 않는다).
 #                            여기서는 「블록 0개」를 경고로 남기는 데까지다
 #   LED                       이 객체에 나중에 얹힌다 (S15P31E111-174)
-#   다이얼 회전 · 누름          화면으로 넘기는 것은 S15P31E111-206 이다. 여기서는 버튼만 연다
+#   다이얼로 메뉴 움직이기       화면 앱이 한다. 여기서는 스텝 · 누름을 화면 서버에 넘기는 데까지다 (-206)
 #
 # ---- ⚠️ 마이크는 **작업 스레드**에서 연다 ----
 #
@@ -133,14 +133,16 @@
 #   받아 적는 쪽 스레드   _on_text - 문장 하나. 여기서 A 를 바로 부르면 안 된다
 #   무음 재는 스레드     _on_silence - 한도에 닿았다 (device/silence.py)
 #   gpiozero 스레드     버튼 on_press - 물리 버튼이 눌렸다 (-205). 핀 여닫기와 state_changed 는 루프 스레드다
+#                     다이얼 on_rotate · on_select - A 로 안 가고 화면 서버로 간다 (-206, screen_ws.py 머리 "다이얼")
 #   (--log 일 때만)     device-b-heard. 장치 스레드가 찍은 첫 소리 · 재생 끝을 줄로 쓴다 (-183)
 #
 # ⚠️ **셋을 갈라 둔 이유가 서로 다르다.** 작업 스레드는 마이크를 여닫는 한 스레드여야 해서
 #    (MicInput 에 락이 없다), 재생 스레드는 재생 한 건이 6초라 마이크 열기를 밀지 않으려고,
 #    이어폰 스레드는 **합성이 번역을 붙잡지 않게** 하려고다 (위 7.4배). 합치면 그 이유가 깨진다.
 #
-# 아래 셋(받아 적는 쪽 · 무음 재는 · gpiozero)이 A 에 넘기는 길은 _send() 하나다. to_control 이 loop.call_soon_threadsafe 로
+# 아래 셋(받아 적는 쪽 · 무음 재는 · gpiozero 의 버튼 누름)이 A 에 넘기는 길은 _send() 하나다. to_control 이 loop.call_soon_threadsafe 로
 # 넘긴다 (contract/events.py "스레드", control/device_link.py entry).
+# ⚠️ gpiozero 의 다이얼(회전 · 누름)은 _send() 를 안 탄다 - A 로 안 가고 화면 서버로 간다 (screen_ws.py dial · select)
 # 작업 스레드도 같은 _send() 로 장치 실패(DeviceFault)를 넘긴다 - 마이크 열기 · 모델 올리기 실패 (-187).
 # **화면 서버도 같은 _send() 를 쓴다** - 화면이 누른 것이 받아 적은 문장과 한 입구로 나간다.
 # 그쪽은 이미 루프 스레드라 call_soon_threadsafe 가 한 바퀴 돌 뿐이다.
@@ -643,7 +645,7 @@ class DeviceB:
         self._session_id = None
         self._device_no = device_no  # 내 발화 · 고른 후보 행의 sender
         self._record_gate = LogGate()  # 「기록을 큐에 못 넣었다」
-        # 물리 버튼 (S15P31E111-205). buttons 는 GpioInput 을 만드는 함수다 - main.py --gpio 가 넘긴다
+        # 물리 버튼 · 다이얼 (S15P31E111-205 · -206). buttons 는 GpioInput 을 만드는 함수다 - main.py --gpio 가 넘긴다
         # (가짜 B 와 같은 모양, control/fake_b.py). open · close · state_changed 는 루프 스레드에서만 부른다
         # (device/gpio_in.py 머리 "스레드 계약")
         self._make_buttons = buttons
@@ -660,8 +662,10 @@ class DeviceB:
         if self._make_buttons is not None and self._buttons is None:
             # 누름은 gpiozero 스레드에서 불린다. _send 가 to_control 로 루프에 넘긴다.
             # 뜻(요청 · 취소 · 반납)은 A 가 상태로 정하므로 intent 를 안 붙인다 (contract/events.py ButtonPress)
-            # ⚠️ 다이얼 콜백은 안 넘긴다 - 화면으로 보내는 것은 S15P31E111-206 이다
-            self._buttons = self._make_buttons(on_press=lambda: self._send(ButtonPress()))
+            # 다이얼은 A 를 안 거치고 화면으로만 간다 (-206). 화면 서버가 루프에 넘긴다
+            # ⚠️ GpioInput 하나가 버튼 · 다이얼 · 다이얼 누름 핀을 한 번에 연다. 콜백이 없어도 핀은 연다
+            self._buttons = self._make_buttons(on_press=lambda: self._send(ButtonPress()),
+                                               on_rotate=self.screen.dial, on_select=self.screen.select)
             self._buttons.open()  # 핀을 못 열어도 예외가 안 난다. 빠진 것은 GpioInput 이 로그에 남긴다
         if self._thread is not None:
             return  # 두 번 불러도 스레드는 하나다
@@ -828,7 +832,8 @@ class DeviceB:
                     _log.exception("세션 로그를 닫다 예외가 발생했다")
 
     def _close_threads(self):
-        # 버튼 핀부터 해제한다 (-205). 루프 스레드라 GpioInput 계약에 맞고, 해제한 뒤에는 누름이 _send 로 안 간다.
+        # 버튼 · 다이얼 핀부터 해제한다 (-205). 루프 스레드라 GpioInput 계약에 맞고, 해제한 뒤에는 누름이 _send 로,
+        # 다이얼이 화면으로 안 간다.
         # ⚠️ 아래 화면 닫기와 같은 까닭으로 막는다 - 여기서 예외가 나면 마이크가 열린 채 남는다
         buttons, self._buttons = self._buttons, None
         if buttons is not None:

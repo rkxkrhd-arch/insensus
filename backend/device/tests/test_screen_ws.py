@@ -1452,6 +1452,64 @@ def test_the_end_reason_does_not_outlive_the_speech_it_describes():
     assert "lastEndReason" not in fresh, fresh
 
 
+# ---- 다이얼 (S15P31E111-206) ----
+# 다이얼 콜백은 gpiozero 스레드에서 온다. 시험은 asyncio.to_thread 로 루프 밖 스레드에서 부른다.
+
+
+async def _inputs(ws, n):
+    """input.* 만 n 개 모은다. 붙자마자 오는 상태 메시지는 건너뛴다."""
+    seen = []
+    while len(seen) < n:
+        body = await asyncio.wait_for(ws.receive_json(), 3)
+        if body["type"].startswith("input."):
+            seen.append((body["type"], body["v"], body["payload"]))
+    return seen
+
+
+def test_dial_steps_and_select_reach_every_screen_in_order():
+    async def scenario(run, session):
+        a = await run.open(session, "a")
+        c = await run.open(session, "c")
+        for ws in (a, c):
+            await asyncio.wait_for(ws.receive_json(), 3)  # 붙은 것을 본다
+        for step in (1, 1, -1):
+            await asyncio.to_thread(run.server.dial, step)
+        await asyncio.to_thread(run.server.select)
+        return [await _inputs(ws, 4) for ws in (a, c)], list(run.sent)
+
+    out, sent = serve(server(role=PARTICIPANT), scenario)
+    want = [("input.dial", 3, {"step": 1}), ("input.dial", 3, {"step": 1}),
+            ("input.dial", 3, {"step": -1}), ("input.select", 3, {})]
+    assert out == [want, want]  # 화면 둘 다, 돌린 순서대로
+    assert sent == []  # A 로는 아무것도 안 간다
+
+
+def test_dial_with_no_screen_attached_is_dropped():
+    async def scenario(run, session):
+        await asyncio.to_thread(run.server.dial, 1)  # 붙은 화면이 없다 - 버린다
+        await asyncio.to_thread(run.server.select)
+        await asyncio.sleep(0)  # 루프에 넘긴 것이 돈다
+        a = await run.open(session, "a")
+        await asyncio.wait_for(a.receive_json(), 3)
+        await asyncio.to_thread(run.server.dial, -1)
+        return await _inputs(a, 1)  # 붙기 전 것은 쌓여 있지 않다 - 처음 받는 것이 -1 이다
+
+    assert serve(server(), scenario) == [("input.dial", 3, {"step": -1})]
+
+
+def test_dial_before_start_and_after_close_is_dropped():
+    s = server()
+    s.dial(1)  # start() 전 - 루프가 없다. 예외 없이 버린다
+    s.select()
+
+    async def scenario(run, session):
+        run.server.close()
+        await asyncio.to_thread(run.server.dial, 1)  # 닫은 뒤 - 예외 없이 버린다
+        await asyncio.to_thread(run.server.select)
+
+    serve(server(), scenario)
+
+
 # ---- 계측 줄 (S15P31E111-183) ----
 
 

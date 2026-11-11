@@ -2701,19 +2701,40 @@ def test_a_physical_press_reaches_a_as_one_button_press_without_intent(pinned):
         b.close()
 
 
-def test_the_dial_does_not_reach_a(pinned):
-    """다이얼 콜백은 안 넘긴다 (화면으로 보내는 것은 S15P31E111-206). 돌리고 눌러도 A 에 아무것도 안 간다."""
+def test_the_dial_goes_to_the_screen_and_not_to_a(pinned):
+    """다이얼은 A 를 안 거치고 화면 서버로만 간다 (S15P31E111-206). 화면 서버 쪽 길은 test_screen_ws.py 가 본다."""
     control = Control()
     b = DeviceB(MockSource(), buttons=pinned.buttons)
+    seen = []
+    b.screen.dial = lambda step: seen.append(("dial", step))  # start() 전에 바꿔 둔다 - start() 가 이것을 넘긴다
+    b.screen.select = lambda: seen.append(("select",))
     b.start(control)
     try:
-        pinned.dial.turn(+2)
+        assert seen == []  # 대조군 - 돌리기 전에는 0
+        pinned.dial.turn(+1)
+        pinned.dial.turn(+1)
+        pinned.dial.turn(-1)
         pinned.dial.press(pinned.pins.dial_switch)
         pinned.dial.press(pinned.pins.button)  # 뒤에 하나를 더 보내 앞의 것이 처리된 것으로 읽는다
         assert wait_until(lambda: control.of(ButtonPress))
-        assert control.events == [ButtonPress()]
+        assert seen == [("dial", 1), ("dial", 1), ("dial", -1), ("select",)]
+        assert control.events == [ButtonPress()]  # 다이얼은 A 로 안 간다
     finally:
         b.close()
+
+
+def test_the_dial_after_close_goes_nowhere(pinned):
+    b = DeviceB(MockSource(), buttons=pinned.buttons)
+    seen = []
+    b.screen.dial = lambda step: seen.append(step)
+    b.start(Control())
+    try:
+        pinned.dial.turn(+1)
+        assert seen == [1]  # 대조군 - 닫기 전에는 간다
+    finally:
+        b.close()
+    pinned.dial.turn(+1)  # 핀을 해제했다 - 아무 데도 안 간다
+    assert seen == [1]
 
 
 def test_a_press_right_after_a_state_change_is_blocked_for_0_3_s(pinned):

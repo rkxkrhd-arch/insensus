@@ -8,6 +8,7 @@
 #
 # --gpio: 버튼(택트 스위치, device/gpio_in.py)을 붙인다. 가짜 B 면 누름이 친 /btn 과 같은 길로 가고(fake_b.py),
 #         --mic 이면 진짜 B 가 핀을 열어 누름을 ButtonPress 로 A 에 보낸다(device_b.py). 기본은 꺼짐
+#         --mic 이면 다이얼(회전 · 누름)도 붙는다. A 를 안 거치고 화면 /ws 로 간다(screen_ws.py 머리 "다이얼")
 # --mic: 진짜 단말 입출력 객체(device/device_b.py)를 붙인다. 발언권을 받으면 마이크가 실제로 열리고,
 #        받아 적은 문장이 발화로 나간다. 무음이 한도에 닿으면 발언권을 반납한다. 기본은 꺼짐
 #   ⚠️ 깃발을 안 주면 지금까지와 **완전히 같게** 가짜 B 로 돈다. 팀 시험 시나리오는 그 길을 쓴다
@@ -78,7 +79,7 @@ class FieldsFormatter(logging.Formatter):
 
 def parse_args(argv=None):
     extra = argparse.ArgumentParser(add_help=False)
-    extra.add_argument("--gpio", action="store_true", help="버튼(택트 스위치)을 붙인다. 기본은 꺼짐")
+    extra.add_argument("--gpio", action="store_true", help="버튼(택트 스위치)을 붙인다. --mic 이면 다이얼도 붙는다. 기본은 꺼짐")
     extra.add_argument(
         "--mic",
         action="store_true",
@@ -232,7 +233,7 @@ def _device(args, log=None):
     return DeviceB(source, transcriber=transcriber, lang=args.lang,
                    mt=mt, tts=tts, glossary=glossary, suggesters=suggesters, split=split, sink=sink,
                    device_no=args.name, role=args.role, configured=args.configured, session_log=session_log,
-                   buttons=GpioInput if args.gpio else None,  # 버튼 핀은 진짜 B 가 start() 에서 연다 (-205)
+                   buttons=GpioInput if args.gpio else None,  # 버튼 · 다이얼 핀은 진짜 B 가 start() 에서 연다 (-205 · -206)
                    voice=voice, log=log)
 
 

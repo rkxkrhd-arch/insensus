@@ -41,11 +41,14 @@
 # ---- 스레드 ----
 #
 # **거의 전부 루프 스레드다.** attach · start · handle · close 와 WebSocket 처리기가 다
-# A 의 asyncio 루프 위에서 돈다. 밖에서 오는 것은 셋이고, 셋 다 call_soon_threadsafe 로 루프에 넘긴다.
+# A 의 asyncio 루프 위에서 돈다. 다른 스레드에서 불리는 함수는 아래 여섯이다. 위 다섯은 call_soon_threadsafe 로
+# 루프에 넘기고, attached() 만 넘기지 않고 그 자리에서 읽는다.
 #
-#   spoken()         받아 적는 쪽의 작업 스레드
-#   translated()     재생 스레드
-#   suggest_done()   보류 타이머 · 루프 · 끝내기(close) 스레드 (device_b.py _release)
+#   spoken()          받아 적는 쪽의 작업 스레드
+#   translated()      재생 스레드
+#   suggest_done()    보류 타이머 · 루프 · 끝내기(close) 스레드 (device_b.py _release)
+#   dial() · select() gpiozero 스레드 (아래 "다이얼")
+#   attached()        받아 적는 쪽의 작업 스레드. _loop 과 화면 목록을 락 없이 읽기만 한다 (device_b.py _suspects)
 #
 # ---- 오인식 의심 단어 밑줄 (S15P31E111-191) ----
 #
@@ -72,6 +75,17 @@
 #
 # ⚠️ localId 는 화면이 매기는 seq 와 **다른 번호**다. seq 는 화면 줄 번호이고, localId 는 B 가
 #    상대에게 보낼 문장(Spoken.local_id)에 붙인 번호라 고른 결과가 **어느 보류 문장**인지 가리킨다.
+#
+# ---- 다이얼 (S15P31E111-206) ----
+#
+# 다이얼은 A 를 안 거치고 화면으로만 간다. 메뉴를 움직이는 것은 화면 앱 혼자 하는 일이고,
+# 발언권과는 무관하다 (device/gpio_in.py 머리). 그래서 contract/events.py 에 사건이 없다.
+#
+#   B → 화면   input.dial    {step: 1 | -1}   한 스텝에 하나. 시계방향 +1. 모아서 보내지 않는다
+#              input.select  {}               다이얼을 눌렀다
+#
+# 붙은 화면 **모두에게** 민다. 붙은 화면이 없거나 start() 전·close() 뒤면 버린다 - 쌓아 두지 않는다.
+# 뜻(이동인지 값 바꾸기인지)은 화면이 읽는다. 이 층은 「한 스텝 돌았다 / 눌렸다」까지다.
 #
 # ---- ⚠️ 계약이 정했는데 **아직 못 채우는 칸** ----
 #
@@ -242,8 +256,9 @@ CLIENT_VALUE_MAX = 64  # 번호 칸 값 하나의 글자 수. 모르는 명령 �
 CLIENT_STAGES = {"cmd": Stage.CLIENT_CMD, "state": Stage.CLIENT_STATE, "ws": Stage.CLIENT_WS}
 
 # 이 B 가 화면에 보내는 메시지 이름. 아래 message(...) 를 부르는 자리와 같아야 한다 - device/tests/test_screen_ws.py 가 본다
+# 다이얼 둘(input.*)도 넣는다 - 화면 앱이 받은 메시지를 type 가리지 않고 client.log 에 남겨서, 빠지면 스텝마다 type 이 잘린다
 SCREEN_TYPES = ("device.info", "connection.status", "floor.state.participant", "floor.state.moderator", "session",
-                "utterance", "utterance.translated", "command.rejected", "suggest.done")
+                "utterance", "utterance.translated", "command.rejected", "suggest.done", "input.dial", "input.select")
 
 # client.log 에서 적는 칸과 받는 값 (!116 리뷰 1). 안 맞는 값은 그 칸을 빼고, 뺀 칸 이름을 그 줄의 cut 에 남긴다.
 # 화면 앱이 새 낱말을 보내기 시작하면 cut 에서 보인다. 그때 아래 목록에 더한다.
@@ -640,6 +655,23 @@ class ScreenServer:
             self._said_held[local_id] = len(self._said)
         self._said.append(text)
         self._push_floor()  # 받아 적힌 글이 늘었다. 1초를 기다리지 않고 바로 민다
+
+    def dial(self, step):
+        """다이얼 한 스텝 (+1 시계방향 / -1 반대). ⚠️ **gpiozero 스레드**에서 불린다 (머리 "다이얼")."""
+        self._post_input(message("input.dial", {"step": step}))
+
+    def select(self):
+        """다이얼 누름. ⚠️ **gpiozero 스레드**에서 불린다 (머리 "다이얼")."""
+        self._post_input(message("input.select", {}))
+
+    def _post_input(self, body):
+        loop = self._loop
+        if loop is None:
+            return  # start() 전이거나 이미 닫았다. 다이얼 입력은 버린다
+        try:
+            loop.call_soon_threadsafe(self._send_all, body)
+        except RuntimeError:
+            pass  # 루프가 닫혔다 (spoken() 과 같다)
 
     def suggest_done(self, local_id, text, by):
         """보류한 문장 하나가 정해졌다 (머리 "오인식 의심 단어 밑줄"). 어느 스레드에서 불러도 된다.
