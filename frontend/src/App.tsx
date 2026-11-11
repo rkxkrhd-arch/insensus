@@ -4,6 +4,7 @@ import { KioskFrame } from "./components/KioskFrame";
 import { ConnectingOverlay } from "./components/ConnectingOverlay";
 import { RejectionBanner } from "./components/RejectionBanner";
 import { SuggestOverlay } from "./components/SuggestOverlay";
+import { DialNavigator } from "./components/DialNavigator";
 import { SetupScreen } from "./screens/SetupScreen";
 import { ParticipantScreen, ReceivingScreen, TalkingScreen } from "./screens/ParticipantScreen";
 import { HostScreen } from "./screens/HostScreen";
@@ -53,6 +54,7 @@ export default function App() {
         <RejectionBanner />
         <SuggestOverlay />
         <ConnectingOverlay />
+        <DialNavigator />
       </KioskFrame>
     </SessionProvider>
   );

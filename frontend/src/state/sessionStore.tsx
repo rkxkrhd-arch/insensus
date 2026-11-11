@@ -423,7 +423,8 @@ interface SessionContextValue {
   openSuggest: (localId: string, active: number) => void; // 밑줄 또는 「고치기」 버튼을 눌렀다 — 보류 타이머도 다시 재게 한다
   closeSuggest: () => void;
   // 다이얼 입력을 받는다. 돌려준 함수로 끊는다. 상태가 아니라 사건이라 reducer 를 안 거친다 —
-  // 같은 스텝이 두 번 와도 둘 다 한 칸씩이어야 한다. 받는 화면이 없으면(설정 화면이 아니면) 버려진다 (S15P31E111-222)
+  // 같은 스텝이 두 번 와도 둘 다 한 칸씩이어야 한다. 설정 화면은 SetupScreen 이, 나머지 화면은 DialNavigator 가 받는다
+  // (S15P31E111-222 · -234)
   subscribeDial: (listener: (input: DialInput) => void) => () => void;
 }
 
