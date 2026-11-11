@@ -5,6 +5,7 @@
 # HTTP           GET · PUT 200 · 400 셋 · 500 · 화면 device.info · 정적 라우트보다 먼저
 # 언어 바로 걸기    저장 뒤 on_lang · device.info 한 번 · 400 · 500 이면 안 건다 · 인자로 받은 언어 (S15P31E111-203)
 # 대화 기록        전부 · 한 세션 · 파일 없음 · 표 없음 · 기록 중에 읽기
+# 역할 바뀌면 끝내기  200 뒤 on_role 한 번 · device.info 안 보냄 · 양쪽 방향 · 안 끝내는 경우 · role 없는 PUT · 끝나기 전 PUT · 끝내기 실패 · 조용한 실패 뒤 포기 (S15P31E111-221)
 #
 # 읽는 함수는 진짜 control/settings.py read_config 를 쓴다 — 쓴 파일을 읽기가 그대로 받아야 해서다.
 
@@ -53,11 +54,12 @@ def save(path, role, lang):
 
 
 def api(config, *, screen=None, log_path=None, role=PARTICIPANT, lang="ko", pinned=(), voice=None, apply_voice=None,
-        on_lang=None, quit=None):
+        on_lang=None, quit=None, on_role=None):
     return RestApi(config_path=config, read_config=settings.read_config, device_no=ME, role=role, lang=lang,
                    roles=settings.FIELDS["role"][1], langs=settings.FIELDS["lang"][1], app_version=VERSION,
                    screen=screen, log_path=log_path, pinned=pinned,
-                   voices=settings.FIELDS["voice"][1], voice=voice, apply_voice=apply_voice, on_lang=on_lang, quit=quit)
+                   voices=settings.FIELDS["voice"][1], voice=voice, apply_voice=apply_voice, on_lang=on_lang, quit=quit,
+                   on_role=on_role)
 
 
 def serve(rest, scenario, *, bundle=None, screen=None):
@@ -847,3 +849,250 @@ def test_a_quit_function_that_raises_is_logged_not_fatal(tmp_path, caplog):
     with caplog.at_level(logging.ERROR, logger="device.rest_api"):
         assert serve(api(path, quit=boom), scenario) == 200
     assert "끄는 함수가 예외를 냈다" in caplog.text
+
+
+# ---- 역할이 바뀐 PUT 뒤 끝내기 (S15P31E111-221) ----
+
+
+@pytest.fixture
+def short_delay(monkeypatch):
+    """끝내기를 미루는 시간을 줄인다 — 「안 불렸다」를 보려고 회차마다 0.8초씩 안 자게 (답이 먼저 나가는 순서는 그대로 본다)."""
+    from device import rest_api
+
+    monkeypatch.setattr(rest_api, "QUIT_DELAY_S", 0.05)
+
+
+def _put_then_wait(body, **kw):
+    """PUT 하나를 보내고 QUIT_DELAY_S 넘게 기다린다.  (상태, 몸통, 답할 때 불린 수, 기다린 뒤 불린 스레드들, 그동안 온 device.info)."""
+    from device.rest_api import QUIT_DELAY_S
+
+    called = []
+    screen = kw.pop("screen", None)
+
+    async def scenario(call, session, base):
+        infos = []
+        if screen is not None:
+            async with session.ws_connect(base + "/ws") as ws:
+                await _device_infos(ws)
+                status, answer = await call("PUT", CONFIG, **body)
+                at_answer = len(called)
+                infos = await _device_infos(ws, QUIT_DELAY_S + 0.3)
+        else:
+            status, answer = await call("PUT", CONFIG, **body)
+            at_answer = len(called)
+            await asyncio.sleep(QUIT_DELAY_S + 0.3)
+        return status, answer, at_answer, list(called), infos
+
+    rest = api(kw.pop("path"), screen=screen, on_role=lambda: called.append(threading.current_thread().name), **kw)
+    return serve(rest, scenario, screen=screen)
+
+
+@pytest.mark.parametrize("now, new", [(PARTICIPANT, MODERATOR), (MODERATOR, PARTICIPANT)],
+                         ids=["참여자→진행자", "진행자→참여자"])
+def test_a_role_change_answers_200_first_then_calls_on_role_once_and_sends_no_device_info(tmp_path, now, new, short_delay):
+    """답(200, 새 역할)이 먼저 나가고 QUIT_DELAY_S 뒤 루프 스레드에서 on_role 이 한 번 불린다.
+    그 사이 device.info 는 안 나간다 — 옛 역할을 실어 화면을 옛 역할 화면으로 되돌리기 때문이다."""
+    path = configured_file(tmp_path / "device.json", role=now)
+    screen = ScreenServer(ME, now, "ko", configured=True)
+    status, body, at_answer, after, infos = _put_then_wait({"json": {"role": new, "lang": "ko"}},
+                                                           path=path, role=now, screen=screen)
+    assert (status, body["role"]) == (200, new)
+    assert at_answer == 0
+    assert after == ["MainThread"]
+    assert infos == []
+    assert settings.read_config(path)[0]["role"] == new  # 다시 뜨면 이 역할로 돈다
+
+
+def test_a_first_boot_device_that_picks_another_role_also_restarts(tmp_path, short_delay):
+    """첫 부팅(파일에 역할 없음, 참여자로 돈다)에서 진행자를 고른 Join."""
+    path = first_boot(tmp_path / "device.json")
+    status, body, _at, after, _infos = _put_then_wait({"json": {"role": MODERATOR, "lang": "ko"}}, path=path)
+    assert (status, body["role"], after) == (200, MODERATOR, ["MainThread"])
+
+
+@pytest.mark.parametrize("body", [
+    {"lang": "en"},                              # 언어만 — -203 이 바로 건다
+    {"voice": "female"},                         # 목소리만
+    {"role": PARTICIPANT, "lang": "en"},         # 지금과 같은 역할
+    {"role": PARTICIPANT},
+], ids=["언어만", "목소리만", "같은 역할 + 언어", "같은 역할만"])
+def test_a_put_that_keeps_the_role_does_not_restart_and_still_sends_device_info(tmp_path, body, short_delay):
+    path = configured_file(tmp_path / "device.json")
+    screen = ScreenServer(ME, PARTICIPANT, "ko", configured=True)
+    status, _answer, _at, after, infos = _put_then_wait({"json": body}, path=path, screen=screen)
+    assert status == 200 and after == []
+    assert len(infos) == (0 if body == {"voice": "female"} else 1)  # 목소리만이면 원래 안 보낸다 (!125)
+
+
+def test_a_role_pinned_by_an_argument_does_not_restart(tmp_path, caplog, short_delay):
+    """--role 인자로 띄운 단말.  인자가 파일보다 앞서 다시 띄워도 역할이 안 바뀌므로 끝내지 않는다 (몸통 role = 인자 값)."""
+    path = configured_file(tmp_path / "device.json")
+    status, body, _at, after, _infos = _put_then_wait({"json": {"role": MODERATOR, "lang": "ko"}},
+                                                      path=path, pinned={"role"})
+    assert (status, body["role"], after) == (200, PARTICIPANT, [])
+    assert settings.read_config(path)[0]["role"] == MODERATOR  # 저장은 한다 (-194 그대로)
+
+
+def test_a_role_already_saved_but_not_running_restarts_on_a_put_that_keeps_it(tmp_path, short_delay):
+    """파일은 진행자인데 참여자로 돌고 있다 (옛 판에서 저장만 하고 안 띄운 단말).  같은 진행자를 다시 PUT 하면
+    파일은 안 바뀌어도 「다시 띄우면 돌 역할」이 지금과 다르므로 끝낸다 — 기준은 파일이 아니라 돌고 있는 역할이다."""
+    path = configured_file(tmp_path / "device.json", role=MODERATOR)
+    status, body, _at, after, _infos = _put_then_wait({"json": {"role": MODERATOR, "lang": "ko"}}, path=path)
+    assert (status, body["role"], after) == (200, MODERATOR, ["MainThread"])
+
+
+@pytest.mark.parametrize("body", [{"lang": "en"}, {"voice": "female"}], ids=["언어만", "목소리만"])
+def test_a_put_without_role_does_not_restart_even_if_the_file_role_differs(tmp_path, body, short_delay):
+    """파일은 진행자인데 참여자로 돌고 있다 (끝내기가 실패했거나 파일을 손으로 고쳤다).  언어만 · 목소리만 바꾼 PUT 은
+    세션 도중일 수 있다 — 끝내지 않는다.  역할을 실은 PUT 만 본다."""
+    path = configured_file(tmp_path / "device.json", role=MODERATOR)
+    status, _answer, _at, after, _infos = _put_then_wait({"json": body}, path=path)
+    assert status == 200 and after == []
+
+
+@pytest.mark.parametrize("body", [{"role": "boss", "lang": "ko"}, {"role": MODERATOR, "lang": "fr"}])
+def test_a_bad_put_does_not_restart(tmp_path, body, short_delay):
+    path = configured_file(tmp_path / "device.json")
+    status, _answer, _at, after, _infos = _put_then_wait({"json": body}, path=path)
+    assert status == 400 and after == []
+
+
+def test_a_put_that_cannot_save_does_not_restart(tmp_path, monkeypatch, short_delay):
+    path = configured_file(tmp_path / "device.json")
+
+    def fail(_src, _dst):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "replace", fail)
+    status, _answer, _at, after, _infos = _put_then_wait({"json": {"role": MODERATOR, "lang": "ko"}}, path=path)
+    assert status == 500 and after == []
+
+
+def test_a_role_change_without_on_role_only_saves_and_sends_device_info(tmp_path):
+    """on_role 이 없는 회차(유닛 밖 노트북)는 -194 그대로 — 저장하고 지금 역할로 device.info 를 보낸다."""
+    path = configured_file(tmp_path / "device.json")
+    screen = ScreenServer(ME, PARTICIPANT, "ko", configured=True)
+
+    async def scenario(call, session, base):
+        async with session.ws_connect(base + "/ws") as ws:
+            await _device_infos(ws)
+            status, _ = await call("PUT", CONFIG, json={"role": MODERATOR, "lang": "ko"})
+            return status, await _device_infos(ws)
+
+    status, infos = serve(api(path, screen=screen), scenario, screen=screen)
+    assert status == 200 and [p["role"] for p in infos] == [PARTICIPANT]
+
+
+def test_an_on_role_that_raises_is_logged_and_the_held_device_info_is_sent(tmp_path, caplog, short_delay):
+    """끝내기가 예외를 내면 백엔드는 그대로 돈다.  미뤄 둔 device.info(configured=true)를 그때 보낸다 — 첫 부팅 단말의
+    화면이 설정 화면에 남지 않게.  다음 역할 PUT 은 다시 끝내기를 건다."""
+    from device import rest_api
+
+    tries = []
+
+    def boom():
+        tries.append(1)
+        raise RuntimeError("신호를 못 보냈다")
+
+    path = first_boot(tmp_path / "device.json")
+    screen = ScreenServer(ME, PARTICIPANT, "ko", configured=False)
+
+    async def scenario(call, session, base):
+        async with session.ws_connect(base + "/ws") as ws:
+            await _device_infos(ws)
+            status, _ = await call("PUT", CONFIG, json={"role": MODERATOR, "lang": "ko"})
+            infos = await _device_infos(ws, rest_api.QUIT_DELAY_S + 0.3)
+            again, _ = await call("PUT", CONFIG, json={"role": MODERATOR, "lang": "ko"})
+            await asyncio.sleep(rest_api.QUIT_DELAY_S + 0.3)
+            return status, infos, again
+
+    with caplog.at_level(logging.ERROR, logger="device.rest_api"):
+        status, infos, again = serve(api(path, screen=screen, on_role=boom), scenario, screen=screen)
+    assert (status, again) == (200, 200)  # 서버는 그대로 답한다
+    assert "역할을 바꾸려고 다시 띄우는 함수가 예외를 냈다" in caplog.text
+    assert infos == [{"deviceNo": ME, "role": PARTICIPANT, "lang": "ko", "configured": True}]
+    assert len(tries) == 2
+
+
+def test_a_put_that_arrives_before_the_restart_sends_no_device_info_and_does_not_restart_twice(tmp_path, short_delay):
+    """역할 PUT 뒤 끝나기 전(QUIT_DELAY_S 안)에 또 PUT — 언어만이든 역할을 되돌리든 device.info 를 안 보내고
+    끝내기도 한 번뿐이다.  device.info 는 옛 역할을 실어 화면을 옛 역할 화면으로 되돌리기 때문이다.  저장은 한다."""
+    from device import rest_api
+
+    rest_api.QUIT_DELAY_S = 0.3  # monkeypatch 가 되돌린다 — 두 번째 PUT 이 그 안에 들어가게
+    called = []
+    path = configured_file(tmp_path / "device.json")
+    screen = ScreenServer(ME, PARTICIPANT, "ko", configured=True)
+
+    async def scenario(call, session, base):
+        async with session.ws_connect(base + "/ws") as ws:
+            await _device_infos(ws)
+            first, _ = await call("PUT", CONFIG, json={"role": MODERATOR, "lang": "ko"})
+            second, _ = await call("PUT", CONFIG, json={"lang": "en"})
+            third, _ = await call("PUT", CONFIG, json={"role": PARTICIPANT})
+            return (first, second, third), await _device_infos(ws, 0.6)
+
+    statuses, infos = serve(api(path, screen=screen, on_role=lambda: called.append(1)), scenario, screen=screen)
+    assert statuses == (200, 200, 200)
+    assert infos == [] and called == [1]
+    assert settings.read_config(path)[0] == {"name": ME, "role": PARTICIPANT, "lang": "en"}
+
+
+def test_an_on_role_that_fails_silently_is_given_up_and_the_next_role_put_tries_again(tmp_path, monkeypatch, short_delay):
+    """on_role(systemctl --no-block)은 작업을 못 걸어도 예외를 안 낸다.  RESTART_GIVE_UP_S 가 지나도 이 프로세스가 돌면
+    미뤄 둔 device.info(configured=true)를 보내고 표시를 푼다 — 첫 부팅 화면이 설정 화면에 갇히지 않고, 다음 역할 PUT 이
+    다시 시도한다.  지난 시도의 포기 타이머는 새 시도를 되돌리지 않는다."""
+    from device import rest_api
+
+    monkeypatch.setattr(rest_api, "RESTART_GIVE_UP_S", 0.3)
+    called = []
+    path = first_boot(tmp_path / "device.json")
+    screen = ScreenServer(ME, PARTICIPANT, "ko", configured=False)
+
+    async def scenario(call, session, base):
+        async with session.ws_connect(base + "/ws") as ws:
+            await _device_infos(ws)
+            await call("PUT", CONFIG, json={"role": MODERATOR, "lang": "ko"})
+            early = await _device_infos(ws, 0.15)          # 포기 전 — 아무것도 안 간다
+            late = await _device_infos(ws, 0.5)            # 포기 뒤 — device.info 한 번
+            await call("PUT", CONFIG, json={"role": MODERATOR, "lang": "ko"})
+            await asyncio.sleep(0.15)
+            return early, late, list(called), await _device_infos(ws, 0.15)
+
+    early, late, calls, after_retry = serve(api(path, screen=screen, on_role=lambda: called.append(1)), scenario,
+                                            screen=screen)
+    assert early == []
+    assert late == [{"deviceNo": ME, "role": PARTICIPANT, "lang": "ko", "configured": True}]
+    assert calls == [1, 1]          # 두 번째 역할 PUT 이 다시 시도했다
+    assert after_retry == []        # 새 시도 중에는 device.info 를 다시 미룬다
+
+
+
+def test_the_give_up_timer_of_a_failed_try_does_not_undo_the_next_try(tmp_path, monkeypatch, short_delay):
+    """첫 시도는 on_role 이 예외를 내 바로 풀렸고(_restart_failed), 그 포기 타이머가 아직 남은 사이 두 번째 시도를 걸었다.
+    첫 타이머가 두 번째 시도의 device.info 미루기를 풀면 안 된다."""
+    from device import rest_api
+
+    monkeypatch.setattr(rest_api, "RESTART_GIVE_UP_S", 1.0)  # 첫 타이머 약 1.05초 · 두 번째 약 1.47초
+    tries = []
+
+    def on_role():
+        tries.append(1)
+        if len(tries) == 1:
+            raise RuntimeError("첫 시도 실패")
+
+    path = configured_file(tmp_path / "device.json")
+    screen = ScreenServer(ME, PARTICIPANT, "ko", configured=True)
+
+    async def scenario(call, session, base):
+        async with session.ws_connect(base + "/ws") as ws:
+            await _device_infos(ws)
+            await call("PUT", CONFIG, json={"role": MODERATOR, "lang": "ko"})
+            first = await _device_infos(ws, 0.4)            # 첫 시도 실패 → device.info 한 번
+            await call("PUT", CONFIG, json={"role": MODERATOR, "lang": "ko"})   # 첫 타이머가 남은 사이 (약 0.42초)
+            return first, await _device_infos(ws, 0.85)     # 약 1.27초까지 — 첫 타이머는 지나가고 두 번째는 아직. 아무것도 안 가야 한다
+
+    first, second = serve(api(path, screen=screen, on_role=on_role), scenario, screen=screen)
+    assert [p["role"] for p in first] == [PARTICIPANT]
+    assert second == []
+    assert len(tries) == 2

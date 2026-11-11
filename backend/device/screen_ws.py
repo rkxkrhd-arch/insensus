@@ -618,6 +618,7 @@ class ScreenServer:
 
         ⚠️ role 은 **안 바꾼다.**  저장한 역할은 다시 띄운 뒤부터 적용되므로, 그 전까지 화면이 받는
            역할은 지금 돌고 있는 역할이다 (rest_api.py 머리, 2026-11-09 결정).
+           단말 유닛 안에서 역할이 바뀐 PUT 이면 이것을 안 부르고 유닛을 다시 띄운다 (rest_api.py on_role, S15P31E111-221).
            lang 은 바로 앞에서 DeviceB.set_lang 이 바꿨다 (S15P31E111-203). 이 device.info 가 새 언어를 싣는다.
         """
         self.configured = True
