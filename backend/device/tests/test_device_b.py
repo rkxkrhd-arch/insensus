@@ -1758,6 +1758,394 @@ def test_a_dead_device_sink_is_reopened_through_the_card_check(started, monkeypa
     assert "이어폰 출력을 다시 열었다 (1000Hz, USB Audio Device: - (hw:2,0) (ALSA))" in caplog.text
 
 
+# --- 오디오 장치가 빠지고 돌아오는 것을 늘 본다 (S15P31E111-218) -------------------------
+#
+# 가짜 /proc/asound(FakeCards)와 가짜 PortAudio(FakePortAudio)를 준다. 감시 스레드는 진짜로 돌지만 **시험이 한 번씩 읽게
+# 한다** (Stepper, card_wait) - step() 이 돌아오면 그 읽기의 사건 처리와 _card_tick 까지 끝나 있다. 시계도 가짜다 (card_clock).
+# ⚠️ 처음에는 실제 시간(0.02초 간격, 「1초 안에」, sleep)으로 봤다가 동시 4 잡 CI 에서 흔들렸다 (!137 1차 파이프라인).
+#    작업 스레드(마이크)와 이어폰 스레드처럼 이 시험이 박자를 쥐지 않는 쪽은 **그 일의 마지막 표시**(로그 줄 · 올라간 사건)를 기다린다.
+# 이어폰은 -204 의 DyingSink 에 「열 때 카드 확인」을 이은 것이다 (WatchedSink). 맨 끝 시험은 진짜 DeviceSink · PortAudio 로 잇는다.
+
+from device import alsa_card  # noqa: E402
+from device.alsa_card import parse_card_table, pick_card  # noqa: E402
+from device.audio_out import OUTPUT_NAME_HINTS  # noqa: E402
+from device.tests.test_alsa_card import (  # noqa: E402
+    PI_CARDS as CARDS,
+    PI_CARDS_MOVED as CARDS_MOVED,
+    PI_CARDS_UNPLUGGED as CARDS_UNPLUGGED,
+    FakeCards,
+    FakeClock,
+    Stepper,
+)
+
+# 이어폰 스레드 · 감시 스레드가 일을 **끝낸 뒤** 적는 줄. is_open 만 보면 흔들린다 - EarOutput 은 _open 을 먼저 바꾸고
+# 장치를 나중에 다룬다 (open: _open=True → sink.open, close_dead: _open=False → stop → abort)
+SHUT = "이어폰 출력을 닫았다 (오디오 장치 빠짐)"
+REOPENED = "이어폰 출력을 다시 열었다 (오디오 장치 돌아옴"
+
+
+class FakePortAudio:
+    """PortAudio 목록 흉내. 다시 읽으면(reload) 그때 꽂힌 카드 번호를 안다. streams 는 시험이 정한다."""
+
+    def __init__(self, cards):
+        self._cards = cards
+        self.known = set(parse_card_table(cards.text or ""))
+        self.streams = 0
+        self.reloads = 0
+
+    def knows(self, card):
+        return card.num in self.known
+
+    def reload(self):
+        if self.streams:
+            return f"열린 스트림이 {self.streams}개 남아 있다"
+        self.reloads += 1
+        self.known = set(parse_card_table(self._cards.text or ""))
+        return None
+
+
+class WatchedSink(DyingSink):
+    """열 때 카드를 본다 (CardWatch 흉내): 카드가 꽂혀 있고 PortAudio 목록이 그 번호를 알아야 열린다."""
+
+    def __init__(self, samplerate, cards, pa):
+        self._cards, self._pa = cards, pa
+        super().__init__(samplerate)
+
+    @property
+    def card(self):
+        found = pick_card(parse_card_table(self._cards.text or ""), OUTPUT_NAME_HINTS)
+        return found is not None and self._pa.knows(found)
+
+    @card.setter
+    def card(self, value):
+        pass  # DyingSink 가 띄울 때 적는 값. 여기서는 위 카드 확인이 정한다
+
+
+def card_kit(cards=None):
+    """카드 감시에 주는 가짜 넷: /proc, PortAudio, 박자(Stepper), 시계."""
+    cards = cards if cards is not None else FakeCards()
+    return SimpleNamespace(cards=cards, pa=FakePortAudio(cards), stepper=Stepper(), clock=FakeClock())
+
+
+def watch_args(kit):
+    return dict(cards=kit.cards, portaudio=kit.pa, card_wait=kit.stepper.wait, card_clock=kit.clock)
+
+
+def watched(started, *, tts=None):
+    """카드 감시를 단 DeviceB. 이어폰이 열리고 감시가 첫 읽기를 끝낸 뒤에 돌려준다. kit.b · kit.sink 를 더한다."""
+    kit = card_kit()
+    sinks = []
+
+    def make_sink(rate):
+        sinks.append(WatchedSink(rate, kit.cards, kit.pa))
+        return sinks[-1]
+
+    kit.b, _ = started(lang="ko", mt=EchoTranslator(), tts=tts or SecondsSynthesizer(1.0), split=split,
+                       sink=make_sink, **watch_args(kit))
+    kit.stepper.ready()
+    assert wait_until(lambda: kit.b._ear is not None and kit.b._ear.is_open)  # 이어폰 스레드가 _ear 를 채운 뒤다
+    kit.sink = sinks[0]
+    return kit
+
+
+def unplug(kit):
+    kit.cards.text = CARDS_UNPLUGGED
+    kit.stepper.step()
+
+
+def replug(kit, text=CARDS, num=2, usb="003/016"):
+    kit.cards.text, kit.cards.usbs = text, {num: usb}
+    kit.stepper.step()
+
+
+def test_without_cards_there_is_no_card_watch_thread(started):
+    """시험 · WAV 회차는 카드를 안 본다. 진짜 장치를 쓰는 회차에만 main.py 가 cards 를 준다."""
+    b, _ = started(mt=MockModel(), tts=BareModel())
+    assert b._card_monitor is None
+
+
+def test_a_pulled_card_closes_the_ear_at_the_next_read_without_waiting_for_a_play(started, caplog):
+    """완료 조건 「빠지면 이어폰 스트림을 바로 닫는다」. 빠진 뒤 **첫 읽기 안에서** 닫는다 - 읽기 간격이 POLL_S 라
+    빠짐 → 닫힘이 1초 안이다 (간격은 test_alsa_card 의 test_감시_스레드는_읽을_때마다_POLL_S_를_자고… 가 본다).
+
+    ⚠️ 고치기 전(-204): 다음 재생이 와야 「죽었다」를 알았다. 11/10 01 은 408.1초 동안 열린 채였고 그동안 한 코어 100%.
+    """
+    with caplog.at_level(logging.INFO):
+        kit = watched(started)
+        unplug(kit)
+
+    assert SHUT in caplog.text and not kit.b._ear.is_open
+    assert (kit.sink.aborted, kit.sink.closed) == (1, 0), "빠진 카드는 stop() 이 아니라 abort 로 닫는다 - 남은 버퍼가 나갈 곳이 없다"
+    assert "오디오 장치 빠짐 card=2 id=Device" in caplog.text
+    assert kit.b.screen._audio == "missing", "화면 앱에 「오디오 장치 없음」 (device.info audio)"
+
+
+def test_a_card_back_on_the_same_number_reopens_the_ear_before_any_play(started, caplog):
+    """완료 조건 「같은 번호로 돌아오면 다음 재생을 기다리지 않고 이어폰을 다시 연다」. PortAudio 목록은 안 다시 읽는다."""
+    tts = SecondsSynthesizer(1.0)
+    with caplog.at_level(logging.INFO):
+        kit = watched(started, tts=tts)
+        unplug(kit)
+        kit.clock.t += 377.0
+        replug(kit)  # 돌아온 읽기 안에서 연다 (_on_card → _card_tick)
+
+    assert REOPENED in caplog.text and kit.b._ear.is_open
+    assert tts.calls == [], "재생 지시가 하나도 없었다"
+    assert (kit.sink.aborted, kit.sink.opened, kit.pa.reloads) == (1, 2, 0)
+    assert "오디오 장치 돌아옴 card=2 id=Device 빠져 있던 시간=377.0s" in caplog.text
+    assert "이어폰 출력을 다시 열었다 (오디오 장치 돌아옴, 1000Hz, mock card)" in caplog.text
+    assert kit.b.screen._audio == "ok"
+
+
+def test_a_card_back_on_another_number_rereads_the_portaudio_list_then_reopens(started, caplog):
+    """완료 조건 「다른 번호로 돌아오면 열린 스트림이 없는 것을 확인한 뒤 PortAudio 목록을 다시 읽고 연다」.
+
+    ⚠️ 고치기 전(-200): CardWatch 가 「백엔드를 다시 켜야 잡는다」를 적고 막았다.
+    """
+    with caplog.at_level(logging.INFO):
+        kit = watched(started)
+        unplug(kit)
+        replug(kit, CARDS_MOVED, num=3, usb="003/012")
+
+    assert REOPENED in caplog.text and kit.b._ear.is_open
+    assert kit.pa.reloads == 1 and kit.pa.known == {0, 1, 3}
+    assert kit.sink.tries == 2, "다시 읽은 뒤에만 연다 - 낡은 목록으로 열어 보지 않는다"
+    assert "오디오 장치 돌아옴 card=3 id=Device" in caplog.text
+
+
+def test_the_list_is_not_reread_while_a_stream_is_still_open_and_it_is_tried_again(started, caplog):
+    """마이크를 아직 닫는 중이거나 닫다 막힌 스트림이 있으면 Pa_Terminate 가 그것까지 닫는다 - 읽을 때마다 다시 해 본다."""
+    with caplog.at_level(logging.INFO):
+        kit = watched(started)
+        unplug(kit)
+        kit.pa.streams = 1
+        replug(kit, CARDS_MOVED, num=3, usb="003/012")
+        kit.stepper.step(5)  # 다섯 번 더 읽는다
+        assert kit.pa.reloads == 0 and not kit.b._ear.is_open and kit.sink.tries == 1
+        kit.pa.streams = 0
+        kit.stepper.step()
+
+    assert REOPENED in caplog.text and kit.b._ear.is_open
+    assert kit.pa.reloads == 1
+    assert caplog.text.count("PortAudio 목록을 아직 못 다시 읽는다 (열린 스트림이 1개 남아 있다)") == 1, "읽을 때마다 쌓이지 않게 누른다"
+
+
+def test_a_list_that_cannot_be_reread_in_time_is_given_up_with_one_line(started, caplog):
+    with caplog.at_level(logging.INFO):
+        kit = watched(started)
+        unplug(kit)
+        kit.pa.streams = 1  # 닫다 막힌 스트림이 남았다
+        replug(kit, CARDS_MOVED, num=3, usb="003/012")
+        kit.clock.t += device_b.REOPEN_TRY_S + 0.1
+        kit.stepper.step(3)
+
+    assert caplog.text.count("백엔드를 다시 켜야 잡는다") == 1
+    assert kit.b._card_back is None, "접었다 - 더는 안 해 본다"
+    assert kit.pa.reloads == 0
+
+
+def test_a_reread_list_that_still_lacks_the_card_is_reread_again_before_opening(started, caplog):
+    """카드가 /proc 에 뜬 직후 PortAudio 가 훑으면 그 카드를 빼먹을 수 있다 (장치 파일 권한, 짐작). 그 목록으로 열면 기본 장치(HDMI)로
+    떨어져 거기 남는다 (!137 리뷰). 다시 읽은 뒤에도 목록이 그 번호를 모르면 열지 않고 다음 읽기에서 또 읽는다."""
+    with caplog.at_level(logging.INFO):
+        kit = watched(started)
+        unplug(kit)
+        reload = kit.pa.reload
+        misses = [True]
+
+        def reload_too_early():
+            if misses.pop() if misses else False:
+                kit.pa.reloads += 1
+                return None  # 다시 읽었지만 card3 가 목록에 없다
+            return reload()
+
+        kit.pa.reload = reload_too_early
+        replug(kit, CARDS_MOVED, num=3, usb="003/012")
+        assert not kit.b._ear.is_open and kit.sink.tries == 1, "모르는 목록으로 열어 보지 않는다"
+        kit.stepper.step()
+
+    assert REOPENED in caplog.text and kit.pa.reloads == 2
+    assert "다시 읽었는데 목록에 card3 가 아직 없다" in caplog.text
+
+
+def test_an_ear_that_falls_back_to_the_default_device_on_return_is_closed_and_tried_again(started, caplog):
+    """돌아온 카드로 열었는데 기본 장치(단말이면 HDMI)로 열렸다. 그 스트림이 남으면 소리는 HDMI 로 가고 목록도 다시 못 읽는다."""
+    with caplog.at_level(logging.INFO):
+        kit = watched(started)
+        unplug(kit)
+        kit.sink.fell_back_to_default = True  # 다음 열기가 기본 장치로 떨어진다
+        replug(kit)
+        assert not kit.b._ear.is_open and (kit.sink.opened, kit.sink.closed) == (2, 1)
+        kit.sink.fell_back_to_default = False
+        kit.stepper.step()
+
+    assert REOPENED in caplog.text and kit.b._ear.is_open and kit.sink.opened == 3
+    assert "USB 카드가 아닌 기본 출력 장치로 열렸다" in caplog.text
+
+
+def test_nothing_is_reread_or_reopened_once_closing_has_begun(started):
+    """끝내는 중에 감시 스레드가 늦게 들어와도 Pa_Terminate 를 부르거나 이어폰을 열지 않는다 (!137 리뷰).
+    sounddevice 의 atexit(_exit_handler)와 겹치면 안 된다."""
+    kit = watched(started)
+    unplug(kit)
+    kit.b._stopping.set()  # _close_threads 가 감시를 세우기 전에 세우는 표
+    card3 = alsa_card.Card(3, "Device", "USB Audio Device")
+    kit.cards.text = CARDS_MOVED
+
+    assert kit.b._reload_portaudio(card3) and kit.b._reopen_ear()
+    assert kit.pa.reloads == 0 and kit.sink.tries == 1
+
+
+def test_a_card_pulled_while_playing_drops_what_piled_up_and_the_subtitles_keep_going(started, caplog):
+    """완료 조건 「재생 중 빠짐」. 쌓인 소리를 버리고 닫는다. 빠진 동안 자막은 가고 소리는 안 만든다. 돌아오면 다시 난다."""
+    tts = SecondsSynthesizer(10.0)
+    with caplog.at_level(logging.INFO):
+        kit = watched(started, tts=tts)
+        b = kit.b
+        seen = watch_subtitles(b)
+        b.handle(play(index=1, text="하나."))
+        assert wait_until(lambda: b._ear.queued_bytes == TEN_S and ear_idle(b))
+        unplug(kit)
+        assert SHUT in caplog.text and b._ear.queued_bytes == 0
+        b.handle(play(index=2, text="둘."))
+        assert wait_until(lambda: sum(done for _, _, done, _ in seen) == 2), "카드가 없어도 자막은 간다"
+        assert wait_until(lambda: ear_idle(b))
+        replug(kit)
+        assert REOPENED in caplog.text
+        b.handle(play(index=3, text="셋."))
+        assert wait_until(lambda: "재생 [ssafy-03] 발언 1-3" in caplog.text)
+
+    assert [c[0] for c in tts.calls] == ["하나.", "셋."], "빠진 동안 온 발화는 합성하지 않는다 - 버려지고 CPU 만 쓴다"
+    assert "이어폰 출력을 닫았다 (오디오 장치 빠짐). 쌓인 소리 10.0초를 버린다" in caplog.text
+    assert "늦어서 소리를 건너뛴다" not in caplog.text
+
+
+def test_a_card_pulled_while_speaking_closes_the_mic_and_hands_the_floor_back(speaking, caplog):
+    """완료 조건 「발언 중이면 기존처럼 device_fault 로 반납」. 알리는 것은 DeviceFault(mic_lost) 하나다 - 반납은 A 가 한다.
+
+    ⚠️ 고치기 전: 마이크는 뽑혀도 예외가 안 나서 무음 한도까지 발언 중으로 남았다 (머리 "여기서 안 하는 것").
+    ⚠️ !137 1차 파이프라인에서 이 시험이 흔들렸다. 소스가 멎은 것(source.running 거짓)을 보고 바로 「마이크 닫힘」 줄을 봤는데,
+       그 줄은 _stop_mic 끝(asr.stop 뒤)에 적힌다. 지금은 그 줄을 기다린다 - 작업 스레드가 그 일을 끝냈다는 표시다.
+    """
+    kit = card_kit()
+    with caplog.at_level(logging.INFO):
+        b, source, _, control = speaking(**watch_args(kit))
+        kit.stepper.ready()
+        b.handle(MicOpen(1, 10.0))
+        assert wait_until(lambda: source.running)
+        unplug(kit)  # 이 읽기 안에서 작업 스레드 큐에 「빠짐」이 들어간다 (_on_card)
+        assert wait_until(lambda: "마이크 닫힘 (발언 1, 사유 오디오 장치 빠짐)" in caplog.text)
+
+    fault = DeviceFault(FaultKind.MIC_LOST, 1)
+    assert fault in control.events
+    assert control.threads[control.events.index(fault)] == "device-b", "마이크는 작업 스레드만 여닫는다 - 감시 스레드가 직접 닫지 않는다"
+    assert source.stops == 1 and not source.running
+    assert "발언 1 중에 오디오 장치가 빠졌다" in caplog.text
+
+
+def test_a_pulled_card_without_an_open_mic_sends_no_fault(speaking):
+    """마이크가 닫혀 있으면 알릴 발언이 없다. 다음 열기는 카드 확인에서 막혀 지금처럼 mic_open 실패로 간다 (_lose_mic)."""
+    kit = card_kit()
+    b, source, _, control = speaking(**watch_args(kit))
+    kit.stepper.ready()
+    unplug(kit)  # step() 이 돌아오면 「빠짐」이 작업 스레드 큐에 들어가 있다
+    b.handle(MicOpen(1, 10.0))  # 그 뒤에 지시 하나를 더 보내 앞의 빠짐이 처리된 것을 본다 (FIFO, 머리). 흉내 소스는 카드를 안 본다
+    assert wait_until(lambda: source.running)
+
+    assert not any(isinstance(e, DeviceFault) for e in control.events)
+    assert source.starts == 1 and source.stops == 0
+
+
+def test_while_the_card_is_gone_nothing_spins(started):
+    """추가(관제): 카드가 없는 동안 한 코어 100%. 우리 쪽에서 도는 것이 없어야 한다.
+
+    PortAudio 의 C 콜백 스레드가 돌던 것은 이 시험이 못 본다 (가짜 이어폰이다). 그 스트림을 닫는 것은 위 시험들이 본다.
+    여기서 보는 것: 빠진 채 20번 읽는 동안 감시 스레드가 매번 POLL_S 를 자라고 했나 · 이어폰을 열어 보지 않았나 ·
+    목록을 다시 읽지 않았나. 실제 시간은 안 잰다.
+    """
+    kit = watched(started)
+    unplug(kit)
+    reads, tries, slept = kit.cards.reads, kit.sink.tries, len(kit.stepper.periods)
+    kit.stepper.step(20)
+
+    assert kit.cards.reads - reads == 20
+    assert kit.stepper.periods[slept:] == [alsa_card.POLL_S] * 20, "읽기 한 번에 잠 한 번"
+    assert (kit.sink.tries, kit.pa.reloads) == (tries, 0), "카드가 없는데 열어 보거나 다시 읽지 않는다"
+
+
+def test_a_card_missing_from_the_start_is_shown_but_closes_nothing(started, caplog):
+    """띄울 때부터 없다. 화면에는 「없음」을 알리고, 닫을 것은 없다 (이어폰이 기본 장치로 열렸으면 -204 처럼 그대로 둔다)."""
+    kit = card_kit(FakeCards(CARDS_UNPLUGGED))
+    with caplog.at_level(logging.INFO):
+        b, _ = started(mt=MockModel(), tts=BareModel(), **watch_args(kit))
+        kit.stepper.ready()
+        assert b.screen._audio == "missing"
+        assert wait_until(lambda: b._ear is not None and b._ear.is_open)
+        kit.stepper.step(3)
+
+    assert b._ear.is_open and b._ear.sink.closed == 0
+    assert "오디오 장치가 없다" in caplog.text and "오디오 장치 빠짐" not in caplog.text
+
+
+def test_close_stops_the_card_watch_and_nothing_reopens_after_it(started):
+    kit = watched(started)
+    unplug(kit)
+    thread = kit.b._card_monitor._thread
+    kit.b.close()
+    assert wait_until(lambda: not thread.is_alive()), "감시 스레드가 끝나야 한다 - 남았으면 아래 꽂음을 읽을 수 있다"
+    kit.cards.text, kit.cards.usbs = CARDS, {2: "003/016"}
+
+    assert kit.b._card_monitor is None
+    assert kit.sink.opened == 1
+
+
+def test_a_device_sink_card_that_comes_back_on_another_number_is_reopened_through_the_real_portaudio_list(
+        started, monkeypatch, caplog):
+    """가짜 sounddevice 로 진짜 DeviceSink · PortAudio · CardWatch 를 잇는다.
+
+    빠짐 → 스트림을 abort 로 닫아 열린 스트림 0개 → card3 으로 돌아옴 → Pa_Terminate · Pa_Initialize(가짜) → 새 목록의
+    hw:3,0 으로 연다. 백엔드를 다시 켜지 않는다.
+    """
+    from device.tests.test_audio_out import PI_DEVICES, fake_sounddevice
+
+    devices = [dict(d) for d in PI_DEVICES]
+    streams = fake_sounddevice(monkeypatch, devices=devices)
+    kit = card_kit()
+    monkeypatch.setattr(alsa_card, "_read_cards_text", lambda: kit.cards.text)  # 열 때 보는 카드 확인도 같은 가짜를 본다
+    sd = __import__("sys").modules["sounddevice"]
+    sd._initialized, calls = 1, []
+
+    def _terminate():
+        calls.append("terminate")
+        sd._initialized -= 1
+
+    def _initialize():
+        calls.append("initialize")
+        sd._initialized += 1
+        now = pick_card(parse_card_table(kit.cards.text), OUTPUT_NAME_HINTS)
+        devices[1]["name"] = f"USB Audio Device: - (hw:{now.num},0)"  # PortAudio 가 새로 훑은 목록
+
+    sd._terminate, sd._initialize = _terminate, _initialize
+    pa = alsa_card.PortAudio()
+    with caplog.at_level(logging.INFO):
+        b, _ = started(lang="ko", mt=EchoTranslator(), tts=SecondsSynthesizer(1.0), split=split,
+                       sink=lambda rate: DeviceSink(rate, portaudio=pa), cards=kit.cards, portaudio=pa,
+                       card_wait=kit.stepper.wait, card_clock=kit.clock)
+        kit.stepper.ready()
+        assert wait_until(lambda: b._ear is not None and b._ear.is_open)
+        assert pa.streams == 1
+        unplug(kit)
+        assert SHUT in caplog.text and pa.streams == 0, "abort 가 돌아온 뒤에 줄을 적는다 - 스트림 수는 그 전에 내려가 있다"
+        assert streams[0].aborted and streams[0].closed
+        replug(kit, CARDS_MOVED, num=3, usb="003/012")
+
+    assert REOPENED in caplog.text
+    assert calls == ["terminate", "initialize"]
+    assert len(streams) == 2 and streams[1].kwargs["device"] == 1 and pa.streams == 1
+    assert "PortAudio 장치 목록을 다시 읽었다" in caplog.text
+    assert "이어폰 출력을 다시 열었다 (오디오 장치 돌아옴, 1000Hz, USB Audio Device: - (hw:3,0) (ALSA))" in caplog.text
+
+
 # --- 받아 적기와 무음 한도 (S15P31E111-161) ----------------------------------
 #
 # ⚠️ 여기서 보는 축이 하나 더 는다 — **어느 스레드에서 올라갔나.** 문장은 받아 적는 쪽의

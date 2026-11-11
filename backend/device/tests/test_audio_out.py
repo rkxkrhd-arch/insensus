@@ -1501,3 +1501,76 @@ def test_watching_does_not_change_the_sound(watched):
     out.write(audio(30, 2), utt)
     out.mark_last("끝")
     assert sink.pull(100) == audio(30, 1) + audio(30, 2) + b"\x00" * 40
+
+
+# --- 열린 스트림 수와 PortAudio 락 (S15P31E111-218) -----------------------------------
+# 감시 스레드는 열린 스트림이 0개일 때만 PortAudio 목록을 다시 읽는다 (alsa_card.py 「다시 꽂으면」). 그 수를 여기서 맞춘다.
+
+
+def test_이어폰_스트림을_열고_닫으면_열린_스트림_수가_오르내린다(monkeypatch):
+    fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    pa = alsa_card.PortAudio()
+    sink = DeviceSink(RATE, portaudio=pa)
+    sink.open(lambda n: b"\x00" * n)
+    assert pa.streams == 1
+    sink.close()
+    assert pa.streams == 0
+    sink.open(lambda n: b"\x00" * n)
+    assert sink.abort(1.0) and pa.streams == 0, "abort 로 닫아도 내린다 (빠진 카드는 이 길로 닫는다)"
+
+
+def test_시작하다_실패한_이어폰_스트림은_세지_않는다(monkeypatch):
+    streams = fake_sounddevice(monkeypatch, fail_first=1, cards=PI_CARDS)
+    pa = alsa_card.PortAudio()
+    with pytest.raises(OSError):
+        DeviceSink(RATE, portaudio=pa).open(lambda n: b"\x00" * n)
+    assert streams[0].closed and pa.streams == 0
+
+
+def test_닫다_막힌_이어폰_스트림은_안_내린다(monkeypatch):
+    """시간이 차 버려 둔 스트림이 남아 있으면 목록을 다시 읽지 않아야 한다 - 닫혔는지 모르는 스트림이다."""
+    streams = fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    pa = alsa_card.PortAudio()
+    sink = DeviceSink(RATE, portaudio=pa)
+    sink.open(lambda n: b"\x00" * n)
+    release = threading.Event()
+    streams[0].abort = lambda: release.wait(2.0)
+    assert not sink.abort(0.05)
+    assert pa.streams == 1 and pa.reload() is not None
+    release.set()
+    assert wait_for(lambda: pa.streams == 0), "늦게라도 닫히면 내린다"
+
+
+def test_이어폰_열기는_PortAudio_락을_쥔다(monkeypatch):
+    fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    pa = alsa_card.PortAudio()
+    sink = DeviceSink(RATE, portaudio=pa)
+    opened = threading.Event()
+    with pa.lock:  # 감시 스레드가 목록을 다시 읽는 중이다
+        t = threading.Thread(target=lambda: (sink.open(lambda n: b"\x00" * n), opened.set()))
+        t.start()
+        assert not opened.wait(0.1), "다시 읽는 중에 스트림을 만들면 안 된다"
+    assert opened.wait(1.0)
+    t.join(1.0)
+    sink.close()
+
+
+def wait_for(predicate, timeout=2.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if predicate():
+            return True
+        time.sleep(0.005)
+    return predicate()
+
+
+def test_여는_동안_열림이_서기_전에_발화_번호를_올린다():
+    """감시 스레드가 이어폰을 다시 여는 동안 이어폰 스레드가 is_open 을 보고 begin() 을 부를 수 있다 (S15P31E111-218).
+    열림이 먼저 서면 그 begin() 뒤에 open 의 begin() 이 와서 그 발화 번호가 낡고 소리가 말없이 버려진다 (!137 리뷰)."""
+    out = EarOutput(ManualSink())
+    seen = []
+    begin = out.begin
+    out.begin = lambda: (seen.append(out.is_open), begin())[1]
+    out.open()
+    assert seen == [False] and out.is_open
+    out.close()

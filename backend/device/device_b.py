@@ -107,8 +107,8 @@
 #   번역문을 세션 로그에          SQLite 쪽 스토리다. 화면에 내리는 데까지가 여기다
 #   빈 결과 거르기              받아 적는 쪽이 이미 한다 (asr_in.py 머리)
 #   모델을 단말에 깔기           지금은 저장소의 ai/src 를 경로에 끼워 쓴다 (asr_in.py 머리)
-#   장치가 빠진 것을 알아채기     마이크는 조용히 죽는다(뽑아도 예외가 발생하지 않는다).
-#                            여기서는 「블록 0개」를 경고로 남기는 데까지다
+#   장치가 빠진 것을 알아채기     -218 부터 한다 (아래 "-218"). 마이크는 조용히 죽어서(뽑아도 예외가 발생하지 않는다)
+#                            그 전에는 「블록 0개」를 경고로 남기는 데까지였다
 #   다이얼로 메뉴 움직이기       화면 앱이 한다. 여기서는 스텝 · 누름을 화면 서버에 넘기는 데까지다 (-206)
 #   설정 화면 LED(Local.SETUP)   화면 앱이 「설정 화면을 띄웠다」를 알려 줄 메시지가 없다
 #
@@ -135,7 +135,7 @@
 # ⚠️ MicInput 은 open() 과 close() 를 **한 스레드에서만** 부르기로 되어 있다(락이 없다).
 #    여기서는 그 한 스레드가 **작업 스레드**다 — 루프가 아니다. 루프 스레드는 큐에 넣기만 한다.
 #
-# ---- 스레드 아홉이 이 객체를 만진다 ----
+# ---- 스레드 열이 이 객체를 만진다 ----
 #
 #   루프 스레드        start · handle · close. 큐에 넣고 바로 돌아온다
 #                    ⚠️ **화면 서버도 여기서 돈다** (-163) - WebSocket 처리기 · 화면마다 쓰는
@@ -149,6 +149,7 @@
 #   gpiozero 스레드     버튼 on_press - 물리 버튼이 눌렸다 (-205). 핀 여닫기와 state_changed 는 루프 스레드다
 #                     다이얼 on_rotate · on_select - A 로 안 가고 화면 서버로 간다 (-206, screen_ws.py 머리 "다이얼")
 #   (--log 일 때만)     device-b-heard. 장치 스레드가 찍은 첫 소리 · 재생 끝을 줄로 쓴다 (-183)
+#   (cards 를 줄 때만)   device-b-card. 카드 감시 - 빠짐·돌아옴. 이어폰 닫기·다시 열기 · PortAudio 목록 다시 읽기 (-218)
 #
 # ⚠️ **셋을 갈라 둔 이유가 서로 다르다.** 작업 스레드는 마이크를 여닫는 한 스레드여야 해서
 #    (MicInput 에 락이 없다), 재생 스레드는 재생 한 건이 6초라 마이크 열기를 밀지 않으려고,
@@ -316,14 +317,52 @@
 #
 #   죽음      PortAudio 가 콜백을 EAR_DEAD_S 넘게 안 불렀다 (DeviceSink.stalled_s). 살아 있으면 무음이라도
 #             20ms 마다 달라고 한다 - 버퍼 길이는 쉬는 동안 0 이라 죽음을 못 가른다
-#   언제 보나  이어폰 스레드가 재생할 발화를 꺼냈을 때 (_revive_ear). 감시 스레드는 없다 - 쉬는 동안
-#             죽어 있어도 들을 소리가 없다. ⚠️ 그래서 한 발화 **중간에** 죽으면 그 발화 나머지는 버려지고
-#             다음 발화부터 난다
+#   언제 보나  이어폰 스레드가 재생할 발화를 꺼냈을 때 (_revive_ear). ⚠️ 그래서 한 발화 **중간에** 죽으면 그 발화 나머지는
+#             버려지고 다음 발화부터 난다. -218 부터는 감시 스레드가 카드 빠짐·돌아옴에 맞춰 먼저 닫고 연다 (아래 "-218").
+#             이 자리는 감시가 못 본 회차(카드는 그대로인데 콜백이 멎었다 · 감시가 없는 회차)를 받는 그물로 남는다
 #   닫기      쌓인 소리를 버리고 abort 로, 시간 제한(EAR_ABORT_S) 안에서. 닫기는 이 스레드만 시작한다 -
 #             PortAudio 호출만 따로 띄운 스레드(ear-abort)가 해서 C 안에서 막혀도 이 스레드는 시간이 차면 돌아온다
 #   다시 열기  같은 출력 객체로 연다. 열기 전에 카드를 본다 (CardWatch, -200). 없으면 다음 재생 때 다시 본다.
-#             다른 번호로 돌아왔으면 CardWatch 가 「다시 켜야 잡는다」를 한 줄 적는다. 자막은 계속 간다
+#             다른 번호로 돌아왔으면 감시 스레드가 PortAudio 목록을 다시 읽는다 (-218). 그 전에 열면 CardWatch 가
+#             「목록을 다시 읽어야 열린다」를 한 줄 적는다. 자막은 계속 간다
 #   -193      죽은 출력의 버퍼는 지연으로 안 센다 (_too_late). 꺼낸 뒤 _revive_ear 가 그 버퍼를 버린다
+#
+# ---- -218 이 하는 것: 오디오 장치가 빠지고 돌아오는 것을 늘 본다 ----
+#
+# -200 · -204 는 **열 때 · 다음 재생 때** 알았다. 11/10 1회차(ssafy-01)에서 그 틈이 셋 보였다 (1회차 보고서 「부족했던 점」 5):
+# 빠진 시각이 백엔드 로그에 없다 · 이어폰이 54.9 ~ 408.1초 죽은 채였다 · 카드가 없는 동안 한 코어 100%.
+# 감시 스레드(device-b-card)가 alsa_card.CardMonitor 로 0.25초마다 보고 한 줄씩 적는다 (줄 모양은 alsa_card.py 머리 - -220 과의 약속).
+#
+#   빠짐     화면 device.info audio=missing (screen_ws.py 머리 "오디오 장치")
+#            이어폰을 바로 닫는다 (_shut_ear, abort). 쌓인 소리는 버린다 - -204 의 죽은 출력 닫기와 같다
+#            작업 스레드에 「빠짐」을 넣는다 → 마이크가 열려 있으면 A 에 DeviceFault(mic_lost) 를 알리고 닫는다 (_lose_mic).
+#            A 는 device_fault 로 반납한다 - 열다 실패한 때(-187)와 같은 길이다. 화면 앱은 그 사유로 끝난 발언에
+#            「마이크(USB 오디오) 연결을 확인하세요」를 띄운다 (-202, frontend sessionStore.tsx faultEnded - 코드로만 봤다)
+#   돌아옴   화면 audio=ok
+#            PortAudio 목록이 그 번호를 모르면(다른 번호로 돌아왔다) 다시 읽는다. 열린 스트림이 0개일 때만 (_reload_portaudio).
+#            다시 읽은 뒤에도 목록이 모르면 열지 않고 다음 읽기에서 또 읽는다 - 그 목록으로 열면 HDMI 로 떨어진다 (!137 리뷰)
+#            이어폰을 다시 연다 (_reopen_ear). 다음 재생을 안 기다린다. 기본 장치로 열렸으면 닫고 다시 해 본다
+#            끝내는 중(_stopping)이면 둘 다 안 한다 - Pa_Terminate 가 sounddevice 의 atexit 와 겹치면 안 된다
+#            둘 다 REOPEN_TRY_S 동안 읽을 때마다 다시 해 본다 (_card_tick) - 목록에 뜬 직후에는 장치 파일 권한이 아직 안
+#            붙어 열기가 실패할 수 있다고 봤다 (udev. 파이에서 안 쟀다)
+#   마이크   돌아와도 미리 안 연다. 발언마다 여는 것이라 다음 MicOpen 에서 연다
+#   ⚠️ 띄울 때 못 연 이어폰(self._ear 가 None)은 돌아와도 안 연다 - -204 와 같다 (_revive_ear 독스트링)
+#
+# ⚠️ 한 코어 100% 는 **우리 파이썬 고리가 아니다.** 빠진 카드에 열린 스트림이 남으면 PortAudio 의 C 콜백 스레드가 쉬지 않고
+#    돈다 (alsa_card.py 머리 「한 코어 100%」 - 근거 행과 시각). 카드가 돌아와도 안 멎고 스트림을 닫아야 멎는다. 그래서 빠지면
+#    다음 재생을 안 기다리고 닫는다. 감시 스레드는 읽을 때마다 POLL_S 동안 잠들고, 카드가 없는 동안에는 열어 보지 않는다 -
+#    다시 열기 · 다시 읽기는 돌아온 뒤 REOPEN_TRY_S 안에서만 한다.
+#
+# 잠금 순서 (감시 · 작업 · 재생 · 이어폰 · 받아 적는 쪽 · 장치 스레드)
+#   _ear_lock → PortAudio.lock      이어폰 열기 · 목록 다시 읽기. _ear_lock 은 감시 · 이어폰 스레드만 쥔다
+#   _ear_lock → EarOutput._lock     닫을 때 통을 비운다 (close_dead → stop)
+#   _play_lock → EarOutput._lock    (-178 · -193 그대로) 재생 · 이어폰 · 루프 스레드
+#   PortAudio.lock                  작업 스레드가 마이크를 열 때(DeviceSource.start) 쥔다. 쥔 채로 다른 락을 안 잡는다
+#   ⚠️ 거꾸로 잡는 자리가 없어야 한다. _play_lock 을 쥔 채 _ear_lock · PortAudio.lock 을 잡지 않는다 (_too_late · _stop_play 는
+#      EarOutput 만 본다). 감시 스레드는 _play_lock · _out_lock 을 안 잡는다. 받아 적는 쪽(_on_text)은 _out_lock 만 쥔다
+#   ⚠️ 장치 콜백(PortAudio 의 C 스레드)에서는 I/O 를 안 하고 위 두 락(_ear_lock · PortAudio.lock)을 안 잡는다. 이어폰 콜백이
+#      쥐는 것은 통 락(EarOutput._lock) 하나다. 줄을 쓰는 일은 다른 스레드가 한다 (-183 device-b-heard 와 같은 규칙)
+#   ⚠️ self._ear 를 바꾸는 것은 여전히 이어폰 스레드뿐이다 (_open_ear · _close_ear). 감시 스레드는 같은 EarOutput 을 닫고 연다
 #
 # ---- 발언 번호는 A 가 준 것을 그대로 돌려준다 ----
 #
@@ -356,9 +395,10 @@ import uuid
 from contract.eventlog import EventLog, Stage, utt_key
 from contract.events import (ButtonPress, DeviceFault, DeviceState, FaultKind, LangChanged, MicClose, MicOpen, Play,
                              SessionEnded, SessionStarted, SilenceReached, Spoken, StopPlay)
+from device import alsa_card
 from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, SAMPLE_RATE, DeviceSource, MicInput
-from device.audio_out import CHANNELS, SAMPLE_WIDTH, CardGoneError, DeviceSink, EarOutput
+from device.audio_out import CHANNELS, OUTPUT_NAME_HINTS, SAMPLE_WIDTH, CardGoneError, DeviceSink, EarOutput
 from device.led_pattern import Local, Role
 from device.log_gate import LogGate
 from device.mic_meter import MicMeter
@@ -399,6 +439,13 @@ EAR_DEAD_S = 2.0
 # 죽은 출력을 닫을 때 기다리는 시간. 넘기면 그 스트림을 버려 두고 **다시 열지 않는다** (_revive_ear) -
 # PortAudio 가 C 안에서 막힌 채로 같은 카드를 또 열면 그것도 C 쪽 사고 자리다. 끝내기 시한(_PLAY_JOIN_S) 안에 든다
 EAR_ABORT_S = 1.0
+# 오디오 장치가 돌아온 뒤 PortAudio 목록 다시 읽기 · 이어폰 다시 열기를 되풀이해 보는 시간 (S15P31E111-218, 머리 "-218").
+# 감시 스레드가 읽을 때마다(0.25초) 한 번씩이라 많아야 20번이다. 넘기면 접고 다음 재생 때 -204 가 다시 본다.
+# ⚠️ 판단이다. 카드가 목록에 뜬 뒤 장치 파일을 열 수 있기까지 걸리는 시간은 파이에서 안 쟀다
+REOPEN_TRY_S = 5.0
+# 감시 스레드 몫. 이어폰을 닫는 중(abort, 많아야 EAR_ABORT_S)이면 못 기다린다 - 데몬이고, 이어폰 스레드가
+# _close_ear 에서 _ear_lock 으로 그 일이 끝나기를 기다린다. 끝내기 표(_stopping)를 보고 더는 열지 않는다
+_CARD_JOIN_S = 0.3
 # 무음 재는 스레드 몫. Event 앞에 서 있어 바로 끝나지만, on_reached 안에서 막히면 여기까지다.
 # ⚠️ 이 값을 안 두고 「남은 시한 전부」를 주면, 그 스레드가 막혔을 때 **작업 스레드가 0초를
 #    받는다** - 마이크를 안 기다리고 나가는데 로그는 2.0초 기다린 것처럼 적힌다
@@ -446,6 +493,7 @@ class _Signal:
 
 _STOP = _Signal("끝내기")
 _LOAD = _Signal("모델 올리기")
+_CARD_GONE = _Signal("오디오 장치 빠짐")  # 감시 스레드 → 작업 스레드. 마이크는 작업 스레드만 여닫는다 (-218)
 
 
 class _Outgoing:
@@ -538,8 +586,22 @@ class DeviceB:
                  suggesters=None, hold_s=HOLD_S, picked=None,
                  split=None, sink=None, fill_first=True, device_no=None, role=None,
                  configured=False, session_log=None, buttons=None, led=None, config_error=False,
-                 voice=None, log=None):
+                 voice=None, log=None, cards=None, portaudio=None, card_wait=None, card_clock=None):
         self._source = source if source is not None else DeviceSource()
+        # 카드 감시 (S15P31E111-218, 머리 "-218"). cards 는 /proc/asound 를 읽는 것(alsa_card.ProcCards)이다 - main.py 가
+        # 진짜 장치를 쓰는 회차에만 준다. 안 주면 감시 스레드가 없다 (시험 · WAV 회차). 시험은 같은 모양의 가짜를 준다
+        self._cards = cards
+        self._card_monitor = None
+        # PortAudio 목록 다시 읽기와 열린 스트림 수 (alsa_card.PortAudio). 시험은 가짜를 준다
+        self._portaudio = portaudio if portaudio is not None else alsa_card.PORTAUDIO
+        # 감시 스레드의 박자와 시계 (alsa_card.CardMonitor wait · now). 안 주면 POLL_S 마다 자고 time.monotonic 이다.
+        # 시험은 한 번씩 읽게 하는 것과 가짜 시계를 준다 - 실제 시간에 기댄 시험이 바쁜 CI 에서 흔들렸다 (!137 1차)
+        self._card_wait = card_wait
+        self._card_now = card_clock if card_clock is not None else time.monotonic
+        # 돌아온 카드와 다시 해 볼 시한 (Card, _card_now 시각). 감시 스레드만 만진다 (_on_card · _card_tick)
+        self._card_back = None
+        self._card_reloaded = False  # 돌아온 뒤 PortAudio 목록을 맞췄다 (다시 읽었거나 그럴 일이 없었다)
+        self._card_gate = LogGate()  # 「목록을 다시 못 읽었다」. 읽을 때마다 다시 해 보므로 누른다
         # 계측 로그. A 와 같은 EventLog 하나를 쓴다 (main.py). 안 주면 쓰지 않는 것이고 원문도 사람용 줄에 안 쓴다
         self._log = log if log is not None else EventLog(device_no)
         self._tracing = self._log.enabled
@@ -552,9 +614,12 @@ class DeviceB:
         self._lang = lang  # 이 단말 사용자의 언어. 받아 적을 때도 옮길 때도 이것이다 (독스트링)
         self._split = split  # 글을 구로 나누는 함수 (interp.tts.split_clauses). 번역 조각을 모아 끊을 때 쓴다
         self._make_sink = sink if sink is not None else DeviceSink
-        self._ear = None  # 이어폰 스레드만 건드린다. 합성 모델을 올린 뒤 _open_ear 가 채운다
+        self._ear = None  # 이어폰 스레드만 바꾼다. 합성 모델을 올린 뒤 _open_ear 가 채운다
+        # 이어폰을 열고 닫는 일 (S15P31E111-218). 이어폰 스레드(-204 다시 열기)와 감시 스레드(-218)가 같이 하므로 이 락 하나로
+        # 가른다. 잠금 순서는 머리 "-218" - 이것을 쥔 채 PortAudio.lock · EarOutput._lock 을 잡을 수 있고 거꾸로는 안 된다
+        self._ear_lock = threading.Lock()
         self._late_error = None  # _too_late 가 락 밑에서 받은 예외. 이어폰 스레드만 건드린다 (_ear_work 가 적는다)
-        # 죽은 이어폰 출력 다시 열기 (-204, _revive_ear). 둘 다 이어폰 스레드만 건드린다
+        # 죽은 이어폰 출력 다시 열기 (-204, _revive_ear). -218 부터 감시 스레드도 _ear_lock 을 쥐고 만진다
         self._ear_stuck = False  # 죽은 출력을 닫다 시간이 찼다. 그 뒤로는 다시 열지 않는다
         self._reopen_gate = LogGate()  # 「다시 못 열었다」를 누른다. 재생마다 다시 열어 본다
         # 번역·재생 (S15P31E111-162 · -178). **스레드가 둘이고 서는 조건이 다르다.**
@@ -729,6 +794,12 @@ class DeviceB:
             if self._tracing:
                 self._heard_thread = threading.Thread(target=self._heard_work, name="device-b-heard", daemon=True)
                 self._heard_thread.start()
+        if self._cards is not None:
+            # 맨 뒤에 띄운다. 빠짐이 오면 작업 스레드 큐에 넣고 화면에 알리는데, 둘 다 위에서 섰다 (머리 "-218")
+            self._card_monitor = alsa_card.CardMonitor(OUTPUT_NAME_HINTS, self._on_card, cards=self._cards,
+                                                       on_tick=self._card_tick, name="device-b-card",
+                                                       wait=self._card_wait, now=self._card_now)
+            self._card_monitor.start()
 
     def set_voice(self, voice):
         """이 단말의 목소리 이름을 바꾼다 (설정 화면 → /api/config voice, VOICE_SID 의 키). 루프 스레드에서 불린다.
@@ -955,6 +1026,17 @@ class DeviceB:
         def left_s():
             return max(0.0, deadline - time.monotonic())
 
+        # 카드 감시부터 세운다 (-218). 끝내는 중에 이어폰을 다시 열지 않게. ⚠️ 제 몫만 준다 (_CARD_JOIN_S)
+        monitor, self._card_monitor = self._card_monitor, None
+        if monitor is not None:
+            # ⚠️ 끝내기 표를 **먼저** 세운다. 감시 스레드가 _ear_lock 을 기다리다(이어폰 스레드가 닫는 중) 아래 join 이 시간을
+            #    넘긴 뒤에 들어와도 PortAudio 목록을 다시 읽거나 이어폰을 열지 않게 (_reload_portaudio · _reopen_ear 가 락 안에서 본다).
+            #    Pa_Terminate 가 sounddevice 의 atexit(_exit_handler)와 겹치면 안 된다
+            self._stopping.set()
+            card_left_s = min(_CARD_JOIN_S, left_s())
+            if not monitor.stop(timeout=card_left_s):
+                _log.warning("카드 감시 스레드가 %.1f초 안에 안 끝났다 - 이어폰을 닫는 중일 수 있다. 데몬이라 그대로 둔다",
+                             card_left_s)
         # 무음 재는 스레드를 먼저 세운다. 끝내는 중에 신호가 나가지 않게.
         # ⚠️ **제 몫만** 준다. 남은 전부를 주면 뒤의 둘이 굶는다
         self._silence.stop(timeout=min(_SILENCE_JOIN_S, left_s()))
@@ -1040,6 +1122,9 @@ class DeviceB:
                 self._asr = None
                 # A 로그에도 남긴다. 걸린 발언이 없어 A 는 반납하지 않는다 (contract DeviceFault.turn)
                 self._send(DeviceFault(FaultKind.STT_LOAD, None))
+            return
+        if command is _CARD_GONE:
+            self._lose_mic()
             return
         match command:
             case (MicOpen(turn, silence_limit_s), session, lang):
@@ -1160,6 +1245,21 @@ class DeviceB:
             self._asr.stop()
         except Exception:
             _log.exception("받아 적는 쪽을 멈추다 예외가 발생했다")
+
+    def _lose_mic(self):
+        """오디오 장치가 빠졌다 (-218, 감시 스레드가 _CARD_GONE 을 넣었다). 열린 마이크를 닫고 A 에 장치 실패를 알린다.
+
+        ⚠️ 알리기가 먼저다. _send 는 루프에 넘기고 바로 돌아와서 마이크는 그 직후에 닫힌다. 반대로 하면 _stop_mic 안의
+           asr.stop()(남은 구간 확정, 긴 발언이면 노트북 2.5초)만큼 반납이 늦는다. 그 사이 확정된 문장도 A 가 보낸다 -
+           device_fault 는 마이크를 닫은 뒤 온 문장을 보내는 사유다 (control/device_link.py KEPT).
+        안 열려 있으면 할 일이 없다. 다음 열기는 카드 확인(CardWatch)에서 막혀 지금처럼 mic_open 실패로 간다.
+        """
+        if not self._mic.is_open:
+            return
+        turn = self._turn
+        _log.warning("발언 %s 중에 오디오 장치가 빠졌다 - 마이크를 닫고 A 에 장치 실패를 알린다 (device_fault 반납)", turn)
+        self._send(DeviceFault(FaultKind.MIC_LOST, turn))
+        self._stop_mic("오디오 장치 빠짐")
 
     def _note_device(self):
         """USB 사운드카드를 못 찾아 기본 장치로 떨어졌나. 그 값을 읽는 곳이 여기다.
@@ -1615,13 +1715,14 @@ class DeviceB:
         try:
             if self._tracing:
                 ear.watch(lambda tag, at_ns: self._heard.put((tag, at_ns)))  # 장치 스레드다. 큐에 넣고 바로 돌아온다
-            ear.open()
+            with self._ear_lock:  # 감시 스레드가 PortAudio 목록을 다시 읽는 중이면 기다린다 (머리 "-218" 잠금 순서)
+                ear.open()
+                self._ear = ear
         except Exception:
             # 단말에서 목 합성기(24000)로 띄우면 여기서 난다 (USB 카드가 그 값을 안 받는다).
             # 단말은 뜨고 받은 발화만 소리로 안 난다 - 오류로 적는다
             _log.exception("이어폰을 못 열었다 (%dHz). 받은 발화는 소리로 안 난다 (자막은 뜬다)", rate)
             return
-        self._ear = ear
         name = getattr(sink, "device_name", None)  # DeviceSink 만 있다. WavSink 에는 없다
         if getattr(sink, "fell_back_to_default", False):
             # DeviceSink 도 한 줄 적지만(「이름 조각에 걸리는 장치가 없다」) 그 줄만으로는 어디로
@@ -1636,7 +1737,13 @@ class DeviceB:
         카드가 없어 못 열면 여기서는 안 적는다. CardWatch 가 빠짐·다른 번호·돌아옴을 이미 한 줄씩 적는다.
         ⚠️ 띄울 때 못 연 이어폰(self._ear 가 None)은 다시 열어 보지 않는다. 그때는 까닭이 카드가 아니라
            표본율 · 기본 장치 같은 설정이라 (_open_ear) 재생마다 다시 열어도 같은 데서 막힌다.
+        ⚠️ _ear_lock 안에서 돈다 (-218). 감시 스레드가 같은 출력을 닫고 여는 일과 겹치지 않게. 로그도 락 안에서 적는다 -
+           이 락을 기다리는 것은 감시 스레드뿐이라 표준 오류가 막혀도 루프 · 재생 스레드는 안 선다.
         """
+        with self._ear_lock:
+            self._revive_ear_locked()
+
+    def _revive_ear_locked(self):
         ear = self._ear
         if ear is None or self._ear_stuck:
             return
@@ -1767,6 +1874,11 @@ class DeviceB:
                 _log.exception("계측 줄을 쓰다 예외가 발생했다: %s", stage)
 
     def _close_ear(self):
+        # ⚠️ _ear_lock 을 쥔다 (-218). 감시 스레드가 닫거나 여는 중이면 그것이 끝나기를 기다린다 (많아야 EAR_ABORT_S)
+        with self._ear_lock:
+            self._close_ear_locked()
+
+    def _close_ear_locked(self):
         ear, self._ear = self._ear, None
         if ear is None:
             return
@@ -1779,6 +1891,125 @@ class DeviceB:
             ear.close()  # 통을 비우고 장치를 닫는다. 끊긴 횟수는 EarOutput 이 적는다
         except Exception:
             _log.exception("이어폰을 닫다 예외가 발생했다")
+
+    # ---- 카드 감시 스레드: 빠지면 닫고 돌아오면 연다 (S15P31E111-218, 머리 "-218") ----
+
+    def _on_card(self, event):
+        """빠짐 · 돌아옴 하나 (alsa_card.CardEvent). **감시 스레드**에서 불린다. 줄은 CardMonitor 가 이미 적었다.
+
+        돌아옴은 할 일을 걸어 두기만 한다. 실제로 맞추고 여는 것은 바로 뒤의 _card_tick 이다 - 실패하면 다음 읽기에서
+        다시 해 봐야 해서 한 자리에 모았다.
+        """
+        if self._stopping.is_set():
+            return
+        self.screen.audio(event.present)
+        if event.present:
+            self._card_back = (event.card, self._card_now() + REOPEN_TRY_S)
+            self._card_reloaded = False
+            return
+        self._card_back = None  # 돌아온 뒤 하던 일을 거둔다. 또 빠졌다
+        if event.card is None:
+            return  # 띄울 때부터 없다. 닫을 것이 없다 (이어폰이 기본 장치로 열렸으면 -204 처럼 그대로 둔다)
+        self._commands.put(_CARD_GONE)  # 마이크는 작업 스레드만 여닫는다 (MicInput 에 락이 없다) → _lose_mic
+        self._shut_ear()
+
+    def _card_tick(self):
+        """감시 스레드가 읽을 때마다. 돌아온 카드가 있으면 PortAudio 목록을 맞추고 이어폰을 연다. 시한이 차면 접는다."""
+        back = self._card_back
+        if back is None or self._stopping.is_set():
+            return
+        card, until = back
+        # ⚠️ 시한을 **먼저** 본다. 아래가 예외를 내면(목록을 읽다 터졌다) 그 뒤에 두었을 때 영영 안 닿는다
+        if self._card_now() > until:
+            self._card_back = None
+            if self._card_reloaded:
+                _log.warning("오디오 장치가 돌아왔는데 %.0f초 안에 이어폰을 못 열었다 - 다음 재생 때 다시 본다 (자막은 간다)",
+                             REOPEN_TRY_S)
+            else:
+                _log.warning("오디오 장치가 card%d 로 돌아왔는데 %.0f초 안에 PortAudio 목록을 못 다시 읽었다 - "
+                             "백엔드를 다시 켜야 잡는다 (자막은 간다)", card.num, REOPEN_TRY_S)
+            return
+        if not self._card_reloaded:
+            self._card_reloaded = self._reload_portaudio(card)
+        if self._card_reloaded and self._reopen_ear():
+            self._card_back = None
+
+    def _shut_ear(self):
+        """오디오 장치가 빠졌다. 열린 이어폰을 바로 닫는다 - 다음 재생을 안 기다린다. **감시 스레드**.
+
+        닫는 길은 -204 의 죽은 출력과 같다(close_dead: 쌓인 소리를 버리고 abort, EAR_ABORT_S 까지만). 빠진 카드에 stop() 을
+        부르면 남은 버퍼가 나가기를 기다린다 - 나갈 곳이 없다. 닫다 막히면 _ear_stuck 이 서고 그 뒤로 다시 안 연다 (-204 와 같다).
+        """
+        with self._ear_lock:
+            ear = self._ear
+            if ear is None or not ear.is_open:
+                return
+            unheard = ear.take_marks()  # 버릴 소리에 달린 첫 소리 · 재생 끝 표시 (-183). 닫기 전에 뗀다
+            dropped, closed = ear.close_dead(EAR_ABORT_S)
+            if not closed:
+                self._ear_stuck = True
+        _log.info("이어폰 출력을 닫았다 (오디오 장치 빠짐). 쌓인 소리 %.1f초를 버린다",
+                  dropped / (CHANNELS * SAMPLE_WIDTH) / ear.samplerate)
+        self._tell_unheard(unheard, "ear_dead")
+        if not closed:
+            _log.error("빠진 카드의 이어폰 출력을 닫다 %.1f초 넘게 막혔다 - 다시 열지 않는다. "
+                       "백엔드를 다시 켜야 소리가 난다 (자막은 간다)", EAR_ABORT_S)
+
+    def _reload_portaudio(self, card):
+        """돌아온 카드를 PortAudio 목록이 모르면(다른 번호로 돌아왔다) 다시 읽는다. 맞췄거나 할 일이 없으면 참. **감시 스레드**.
+
+        ⚠️ 열린 스트림이 0개일 때만 읽는다 (alsa_card.PortAudio.reload). 빠질 때 마이크 · 이어폰을 닫았으므로 보통 0 이다.
+           남아 있으면(마이크를 아직 닫는 중 · 닫다 막힌 스트림) 거짓을 돌려주고 다음 읽기에서 다시 해 본다.
+        ⚠️ _ear_lock 을 쥔다 - 이어폰 스레드가 그 사이에 열지 않게. 마이크 열기와는 PortAudio.lock 이 가른다 (머리 "-218")
+        """
+        with self._ear_lock:
+            if self._stopping.is_set():
+                return True  # 끝내는 중이다. 할 일이 없다 (_close_threads)
+            if self._portaudio.knows(card):
+                return True
+            why = self._portaudio.reload()
+            # ⚠️ 다시 읽은 뒤에도 본다. 카드가 /proc 에 뜬 직후라 장치 파일을 아직 못 열면 PortAudio 가 훑을 때 그 카드를
+            #    빼먹는다(짐작, 파이에서 안 봤다). 그 목록으로 열면 기본 장치(단말이면 HDMI)로 떨어져 거기 남는다
+            if why is None and not self._portaudio.knows(card):
+                why = f"다시 읽었는데 목록에 card{card.num} 가 아직 없다"
+        if why is None:
+            self._card_gate.clear()
+            return True
+        if self._card_gate.fail():
+            _log.warning("오디오 장치가 card%d 로 돌아왔는데 PortAudio 목록을 아직 못 다시 읽는다 (%s) - 다시 해 본다",
+                         card.num, why)
+        return False
+
+    def _reopen_ear(self):
+        """닫힌 이어폰을 돌아온 카드로 다시 연다. 열었거나 열 것이 없으면 참, 다시 해 볼 일이면 거짓. **감시 스레드**.
+
+        열 것이 없다 = 이어폰이 없다(띄울 때 못 열었다 · 합성 모델을 아직 올리는 중) · 닫다 막혔다 · 이미 열려 있다.
+        """
+        with self._ear_lock:
+            ear = self._ear
+            if self._stopping.is_set() or ear is None or self._ear_stuck or ear.is_open:
+                return True
+            try:
+                ear.open()
+            except CardGoneError:
+                return False  # CardWatch 가 적었다. 다음 읽기에서 다시 본다
+            except Exception as exc:
+                failed = exc
+            else:
+                failed = None
+                if getattr(ear.sink, "fell_back_to_default", False):
+                    # 돌아온 USB 카드를 목록에서 못 찾아 기본 장치(단말이면 HDMI)로 열렸다. 거기 두면 그 스트림 때문에 목록을
+                    # 다시 못 읽고 소리는 HDMI 로 간다 - 닫고 다시 해 본다
+                    ear.close()
+                    failed = RuntimeError("USB 카드가 아닌 기본 출력 장치로 열렸다")
+        if failed is not None:
+            if self._reopen_gate.fail():
+                _log.warning("오디오 장치가 돌아왔는데 이어폰 출력을 아직 못 연다 - 다시 해 본다: %s", failed)
+            return False
+        self._reopen_gate.clear()
+        _log.info("이어폰 출력을 다시 열었다 (오디오 장치 돌아옴, %dHz, %s)", ear.samplerate,
+                  getattr(ear.sink, "device_name", None) or type(ear.sink).__name__)
+        return True
 
     @staticmethod
     def _close_model(model):

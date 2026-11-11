@@ -503,6 +503,7 @@ class FaultKind(str, Enum):
 
     MIC_OPEN = "mic_open"  # 마이크를 못 열었다
     STT_LOAD = "stt_load"  # 받아 적는 모델을 못 올렸다
+    MIC_LOST = "mic_lost"  # 발언 중에 오디오 장치(USB 카드)가 빠졌다 (S15P31E111-218). 반납은 위 둘과 같다
 
 
 @dataclass(frozen=True)
@@ -511,7 +512,7 @@ class DeviceFault:
 
     누가    B 가 보내고 A 가 받는다. 지금 발언의 실패면 A 는 floor.Release(나, turn, DEVICE_FAULT) 를 만든다.
     스레드  B 는 작업 스레드에서 만든다. to_control 이 루프로 넘긴다. A 는 루프 스레드에서 받는다.
-    언제    마이크를 열다 실패했을 때, 받아 적는 모델을 올리다 실패했을 때.
+    언제    마이크를 열다 실패했을 때, 받아 적는 모델을 올리다 실패했을 때, 발언 중에 오디오 장치가 빠졌을 때(-218).
 
     왜 필요한가
       실패해도 A 는 마이크가 열린 줄로 안다. 아무도 말하지 못하는데 무음 한도까지 발언 중으로 남는다.

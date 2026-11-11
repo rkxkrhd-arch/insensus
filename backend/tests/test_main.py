@@ -182,6 +182,21 @@ def test_the_flag_makes_a_device_b_on_the_real_mic(monkeypatch):
     assert isinstance(device._source, DeviceSource)
 
 
+def test_the_card_watch_is_given_only_when_a_real_audio_device_is_used(tmp_path, monkeypatch):
+    """카드 감시(S15P31E111-218)는 진짜 마이크나 진짜 이어폰을 쓰는 회차에만 건다. WAV 로만 도는 회차에는 볼 카드가 없다."""
+    fake_interp(monkeypatch)
+    from device.alsa_card import ProcCards
+
+    wav = str(write_wav(tmp_path / "ko.wav"))
+    out = str(tmp_path / "out.wav")
+    real_mic = main._device(main.parse_args(["--name", "ssafy-02", "--mic"]))
+    wav_only = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--mic-wav", wav]))
+    wav_both = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--mic-wav", wav, "--play", "--play-wav", out]))
+
+    assert isinstance(real_mic._cards, ProcCards)
+    assert wav_only._cards is None and wav_both._cards is None
+
+
 def write_wav(path, frames=320):
     import wave
 

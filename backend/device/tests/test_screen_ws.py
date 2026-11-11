@@ -17,6 +17,7 @@ import logging
 import json
 import pathlib
 import re
+import threading
 import time
 
 import pytest
@@ -187,6 +188,58 @@ def test_a_new_screen_gets_the_device_info_first():
     got = serve(server(role=PARTICIPANT, lang="en"), scenario)
     assert got == [{"type": "device.info", "v": V,
                     "payload": {"deviceNo": ME, "role": PARTICIPANT, "lang": "en", "configured": True}}]
+
+
+def test_audio_device_state_is_left_out_while_nobody_watches_the_card():
+    """카드를 안 보는 회차(감시가 없다 · /proc/asound 가 없다)에는 audio 칸째로 뺀다 - 「있다」로 채우지 않는다 (-218)."""
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            return await take(ws)
+
+    got = serve(server(), scenario)
+    assert "audio" not in got[0]["payload"]
+
+
+def test_a_missing_audio_device_goes_out_on_device_info_and_only_when_it_changes():
+    """감시 스레드가 빠짐을 알리면 붙은 화면에 device.info 를 다시 민다 (S15P31E111-218). 같은 값이면 다시 안 민다."""
+    screen = server()
+    sent_from = []
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            await take(ws)  # 붙자마자 오는 device.info
+
+            def from_watch_thread(present):
+                sent_from.append(threading.current_thread().name)
+                screen.audio(present)
+
+            for present in (False, False, True):
+                t = threading.Thread(target=from_watch_thread, args=(present,), name="device-b-card")
+                t.start()
+                t.join()
+            got = [await take(ws), await take(ws)]
+            await nothing_more(ws)
+        async with await run.open(session) as ws:
+            got.append(await take(ws))  # 새로 붙은 화면도 지금 값을 받는다
+        return got
+
+    got = serve(screen, scenario)
+    assert [g[0]["payload"]["audio"] for g in got] == ["missing", "ok", "ok"]
+    assert all(g[0]["type"] == "device.info" for g in got)
+    assert sent_from == ["device-b-card"] * 3
+
+
+def test_audio_device_state_set_before_start_is_kept_for_the_first_screen():
+    """루프가 서기 전(start 전)에 감시가 먼저 알려도 값을 들고 있다가 붙는 화면에 준다."""
+    screen = server()
+    screen.audio(False)
+
+    async def scenario(run, session):
+        async with await run.open(session) as ws:
+            return await take(ws)
+
+    assert serve(screen, scenario)[0]["payload"]["audio"] == "missing"
 
 
 def test_device_info_carries_configured_as_given():

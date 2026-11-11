@@ -239,6 +239,13 @@ def _device(args, log=None):
         def sink(samplerate):
             return WavSink(args.play_wav, samplerate)  # realtime 기본값 - 틈을 재려면 실시간이어야 한다
     session_log = _session_log(args.session_db)
+    # 카드 감시 (S15P31E111-218, device_b.py 머리 "-218"). 진짜 마이크나 진짜 이어폰을 쓰는 회차에만 건다 -
+    # WAV 로만 도는 회차(노트북)에는 볼 카드가 없다. /proc/asound 가 없는 기계(WSL)에서는 감시가 한 줄 적고 그친다
+    cards = None
+    if args.mic_wav is None or (args.play and args.play_wav is None):
+        from device.alsa_card import ProcCards
+
+        cards = ProcCards()
     # /api/log 가 읽는 자리 (device/rest_api.py). 기록을 끈 회차면 None 이다
     args.session_log_path = session_log.path if session_log is not None else None
     # device_no · role · configured 는 **화면에 내리는 값**이다 (계약 §5-1 device.info). A 는 제 것을 따로 안다
@@ -247,7 +254,7 @@ def _device(args, log=None):
                    device_no=args.name, role=args.role, configured=args.configured, session_log=session_log,
                    buttons=GpioInput if args.gpio else None,  # 버튼 · 다이얼 핀은 진짜 B 가 start() 에서 연다 (-205 · -206)
                    led=StatusLed if args.gpio else None, config_error=args.config_error,  # LED 핀도 같다 (-174)
-                   voice=voice, log=log)
+                   voice=voice, log=log, cards=cards)
 
 
 def _session_log(path):
