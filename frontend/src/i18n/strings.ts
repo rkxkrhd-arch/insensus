@@ -50,6 +50,9 @@ const KO = {
   setupOff: "끔",
   setupFemale: "여성",
   setupMale: "남성",
+  // 설정 화면 하단 다이얼 안내 (S15P31E111-222). 다이얼은 돌리기 한 축과 누르기뿐이다
+  dialHint: "돌려서 이동 · 눌러서 선택",
+  dialHintEditing: "돌려서 변경 · 눌러서 확정",
   leave: "나가기",
   // 대기열 「대기 중」 줄의 버튼 (S15P31E111-217). 나가기와 같은 함수라 참여자 전부가 설정 화면으로 간다 —
   // 「홈으로」면 내 화면만 돌아가는 줄 알아서 하는 일을 이름으로 쓴다 (!132 리뷰)
@@ -140,6 +143,8 @@ const EN: typeof KO = {
   setupOff: "Off",
   setupFemale: "Female",
   setupMale: "Male",
+  dialHint: "Turn to move · Press to select",
+  dialHintEditing: "Turn to change · Press to confirm",
   leave: "Leave",
   endSession: "End session",
   quit: "Quit",

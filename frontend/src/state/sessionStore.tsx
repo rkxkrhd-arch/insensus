@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useRef, useReducer, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useReducer, type ReactNode } from "react";
 import type {
   ClientCommand,
   CommandRejected,
   ConnectionStatus,
+  DialInput,
   EndReason,
   IncomingUtterance,
   Lang,
@@ -399,6 +400,9 @@ interface SessionContextValue {
   suggestKeep: (localId: string) => void;
   openSuggest: (localId: string, active: number) => void; // 밑줄 또는 「고치기」 버튼을 눌렀다 — 보류 타이머도 다시 재게 한다
   closeSuggest: () => void;
+  // 다이얼 입력을 받는다. 돌려준 함수로 끊는다. 상태가 아니라 사건이라 reducer 를 안 거친다 —
+  // 같은 스텝이 두 번 와도 둘 다 한 칸씩이어야 한다. 받는 화면이 없으면(설정 화면이 아니면) 버려진다 (S15P31E111-222)
+  subscribeDial: (listener: (input: DialInput) => void) => () => void;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -408,10 +412,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const socketRef = useRef<ScreenSocket | null>(null);
   // 세션이 없는 동안 session.start를 이미 보냈다 — 답(floor.state.moderator)이 오기 전에 또 보내지 않는다
   const sessionStartSent = useRef(false);
+  const dialListeners = useRef(new Set<(input: DialInput) => void>());
+  // 렌더마다 새 함수면 받는 쪽 효과가 매번 끊었다 다시 건다 — 한 번 만들어 둔다
+  const subscribeDial = useCallback((listener: (input: DialInput) => void) => {
+    dialListeners.current.add(listener);
+    return () => {
+      dialListeners.current.delete(listener);
+    };
+  }, []);
 
   useEffect(() => {
+    const listeners = dialListeners.current;
     const socket = connectScreenSocket({
-      onEvent: (event) => dispatch({ kind: "SERVER_EVENT", event }),
+      onEvent: (event) => {
+        if (event.type === "input.dial" || event.type === "input.select") {
+          listeners.forEach((listener) => listener(event));
+          return;
+        }
+        dispatch({ kind: "SERVER_EVENT", event });
+      },
       onOpen: () => dispatch({ kind: "WS_OPEN" }),
       onClose: (attempt) => dispatch({ kind: "WS_CLOSE", attempt }),
     });
@@ -542,6 +561,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       dispatch({ kind: "LEAVE" });
     },
     sendCommand: (cmd) => socketRef.current?.send(cmd),
+    subscribeDial,
     requestFloor: () => {
       socketRef.current?.send({ type: "floor.request" });
       dispatch({ kind: "SET_LOCAL_REQUESTING", value: true });
