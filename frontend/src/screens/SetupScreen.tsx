@@ -1,7 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "../state/sessionStore";
 import { useT } from "../i18n/useT";
+import { Button } from "../components/Button";
+import { requestQuit } from "../net/quitApp";
 import "./SetupScreen.css";
+
+// 종료 덮개 단계. 확인 → 보내는 중 → (끄지 못했으면) 안내. 끄는 데 성공하면 백엔드가 내려가 연결 중 덮개가 이어 받는다
+type QuitStep = "confirm" | "quitting" | "unsupported" | "failed";
+const QUIT_GIVEUP_MS = 10000;
 
 // 다이얼 엔코더 입력(상하: 행 이동, 좌우: 값 변경, 누름: 확정) 대응을 위해
 // 목록형 레이아웃으로 구성. focusedIndex가 "다이얼 커서"가 현재 가리키는 행이다.
@@ -15,6 +21,21 @@ export function SetupScreen() {
   // 참여자는 진행자 단말이 감지돼야 들어간다 (join()이 한 번 더 막는다). 진행자는 기다릴 것이 없다
   const isModerator = state.role === "moderator";
   const canJoin = isModerator || state.hostDetected;
+  const [quitStep, setQuitStep] = useState<QuitStep | null>(null);
+
+  const confirmQuit = async () => {
+    setQuitStep("quitting");
+    const result = await requestQuit();
+    setQuitStep(result === "ok" ? "quitting" : result);
+  };
+
+  // 「종료하는 중…」에는 닫기가 없다. 백엔드는 살아 있는데 답만 못 받은 회차(quitApp.ts catch)에 덮개에 갇히지 않게,
+  // 이만큼 지나도 화면이 그대로면 「종료하지 못했습니다 + 닫기」로 바꾼다 (!132 리뷰)
+  useEffect(() => {
+    if (quitStep !== "quitting") return;
+    const timer = setTimeout(() => setQuitStep("failed"), QUIT_GIVEUP_MS);
+    return () => clearTimeout(timer);
+  }, [quitStep]);
 
   return (
     <div className="setup-screen">
@@ -83,12 +104,40 @@ export function SetupScreen() {
       </ul>
 
       <footer className="setup-screen__footer">
+        <Button variant="subtle" className="setup-screen__quit" onClick={() => setQuitStep("confirm")}>
+          {t.quit}
+        </Button>
         {/* 진행자 단말 감지는 참여자에게만 보인다. 진행자 단말 이름은 아직 화면에 안 와서 이름 없이 둔다 */}
         {!isModerator && (
           <div className="setup-screen__footer-text">{state.hostDetected ? t.hostDetected : t.hostSearching}</div>
         )}
         <div className="setup-screen__dial-hint">▲▼ 이동 · ◀▶ 변경 · 눌러서 확정</div>
       </footer>
+
+      {quitStep && (
+        <div className="setup-screen__quit-overlay">
+          <div className="setup-screen__quit-text">
+            {quitStep === "confirm" ? t.quitConfirm : quitStep === "quitting" ? t.quitting : quitStep === "unsupported" ? t.quitUnsupported : t.quitFailed}
+          </div>
+          {quitStep === "confirm" && (
+            <div className="setup-screen__quit-actions">
+              <Button variant="outline" onClick={() => setQuitStep(null)}>
+                {t.quitCancel}
+              </Button>
+              <Button variant="primary" className="setup-screen__quit-confirm" onClick={confirmQuit}>
+                {t.quit}
+              </Button>
+            </div>
+          )}
+          {(quitStep === "unsupported" || quitStep === "failed") && (
+            <div className="setup-screen__quit-actions">
+              <Button variant="outline" onClick={() => setQuitStep(null)}>
+                {t.quitClose}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

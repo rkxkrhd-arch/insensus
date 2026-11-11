@@ -4,6 +4,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  position: relative; /* 종료 덮개가 이 화면만 덮는다 */
 }
 
 .setup-screen__header {
@@ -159,4 +160,43 @@
   font-family: var(--font-mono);
   text-align: right;
   word-break: keep-all; /* 「확정」이 「확 / 정」으로 갈리지 않게 낱말 사이에서만 접는다 */
+}
+
+/* 왼쪽 아래 종료 (S15P31E111-217). 하단 안내 줄 높이를 늘리지 않게 머리줄 나가기(StatusHeader.css)만큼 작게 */
+.btn.setup-screen__quit {
+  flex-shrink: 0;
+  font-size: 18px;
+  line-height: 1.2;
+  padding: 3px 10px;
+  border-radius: 9px;
+  color: var(--color-text-dim);
+}
+
+/* 종료 확인 덮개. 잘못 눌러도 한 번 더 묻는다 — 끄면 다시 켜는 데 사람이 단말 앞에 가야 한다 */
+.setup-screen__quit-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: rgba(11, 14, 20, 0.9);
+}
+
+.setup-screen__quit-text {
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+  padding: 0 18px;
+}
+
+.setup-screen__quit-actions {
+  display: flex;
+  gap: 16px;
+}
+
+.btn.setup-screen__quit-confirm {
+  background: var(--color-danger);
 }

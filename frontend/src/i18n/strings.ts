@@ -51,6 +51,17 @@ const KO = {
   setupFemale: "여성",
   setupMale: "남성",
   leave: "나가기",
+  // 대기열 「대기 중」 줄의 버튼 (S15P31E111-217). 나가기와 같은 함수라 참여자 전부가 설정 화면으로 간다 —
+  // 「홈으로」면 내 화면만 돌아가는 줄 알아서 하는 일을 이름으로 쓴다 (!132 리뷰)
+  endSession: "세션 종료",
+  // 설정 화면 왼쪽 아래 종료 (S15P31E111-217). 실제로 끄는 일은 백엔드가 한다 — 키오스크가 Restart=always 라 창을 닫아도 다시 뜬다
+  quit: "종료",
+  quitConfirm: "프로그램을 종료할까요?",
+  quitCancel: "취소",
+  quitting: "종료하는 중…",
+  quitUnsupported: "아직 이 단말에서 종료할 수 없습니다",
+  quitFailed: "종료하지 못했습니다",
+  quitClose: "닫기",
   devicesChip: (n: number) => `단말 ${n}대`,
 
   sessionWaitTitle: "세션 대기 중",
@@ -130,6 +141,14 @@ const EN: typeof KO = {
   setupFemale: "Female",
   setupMale: "Male",
   leave: "Leave",
+  endSession: "End session",
+  quit: "Quit",
+  quitConfirm: "Quit the app?",
+  quitCancel: "Cancel",
+  quitting: "Quitting…",
+  quitUnsupported: "This device can't quit the app yet",
+  quitFailed: "Couldn't quit the app",
+  quitClose: "Close",
   devicesChip: (n) => `${n} device${n === 1 ? "" : "s"}`,
 
   sessionWaitTitle: "Waiting for session",
