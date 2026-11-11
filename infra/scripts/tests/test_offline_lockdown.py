@@ -531,6 +531,12 @@ def test_kiosk_passes_only_one_disable_features(device, tmp_path):
     assert len([a for a in argv if a.startswith("--disable-features=")]) == 1
 
 
+def test_kiosk_turns_off_the_translate_offer_under_both_names(device, tmp_path):
+    # 번역 제안 창을 끄는 기능 이름이 TranslateUI 에서 Translate 로 바뀌었다. 옛 이름만 주면 창이 뜬다 (-235)
+    (features,) = [a for a in kiosk_argv(device, tmp_path) if a.startswith("--disable-features=")]
+    assert {"Translate", "TranslateUI"} <= set(features.split("=", 1)[1].split(","))
+
+
 def test_kiosk_extra_flags_come_after_the_rule_so_a_measurement_can_empty_it(device, tmp_path):
     argv = kiosk_argv(device, tmp_path, flags="--host-resolver-rules=")
     assert argv.index("--host-resolver-rules=") > argv.index(NO_OUTSIDE)
