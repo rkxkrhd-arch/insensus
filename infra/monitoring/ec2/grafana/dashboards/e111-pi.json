@@ -775,7 +775,7 @@
       "id": 45,
       "type": "stat",
       "title": "백엔드 재시작 합",
-      "description": "단말별 백엔드 재시작 수(NRestarts)의 합. 1 이상 주황",
+      "description": "범위 안 백엔드 Started 줄 수(손·자동 재시작·부팅). 1 이상 주황",
       "datasource": {
         "type": "loki",
         "uid": "e111-loki"
@@ -795,7 +795,7 @@
             "type": "loki",
             "uid": "e111-loki"
           },
-          "expr": "sum(max by (host) (last_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"backend_restarts\" | unwrap v | __error__=\"\" [5m])))",
+          "expr": "sum(count_over_time({job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |~ \"^Started e111-backend\\\\.service\" [$__range])) or vector(0)",
           "legendFormat": "백엔드 재시작 합",
           "queryType": "range",
           "editorMode": "code"
@@ -1118,7 +1118,7 @@
               "cpu (last)": "CPU 최대 %",
               "sound (last)": "사운드카드",
               "backend (last)": "백엔드",
-              "restarts (last)": "재시작",
+              "restarts (last)": "자동 재시작",
               "ip (last)": "IP",
               "signal (last)": "Wi-Fi dBm"
             }
@@ -1272,7 +1272,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "재시작"
+              "options": "자동 재시작"
             },
             "properties": [
               {
@@ -1602,7 +1602,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "재시작"
+              "options": "자동 재시작"
             },
             "properties": [
               {
@@ -2792,6 +2792,206 @@
       }
     },
     {
+      "id": 47,
+      "type": "table",
+      "title": "스레드 CPU 상위",
+      "description": "한 코어가 90% 를 넘은 분의 백엔드 스레드 CPU 상위 5개",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "{job=\"e111\", kind=\"threads\", host=~\"$host\"} | json core=\"cpu_core_max_pct\", total=\"backend_cpu_pct\", pid=\"backend_pid\", top=\"top\" | __error__=\"\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 1000
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels"
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "core",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "total",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "host",
+                "core",
+                "total",
+                "pid",
+                "top"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "host": 1,
+              "core": 2,
+              "total": 3,
+              "pid": 4,
+              "top": 5
+            },
+            "renameByName": {
+              "Time": "시각",
+              "host": "단말",
+              "core": "코어 최대 %",
+              "total": "백엔드 %",
+              "pid": "백엔드 pid",
+              "top": "상위 5 (tid 이름 % 코어)"
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 90,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "시각"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsIsoNoDateIfToday"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "단말"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "코어 최대 %"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백엔드 %"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "백엔드 pid"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "상위 5 (tid 이름 % 코어)"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 520
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "시각",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
       "id": 104,
       "type": "row",
       "title": "메모리·저장",
@@ -2800,7 +3000,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 33
+        "y": 39
       },
       "panels": []
     },
@@ -2817,7 +3017,7 @@
         "h": 10,
         "w": 6,
         "x": 0,
-        "y": 34
+        "y": 40
       },
       "interval": "2m",
       "targets": [
@@ -2948,7 +3148,7 @@
         "h": 10,
         "w": 6,
         "x": 6,
-        "y": 34
+        "y": 40
       },
       "interval": "2m",
       "targets": [
@@ -3079,7 +3279,7 @@
         "h": 10,
         "w": 6,
         "x": 12,
-        "y": 34
+        "y": 40
       },
       "interval": "2m",
       "targets": [
@@ -3210,7 +3410,7 @@
         "h": 10,
         "w": 6,
         "x": 18,
-        "y": 34
+        "y": 40
       },
       "interval": "2m",
       "targets": [
@@ -3337,7 +3537,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 44
+        "y": 50
       },
       "panels": []
     },
@@ -3352,9 +3552,9 @@
       },
       "gridPos": {
         "h": 10,
-        "w": 8,
+        "w": 6,
         "x": 0,
-        "y": 45
+        "y": 51
       },
       "interval": "2m",
       "targets": [
@@ -3429,19 +3629,19 @@
       }
     },
     {
-      "id": 28,
+      "id": 48,
       "type": "timeseries",
-      "title": "백엔드 재시작 추이",
-      "description": "백엔드 재시작 수 누적. 사유는 「백엔드 상태」 표와 로그 row",
+      "title": "USB 끊김·리셋",
+      "description": "커널 USB disconnect 줄과 허브 리셋(EMI·다시 초기화) 줄 수",
       "datasource": {
         "type": "loki",
         "uid": "e111-loki"
       },
       "gridPos": {
         "h": 10,
-        "w": 8,
-        "x": 8,
-        "y": 45
+        "w": 6,
+        "x": 6,
+        "y": 51
       },
       "interval": "2m",
       "targets": [
@@ -3451,8 +3651,19 @@
             "type": "loki",
             "uid": "e111-loki"
           },
-          "expr": "max by (host) (max_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"backend_restarts\" | unwrap v | __error__=\"\" [$__interval]))",
-          "legendFormat": "{{host}}",
+          "expr": "sum by (host) (sum_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"usb_disconnect\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 끊김",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (sum_over_time({job=\"e111\", kind=\"status\", host=~\"$host\"} | json v=\"usb_hub_reset\" | unwrap v | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{host}} 허브 리셋",
           "queryType": "range",
           "editorMode": "code"
         }
@@ -3465,17 +3676,15 @@
             "mode": "palette-classic"
           },
           "custom": {
-            "drawStyle": "line",
+            "drawStyle": "bars",
             "lineWidth": 1,
-            "fillOpacity": 10,
+            "fillOpacity": 60,
             "pointSize": 4,
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
               "mode": "none"
-            },
-            "lineInterpolation": "smooth",
-            "gradientMode": "opacity"
+            }
           },
           "min": 0
         },
@@ -3539,6 +3748,18 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 허브 리셋$"
+            },
+            "properties": [
+              {
+                "id": "custom.fillOpacity",
+                "value": 100
+              }
+            ]
           }
         ]
       },
@@ -3548,9 +3769,7 @@
           "placement": "bottom",
           "showLegend": true,
           "calcs": [
-            "lastNotNull",
-            "min",
-            "max"
+            "sum"
           ]
         },
         "tooltip": {
@@ -3563,16 +3782,16 @@
       "id": 29,
       "type": "timeseries",
       "title": "오디오 이상",
-      "description": "백엔드 경고(이어폰·마이크·끊김) 횟수 합. 스트림을 닫을 때 찍혀 닫은 시각에 몰린다. --mic 회차만",
+      "description": "이어폰·마이크 이상, 재생 끊김, 이어폰 출력 재시작 횟수. --mic 회차만",
       "datasource": {
         "type": "loki",
         "uid": "e111-loki"
       },
       "gridPos": {
         "h": 10,
-        "w": 8,
-        "x": 16,
-        "y": 45
+        "w": 6,
+        "x": 12,
+        "y": 51
       },
       "interval": "2m",
       "targets": [
@@ -3606,6 +3825,17 @@
           },
           "expr": "sum by (host) (sum_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"켜 있는 동안 소리가\" | regexp \"켜 있는 동안 소리가 (?P<n>[0-9]+)번 끊겼다\" | unwrap n | __error__=\"\" [$__interval]))",
           "legendFormat": "{{host}} 재생 끊김",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"이어폰 출력이 죽었다\" [$__interval]))",
+          "legendFormat": "{{host}} 이어폰 출력 재시작",
           "queryType": "range",
           "editorMode": "code"
         }
@@ -3714,6 +3944,18 @@
                 "value": 15
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 이어폰 출력 재시작$"
+            },
+            "properties": [
+              {
+                "id": "custom.fillOpacity",
+                "value": 100
+              }
+            ]
           }
         ]
       },
@@ -3733,6 +3975,382 @@
       }
     },
     {
+      "id": 28,
+      "type": "timeseries",
+      "title": "백엔드 재시작 추이",
+      "description": "Started 줄(손·자동 재시작·부팅)과 Main process exited 줄 수",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 6,
+        "x": 18,
+        "y": 51
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |~ \"^Started e111-backend\\\\.service\" [$__interval]))",
+          "legendFormat": "{{host}} 시작",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "sum by (host) (count_over_time({job=\"e111\", kind=\"log\", unit=\"e111-backend.service\", host=~\"$host\"} |~ \"Main process exited\" [$__interval]))",
+          "legendFormat": "{{host}} 비정상 종료",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-01( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-02( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-03( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ssafy-04( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 비정상 종료$"
+            },
+            "properties": [
+              {
+                "id": "custom.fillOpacity",
+                "value": 30
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 49,
+      "type": "table",
+      "title": "오디오 장치",
+      "description": "사운드카드 빠짐·돌아옴 (-218 줄). 돌아온 카드 번호가 바뀌는지 본다",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 61
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "{job=\"e111\", kind=\"log\", host=~\"$host\"} |~ \"오디오 장치 (빠짐|돌아옴) card=\" | regexp \"오디오 장치 (?P<event>빠짐|돌아옴) card=(?P<card>[0-9]+) id=(?P<alsa_id>[^ ]+)(?: 빠져 있던 시간=(?P<gone_s>[0-9.]+)s)?\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 1000
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels"
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "card",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "gone_s",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "host",
+                "event",
+                "card",
+                "alsa_id",
+                "gone_s"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "host": 1,
+              "event": 2,
+              "card": 3,
+              "alsa_id": 4,
+              "gone_s": 5
+            },
+            "renameByName": {
+              "Time": "시각",
+              "host": "단말",
+              "event": "사건",
+              "card": "카드 번호",
+              "alsa_id": "ALSA id",
+              "gone_s": "빠져 있던 s"
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 90,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "시각"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 150
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsIsoNoDateIfToday"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "단말"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사건"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "빠짐": {
+                        "text": "빠짐",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "돌아옴": {
+                        "text": "돌아옴",
+                        "color": "text",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "카드 번호"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ALSA id"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "빠져 있던 s"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 100
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "시각",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
       "id": 27,
       "type": "table",
       "title": "백엔드 상태",
@@ -3745,7 +4363,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 55
+        "y": 67
       },
       "targets": [
         {
@@ -3867,7 +4485,7 @@
               "host": "단말",
               "usb_audio (last)": "USB 사운드카드",
               "state (last)": "백엔드 상태",
-              "restarts (last)": "재시작 수",
+              "restarts (last)": "자동 재시작 수",
               "up (last)": "백엔드 가동",
               "last_exit (last)": "마지막 종료",
               "last_exit_ts (last)": "종료 시각",
@@ -3950,7 +4568,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "재시작 수"
+              "options": "자동 재시작 수"
             },
             "properties": [
               {
@@ -4012,7 +4630,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 61
+        "y": 73
       },
       "panels": []
     },
@@ -4027,9 +4645,9 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 24,
+        "w": 16,
         "x": 0,
-        "y": 62
+        "y": 74
       },
       "targets": [
         {
@@ -4271,6 +4889,310 @@
       }
     },
     {
+      "id": 56,
+      "type": "table",
+      "title": "마지막 전송",
+      "description": "logship 의 마지막 EC2 전송 성공. 최대 간격 = 범위 안 가장 긴 끊김",
+      "datasource": {
+        "type": "loki",
+        "uid": "e111-loki"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 16,
+        "y": 74
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "e111-loki"
+          },
+          "expr": "{job=\"e111\", kind=\"ship\", host=~\"$host\"} | json sent=\"sent_bytes\", gap=\"gap_s\" | __error__=\"\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 5000
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels"
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "sent",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "gap",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "host": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "sent": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "last"
+                ]
+              },
+              "gap": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "max"
+                ]
+              },
+              "Time": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "max"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "_ago_ms",
+            "replaceFields": false,
+            "binary": {
+              "left": {
+                "fixed": "${__to}"
+              },
+              "operator": "-",
+              "right": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time (max)"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "지난 s",
+            "replaceFields": false,
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "_ago_ms"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "1000"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "_ago_ms": true
+            },
+            "indexByName": {
+              "host": 0,
+              "Time (max)": 1,
+              "지난 s": 2,
+              "sent (last)": 3,
+              "gap (max)": 4
+            },
+            "renameByName": {
+              "host": "단말",
+              "Time (max)": "마지막 전송",
+              "sent (last)": "보낸 크기",
+              "gap (max)": "최대 간격 s"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 90,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "단말"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "마지막 전송"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 100
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsIsoNoDateIfToday"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "지난 s"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 70
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 180
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "보낸 크기"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "최대 간격 s"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 180
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "단말",
+            "desc": false
+          }
+        ]
+      }
+    },
+    {
       "id": 41,
       "type": "timeseries",
       "title": "Wi-Fi 신호",
@@ -4283,7 +5205,7 @@
         "h": 10,
         "w": 8,
         "x": 0,
-        "y": 68
+        "y": 80
       },
       "interval": "2m",
       "targets": [
@@ -4413,7 +5335,7 @@
         "h": 10,
         "w": 8,
         "x": 8,
-        "y": 68
+        "y": 80
       },
       "interval": "1m",
       "targets": [
@@ -4574,7 +5496,7 @@
         "h": 10,
         "w": 8,
         "x": 16,
-        "y": 68
+        "y": 80
       },
       "interval": "1m",
       "targets": [
@@ -4720,7 +5642,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 78
+        "y": 90
       },
       "panels": []
     },
@@ -4737,7 +5659,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 79
+        "y": 91
       },
       "targets": [
         {
@@ -5345,7 +6267,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 86
+        "y": 98
       },
       "panels": [
         {
@@ -5361,7 +6283,7 @@
             "h": 10,
             "w": 12,
             "x": 0,
-            "y": 87
+            "y": 99
           },
           "interval": "1m",
           "targets": [
@@ -5488,7 +6410,7 @@
             "h": 10,
             "w": 12,
             "x": 12,
-            "y": 87
+            "y": 99
           },
           "interval": "1m",
           "targets": [
@@ -5661,7 +6583,7 @@
             "h": 10,
             "w": 12,
             "x": 0,
-            "y": 97
+            "y": 109
           },
           "interval": "2m",
           "targets": [
@@ -5821,7 +6743,7 @@
             "h": 10,
             "w": 12,
             "x": 12,
-            "y": 97
+            "y": 109
           },
           "interval": "2m",
           "targets": [
@@ -5980,7 +6902,7 @@
             "h": 10,
             "w": 24,
             "x": 0,
-            "y": 107
+            "y": 119
           },
           "targets": [
             {
@@ -6018,7 +6940,7 @@
             "h": 10,
             "w": 24,
             "x": 0,
-            "y": 117
+            "y": 129
           },
           "targets": [
             {
@@ -6055,7 +6977,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 87
+        "y": 99
       },
       "panels": [
         {
@@ -6071,7 +6993,7 @@
             "h": 7,
             "w": 24,
             "x": 0,
-            "y": 88
+            "y": 100
           },
           "targets": [
             {
@@ -6108,7 +7030,7 @@
             "h": 12,
             "w": 24,
             "x": 0,
-            "y": 95
+            "y": 107
           },
           "targets": [
             {

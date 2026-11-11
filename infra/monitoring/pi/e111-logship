@@ -40,6 +40,13 @@
 #    "backend_last_exit": "SIGABRT", "backend_last_exit_ts": "2026-11-10T09:01:02.123456+09:00"
 #   {"ts": …, "host": …, "kind": "spec", "boot": "17aa881b", "model": "Raspberry Pi 5 Model B Rev 1.1", …}
 #    고정 제원. 부팅 뒤 첫 실행, 날짜가 바뀐 뒤 첫 실행, 배포 판(~/e111/DEPLOYED)이 바뀐 뒤 첫 실행에 한 줄 (같은 README 표)
+#   S15P31E111-220 (자체망 2회차 관측):
+#    상태 칸 "backend_pid": 1234, "usb_disconnect": 3, "usb_hub_reset": 1  (USB 두 칸은 지난 실행 뒤 커널 줄 수)
+#   {"ts": …, "host": …, "kind": "threads", "cpu_core_max_pct": 100.0, "backend_pid": 1234, "backend_cpu_pct": 101.3,
+#    "span_s": 60.0, "threads": 31, "top": "1240 python 98% 코어2; 1234 python 2% 코어0; …"}
+#    한 코어가 90% 를 넘은 실행에만. 백엔드 스레드 CPU 상위 5개 (tid 이름 1분 평균 % 마지막 코어)
+#   {"ts": …, "host": …, "kind": "ship", "sent_bytes": 5120, "gap_s": 61.2}
+#    올리기에 성공할 때마다. gap_s = 지난 성공 뒤 지난 초. 이 줄은 다음 올리기 때 함께 올라간다
 #
 # 의존성: python3 표준 라이브러리, journalctl, rsync, ssh, ip(iproute2), /usr/sbin/iw, vcgencmd, systemctl. pip 설치 없음
 #   ip·iw 가 없거나 늦으면 망 칸만 빠진다. 다른 명령도 같다: 없거나 5초 안에 안 끝나면 그 칸만 빠진다
@@ -389,7 +396,7 @@ DISK_OK = re.compile(r"mmcblk\d+|nvme\d+n\d+|sd[a-z]+")
 SECTOR = 512  # /proc/diskstats 의 섹터 수는 장치의 실제 섹터 크기와 상관없이 512 B 단위다 (커널 문서 iostats)
 BACKEND_UNIT = "e111-backend.service"
 EXIT_CODES = ("exited", "killed", "dumped")  # journald 의 EXIT_CODE. killed·dumped 면 EXIT_STATUS 가 신호 번호다
-SYSTEMCTL_PROPS = ("LoadState", "ActiveState", "SubState", "NRestarts", "ExecMainStartTimestampMonotonic")
+SYSTEMCTL_PROPS = ("LoadState", "ActiveState", "SubState", "NRestarts", "ExecMainStartTimestampMonotonic", "MainPID")
 
 
 def pmic(vcgencmd):
@@ -485,7 +492,101 @@ def backend(state_dir, systemctl="systemctl", mono_now=None):
     if props.get("SubState") == "running" and start.isdigit() and int(start) > 0:
         now = time.clock_gettime(time.CLOCK_MONOTONIC) if mono_now is None else mono_now  # systemd 와 같은 시계
         rec["backend_up_s"] = max(0, int(now - int(start) / 1_000_000))
+    if props.get("MainPID", "").isdigit() and int(props["MainPID"]) > 0:
+        rec["backend_pid"] = int(props["MainPID"])  # 스레드 CPU 줄(read_threads)이 읽는다 (-220)
     return rec
+
+
+# ---------- 커널 USB 사건 (S15P31E111-220) ----------
+# 11/10 자체망 1회차 ssafy-01 커널 줄: "usb usb3-port1: disabled by hub (EMI?), re-enabling...",
+# "usb 3-1: USB disconnect, device number 5". 허브 리셋에는 붙어 있던 장치를 다시 초기화한 "reset … USB device number" 도 센다
+# (처음 붙을 때는 "new …" 라서 세지 않는다)
+KERNEL_USB = {
+    "usb_disconnect": re.compile(r"USB disconnect, device number \d+"),
+    "usb_hub_reset": re.compile(r"disabled by hub \(EMI\?\)|: reset .*USB device number \d+"),
+}
+
+
+def usb_events(state_dir, journalctl="journalctl"):
+    """지난 실행 뒤 커널 줄 가운데 USB 끊김·허브 리셋 수. 커서는 state/kernel.cursor.
+    처음 실행은 커서만 잡고 빈 dict (옛 줄을 이번 분에 세지 않는다). 시스템 저널을 못 읽으면(adm 그룹 아님) 늘 빈 dict."""
+    cursor_file = state_dir / "kernel.cursor"
+    cursor = read_text(cursor_file)
+    argv = [journalctl, "-o", "json", "--no-pager", "-q", "_TRANSPORT=kernel"]
+    argv += [f"--after-cursor={cursor}"] if cursor else ["-n", "1"]
+    out = command_out(argv)
+    if out is None:
+        cursor_file.unlink(missing_ok=True)  # 커서가 깨졌거나 journalctl 이 없다. 다음 번에 처음부터
+        return {}
+    entries = [json.loads(line) for line in out.splitlines() if line.strip()]
+    if entries:
+        write_atomic(cursor_file, entries[-1]["__CURSOR"] + "\n")
+    if not cursor:
+        return {}
+    messages = [message_text(e.get("MESSAGE")) or "" for e in entries]
+    return {name: sum(1 for m in messages if rx.search(m)) for name, rx in KERNEL_USB.items()}
+
+
+# ---------- 백엔드 스레드 CPU (S15P31E111-220) ----------
+# 11/10 ssafy-01 은 한 코어가 5분 동안 100% 였는데 어느 스레드인지 몰랐다. 1분마다 스레드 틱을 남겨 두고,
+# 한 코어가 THREADS_OVER 를 넘은 실행에만 지난 실행 뒤 상위 TOP_THREADS 개를 한 줄로 낸다.
+# 스레드 이름(comm)은 Python 3.13 에서 모두 "python" 이다 (OS 스레드 이름은 3.14 부터 붙는다. 11/11 노트북 3.13.13 에서 확인)
+
+THREADS_OVER = 90.0
+TOP_THREADS = 5
+
+
+def task_stat(text):
+    """/proc/<pid>/task/<tid>/stat → (이름, utime+stime 틱, 시작 틱, 마지막 코어). 이름에 공백·괄호가 있어도 마지막 ')' 로 자른다.
+    ')' 뒤 칸 번호: 0=state(3번째 칸) … 11=utime(14) 12=stime(15) 19=starttime(22) 36=processor(39) (man 5 proc)"""
+    head, _, rest = text.rpartition(")")
+    f = rest.split()
+    return head.partition("(")[2], int(f[11]) + int(f[12]), int(f[19]), int(f[36])
+
+
+def read_threads(host, state_dir, status, root=Path("/"), hz=None, now=None):
+    """백엔드(status 의 backend_pid) 스레드 틱을 state/threads.prev 에 늘 남기고, 한 코어가 THREADS_OVER 를 넘었으면
+    지난 표본 뒤 스레드별 CPU 상위 줄(kind=threads)을 돌려준다. 아니면 None. % 는 코어 하나 기준(100 = 한 코어 전부)."""
+    prev_file = state_dir / "threads.prev"
+    pid, up = status.get("backend_pid"), read_text(root / "proc/uptime")
+    if not pid or not up:
+        prev_file.unlink(missing_ok=True)
+        return None
+    hz = hz or os.sysconf("SC_CLK_TCK")
+    uptime = float(up.split()[0])
+    snap = {}
+    for d in (root / f"proc/{pid}/task").glob("*"):
+        text = read_text(d / "stat")  # 그사이 끝난 스레드면 None
+        if text:
+            name, ticks, start, core = task_stat(text)
+            snap[f"{d.name}:{start}"] = (ticks, name, core)
+    try:
+        prev = json.loads(read_text(prev_file) or "{}")
+    except ValueError:
+        prev = {}
+    write_atomic(prev_file, json.dumps({"up": uptime, "ticks": {k: v[0] for k, v in snap.items()}}) + "\n")
+    core_max = status.get("cpu_core_max_pct")
+    old, since = prev.get("ticks"), prev.get("up")
+    if core_max is None or core_max <= THREADS_OVER or not isinstance(old, dict) or not isinstance(since, (int, float)):
+        return None
+    span = uptime - since
+    if span <= 0:
+        return None  # 다시 켰다
+    used = []
+    for key, (ticks, name, core) in snap.items():
+        tid, start = key.split(":")
+        if key in old:
+            spent = ticks - old[key]
+        elif int(start) / hz >= since:
+            spent = ticks  # 지난 표본 뒤에 생긴 스레드
+        else:
+            continue
+        used.append((100.0 * spent / hz / span, int(tid), name, core))
+    used.sort(reverse=True)
+    return {"ts": (now or datetime.datetime.now().astimezone()).isoformat(timespec="microseconds"), "host": host,
+            "kind": "threads", "cpu_core_max_pct": core_max, "backend_pid": pid,
+            "backend_cpu_pct": round(sum(u[0] for u in used), 1), "span_s": round(span, 1), "threads": len(snap),
+            "top": "; ".join(f"{tid} {name} {pct:.0f}% 코어{core}" for pct, tid, name, core in used[:TOP_THREADS])}
 
 
 def exit_label(code, status):
@@ -530,7 +631,7 @@ def part(rec, what, read):
 
 
 def read_status(host, state_dir, root=Path("/"), vcgencmd="vcgencmd", ip="ip", iw="/usr/sbin/iw", now=None,
-                systemctl="systemctl", mono_now=None):
+                systemctl="systemctl", mono_now=None, journalctl="journalctl"):
     rec = {"ts": (now or datetime.datetime.now().astimezone()).isoformat(timespec="microseconds"),
            "host": host, "kind": "status"}
     temp = read_text(root / "sys/class/thermal/thermal_zone0/temp")
@@ -569,6 +670,7 @@ def read_status(host, state_dir, root=Path("/"), vcgencmd="vcgencmd", ip="ip", i
         "usb_audio": usb_audio(root),
     })
     part(rec, "백엔드 유닛", lambda: backend(state_dir, systemctl, mono_now))
+    part(rec, "커널 USB 줄", lambda: usb_events(state_dir, journalctl))  # -220
     return {k: v for k, v in rec.items() if v is not None}
 
 
@@ -804,8 +906,9 @@ def spec_retry_due(state, now):
         return True
 
 
-def collect(base, host, journal=read_journal, status=read_status, spec=None, today=None, now=None):
-    """새 저널 줄 + 상태 한 줄 (+ 낼 때가 된 고정 제원 한 줄) 을 오늘 파일에 붙인다. 붙인 줄 수를 돌려준다.
+def collect(base, host, journal=read_journal, status=read_status, spec=None, today=None, now=None, threads=None):
+    """새 저널 줄 + 상태 한 줄 (+ 스레드 CPU 한 줄) (+ 낼 때가 된 고정 제원 한 줄) 을 오늘 파일에 붙인다. 붙인 줄 수를 돌려준다.
+    threads(host, state, 상태 줄) 은 줄 또는 None (read_threads). 예외가 나도 상태 줄은 남긴다.
     spec(host, state) 은 (열쇠, 줄) 또는 None. 열쇠는 줄을 붙인 뒤에 남긴다. 붙이다 죽으면 다음 번에 다시 낸다.
     spec 이 예외를 내면 시각을 state/spec.fail 에 남기고 하루 뒤에 다시 한다. 경고는 실패가 시작될 때 한 번만 남긴다."""
     state = base / "state"
@@ -819,6 +922,14 @@ def collect(base, host, journal=read_journal, status=read_status, spec=None, tod
     records = [r for r in (to_record(e, host) for e in entries) if r]
     note_backend_exit(entries, state)  # 상태 줄의 backend_last_exit 가 이것을 읽는다
     records.append(status(host, state))
+    if threads is not None:
+        try:
+            line = threads(host, state, records[-1])
+        except Exception as e:  # 스레드 줄 하나 때문에 상태 줄을 잃지 않는다
+            say(f"백엔드 스레드 CPU 를 못 읽었다 ({e!r}). 이번에는 뺀다")
+            line = None
+        if line:
+            records.append(line)
     due = None
     now = now or datetime.datetime.now().astimezone()
     fail_file = state / "spec.fail"
@@ -860,20 +971,34 @@ def rsync_cmd(conf, base, host):
     return ["rsync", "-t", "--append-verify", "--timeout=30", "-e", shlex.join(ssh), *files, dest]
 
 
-def sync(conf, base, host, run=subprocess.run):
-    """EC2 에 닿으면 올린다. 못 올려도 실패로 치지 않는다(다음 분에 다시). 올린 파일 크기를 state/synced.json 에 남긴다."""
+def sync(conf, base, host, run=subprocess.run, now=None):
+    """EC2 에 닿으면 올린다. 못 올려도 실패로 치지 않는다(다음 분에 다시). 올린 파일 크기를 state/synced.json 에 남긴다.
+    성공하면 오늘 파일에 전송 줄(kind=ship) 하나를 붙인다 (-220). 보낸 크기 = 지난 성공 뒤 늘어난 바이트,
+    gap_s = 지난 성공(synced.json 을 쓴 시각) 뒤 지난 초. 이 줄은 다음 올리기 때 올라간다."""
     if not (conf.get("EC2_HOST") and conf.get("EC2_USER")):
         say("EC2_HOST·EC2_USER 가 비어 있어 올리지 않는다 (파일만 남긴다)")
         return False
     before = sizes(base, host)
     if not before:
         return True
+    synced_file = base / "state" / "synced.json"
+    try:
+        prev = json.loads(read_text(synced_file) or "{}")
+    except ValueError:
+        prev = {}
+    prev_ok = synced_file.stat().st_mtime if synced_file.exists() else None
     out = run(rsync_cmd(conf, base, host), capture_output=True, text=True)
     if out.returncode != 0:
         tail = (out.stderr or "").strip().splitlines()[-1:] or [""]
         say(f"EC2 에 못 올렸다 (rsync rc={out.returncode} {tail[0]}). 다음에 다시 한다")
         return False
-    write_atomic(base / "state" / "synced.json", json.dumps(before, ensure_ascii=False, indent=0) + "\n")
+    write_atomic(synced_file, json.dumps(before, ensure_ascii=False, indent=0) + "\n")
+    now = now or datetime.datetime.now().astimezone()
+    sent = sum(max(0, size - prev[name]) if isinstance(prev.get(name), int) else size for name, size in before.items())
+    rec = {"ts": now.isoformat(timespec="microseconds"), "host": host, "kind": "ship", "sent_bytes": sent}
+    if prev_ok is not None:
+        rec["gap_s"] = round(now.timestamp() - prev_ok, 1)
+    append_lines(out_file(base, host, now.date()), [rec])
     return True
 
 
@@ -913,6 +1038,13 @@ def sample_trace(host, stage, us, minute, extra):
                       ensure_ascii=False, separators=(",", ":"))
 
 
+def sample_manager(host, us, msg, **fields):
+    """사용자 관리자가 백엔드 유닛에 대해 쓰는 줄 (11/10 노트북 systemd 255 모양: _SYSTEMD_USER_UNIT=init.scope, USER_UNIT=유닛)."""
+    entry = {"__REALTIME_TIMESTAMP": str(us), "PRIORITY": "6", "_BOOT_ID": "sample0000000000", "MESSAGE": msg,
+             "_SYSTEMD_UNIT": "user@1000.service", "_SYSTEMD_USER_UNIT": "init.scope", "USER_UNIT": BACKEND_UNIT, **fields}
+    return to_record(entry, host)
+
+
 def sample(folder, hosts, minutes=90):
     """가짜 단말들의 지난 minutes 분 치 줄을 <폴더>/<단말>/<단말>-<날짜>.jsonl 로 쓴다 (EC2 에 올라간 모양).
     로그 줄은 가짜 journald 항목을 to_record 에 넣어 만든다. 실제 운반과 같은 형식이 나온다."""
@@ -935,7 +1067,8 @@ def sample(folder, hosts, minutes=90):
             "eeprom_psu_max_current": "unset", "eeprom_boot_order": "0xf461", "eeprom_power_off_on_halt": "unset",
             "backend_git": "d936e3f develop", "backend_deployed_at": "2026-11-04T16:56:20+0900", "backend_dirty": 0,
         }]
-        restarts, up_since, last_exit = 0, minutes, {}
+        restarts, up_since, last_exit, pid = 0, minutes, {}, 1234 + 100 * i
+        unit_name = f"{BACKEND_UNIT} - E111 단말 백엔드 (MQTT 제어 + 버튼·LED)"
         for m in range(minutes, 0, -1):
             t = now - datetime.timedelta(minutes=m)
             us = int(t.timestamp()) * 1_000_000
@@ -954,19 +1087,31 @@ def sample(folder, hosts, minutes=90):
                 lines.append((4, f"{stamp} device.audio_in 마이크 입력 이상 1회 (그중 유실 1회, 유실 누적 {m}회)"))
             if m % 45 == 9 + i:
                 lines.append((4, f"{stamp} device.audio_out 켜 있는 동안 소리가 {2 + i}번 끊겼다"))
+            # -220: 이어폰 출력 재시작 (backend/device/device_b.py, 11/10 ssafy-01 은 4번)과 -218 사운드카드 빠짐·돌아옴 약속 줄
+            info = f"{t:%Y-%m-%d %H:%M:%S},000 INFO"
+            if i == 0 and m % 20 == 11:
+                lines += [(4, f"{stamp} device.device_b 이어폰 출력이 죽었다 - 장치가 54.9초 동안 소리를 안 가져갔다. "
+                              "닫고 쌓인 소리 0.0초를 버린다"),
+                          (6, f"{info} device.device_b 이어폰 출력을 다시 열었다 (44100Hz, USB Audio Device: - (hw:2,0) (ALSA))")]
+            if i == 0 and m == 35:
+                lines.append((6, f"{info} device.alsa_card 오디오 장치 빠짐 card=2 id=Device"))
+            if i == 0 and m == 29:  # 다른 번호로 돌아온다
+                lines.append((6, f"{info} device.alsa_card 오디오 장치 돌아옴 card=3 id=Device 빠져 있던 시간=360.0s"))
             for k, (prio, msg) in enumerate(lines):
                 entry = {"__REALTIME_TIMESTAMP": str(us + k * 1000), "PRIORITY": str(prio), "MESSAGE": msg,
                          "_SYSTEMD_UNIT": "user@1000.service", "_SYSTEMD_USER_UNIT": "e111-backend.service",
                          "_BOOT_ID": "sample0000000000"}
                 records.append(to_record(entry, host))
-            if i == 0 and m % 30 == 12:  # 백엔드가 죽고 다시 뜬다 (-207). 관리자 줄 모양은 11/10 노트북 systemd 255
-                entry = {"__REALTIME_TIMESTAMP": str(us + 9000), "PRIORITY": "4", "_BOOT_ID": "sample0000000000",
-                         "MESSAGE": f"{BACKEND_UNIT}: Main process exited, code=dumped, status=6/ABRT",
-                         "_SYSTEMD_UNIT": "user@1000.service", "_SYSTEMD_USER_UNIT": "init.scope",
-                         "USER_UNIT": BACKEND_UNIT, "EXIT_CODE": "dumped", "EXIT_STATUS": "6"}
-                records.append(to_record(entry, host))
-                restarts, up_since = restarts + 1, m
+            if i == 0 and m % 30 == 12:  # 백엔드가 죽고 systemd 가 다시 띄운다 (-207). 이때 Stopped 줄은 없다 (11/11 노트북 systemd 255)
+                records += [sample_manager(host, us + 9000, f"{BACKEND_UNIT}: Main process exited, code=dumped, status=6/ABRT",
+                                           PRIORITY="4", EXIT_CODE="dumped", EXIT_STATUS="6"),
+                            sample_manager(host, us + 15000, f"Started {unit_name}.")]
+                restarts, up_since, pid = restarts + 1, m, pid + 7
                 last_exit = {"backend_last_exit": "SIGABRT", "backend_last_exit_ts": iso_from_us(us + 9000)}
+            if i == 1 and m == 50:  # 손으로 systemctl --user restart. NRestarts 는 그대로 0 (11/10 자체망 전환 모양, -220)
+                records += [sample_manager(host, us + 9000 + k * 500, line) for k, line in enumerate(
+                    (f"Stopping {unit_name}...", f"Stopped {unit_name}.", f"Started {unit_name}."))]
+                up_since, pid = m, pid + 7
             hot = 1 if 40 <= m <= 45 and i == 0 else 0
             low = 1 if 20 <= m <= 21 and i == 1 else 0  # 입력 전압이 떨어진 2분 (-207 전원 패널)
             # 망: 짝수 번째 단말은 Wi-Fi 손님(45분 전에 주소가 바뀐다. 표가 최신 값을 고르는지 보려고), 홀수 번째는 AP(핫스팟)
@@ -982,6 +1127,7 @@ def sample(folder, hosts, minutes=90):
             if i == 0 and m <= 15:  # 마지막 15분은 선을 꽂았다 (「단말 주소」 표의 유선 IP 칸, -207 시험이 잡은 빈칸)
                 net["eth0_ip"] = "198.51.100.7"
             cpu = round(10 + (m * 17 + i * 23) % 70, 1)
+            core_max = 100.0 if i == 0 and 24 <= m <= 28 else round(min(88.0, cpu * 1.2), 1)  # 한 코어 5분 100% (11/10 01)
             temp = round(48 + i * 4 + (m % 13) * 0.7 + hot * 30, 1)
             core_v, core_a = 0.72 + cpu / 400, round(0.4 + cpu / 25, 3)
             records.append({
@@ -998,11 +1144,26 @@ def sample(folder, hosts, minutes=90):
                 "pmic_ext5v_v": 4.61 if low else round(5.19 - i * 0.04 - (m % 3) * 0.01, 3),
                 "pmic_core_v": round(core_v, 3), "pmic_core_a": core_a, "pmic_core_w": round(core_v * core_a, 3),
                 "pmic_total_w": round(core_v * core_a + 1.3, 3),
-                "fan_rpm": 0 if temp < 50 else int(2000 + (temp - 50) * 150), "cpu_core_max_pct": min(100.0, cpu * 2.5),
-                "swap_used_mb": 0, "disk_write_mb_min": round(0.2 + (m % 5) * 0.15, 2), "usb_audio": 0 if i % 2 else 1,
+                "fan_rpm": 0 if temp < 50 else int(2000 + (temp - 50) * 150), "cpu_core_max_pct": core_max,
+                "swap_used_mb": 0, "disk_write_mb_min": round(0.2 + (m % 5) * 0.15, 2),
+                "usb_audio": 0 if i % 2 or (i == 0 and 30 <= m <= 35) else 1,
                 "backend_state": "active/running", "backend_restarts": restarts, "backend_up_s": (up_since - m) * 60 + 30,
                 **last_exit,
+                # -220
+                "backend_pid": pid, "usb_disconnect": 3 if i == 0 and m == 35 else 0, "usb_hub_reset": int(i == 0 and m == 35),
             })
+            stamp30 = (t + datetime.timedelta(seconds=30)).isoformat(timespec="microseconds")
+            if core_max > THREADS_OVER:
+                records.append({"ts": stamp30, "host": host, "kind": "threads", "cpu_core_max_pct": core_max,
+                                "backend_pid": pid, "backend_cpu_pct": 104.0, "span_s": 60.0, "threads": 31,
+                                "top": f"{pid + 6} python 98% 코어2; {pid} python 3% 코어0; {pid + 11} python 1% 코어1; "
+                                       f"{pid + 12} python 1% 코어3; {pid + 3} python 0% 코어1"})
+            # 전송 줄: 홀수 번째 단말은 50~31분 전에 EC2 에 못 닿았다 (11/10 02 처럼 20분). 돌아온 첫 줄의 gap_s 가 크다
+            if not (i % 2 and 31 <= m <= 50):
+                gap = 1260.0 if i % 2 and m == 30 else round(60 + (m % 3 - 1) * 0.7, 1)
+                records.append({"ts": (t + datetime.timedelta(seconds=40)).isoformat(timespec="microseconds"),
+                                "host": host, "kind": "ship", "sent_bytes": int(2600 + (m % 7) * 150) * round(gap / 60),
+                                "gap_s": gap})
         path = Path(folder) / host / f"{host}-{now.date().isoformat()}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in records),
@@ -1029,7 +1190,7 @@ def main(argv):
     host = device_name(conf)
     if cmd in ("run", "collect"):
         note = conf.get("E111_POWER_NOTE") or None
-        n = collect(BASE, host, spec=lambda h, state: read_spec_if_due(h, state, note=note))
+        n = collect(BASE, host, spec=lambda h, state: read_spec_if_due(h, state, note=note), threads=read_threads)
         say(f"{n}줄 남김 → {out_file(BASE, host, datetime.date.today())}")
     if cmd in ("run", "sync"):
         if sync(conf, BASE, host):

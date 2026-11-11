@@ -262,6 +262,9 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 
   망 칸(-183): `wlan0_ip` `wlan0_mac` `wlan0_mode`(managed·AP) `wlan0_ssid` `wlan0_freq_mhz` `wlan0_signal_dbm`, `eth0_ip` `eth0_mac`, 기본 경로 `gateway` `gateway_dev`.
   `/sys/class/net`, `ip -j`, `/usr/sbin/iw` 에서 읽는다. 명령이 없거나 5초 안에 안 끝나면 그 칸만 빠진다.
 - `kind=spec`: 고정 제원 한 줄 (-207). 부팅 뒤 첫 실행, 날짜가 바뀐 뒤 첫 실행, 새로 배포한 뒤(`~/e111/DEPLOYED` 의 git 이 바뀜) 첫 실행에 낸다. 읽다 실패하면 경고를 한 번 남기고 하루 뒤에 다시 한다 (`state/spec.fail`). 아래 표.
+- `kind=threads`: 한 코어가 90% 를 넘은 실행에만 한 줄 (-220). 백엔드 스레드별 CPU 상위 5개 `top`("tid 이름 % 코어N; …"), `cpu_core_max_pct` `backend_pid` `backend_cpu_pct`(스레드 합, 100 = 한 코어) `span_s` `threads`(스레드 수).
+  `/proc/<backend_pid>/task/*/stat` 의 utime+stime 을 1분마다 `state/threads.prev` 에 남겨 두고 차분을 낸다. 스레드 이름은 Python 3.13 에서 모두 `python` 이다 (OS 스레드 이름은 3.14 부터).
+- `kind=ship`: 올리기(rsync)에 성공할 때마다 한 줄 (-220). `sent_bytes`(지난 성공 뒤 늘어난 바이트), `gap_s`(지난 성공 뒤 지난 초. `state/synced.json` 을 쓴 시각 기준). 이 줄은 다음 올리기 때 함께 올라간다.
 
 상태 줄에 -207 에서 더한 칸. 값을 못 읽으면 그 칸이 빠진다 (null 을 쓰지 않는다).
 
@@ -276,9 +279,11 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 
 | `disk_write_mb_min` | 지난 실행 뒤 저장 장치에 쓴 양. 통째 디스크만(파티션·zram·loop 제외). 이 운반기 쓰기도 들어간다 | MiB/분 | `/proc/diskstats` 쓴 섹터×512 차분, `state/disk.prev` |
 | `usb_audio` | USB 사운드카드가 있으면 1, 없으면 0 | 0/1 | `/proc/asound/cards` 에 `USB-Audio` |
 | `backend_state` | e111-backend 사용자 유닛 상태 (`active/running`, `activating/auto-restart` …) | 글 | `systemctl --user show -p ActiveState -p SubState` |
-| `backend_restarts` | systemd 가 다시 띄운 수. 손으로 stop·start 하면 0 부터 | 회 | 같은 명령 `NRestarts` |
+| `backend_restarts` | systemd 가 다시 띄운 수. 손으로 stop·start·restart 하면 0 부터. 대시보드에는 「자동 재시작」 열로만 나온다 | 회 | 같은 명령 `NRestarts` |
 | `backend_up_s` | 이번에 뜬 뒤 지난 시간 (running 일 때만) | 초 | `ExecMainStartTimestampMonotonic` 과 단조 시계 |
 | `backend_last_exit` · `backend_last_exit_ts` | 저널에서 본 마지막 종료 사유 (`SIGABRT`, `exit 1`)와 그 시각. 다음 종료 전까지 남는다 | 글 · 시각 | 관리자 줄 `Main process exited` 의 `EXIT_CODE`·`EXIT_STATUS`, `state/backend_exit.json` |
+| `backend_pid` | 백엔드 주 프로세스 번호 (-220). 스레드 줄이 읽는다 | - | 같은 명령 `MainPID` (0 이면 뺀다) |
+| `usb_disconnect` · `usb_hub_reset` | 지난 실행 뒤 커널 줄 수 (-220). 끊김 = `USB disconnect, device number`, 허브 리셋 = `disabled by hub (EMI?)` 와 붙어 있던 장치를 다시 초기화한 `reset … USB device number`. 처음 실행과 시스템 저널을 못 읽을 때(adm 그룹 아님)는 칸이 없다 | 회/분 | `journalctl _TRANSPORT=kernel --after-cursor`, `state/kernel.cursor` |
 
 - 종료 사유를 `systemctl show` 의 `Result`·`ExecMainStatus` 로 읽지 않는 까닭: 유닛이 다시 뜨면 systemd 가 둘을 `success`·`0` 으로 지운다 (11/10 노트북 systemd 255 에서 확인). 백엔드는 6초 뒤 다시 뜨므로 1분 표본은 거의 늘 지워진 값을 본다.
 - `systemctl --user` 는 cron 에서 `XDG_RUNTIME_DIR` 이 없어 실패한다. 운반기가 `/run/user/<uid>` 로 채워 부른다.
@@ -294,12 +299,12 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 
 
 | row | 패널 |
 |---|---|
-| 한눈에 | KPI 4개: 연결 단말(2 / 3) · 최저 입력 전압 · 최고 온도 · 백엔드 재시작 합. 그 아래 「단말 현황」 표 (단말마다 한 줄: 상태 · 마지막 수신 s · 온도 · 입력 전압 · 전력 · CPU 최대 · 남은 메모리 · 사운드카드 · 백엔드 · 재시작 · IP · Wi-Fi) |
+| 한눈에 | KPI 4개: 연결 단말(2 / 3) · 최저 입력 전압 · 최고 온도 · 백엔드 재시작 합. 그 아래 「단말 현황」 표 (단말마다 한 줄: 상태 · 마지막 수신 s · 온도 · 입력 전압 · 전력 · CPU 최대 · 남은 메모리 · 사운드카드 · 백엔드 · 자동 재시작(NRestarts) · IP · Wi-Fi) |
 | 전원 | 입력 전압·저전압 · 코어·레일 합 전력 |
-| 열·성능 | 온도·팬 · CPU%·코어 최대 · 클럭·스로틀 |
+| 열·성능 | 온도·팬 · CPU%·코어 최대 · 클럭·스로틀 · 스레드 CPU 상위(표, -220) |
 | 메모리·저장 | 남은 메모리 추이 · 스왑 사용 · SD 쓰기 · 디스크 여유 |
-| 오디오·백엔드 | 사운드카드 연결 · 백엔드 재시작 추이 · 오디오 이상 · 백엔드 상태(표) |
-| 네트워크 | 단말 주소(표) · Wi-Fi 신호 · 접속·끊김 · MQTT 사건 |
+| 오디오·백엔드 | 사운드카드 연결 · USB 끊김·리셋 · 오디오 이상 · 백엔드 재시작 추이 · 오디오 장치(표) · 백엔드 상태(표) |
+| 네트워크 | 단말 주소(표) · 마지막 전송(표) · Wi-Fi 신호 · 접속·끊김 · MQTT 사건 |
 | 고정 제원 | 고정 제원표 (지난 7일 안 단말별 최신 spec) |
 | 발화 추적 (기본 접힘) | 계측 줄 수 · 버림·안 보냄 · 말 끝→STT 결과 · 재생 지시→첫 샘플 · 한 발화의 줄(변수 `발화 키`) · 화면 명령. 백엔드를 `--log` 로 띄운 단말만 찬다 (-183, [e2e-trace.md](e2e-trace.md)) |
 | 로그 (기본 접힘) | 백엔드 종료 기록 · E111 로그 |
@@ -311,6 +316,17 @@ EC2 에 apt 로 깐 nginx 가 HTTPS 를 받고 `/grafana/` 를 `127.0.0.1:3000` 
 - 단말 색 고정은 시계열에만: ssafy-01 초록 · 02 파랑 · 03 주황 · 04 보라. 한 패널에 두 값이면 둘째 값은 점선이다. 범례는 표(값 패널 last·min·max, 횟수 막대 합).
 
 「오디오 이상」은 백엔드 device 로거 경고 `이어폰 출력 이상 N회` · `마이크 입력 이상 N회` · `켜 있는 동안 소리가 N번 끊겼다` 의 N 을 더한다. 출력·입력을 닫을 때 한 번 찍히는 줄이라 닫은 시각에 몰려 보이고, 문구가 바뀌면 0 이 된다 (`tests/test_dashboard.py` 가 문구를 본다).
+「이어폰 출력 재시작」 막대는 `이어폰 출력이 죽었다` 줄 수다 (`backend/device/device_b.py`. 이 줄 뒤에 출력을 다시 연다). 11/10 자체망 1회차 ssafy-01 의 4번이 앞의 세 막대에는 안 잡혔다 (-220).
+
+「백엔드 재시작 합」 KPI 와 「백엔드 재시작 추이」는 백엔드 유닛의 systemd `Started e111-backend.service …` 줄을 센다 (-220). 손 재시작·자동 재시작·부팅이 모두 이 줄 하나를 남긴다.
+`NRestarts` 는 손으로 재시작하면 0 부터라 11/10 자체망 전환의 systemctl 재시작 4번을 0 으로 보였다. 자동 재시작에는 `Stopped` 줄이 없어서 그 줄로는 못 센다 (11/11 노트북 systemd 255 사용자 유닛으로 확인).
+「추이」의 둘째 막대는 `Main process exited` 줄(비정상 종료) 수다.
+
+「오디오 장치」 표는 S15P31E111-218 백엔드가 내는 INFO 한 줄을 그대로 보인다: `오디오 장치 빠짐 card=<번호> id=<ALSA id>`, `오디오 장치 돌아옴 card=<번호> id=<ALSA id> 빠져 있던 시간=<초>s`. 돌아온 카드 번호가 바뀌었는지 이 표로 본다.
+**이 줄 모양은 -218 과 정한 약속이다. 바꾸려면 두 쪽을 같이 바꾼다** (`tests/test_dashboard.py` 의 `CARD_LINES`).
+
+「마지막 전송」 표: 단말마다 마지막 `kind=ship` 줄 시각, 지난 초(180 넘으면 빨강), 보낸 크기, 범위 안 가장 긴 `gap_s`(180 넘으면 주황 = EC2 와 끊긴 구간이 있었다). 전송 줄은 다음 올리기에 실려 가므로 정상일 때도 지난 초가 60~130 이다.
+「스레드 CPU 상위」 표: `kind=threads` 줄. 한 코어가 1분 평균 90% 를 넘은 분마다 한 줄이다.
 
 **라벨을 늘리지 않았다.** 계측 줄은 로그 줄(msg)에 JSON 그대로 들어가고, 패널이 조회할 때 `| json` 으로 펼친다. 발화 키·세션·줄 이름을 라벨로 올리면 Loki 스트림이 그 수만큼 곱절이 된다. `tests/test_dashboard.py` 가 이 라벨 집합을 지킨다.
 단말을 건너는 구간은 LogQL 로 못 잇는다. 그래서 대시보드에는 같은 단말 구간만 있다. 말 끝 → 첫 소리는 `tools/utt_trace` 로 낸다.
@@ -352,9 +368,17 @@ EC2_LOG_DIR=/tmp/e111-logs docker compose -f infra/monitoring/ec2/compose.yaml -
 
 표본 대신 진짜 회차의 계측 로그를 넣어 패널을 보려면 `e2e-trace.md` "대시보드로 보기" 를 따른다.
 
+EC2 에서 받은 지난 날 파일(시각이 3시간보다 오래된 줄)을 넣으면, 지난 구간 조회는 Loki 가 메모리에 든 덩어리를 안 보고 저장소만 본다(`query_ingesters_within` 기본 3시간).
+그래서 일부 줄이 30분쯤(덩어리를 내려 쓸 때까지) 안 보인다. 바로 보려면 Loki 에 내려 쓰기를 시킨다 (11/11, 11/10 파일로 확인: 01 status 503 → 557줄).
+
+```bash
+docker exec e111-logs-test-grafana-1 wget -qO- --post-data='' http://loki:3100/flush
+```
+
 시험: `.venv/bin/python -m pytest infra/monitoring -q` (journald·vcgencmd·EC2 없이 돈다). `tests/test_dashboard.py` 는 쿼리가 읽는 칸이 운반기 줄에 있는지도 본다.
 
 -207 에서 이 절차로 새 패널 쿼리를 Grafana `/api/ds/query` 로 하나씩 보내 값이 나오는 것과, 표 세 개(단말 주소·고정 제원표·백엔드 상태)가 화면에 채워지는 것을 봤다 (11/10, 표본 데이터).
+-220 에서는 표본(단말 이름 ssafy-03·04)과 11/10 자체망 1회차 EC2 파일(ssafy-01·02)을 같이 넣어, 바뀐 패널 쿼리와 새 표 셋을 화면으로 봤다 (11/11).
 같은 날 row 재배치 뒤에도 모든 쿼리를 다시 보내고 전체 화면을 찍었다. 단말 이름을 `ssafy-01 ssafy-02 ssafy-03` 으로 주면 단말 색 고정도 보인다.
 새로 띄운 Grafana 의 첫 화면에 "Loki plugin failed" 가 한 번 떴고, 다시 열자 사라졌다.
 
