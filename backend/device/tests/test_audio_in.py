@@ -1465,3 +1465,41 @@ def test_모듈을_열_때_sounddevice_를_import_하지_않는다():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert out.stdout.strip() == "False"
+
+
+# --- 열린 스트림 수와 PortAudio 락 (S15P31E111-218) -----------------------------------
+
+
+def test_마이크_스트림을_열고_닫으면_열린_스트림_수가_오르내린다(monkeypatch):
+    fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    pa = alsa_card.PortAudio()
+    source = DeviceSource(portaudio=pa)
+    source.start(lambda pcm: None)
+    assert pa.streams == 1
+    source.stop()
+    assert pa.streams == 0
+
+
+def test_표본율을_고르다_실패한_마이크_스트림은_세지_않는다(monkeypatch):
+    """처음 여는 회차는 16000 · 32000 을 열어 보고 실패한 뒤 48000 에서 멎는다 (파이). 실패한 것은 남지 않는다."""
+    streams = fake_sounddevice(monkeypatch, fail_first=2, cards=PI_CARDS)
+    pa = alsa_card.PortAudio()
+    source = DeviceSource(portaudio=pa)
+    source.start(lambda pcm: None)
+    assert len(streams) == 3 and pa.streams == 1
+    source.stop()
+    assert pa.streams == 0
+
+
+def test_마이크_열기는_PortAudio_락을_쥔다(monkeypatch):
+    fake_sounddevice(monkeypatch, cards=PI_CARDS)
+    pa = alsa_card.PortAudio()
+    source = DeviceSource(portaudio=pa)
+    opened = threading.Event()
+    with pa.lock:
+        t = threading.Thread(target=lambda: (source.start(lambda pcm: None), opened.set()))
+        t.start()
+        assert not opened.wait(0.1), "감시 스레드가 목록을 다시 읽는 중에 마이크 스트림을 만들면 안 된다"
+    assert opened.wait(1.0)
+    t.join(1.0)
+    source.stop()

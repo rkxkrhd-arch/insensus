@@ -41,14 +41,26 @@
 # ---- 스레드 ----
 #
 # **거의 전부 루프 스레드다.** attach · start · handle · close 와 WebSocket 처리기가 다
-# A 의 asyncio 루프 위에서 돈다. 다른 스레드에서 불리는 함수는 아래 여섯이다. 위 다섯은 call_soon_threadsafe 로
+# A 의 asyncio 루프 위에서 돈다. 다른 스레드에서 불리는 함수는 아래 일곱이다. attached() 말고는 call_soon_threadsafe 로
 # 루프에 넘기고, attached() 만 넘기지 않고 그 자리에서 읽는다.
 #
 #   spoken()          받아 적는 쪽의 작업 스레드
 #   translated()      재생 스레드
 #   suggest_done()    보류 타이머 · 루프 · 끝내기(close) 스레드 (device_b.py _release)
 #   dial() · select() gpiozero 스레드 (아래 "다이얼")
+#   audio()           카드 감시 스레드 (아래 "오디오 장치", S15P31E111-218)
 #   attached()        받아 적는 쪽의 작업 스레드. _loop 과 화면 목록을 락 없이 읽기만 한다 (device_b.py _suspects)
+#
+# ---- 오디오 장치 (S15P31E111-218) ----
+#
+# 오디오 장치(USB 카드)가 빠지면 device.info 에 audio 칸을 실어 다시 민다. 새 메시지를 안 만든다 - device.info 가
+# 이 단말의 상태를 담는 메시지이고, 붙자마자 미는 묶음(_snapshot)에도 이미 들어 있다.
+#
+#   audio   "ok" (있다) · "missing" (없다 - 화면이 「오디오 장치 없음」을 그릴 값)
+#           카드를 안 보는 회차(감시가 없다 · /proc/asound 가 없다)에는 **칸째로 뺀다** (위 "못 채우는 칸"과 같은 규칙)
+#   보내는 때  바뀔 때만. 감시 스레드가 0.25초마다 보지만 바뀐 때만 부른다 (device_b.py _on_card)
+#
+# ⚠️ 화면 앱은 아직 이 칸을 안 읽는다 (frontend/src/types/protocol.ts DeviceInfo 에 칸이 없다). 그리는 일은 화면 쪽 스토리다
 #
 # ---- 오인식 의심 단어 밑줄 (S15P31E111-191) ----
 #
@@ -441,6 +453,7 @@ class ScreenServer:
         self._session_at = None  # 그 세션을 받은 때
         self._queued = {}  # 대기열 단말 → 처음 본 때
         self._last_end = None  # 직전 발언이 끝난 사유
+        self._audio = None  # 오디오 장치 "ok" · "missing". 카드를 안 보면 None - device.info 에서 칸째로 뺀다 (머리 "오디오 장치")
         # --- 발화 ---
         self._seq = 0  # 화면이 쓰는 수신 순번. B 가 매긴다 (계약 §5-4)
         self._said = []  # 이번 발언에서 받아 적힌 문장들
@@ -663,6 +676,28 @@ class ScreenServer:
     def select(self):
         """다이얼 누름. ⚠️ **gpiozero 스레드**에서 불린다 (머리 "다이얼")."""
         self._post_input(message("input.select", {}))
+
+    def audio(self, present):
+        """오디오 장치(USB 카드)가 있나 (머리 "오디오 장치"). ⚠️ **카드 감시 스레드**에서 불린다. 바뀌면 device.info 를 다시 민다.
+
+        start() 전(루프가 없다)이면 값만 적어 둔다 - 붙는 화면이 _snapshot 으로 받는다.
+        """
+        value = "ok" if present else "missing"
+        loop = self._loop
+        if loop is None:
+            self._audio = value
+            return
+        try:
+            loop.call_soon_threadsafe(self._set_audio, value)
+        except RuntimeError:
+            pass  # 루프가 닫혔다 (spoken() 과 같다)
+
+    def _set_audio(self, value):
+        """위 audio() 가 루프 스레드에서 이어 도는 자리."""
+        if value == self._audio:
+            return
+        self._audio = value
+        self._send_all(self._device_info_message())
 
     def _post_input(self, body):
         loop = self._loop
@@ -926,14 +961,17 @@ class ScreenServer:
         return bodies
 
     def _device_info_message(self):
-        return message("device.info", {
+        payload = {
             "deviceNo": self.device_no,
             "role": self.role,
             "lang": self.lang,
             # 계약상 false 면 설정 화면이다 (frontend/src/types/protocol.ts:17). 지금 화면 앱은 받아 두기만 한다.
             # 판정은 device/configured.py, 저장 뒤 true 로 바꾸는 것은 mark_configured
             "configured": self.configured,
-        })
+        }
+        if self._audio is not None:
+            payload["audio"] = self._audio  # 머리 "오디오 장치" (-218). 카드를 안 보면 칸째로 뺀다
+        return message("device.info", payload)
 
     def _session_message(self, state):
         return message("session", {"state": state, "sessionId": self._session})

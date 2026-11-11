@@ -92,7 +92,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from device.alsa_card import CardWatch
+from device import alsa_card
+from device.alsa_card import CardWatch, holding_portaudio
 from device.log_gate import LogGate
 
 _log = logging.getLogger(__name__)
@@ -304,11 +305,14 @@ class DeviceSink:
     """
 
     def __init__(
-        self, samplerate: int, device: int | str | None = None, *, now: Callable[[], float] = time.monotonic
+        self, samplerate: int, device: int | str | None = None, *, now: Callable[[], float] = time.monotonic,
+        portaudio: alsa_card.PortAudio | None = None,
     ) -> None:
         self.samplerate = samplerate
         self._device = device
         self._now = now  # 시계. 시험에서 가짜를 준다 (stalled_s)
+        # 스트림을 만드는 동안 쥐는 락과 열린 스트림 수 (S15P31E111-218, alsa_card.py 「다시 꽂으면」). 시험이 따로 준다
+        self._portaudio = portaudio if portaudio is not None else alsa_card.PORTAUDIO
         self._called_at: float | None = None  # PortAudio 가 콜백을 마지막으로 부른 때 (S15P31E111-204)
         self.device_name: str | None = None  # 열려고 고른 장치. open() 이 채운다
         # ⚠️ 이름으로 못 찾아 **기본 장치로 떨어졌나.** 단말에서 그 길은 HDMI 로 가고,
@@ -349,6 +353,7 @@ class DeviceSink:
             return 0.0
         return max(0.0, self._now() - called)
 
+    @holding_portaudio  # 감시 스레드가 PortAudio 목록을 다시 읽는 일과 겹치지 않게 (S15P31E111-218)
     def open(self, pull: Pull) -> None:
         if self._stream is not None:
             return
@@ -357,6 +362,8 @@ class DeviceSink:
         import sounddevice
 
         def callback(outdata, frames, time_info, status) -> None:
+            # ⚠️ PortAudio 의 C 스레드에서 불린다. I/O 를 안 하고, 쥐는 락은 pull 안의 통 락(EarOutput._lock) 하나뿐이다 -
+            #    늦으면 소리가 끊긴다 (device_b 머리 「-218」 잠금 순서)
             self._called_at = self._now()  # 「살아 있다」 표시 (stalled_s). 락도 I/O 도 없다
             if status:
                 # ⚠️ 콜백 안에서는 세기만 한다. 여기서 로그를 쓰면 그 I/O 가 콜백을 늦춰
@@ -448,6 +455,7 @@ class DeviceSink:
             device=device,
             callback=callback,
         )
+        self._portaudio.opened()  # 닫힐 때까지 PortAudio 목록을 다시 읽지 않는다 (alsa_card.py 「다시 꽂으면」)
         self._called_at = self._now()  # 첫 콜백 전까지는 연 때부터 잰다
         try:
             stream.start()
@@ -455,6 +463,7 @@ class DeviceSink:
             # 연 것을 닫고 _stream 도 비워 둔 채로 올린다. 여기서 객체를 남기면 다음 open 이
             # "이미 열려 있다"고 보고 그냥 돌아가, 열린 줄 알면서 소리가 안 나간다.
             stream.close()
+            self._portaudio.closed()
             raise
         self._stream = stream
 
@@ -478,6 +487,7 @@ class DeviceSink:
         # pull() 은 통만 자르고 돌아온다.
         stream.stop()
         stream.close()
+        self._portaudio.closed()
 
     def abort(self, timeout: float) -> bool:
         """콜백이 멎은(죽은) 스트림을 닫는다. timeout 안에 끝나면 참 (S15P31E111-204).
@@ -500,6 +510,9 @@ class DeviceSink:
             try:
                 stream.abort()
                 stream.close()
+                # ⚠️ 닫힌 뒤에만 센다. 시간이 차 버려 둔 스트림은 안 센다 - 그러면 PortAudio 목록을 영영 다시 안 읽는다.
+                #    닫혔는지 모르는 스트림이 있는 채로 Pa_Terminate 를 부르면 안 되기 때문이다 (alsa_card.py 「다시 꽂으면」)
+                self._portaudio.closed()
             except Exception:  # noqa: BLE001 - 죽은 스트림이다. 닫다 난 오류로 다시 열기를 막지 않는다
                 _log.warning("죽은 이어폰 출력을 닫다 예외가 발생했다 (무시한다)", exc_info=True)
             finally:
@@ -601,12 +614,15 @@ class EarOutput:
         """
         if self._open:
             return self._utterance
-        self._open = True
         # 이번 개방 구간만 센다. 누적으로 두면 한 번 끊긴 뒤로는 깨끗하게 쓴 구간을
         # 닫을 때마다 「끊겼다」가 또 찍혀, 진단이 엉뚱한 데를 가리킨다.
         # DeviceSink.close() 가 _underflow_mark 로 막은 것과 같은 자리다.
+        # ⚠️ 번호를 **먼저** 올리고 열림을 세운다 (S15P31E111-218). 감시 스레드가 여는 동안 이어폰 스레드가 is_open 을 보고
+        #    begin() 을 부를 수 있다. 열림을 먼저 세우면 그 begin() 뒤에 여기 begin() 이 와서 그 발화 번호가 낡고,
+        #    그 발화의 소리가 말없이 버려진다 (write 의 「번호가 다르다」)
         utterance = self.begin()
         self.starved_total = 0
+        self._open = True
         try:
             self._sink.open(self._pull)
         except BaseException:

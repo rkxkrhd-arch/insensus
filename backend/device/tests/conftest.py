@@ -8,3 +8,15 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+
+import pytest  # noqa: E402 - 위 sys.path 를 넣은 뒤에 device 를 들인다
+
+from device import alsa_card  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _fresh_portaudio(monkeypatch):
+    """시험마다 새 PortAudio 를 준다 (S15P31E111-218). 열린 스트림 수가 프로세스에 하나라, 닫지 않고 끝난 시험이
+    다음 시험의 「목록 다시 읽기」를 막지 않게."""
+    monkeypatch.setattr(alsa_card, "PORTAUDIO", alsa_card.PortAudio())

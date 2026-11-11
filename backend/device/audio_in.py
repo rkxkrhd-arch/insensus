@@ -97,7 +97,8 @@ from operator import mul
 from pathlib import Path
 from typing import Protocol
 
-from device.alsa_card import CardWatch
+from device import alsa_card
+from device.alsa_card import CardWatch, holding_portaudio
 from device.log_gate import LogGate
 
 _log = logging.getLogger(__name__)
@@ -474,7 +475,8 @@ class DeviceSource:
     """
 
     def __init__(
-        self, device: int | str | None = None, *, capture_rate: int | None = None
+        self, device: int | str | None = None, *, capture_rate: int | None = None,
+        portaudio: alsa_card.PortAudio | None = None,
     ) -> None:
         if capture_rate is not None and (
             capture_rate < SAMPLE_RATE or capture_rate % SAMPLE_RATE
@@ -483,6 +485,8 @@ class DeviceSource:
                 f"여는 값은 {SAMPLE_RATE}Hz 의 정수배여야 한다. 받은 것: {capture_rate}Hz"
             )
         self._device = device
+        # 스트림을 만드는 동안 쥐는 락과 열린 스트림 수 (S15P31E111-218, alsa_card.py 「다시 꽂으면」). 시험이 따로 준다
+        self._portaudio = portaudio if portaudio is not None else alsa_card.PORTAUDIO
         self.device_name: str | None = None  # 열려고 고른 장치. start() 가 채운다
         # ⚠️ 이름으로 못 찾아 **기본 장치로 떨어졌나.** 부르는 쪽(LED·상태)이 이 값을 보고
         # 사람에게 알릴 수 있게 내놓는다 — 로그 한 줄은 회의 중에 아무도 안 본다.
@@ -501,6 +505,7 @@ class DeviceSource:
         self.input_overflows = 0  # PortAudio 가 버린 입력 횟수 (누적)
         self.callback_warnings = 0  # 유실 말고 다른 이상까지 포함한 횟수 (누적)
 
+    @holding_portaudio  # 감시 스레드가 PortAudio 목록을 다시 읽는 일과 겹치지 않게 (S15P31E111-218). 작업 스레드가 부른다
     def start(self, on_block: OnBlock) -> None:
         if self._stream is not None:
             return
@@ -615,12 +620,14 @@ class DeviceSource:
                 device=device,
                 callback=callback,
             )
+            self._portaudio.opened()  # 닫힐 때까지 PortAudio 목록을 다시 읽지 않는다 (alsa_card.py 「다시 꽂으면」)
             try:
                 stream.start()
             except BaseException:
                 # 연 것을 닫는다. 여기서 객체를 남기면 다음 open 이 "이미 열려 있다"고 보고
                 # 그냥 돌아가, 마이크가 열린 줄 알면서 소리가 안 들어온다.
                 stream.close()
+                self._portaudio.closed()
                 raise
             return stream, factor
 
@@ -687,8 +694,12 @@ class DeviceSource:
             )
         # ⚠️ PortAudio 콜백 안에서 부르면 안 된다. Pa_StopStream 은 그 콜백이 끝나기를
         # 기다리므로 영영 안 돌아온다. 그래서 MicInput.close 가 그 경우를 막는다.
+        # ⚠️ 빠진 카드의 마이크도 stop() 으로 닫힌다. 입력만 있는 스트림은 버퍼를 비울 것이 없어 콜백 스레드가
+        #    고리 맨 위에서 바로 나온다 (alsa_card.py 「한 코어 100%」 ④ 의 같은 고리. PortAudio v19.6.0
+        #    pa_linux_alsa.c:4246-4260, 출력 통이 비었나는 pa_process.c:1656-1659 - 입력만이면 늘 비었다)
         stream.stop()
         stream.close()
+        self._portaudio.closed()
 
 
 class MicInput:
