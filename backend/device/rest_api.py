@@ -51,6 +51,8 @@ _log = logging.getLogger(__name__)
 SCHEMA = 1  # infra/device-config.md §3. control/settings.py SCHEMA 와 같아야 한다 (시험이 맞춰 본다)
 CONFIG = "/api/config"
 LOG = "/api/log"
+QUIT = "/api/quit"  # 설정 화면 「종료」 (S15P31E111-217 화면 → -224 백엔드)
+QUIT_DELAY_S = 0.5  # 200 을 답한 뒤 이만큼 지나서 끈다 — 답이 화면에 닿을 시간
 
 SESSION_KEYS = ("id", "started", "ended")
 LINE_KEYS = ("n", "session", "at", "kind", "sender", "turn", "idx", "lang", "text", "heard", "local_id")
@@ -201,11 +203,14 @@ class RestApi:
                                그래서 role · lang 은 「시작할 때 값」이다 — 바꾼 뒤 지금 언어는 device.info 가 보인다
     on_lang                    저장한 언어를 지금 돌고 있는 단말에 거는 함수 (DeviceB.set_lang, S15P31E111-203).
                                **루프 스레드**에서 부른다.  None 이면 저장만 한다
+    quit                       설정 화면 「종료」가 부르는 함수 (S15P31E111-224, main.py _quit_units: 화면 앱 · 백엔드 유닛을
+                               같이 멈춘다).  POST /api/quit 이 200 을 답한 뒤 QUIT_DELAY_S 지나서 루프 스레드에서 부른다.
+                               None 이면(유닛 밖에서 띄운 노트북 회차) 404 — 화면은 「아직 이 단말에서 종료할 수 없습니다」로 받는다
     """
 
     def __init__(self, *, config_path, read_config, device_no, role, lang, roles, langs, app_version,
                  screen=None, log_path=None, pinned=(), voices=(), voice=None, apply_voice=None,
-                 on_lang=None):
+                 on_lang=None, quit=None):
         self.config_path = Path(config_path)
         self._read_config = read_config
         self.device_no = device_no
@@ -221,6 +226,7 @@ class RestApi:
         self.voice = voice
         self._apply_voice = apply_voice
         self._on_lang = on_lang
+        self._quit = quit
 
     def attach(self, app):
         """화면 앱 서버에 /api/* 를 단다.  /ws 와 같은 자리에서 한 번.
@@ -232,6 +238,7 @@ class RestApi:
         app.router.add_get(CONFIG, self._get_config)
         app.router.add_put(CONFIG, self._put_config)
         app.router.add_get(LOG, self._get_log)
+        app.router.add_post(QUIT, self._post_quit)
 
     def current(self):
         """GET /api/config 의 몸통 — **다시 띄우면 돌 값**이다.
@@ -303,6 +310,26 @@ class RestApi:
         if self.screen is not None and not voice_only:
             self.screen.mark_configured()  # device.info 한 번. 위에서 건 언어를 싣는다
         return web.json_response(self.current())
+
+    async def _post_quit(self, _request):
+        """POST /api/quit — 설정 화면 「종료」 (S15P31E111-224).  200 을 **먼저** 답하고 QUIT_DELAY_S 뒤에 끄는 함수를 부른다.
+
+        끄는 함수는 이 프로세스까지 멈추므로(main.py _quit_units: e111-backend 유닛) 답을 보낸 뒤에 불러야 화면이 「종료하는 중…」을
+        받는다.  그 뒤 연결이 끊기면 화면의 연결 중 덮개가 이어 받는다 (frontend quitApp.ts).  quit 이 없으면 404 — 화면 규칙이
+        404 · 405 를 「아직 이 단말에서 종료할 수 없다」로 본다.
+        """
+        if self._quit is None:
+            return _error(404, "이 단말에서는 끌 수 없다")
+
+        def go():
+            try:
+                self._quit()
+            except Exception:  # noqa: BLE001 - 무엇을 내든 루프는 지킨다. 못 끈 것은 로그로 남고 화면은 시한 뒤 「종료하지 못했습니다」
+                _log.exception("끄는 함수가 예외를 냈다")
+
+        asyncio.get_running_loop().call_later(QUIT_DELAY_S, go)
+        _log.warning("설정 화면에서 종료를 눌렀다. %.1f초 뒤 끈다", QUIT_DELAY_S)
+        return web.json_response({"ok": True})
 
     async def _get_log(self, request):
         session = request.query.get("session") or None  # 빈 ?session= 은 거르지 않는다 (빈 목록으로 답하지 않게)

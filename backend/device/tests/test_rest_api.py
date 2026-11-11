@@ -10,6 +10,7 @@
 
 import asyncio
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -52,11 +53,11 @@ def save(path, role, lang):
 
 
 def api(config, *, screen=None, log_path=None, role=PARTICIPANT, lang="ko", pinned=(), voice=None, apply_voice=None,
-                 on_lang=None):
+        on_lang=None, quit=None):
     return RestApi(config_path=config, read_config=settings.read_config, device_no=ME, role=role, lang=lang,
                    roles=settings.FIELDS["role"][1], langs=settings.FIELDS["lang"][1], app_version=VERSION,
                    screen=screen, log_path=log_path, pinned=pinned,
-                   voices=settings.FIELDS["voice"][1], voice=voice, apply_voice=apply_voice, on_lang=on_lang)
+                   voices=settings.FIELDS["voice"][1], voice=voice, apply_voice=apply_voice, on_lang=on_lang, quit=quit)
 
 
 def serve(rest, scenario, *, bundle=None, screen=None):
@@ -796,3 +797,53 @@ def test_device_b_set_voice_keeps_the_name_for_the_next_sentence_and_leaves_the_
     DeviceB.set_voice(b, "male")
     assert (b._voice, tts.voice) == ("male", 0)
     DeviceB.set_voice(SimpleNamespace(_tts=None, _voice="male"), "female")  # --play 없는 단말에서도 뜻이 있다
+
+
+# ---- POST /api/quit (S15P31E111-224) ----
+
+
+def test_post_quit_answers_200_first_and_calls_quit_after_the_delay(tmp_path):
+    """설정 화면 「종료」.  답(200)이 먼저 나가고, QUIT_DELAY_S 뒤에 끄는 함수가 루프에서 불린다 — 끄는 함수는 이 프로세스까지
+    멈추므로 답보다 먼저 부르면 화면이 「종료하는 중…」을 못 받는다."""
+    from device.rest_api import QUIT, QUIT_DELAY_S
+
+    called = []
+    path = configured_file(tmp_path / "device.json")
+
+    async def scenario(call, _session, _base):
+        status, body = await call("POST", QUIT)
+        at_answer = list(called)
+        await asyncio.sleep(QUIT_DELAY_S + 0.3)
+        return status, body, at_answer, list(called)
+
+    status, body, at_answer, after = serve(api(path, quit=lambda: called.append(threading.current_thread().name)), scenario)
+    assert (status, body) == (200, {"ok": True})
+    assert at_answer == []                       # 답이 나갈 때는 아직 안 불렀다
+    assert after == ["MainThread"]               # 그 뒤 루프 스레드에서 한 번
+
+
+def test_post_quit_without_a_quit_function_is_404(tmp_path):
+    """유닛 밖에서 띄운 회차(노트북)에는 끌 것이 없다.  화면 규칙(quitApp.ts)이 404 · 405 를 「아직 못 끔」으로 본다."""
+    from device.rest_api import QUIT
+
+    path = configured_file(tmp_path / "device.json")
+    [(status, body)] = run(api(path), ("POST", QUIT, {}))
+    assert status == 404 and "error" in body
+
+
+def test_a_quit_function_that_raises_is_logged_not_fatal(tmp_path, caplog):
+    from device.rest_api import QUIT, QUIT_DELAY_S
+
+    def boom():
+        raise RuntimeError("systemctl 없음")
+
+    path = configured_file(tmp_path / "device.json")
+
+    async def scenario(call, _session, _base):
+        status, _ = await call("POST", QUIT)
+        await asyncio.sleep(QUIT_DELAY_S + 0.3)
+        return status
+
+    with caplog.at_level(logging.ERROR, logger="device.rest_api"):
+        assert serve(api(path, quit=boom), scenario) == 200
+    assert "끄는 함수가 예외를 냈다" in caplog.text

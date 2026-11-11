@@ -58,6 +58,10 @@ from control.device_info import APP_VERSION
 from control.settings import FIELDS, read_config
 from device.configured import given_args, is_configured
 from device.gpio_in import GpioInput
+
+# 설정 화면 「종료」(S15P31E111-224)가 멈추는 사용자 유닛. 화면 앱을 **같이** 멈춘다 — 백엔드만 내리면 키오스크(Restart=always)가
+# 「연결 중」을 영원히 보인다. 다시 켜는 길은 바탕화면 「E111 시작」 (infra/systemd/README.md)
+QUIT_UNITS = ("e111-kiosk.service", "e111-backend.service")
 from device.gpio_led import StatusLed
 
 
@@ -312,6 +316,25 @@ def _models(*, play, langs):
     return mt, tts, Glossary.load(glossary_path), suggesters, split_clauses
 
 
+def _in_user_unit():
+    """systemd 유닛 안에서 돌고 있나.  systemd 가 서비스마다 INVOCATION_ID 를 준다 (systemd.exec(5)).  유닛 밖(노트북 python -m main)
+    에서는 끌 유닛이 없으니 /api/quit 을 안 단다 (_routes)."""
+    return bool(os.environ.get("INVOCATION_ID"))
+
+
+def _quit_units():
+    """설정 화면 「종료」 — 화면 앱과 백엔드 유닛을 함께 멈춘다 (S15P31E111-224, rest_api.py _post_quit 가 200 을 답한 뒤 부른다).
+
+    ⚠️ 자기 자신(e111-backend)을 멈추는 명령이라 **새 세션으로 떼어 놓고** 돌린다.  --no-block 으로 두 멈춤 작업을 systemd 에
+       걸어 두기만 하고 바로 돌아온다 — 유닛이 KillMode=mixed 라 TimeoutStopSec(5초) 뒤에는 이 자식까지 죽는데, 걸어 둔 작업은
+       systemd 가 끝까지 한다.  sudo 없음 (사용자 유닛).  결과는 안 기다린다 — 기다릴 프로세스가 곧 없어진다
+    """
+    import subprocess
+
+    subprocess.Popen(["systemctl", "--user", "--no-block", "stop", *QUIT_UNITS], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def _routes(args, device):
     """화면 앱 서버에 더 다는 라우트: /ws(화면 WS) 와 /api/*(설정 저장 · 대화 기록, S15P31E111-194).
 
@@ -327,7 +350,8 @@ def _routes(args, device):
                   role=args.role, lang=args.lang, roles=FIELDS["role"][1], langs=FIELDS["lang"][1],
                   app_version=APP_VERSION, screen=device.screen, log_path=args.session_log_path,
                   pinned=args.pinned, voices=FIELDS["voice"][1], voice=args.voice,
-                  apply_voice=device.set_voice, on_lang=device.set_lang)
+                  apply_voice=device.set_voice, on_lang=device.set_lang,
+                  quit=_quit_units if _in_user_unit() else None)
 
     def attach(app):
         device.screen.attach(app)
