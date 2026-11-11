@@ -139,6 +139,8 @@ def bad_turn():
         # 자기 발화가 돌아오는 것은 내가 발언자일 때다. 아니면 #4(not_speaker)에서 먼저 걸린다 (!48)
         (payload_of(sender=ME), ME, Reason.SELF, f"{SESSION}/1/{ME}/1", None),
     ],
+    # 이름을 고정한다: payload 에 msg_id·시각이 들어가 수집할 때마다 이름이 달라진다. pytest-xdist 는 워커끼리 이름이 다르면 멈춘다 (-214)
+    ids=["not_json", "bad_turn_type", "other_session", "self"],
 )
 def test_버림_이유는_수신_거르기_이름이다(payload, speaker, reason, utt, detail):
     node, out = logged_node(ME, speaker)

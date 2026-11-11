@@ -47,7 +47,15 @@ def broker_up(host=HOST, port=PORT):
         return False
 
 
-needs_broker = pytest.mark.skipif(not broker_up(), reason=f"브로커 없음 {HOST}:{PORT}")
+_broker_skip = pytest.mark.skipif(not broker_up(), reason=f"브로커 없음 {HOST}:{PORT}")
+
+
+def needs_broker(test):
+    """노트북 브로커(HOST:PORT) 하나를 같이 쓰는 시험. floor/state 토픽이 하나라 둘이 같이 돌면 섞인다.
+    그래서 pytest-xdist(-n N --dist loadgroup)에서도 한 워커에서 차례로 돈다 (-214). needs_mosquitto 시험은 빈 포트에 각자 띄운다"""
+    return pytest.mark.xdist_group("shared_broker")(_broker_skip(test))
+
+
 needs_mosquitto = pytest.mark.skipif(MOSQUITTO is None, reason="mosquitto 실행 파일 없음")
 
 

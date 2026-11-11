@@ -24,6 +24,7 @@ UNIT_FILE="${E111_ROOT:-}/etc/systemd/system/$UNIT_NAME"
 PROBE=e111probe
 CANARY_IP=192.0.2.1   # TEST-NET-1 (RFC 5737). offline_judge.py 와 같은 값
 INTERVAL="${E111_CAPTURE_INTERVAL:-2}"
+SETTLE="${E111_CAPTURE_SETTLE:-1}"   # 초. tcpdump 가 뜰 때까지, 마지막 카나리가 잡힐 때까지 기다린다. 시험만 줄인다 (-214)
 OWNER="${SUDO_USER:-}"
 USER_HOME="$(getent passwd "${SUDO_USER:-$(id -un)}" 2>/dev/null | cut -d: -f6)"; USER_HOME="${USER_HOME:-$HOME}"
 OUT_PARENT="$USER_HOME/e111-capture"
@@ -96,7 +97,7 @@ do_run() {
 
   tcpdump -i any -nn -tttt -l "$(bpf)" >"$OUT/tcpdump.txt" 2>"$OUT/tcpdump.err" &
   local dump=$!
-  sleep 1
+  sleep "$SETTLE"
   ping -c 1 -W 1 "$CANARY_IP" >/dev/null 2>&1
   while :; do printf '# %s\n' "$(date -Is)"; ss -tunapH 2>/dev/null; sleep "$INTERVAL"; done >>"$OUT/ss.txt" &
   local sampler=$!
@@ -111,7 +112,7 @@ do_run() {
   trap - INT TERM
 
   ping -c 1 -W 1 "$CANARY_IP" >/dev/null 2>&1
-  sleep 1
+  sleep "$SETTLE"
   kill "$sampler" 2>/dev/null
   kill -TERM "$dump" 2>/dev/null   # SIGINT 는 안 된다: bash 가 백그라운드 작업의 SIGINT 를 무시로 넘긴다
   wait "$dump" 2>/dev/null

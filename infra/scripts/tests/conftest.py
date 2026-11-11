@@ -11,6 +11,9 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 FAKE_NAMES = ("sudo", "systemctl", "nmcli", "id", "tcpdump", "ss", "ip", "ping", "journalctl")
+# 가짜 sudo 는 적고 넘기기만 한다(fake_system.py 의 sudo 와 같은 동작). python3 으로 두면 `sudo X` 한 번에 python3 이 두 번 뜬다.
+# offline_lockdown.sh 는 유닛마다 sudo systemctl 을 불러 시험 시간의 큰 몫이 이 시작 시간이었다 (-214)
+FAKE_SUDO = '#!/bin/sh\nprintf "%s\\n" "sudo${1+ $*}" >>"$FAKE_STATE/calls.log"\n[ "${1:-}" = -v ] && exit 0\nexec "$@"\n'
 
 
 class FakeDevice:
@@ -23,7 +26,8 @@ class FakeDevice:
             d.mkdir()
         for name in FAKE_NAMES:
             path = self.bin / name
-            path.write_text(f'#!/bin/sh\nFAKE_NAME={name} exec python3 -I -S "{HERE / "fake_system.py"}" "$@"\n', encoding="utf-8")
+            body = FAKE_SUDO if name == "sudo" else f'#!/bin/sh\nFAKE_NAME={name} exec python3 -I -S "{HERE / "fake_system.py"}" "$@"\n'
+            path.write_text(body, encoding="utf-8")
             path.chmod(path.stat().st_mode | stat.S_IXUSR)
         self.save({})
 
@@ -34,6 +38,7 @@ class FakeDevice:
             "FAKE_STATE": str(self.state_dir),
             "E111_ROOT": str(self.root),
             "LANG": "C.UTF-8",
+            "E111_CAPTURE_SETTLE": "0.1",   # offline_capture.sh 의 고정 기다림 1초 ×2 를 줄인다. 가짜 tcpdump 는 기다릴 것이 없다 (-214)
             **extra,
         }
 

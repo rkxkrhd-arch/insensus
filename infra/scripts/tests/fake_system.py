@@ -181,11 +181,16 @@ def tcpdump(args):
     for line in state.get("tcpdump_lines", []):
         print(line, flush=True)
     deadline = time.time() + 60
-    while not stop["now"] and time.time() < deadline:
+    while True:
+        # 신호를 받은 뒤에도 한 번 더 센다: 진짜 tcpdump 도 이미 잡은 패킷은 내놓고 끝난다.
+        # 이것이 없으면 E111_CAPTURE_SETTLE 을 줄인 시험에서 마지막 카나리를 보기 전에 끝날 수 있다 (-214)
+        last = stop["now"] or time.time() >= deadline
         count = (STATE_DIR / "calls.log").read_text(encoding="utf-8").count("ping ") if (STATE_DIR / "calls.log").exists() else 0
         while seen < count and not state.get("canary_invisible"):
             seen += 1
             print(f"2026-11-06 12:00:0{seen}.000000 e111probe Out IP 192.0.2.2 > 192.0.2.1: ICMP echo request, id 1, seq 1, length 64", flush=True)
+        if last:
+            break
         time.sleep(0.02)
     print(f"{seen} packets captured\n{seen} packets received by filter\n0 packets dropped by kernel", file=sys.stderr, flush=True)
 

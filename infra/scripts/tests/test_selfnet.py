@@ -133,9 +133,16 @@ def lab(tmp_path):
 
 
 def stop(proc, sig=signal.SIGTERM):
+    # 신호는 본 셸에만 보낸다 (do_off 처럼). 본 셸이 끝나도 루프의 `sleep 5` 가 stdout 파이프를 쥐고 남아
+    # communicate 가 그 sleep 이 끝날 때까지(최대 5초) 기다린다. 본 셸이 끝난 뒤 남은 것을 그룹째 정리한다 (-214)
     proc.send_signal(sig)
+    rc = proc.wait(timeout=15)   # 출력이 몇 줄이라 파이프가 차지 않는다
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)   # start_payload 가 새 세션으로 띄워 pgid = pid
+    except ProcessLookupError:
+        pass
     out, _ = proc.communicate(timeout=15)
-    return proc.returncode, out
+    return rc, out
 
 
 # ---------- on: 역할 → hotspot_offline.sh ----------
