@@ -5,9 +5,28 @@ stages: [lint, test, eval, portability, deploy]
 variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PYTHONDONTWRITEBYTECODE: "1"
+  # pip 가 받은 wheel 을 러너 캐시에 둔다 (-214). 캐시를 올리고 내리는 것은 아래 .pip-cache 를 단 잡뿐이다
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  # pytest 를 잡 하나 안에서 몇 갈래로 나눌지 (-214). EC2 4코어·러너 동시 4 기준.
+  # -n auto 는 코어 수(4)만큼 띄워, 잡 4개가 겹치면 pytest 프로세스가 16개가 된다
+  PYTEST_WORKERS: "2"
+
+# 파이프라인은 MR·develop·예약에서만 만든다 (-214). 지금 잡들의 rules 를 합친 범위와 같다.
+# rules 를 빠뜨린 잡이 생겨도 브랜치 push 마다 브랜치 파이프라인이 하나 더 생기지 않게 한다 (같은 커밋에 MR 파이프라인과 두 번)
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
 
 default:
   interruptible: true
+
+# requirements-dev 를 까는 잡이 같이 쓴다. 키는 그 파일 둘(dev 가 -r 로 requirements.txt 를 읽는다)
+.pip-cache: &pip-cache
+  key:
+    files: [backend/requirements-dev.txt, backend/requirements.txt]
+  paths: [.cache/pip]
 
 # ---------- 1. 문법·컴파일 (모든 MR) ----------
 lint:
@@ -31,15 +50,17 @@ lint:
 # backend/*/tests 와 infra/monitoring(e111-logship, -142) 의 pytest 를 MR 마다 돌린다. 시험은 PortAudio·journald 없이 돈다(10/29 python:3.13-slim 확인).
 # rsync 만 apt 로 넣는다: test_logship 의 --append-verify 시험이 실제 rsync 를 로컬 폴더로 돌린다.
 # infra/scripts/tests 는 아래 test-infra 잡이 돌린다 (-213).
+# -n·--dist loadgroup(-214): 노트북 브로커 하나를 같이 쓰는 시험(needs_broker)은 한 워커에 모인다. CI 에는 브로커가 없어 건너뛴다
 test-backend:
   stage: test
   image: python:3.13-slim
+  cache: *pip-cache
   before_script:
     - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends rsync >/dev/null
     - rsync --version | sed -n 1p
     - pip install -q -r backend/requirements-dev.txt
   script:
-    - python -m pytest backend eval/asr/test_metrics.py infra/monitoring -q --junitxml=junit-backend.xml
+    - python -m pytest backend eval/asr/test_metrics.py infra/monitoring -q -n "$PYTEST_WORKERS" --dist loadgroup --junitxml=junit-backend.xml
   artifacts:
     when: always
     reports:
@@ -55,16 +76,20 @@ test-backend:
 # needs: [] 로 lint 를 기다리지 않고 test-backend 와 함께 돈다.
 # 시험은 가짜 nmcli·systemctl 로 돈다. root 에서는 "root 아니면 멈춤" 시험만 건너뛴다(11/06 python:3.13-slim root 확인).
 # procps: touch_map.sh(-69, !120)와 그 시험이 pgrep 을 부른다. slim 에는 pgrep 이 없다.
+# compileall(-214): 가짜 명령이 python3 이라 시험 하나가 python3 을 수백 번 띄운다. 이미지에 표준 라이브러리 .pyc 가 없고
+#   PYTHONDONTWRITEBYTECODE=1 이라 뜰 때마다 다시 컴파일한다(한 번 124ms, 미리 만들면 29ms. 같은 이미지 2 CPU, 11/10). 만드는 데 약 5초
 test-infra:
   stage: test
   image: python:3.13-slim
   needs: []
+  cache: *pip-cache
   before_script:
     - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends procps >/dev/null
     - pgrep -V
+    - python -m compileall -q -j0 "$(python -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')" >/dev/null
     - pip install -q -r backend/requirements-dev.txt
   script:
-    - python -m pytest infra/scripts/tests -q --junitxml=junit-infra.xml
+    - python -m pytest infra/scripts/tests -q -n "$PYTEST_WORKERS" --dist loadgroup --junitxml=junit-infra.xml
   artifacts:
     when: always
     reports:
@@ -95,9 +120,11 @@ frontend-build:
     - if: $CI_COMMIT_BRANCH == "develop"
 
 # ---------- 2. 평가 파이프라인 검증 (모델 없음, 모든 MR) ----------
+# eval·portability 잡은 needs: [] 다(-214): 시험 결과를 쓰지 않는다. 단계 순서대로 두면 가장 긴 test-infra 가 끝날 때까지 기다린다
 eval-dry:
   stage: eval
   image: python:3.13-slim
+  needs: []
   script:
     - python eval/run_mt_eval.py --dry-run --label ci --out ci-reports
   artifacts:
@@ -113,6 +140,7 @@ eval-dry:
 eval-asr-dry:
   stage: eval
   image: python:3.13-slim
+  needs: []
   variables:
     PYTHONPATH: ai/asr_twopass/src
   script:
@@ -161,8 +189,10 @@ eval-mt-pi:
 # ---------- 4. 타 OS 이식성 (읽기 전용 스크립트가 다른 배포판에서 도는지) ----------
 .portability-base: &portability
   stage: portability
+  needs: []
   script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 iw >/dev/null 2>&1 || true
+    # apt 가 미러에서 멈추면 이 잡이 러너 칸을 10분 가까이 쥔다(11/10 보통 22초, 최대 590초). 2분에서 끊고 지금처럼 다음 줄로 간다 (-214)
+    - timeout 120 sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 iw' >/dev/null 2>&1 || true
     - '[ -f infra/scripts/pi_check.sh ] || { echo "infra/scripts 없음(-48 병합 전) → 건너뜀"; exit 0; }'
     - bash infra/scripts/pi_check.sh --pretty
     - bash infra/scripts/version_check.sh --dump

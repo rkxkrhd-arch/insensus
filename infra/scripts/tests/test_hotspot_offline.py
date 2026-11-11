@@ -393,7 +393,12 @@ def test_selfnet_on_off_restores_backend_after_network(air):
     while "127.0.0.1" not in (conf / "backend.env").read_text() and time.monotonic() < end:
         time.sleep(0.05)
     assert (conf / "backend.env").read_text() == 'E111_BACKEND_ARGS="--mic --host 127.0.0.1"\n'
-    timer = [c for _, c in join.calls() if "systemd-run --user --unit=e111-selfnet-restore.service" in c]
+    # 복원 타이머는 backend.env 를 바꾼 뒤 백엔드 재시작 다음에 건다(selfnet.sh payload_setup 순서). 바로 보면 그 사이에 걸린다.
+    # 직렬에서는 틈이 짧아 지나가고 pytest -n 2(CI) 에서 fail 났다 (-214, 파이프라인 287794)
+    end = time.monotonic() + 10
+    while not (timer := [c for _, c in join.calls() if "systemd-run --user --unit=e111-selfnet-restore.service" in c]) \
+            and time.monotonic() < end:
+        time.sleep(0.05)
     assert timer, join.calls()
     secs = int(timer[0].split("--on-active=")[1].split("s")[0])
     assert 29 <= secs <= 33, timer   # 복귀 보증(시작+30) 2분(=2초) 뒤
