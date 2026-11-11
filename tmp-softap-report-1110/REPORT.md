@@ -170,7 +170,7 @@
 - `raw/logship/`: 단말의 오늘 운반 파일. `raw/ec2/`: EC2 파일과 Loki 쿼리 결과(`loki-query-1750.txt`)
 - `trace/`: pid 별 로그, `selfnet/`·`after/`·`all/` utt_trace 출력, `floor-selfnet.txt`, `status-1700-1745.csv`
 - `figs/`: 대시보드 캡처
-- PDF: `~/1557591/job/projects/S15P31E111/reports/2026-11-10/softap/E111_자체망시험_1110.pdf` (Downloads 사본)
+- PDF: `~/1557591/job/projects/S15P31E111/reports/2026-11-10/softap/E111_자체망시험_1110.pdf` (7쪽, Downloads 사본). pdftoppm 으로 쪽마다 렌더해 넘침·깨짐 없음을 봤다
 
 [^1]: `evidence/2026-11-10-pi-deploy/softap-go.sh:81` — 마지막 줄이 `[sudo]` 로 시작할 때만 sudo 입력란에 친다. 오늘 줄은 `20분[sudo] …` 였다.
     ```bash

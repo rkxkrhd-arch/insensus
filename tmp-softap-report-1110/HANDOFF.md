@@ -2,6 +2,8 @@
 
 **이 브랜치는 merge 하지 않는다.** 집에서 이어 하려고 올린 임시 자료다. MR 도 열지 않는다.
 
+11/11 최종판, PDF 포함: `E111_자체망시험_1110.pdf`(7쪽, tectonic 11/10 18:06)와 그 PDF 를 만든 `tex/softap.tex`, 최종 `REPORT.md` 로 덮어썼다. 아래 「다음 할 일」 1~3 은 끝났다.
+
 ## 어디까지 했나
 - 자료 모으기 끝: 두 단말 hotspot 폴더, journal(백엔드·NM·mosquitto·커널·sudo·sshd), logship·EC2 파일, Loki 쿼리, pid 별 utt_trace, 발언권 표, 텔레메트리 CSV.
 - 대시보드 캡처 끝: `figs/`. EC2 와 같은 jsonl 을 노트북 Grafana 13.2.5 에 띄워 찍었다. 컨테이너는 지웠다.

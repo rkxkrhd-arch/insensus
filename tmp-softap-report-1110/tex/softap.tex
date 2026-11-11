@@ -1,5 +1,4 @@
 \input{preamble.tex}
-\usepackage{graphicx}
 \thispagestyle{fancy}
 \begin{center}
 {\LARGE\bfseries E111 자체망(E111-TEST) 1회차 시험 결과\par}\vspace{4pt}
@@ -25,7 +24,7 @@
 \section{시간선}
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\scriptsize]
-\begin{scope}[xshift=1.55cm, x=0.318cm]
+\begin{scope}[xshift=1.55cm, x=0.31cm]
 \foreach \m in {0,5,...,45} {\draw[dGray!45, very thin] (\m,-0.45) -- (\m,3.75); \node[below, text=cSec] at (\m,-0.45) {17:\ifnum\m<10 0\fi\m};}
 \node[anchor=east, font=\scriptsize\bfseries] at (-0.6,3.22) {망};
 \node[anchor=east, font=\scriptsize\bfseries] at (-0.6,2.2) {백엔드};
@@ -35,28 +34,27 @@
 \fill[fOra, draw=dOra] (10.07,3.32) rectangle (33.15,3.62); \node at (21.6,3.47) {01 핫스팟 E111-TEST 17:10:04 \til{} 17:33:09};
 \fill[fBlu, draw=dBlu] (11.07,2.85) rectangle (32.02,3.15); \node at (21.6,3.0) {02 붙음 17:11:04 \til{} 17:32:01};
 % 백엔드
-\fill[fRed!70, draw=dRed] (10.17,2.05) rectangle (14.1,2.35); \node[text=dRed] at (12.13,1.88) {02 못 붙음};
+\fill[dRed!28, draw=dRed] (10.17,2.05) rectangle (14.1,2.35); \node[text=dRed] at (12.13,1.88) {02 못 붙음};
 \fill[fGre, draw=dGre] (14.1,2.05) rectangle (31.12,2.35); \node at (22.6,2.2) {두 단말 브로커 10.42.0.1 · 17:14:06 \til{} 17:31:07};
-\fill[fRed!70, draw=dRed] (31.12,2.05) rectangle (33.33,2.35); \node[text=dRed, anchor=west] at (33.6,2.2) {끊김 2분 13초};
+\fill[dRed!28, draw=dRed] (31.12,2.05) rectangle (33.33,2.35); \node[text=dRed, anchor=west] at (33.6,2.2) {끊김 2분 13초};
 % 발화
-\fill[fRed!70, draw=dRed] (22.63,1.05) rectangle (28.91,1.35); \node[text=dRed] at (25.77,1.55) {01 USB 오디오 없음 6분 17초};
+\fill[dRed!28, draw=dRed] (22.63,1.05) rectangle (28.91,1.35); \node[text=dRed] at (25.77,1.55) {01 USB 오디오 없음 6분 17초};
 \foreach \u in {15.68,16.12,16.22} \fill[dOra] (\u,1.2) circle (2.2pt);
 \foreach \u in {16.8,16.98,17.87,19.62,29.42,29.63,31.03} \fill[cNavy] (\u,1.2) circle (2.2pt);
 \node[text=dRed, font=\small\bfseries] at (15.92,0.86) {×};
-\node[anchor=west] at (34.0,1.2) {\textcolor{dOra}{●} 01$\to$02 \ \textcolor{cNavy}{●} 02$\to$01 \ \textcolor{dRed}{×} 마이크 실패};
 \fill[fGre, draw=dGre] (34.28,1.05) rectangle (38.6,1.35); \node at (36.44,0.86) {SSAFY\_202 발화 10개};
 % 관제
 \fill[fGray, draw=dGray] (2.3,0.05) rectangle (6.15,0.35); \node at (4.22,0.2) {준비};
-\fill[fRed!45, draw=dRed] (11.9,0.05) rectangle (31.22,0.35); \node at (21.56,0.2) {02 EC2 올리기 실패 20번 · 노트북은 자체망 밖};
-\fill[fRed!70, draw=dRed] (34.97,0.05) rectangle (42.58,0.35); \node at (38.78,0.2) {2회차 sudo 대기};
-\draw[dRed, dashed, thick] (4.05,-0.15) -- (44.95,-0.15); \node[text=dRed, anchor=west, fill=white, inner sep=1pt] at (4.3,-0.15) {02 버려진 on --at 17:07 (PSK 입력란 대기, root) 17:04 \til{} 17:44};
+\fill[dRed!14, draw=dRed] (11.9,0.05) rectangle (31.22,0.35); \node at (21.56,0.2) {02 EC2 올리기 실패 20번 · 노트북은 자체망 밖};
+\fill[dRed!28, draw=dRed] (34.97,0.05) rectangle (42.58,0.35); \node at (38.78,0.2) {2회차 sudo 대기};
+\draw[dRed, dashed, thick] (4.05,-0.15) -- (44.95,-0.15); \node[text=dRed, anchor=west, fill=white, inner sep=1pt] at (4.3,-0.15) {02 버려진 on -{}-at 17:07 (PSK 입력란 대기, root) 17:04 \til{} 17:44};
 % 세로 표시
 \foreach \x/\t in {10/{T 17:10}, 14.1/{전환 17:14}, 31.12/{끝 17:31}} {\draw[cNavy, densely dashed] (\x,-0.3) -- (\x,3.8); \node[above, text=cNavy, font=\scriptsize\bfseries] at (\x,3.78) {\t};}
 \draw[dRed, densely dotted, thick] (38,-0.3) -- (38,3.8); \node[above, text=dRed, font=\scriptsize\bfseries] at (38,3.78) {2회차 T 17:38 (안 걸림)};
 \node[above, text=cSec] at (3,3.78) {1차 T 17:07 (02 sudo 실패)};
 \end{scope}
 \end{tikzpicture}
-\caption{자체망 1회차 시간선. 띠 길이는 단말 로그의 시각 그대로다. 빨강은 막힌 구간이다. 「준비」는 첫 plan 17:02:18 부터 두 단말이 떨어져 나가 돈 17:06:09 까지다. 시험은 17:14:06 \til{} 17:31:07(17분)이다.}\label{fig:timeline}
+\caption{자체망 1회차 시간선. 띠 길이는 단말 로그의 시각 그대로다. 빨강은 막힌 구간이다. 주황 점은 01→02 발화, 남색 점은 02→01 발화, × 는 01 마이크 열기 실패다. 「준비」는 첫 plan 17:02:18 부터 두 단말이 떨어져 나가 돈 17:06:09 까지다. 시험은 17:14:06 \til{} 17:31:07(17분)이다.}\label{fig:timeline}
 \end{figure}
 
 {\footnotesize\tabsetup
