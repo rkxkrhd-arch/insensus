@@ -830,6 +830,46 @@ def test_session_db_without_mic_says_it_is_not_used(capsys):
     assert "--session-db 는 --mic 과 같이" in capsys.readouterr().err
 
 
+
+# ---- 상태 LED (S15P31E111-174) ----
+
+# 설정 파일 → 설정 오류인가. 깨졌거나 값이 틀린 파일만이다 - 없는 파일은 첫 부팅이지 오류가 아니다
+CONFIG_ERROR = {"none": False, "role": False, "both": False, "broken": True, "bad_value": True}
+
+
+def test_the_config_error_table_covers_every_file():
+    assert set(CONFIG_ERROR) == set(CONFIG_FILES)
+
+
+@pytest.mark.parametrize("file_kind", sorted(CONFIG_ERROR))
+def test_a_broken_config_file_is_a_config_error_and_the_backend_still_starts_with_a_name(tmp_path, file_kind):
+    config = write_config(tmp_path, file_kind)
+
+    # 깨진 파일에도 멈추지 않는다 - 번호를 --name 으로 줄 때만이다. 파일의 device_id 도 같이 버려지기 때문이다
+    args = main.parse_args(["--name", "ssafy-03", "--config", str(config)])
+
+    assert args.config_error is CONFIG_ERROR[file_kind]
+
+
+def test_a_misspelled_role_in_the_file_is_a_config_error(tmp_path):
+    config = tmp_path / "device.json"
+    config.write_text(json.dumps({"schema": 1, "role": "moderater", "lang": "ko"}), encoding="utf-8")
+
+    assert main.parse_args(["--name", "ssafy-03", "--config", str(config)]).config_error is True
+
+
+def test_the_status_led_rides_on_device_b_only_with_gpio(monkeypatch, tmp_path):
+    from device.gpio_led import StatusLed
+
+    fake_interp(monkeypatch)
+    config = write_config(tmp_path, "broken")
+    with_gpio = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--gpio", "--config", str(config)]))
+    without = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--config", str(config)]))
+
+    assert (with_gpio._make_led, with_gpio._config_error) == (StatusLed, True)
+    assert without._make_led is None, "--gpio 없이 핀을 잡으면 노트북에서 띄운 회차가 핀 공장을 찾는다"
+
+
 def test_a_and_b_get_the_same_event_log(tmp_path, monkeypatch):
     """A 와 B 가 같은 EventLog 하나에 쓴다. 따로 만들면 락이 둘이라 표준 출력에서 줄이 섞인다 (S15P31E111-183)."""
     fake_interp(monkeypatch)

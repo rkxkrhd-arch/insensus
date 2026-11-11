@@ -55,7 +55,7 @@ def test_참여자_표():
     p = Role.PARTICIPANT
     assert pattern_for(DeviceStatus.SESSION_WAIT, role=p) == OFF
     assert pattern_for(DeviceStatus.IDLE, role=p) == OFF
-    assert pattern_for(DeviceStatus.REQUESTING, role=p) == Pattern(Color.ORANGE, blink=True)
+    assert pattern_for(DeviceStatus.REQUESTING, role=p) == Pattern(Color.YELLOW, blink=True)
     assert pattern_for(DeviceStatus.SPEAKING, role=p) == Pattern(Color.GREEN, blink=False)
     assert pattern_for(DeviceStatus.DISCONNECTED, role=p) == Pattern(Color.RED, blink=True)
 

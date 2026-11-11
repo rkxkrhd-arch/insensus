@@ -8,6 +8,7 @@
 #
 # --gpio: 버튼(택트 스위치, device/gpio_in.py)을 붙인다. 가짜 B 면 누름이 친 /btn 과 같은 길로 가고(fake_b.py),
 #         --mic 이면 진짜 B 가 핀을 열어 누름을 ButtonPress 로 A 에 보낸다(device_b.py). 기본은 꺼짐
+#         --mic 이면 진짜 B 가 **상태 LED**(device/gpio_led.py)도 연다 (S15P31E111-174). 가짜 B 회차에는 LED 가 없다
 #         --mic 이면 다이얼(회전 · 누름)도 붙는다. A 를 안 거치고 화면 /ws 로 간다(screen_ws.py 머리 "다이얼")
 # --mic: 진짜 단말 입출력 객체(device/device_b.py)를 붙인다. 발언권을 받으면 마이크가 실제로 열리고,
 #        받아 적은 문장이 발화로 나간다. 무음이 한도에 닿으면 발언권을 반납한다. 기본은 꺼짐
@@ -57,6 +58,7 @@ from control.device_info import APP_VERSION
 from control.settings import FIELDS, read_config
 from device.configured import given_args, is_configured
 from device.gpio_in import GpioInput
+from device.gpio_led import StatusLed
 
 
 class FieldsFormatter(logging.Formatter):
@@ -116,8 +118,14 @@ def parse_args(argv=None):
     # 화면에 보내는 「설정을 마쳤나」(device.info.configured, S15P31E111-190).
     # ⚠️ node.parse_args 가 이미 인자·파일·기본값을 합쳤다. 합친 args 로는 기본값으로 채운 것을 못 가르므로
     #    합치기 전 값 둘(argv · 파일)로 다시 본다. 파일은 한 번 더 읽는다 - 깨졌다는 줄은 apply_config 가 이미 냈다
-    from_file, _ = read_config(args.config)
+    from_file, problem = read_config(args.config)
     args.configured = is_configured(argv, from_file)
+    # 설정 파일이 깨졌다 - 상태 LED 가 빨강 점등으로 알린다 (S15P31E111-174, device_b.py 머리 "상태 LED").
+    # A 는 깨진 파일을 알리고 기본값으로 계속 간다(control/settings.py apply_config). ⚠️ 다만 번호(device_id)도
+    #    같이 버리므로 **--name 을 준 회차에서만** 백엔드가 뜬다. 단말 유닛은 --name 없이 번호를 device.json 에서
+    #    읽어서, 파일이 깨지면 「단말 번호 없음」으로 끝나 LED 까지 못 온다. 번호 살리기는 이 스토리 밖이다
+    # ⚠️ device.json 만 본다. 공통 설정(common.json)이 깨진 것은 칸마다 기본값으로 메워져 여기 안 걸린다
+    args.config_error = problem is not None
     # 저장된 목소리 (설정 화면 → device.json voice, 없으면 None). 여기서 한 번 읽어 진짜 B 와 REST 에 넘긴다 (-211)
     args.voice = from_file.get("voice")
     # 명령 인자로 받은 role · lang. 설정 파일보다 앞서므로 화면에서 저장해도 적용되지 않는 칸이다 (device/rest_api.py RestApi)
@@ -234,6 +242,7 @@ def _device(args, log=None):
                    mt=mt, tts=tts, glossary=glossary, suggesters=suggesters, split=split, sink=sink,
                    device_no=args.name, role=args.role, configured=args.configured, session_log=session_log,
                    buttons=GpioInput if args.gpio else None,  # 버튼 · 다이얼 핀은 진짜 B 가 start() 에서 연다 (-205 · -206)
+                   led=StatusLed if args.gpio else None, config_error=args.config_error,  # LED 핀도 같다 (-174)
                    voice=voice, log=log)
 
 
