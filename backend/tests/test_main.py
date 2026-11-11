@@ -218,6 +218,39 @@ def test_the_saved_voice_rides_on_the_real_b_and_a_put_changes_it_at_once(tmp_pa
     assert seen == {"booted": "male", "put": 200, "now": "female"}
 
 
+@pytest.mark.parametrize("in_unit", [True, False], ids=["유닛 안", "노트북"])
+def test_api_quit_stops_both_units_only_inside_a_systemd_unit(tmp_path, monkeypatch, in_unit):
+    """설정 화면 「종료」(S15P31E111-224).  유닛 안(INVOCATION_ID)에서는 200 뒤 systemctl --user stop 으로 화면 앱 · 백엔드 유닛을
+    같이 멈추고, 노트북(유닛 밖)에서는 404 — 끌 것이 없다."""
+    import subprocess
+
+    fake_interp(monkeypatch)
+    if in_unit:
+        monkeypatch.setenv("INVOCATION_ID", "abc123")
+    else:
+        monkeypatch.delenv("INVOCATION_ID", raising=False)
+    popen = []
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: popen.append((cmd, kw.get("start_new_session"))))
+    args = main.parse_args(["--name", "ssafy-02", "--mic", "--config", str(tmp_path / "device.json"),
+                            "--bundle", str(tmp_path / "없는-번들"), "--common", str(tmp_path / "없음.json"),
+                            "--http-port", str(free_port()), "--session-db", str(tmp_path / "session.db")])
+    seen = {}
+
+    async def fake_run(_got, device=None, buttons=None, log=None):
+        async with ClientSession() as session, session.post(f"http://127.0.0.1:{args.http_port}/api/quit") as r:
+            seen["status"] = r.status
+        await asyncio.sleep(1.0)  # QUIT_DELAY_S(0.5) 뒤에 끄는 함수가 돈다
+        device.close()
+
+    monkeypatch.setattr(main.node, "run", fake_run)
+    asyncio.run(main._run(args))
+    if in_unit:
+        assert seen["status"] == 200
+        assert popen == [(["systemctl", "--user", "--no-block", "stop", "e111-kiosk.service", "e111-backend.service"], True)]
+    else:
+        assert seen["status"] == 404 and popen == []
+
+
 def test_the_device_carries_its_number_and_role_to_the_screen(monkeypatch):
     """화면에 내리는 device.info 가 이 값으로 찬다 (계약 §5-1). A 는 제 것을 따로 안다."""
     fake_interp(monkeypatch)
