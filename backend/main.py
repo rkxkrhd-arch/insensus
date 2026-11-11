@@ -17,7 +17,8 @@
 #   ⚠️ 대신 **화면 앱이 /ws 로 붙는다** (S15P31E111-163). /screen 으로 치던 승인·회수·세션을
 #      화면 앱이 보낸다 - 가짜 B 판에는 그 자리가 없고, 이 판에만 선다
 #   ⚠️ 설정 저장 · 대화 기록 내보내기 REST(/api/*, device/rest_api.py, S15P31E111-194)도 이 판에만 선다.
-#      저장한 역할은 **다시 띄운 뒤부터** 적용된다. 언어는 **바로** 걸린다 (S15P31E111-203, 발언 중이면 다음 발언부터)
+#      저장한 역할은 **다시 띄운 뒤부터** 적용된다. 단말 유닛 안이면 역할이 바뀐 PUT 뒤 유닛을 try-restart 한다
+#      (_systemctl, S15P31E111-221). 언어는 **바로** 걸린다 (S15P31E111-203, 발언 중이면 다음 발언부터)
 #   ⚠️ 받아 적는 모델(interp)이 있어야 뜬다. backend/requirements.txt 에는 없다 - 저장소의 ai/src 를
 #      경로에 끼워 쓴다 (device/asr_in.py 머리). 못 들이면 **단말이 뜨기 전에** 멈춘다
 #   모델 프로필은 --play 와 **같은** INTERP_PROFILE 을 본다. 깃발로 따로 가르지 않는다 -
@@ -59,9 +60,12 @@ from control.settings import FIELDS, read_config
 from device.configured import given_args, is_configured
 from device.gpio_in import GpioInput
 
+# 백엔드 사용자 유닛 (infra/systemd/e111-backend.service).  역할이 바뀐 PUT 뒤 이것만 다시 띄운다 (S15P31E111-221) — 화면 앱은
+# 그대로 두고, WebSocket 이 다시 붙으면 새 역할 화면으로 온다
+BACKEND_UNIT = "e111-backend.service"
 # 설정 화면 「종료」(S15P31E111-224)가 멈추는 사용자 유닛. 화면 앱을 **같이** 멈춘다 — 백엔드만 내리면 키오스크(Restart=always)가
 # 「연결 중」을 영원히 보인다. 다시 켜는 길은 바탕화면 「E111 시작」 (infra/systemd/README.md)
-QUIT_UNITS = ("e111-kiosk.service", "e111-backend.service")
+QUIT_UNITS = ("e111-kiosk.service", BACKEND_UNIT)
 from device.gpio_led import StatusLed
 
 
@@ -329,16 +333,25 @@ def _in_user_unit():
     return bool(os.environ.get("INVOCATION_ID"))
 
 
-def _quit_units():
-    """설정 화면 「종료」 — 화면 앱과 백엔드 유닛을 함께 멈춘다 (S15P31E111-224, rest_api.py _post_quit 가 200 을 답한 뒤 부른다).
+def _systemctl(verb, *units):
+    """자기 유닛에 systemd 작업을 걸어 두고 바로 돌아온다.  rest_api.py 가 200 을 답한 뒤 루프 스레드에서 부른다.
 
-    ⚠️ 자기 자신(e111-backend)을 멈추는 명령이라 **새 세션으로 떼어 놓고** 돌린다.  --no-block 으로 두 멈춤 작업을 systemd 에
+    stop        설정 화면 「종료」 — 화면 앱과 백엔드 유닛을 함께 멈춘다 (S15P31E111-224, QUIT_UNITS)
+    try-restart 설정 저장으로 역할이 바뀌었다 — 백엔드 유닛을 다시 띄운다 (S15P31E111-221, BACKEND_UNIT).
+                infra/scripts/e111 role 이 백엔드를 다시 띄울 때와 같은 명령이다.  ⚠️ e111 role 은 mosquitto 도 켜고 끄지만
+                (sudo) 여기서는 안 한다 — 진행자 단말의 브로커 · 핫스팟은 이 함수 밖이다
+                systemd 의 stop 작업이라 SIGTERM → node.run 의 정상 끝내기(offline · 브로커 끊기)를 타고, 안 끝나면
+                TimeoutStopSec(5초) 뒤 SIGKILL 이 받친다.  RestartSec 을 안 기다리고 바로 다시 띄운다 — RestartSec=6 은
+                죽어서 offline 을 못 보냈을 때를 위한 값이다 (infra/systemd/README.md)
+    ⚠️ 자기 자신(e111-backend)을 멈추는 명령이라 **새 세션으로 떼어 놓고** 돌린다.  --no-block 으로 작업을 systemd 에
        걸어 두기만 하고 바로 돌아온다 — 유닛이 KillMode=mixed 라 TimeoutStopSec(5초) 뒤에는 이 자식까지 죽는데, 걸어 둔 작업은
-       systemd 가 끝까지 한다.  sudo 없음 (사용자 유닛).  결과는 안 기다린다 — 기다릴 프로세스가 곧 없어진다
+       systemd 가 끝까지 한다.  sudo 없음 (사용자 유닛).  결과는 안 기다린다 — 기다릴 프로세스가 곧 없어진다.
+       그래서 systemctl 이 작업을 못 걸어도 여기서는 모른다.  Popen 자체가 예외를 내면 부른 쪽(rest_api.py)이 바로 받고,
+       조용히 실패하면 rest_api.py 가 RESTART_GIVE_UP_S 뒤에도 이 프로세스가 살아 있는 것을 보고 되돌린다
     """
     import subprocess
 
-    subprocess.Popen(["systemctl", "--user", "--no-block", "stop", *QUIT_UNITS], start_new_session=True,
+    subprocess.Popen(["systemctl", "--user", "--no-block", verb, *units], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -349,16 +362,19 @@ def _routes(args, device):
     device.screen 이라서다.
     ⚠️ 저장한 role 은 **다시 띄운 뒤부터** 적용된다. lang 은 device.set_lang 으로 **바로** 건다 (device/rest_api.py 머리,
        S15P31E111-203). A 에는 B 가 LangChanged 로 알린다
+    ⚠️ 종료(quit) · 역할 바뀐 뒤 다시 띄우기(on_role)는 **유닛 안에서만** 넘긴다 — 유닛 밖(노트북)에는 멈추거나 다시 띄울 유닛이 없다
     """
     from device.rest_api import RestApi
 
+    in_unit = _in_user_unit()
     # 받을 값은 설정 파일을 읽을 때 쓰는 허용값 그대로다 (control/settings.py FIELDS). 쓴 값을 읽기가 거부하면 안 된다
     api = RestApi(config_path=args.config, read_config=read_config, device_no=args.name,
                   role=args.role, lang=args.lang, roles=FIELDS["role"][1], langs=FIELDS["lang"][1],
                   app_version=APP_VERSION, screen=device.screen, log_path=args.session_log_path,
                   pinned=args.pinned, voices=FIELDS["voice"][1], voice=args.voice,
                   apply_voice=device.set_voice, on_lang=device.set_lang,
-                  quit=_quit_units if _in_user_unit() else None)
+                  quit=(lambda: _systemctl("stop", *QUIT_UNITS)) if in_unit else None,
+                  on_role=(lambda: _systemctl("try-restart", BACKEND_UNIT)) if in_unit else None)
 
     def attach(app):
         device.screen.attach(app)

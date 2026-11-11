@@ -266,6 +266,46 @@ def test_api_quit_stops_both_units_only_inside_a_systemd_unit(tmp_path, monkeypa
         assert seen["status"] == 404 and popen == []
 
 
+@pytest.mark.parametrize("in_unit", [True, False], ids=["유닛 안", "노트북"])
+def test_a_role_change_try_restarts_the_backend_unit_only_inside_a_systemd_unit(tmp_path, monkeypatch, in_unit):
+    """역할이 바뀐 PUT (S15P31E111-221).  유닛 안(INVOCATION_ID)에서는 200 뒤 systemctl --user --no-block try-restart 로
+    백엔드 유닛만 다시 띄운다 — infra/scripts/e111 role 과 같은 명령, 화면 앱(키오스크)은 그대로.  노트북에서는 저장만 한다."""
+    import subprocess
+
+    from device import rest_api
+
+    fake_interp(monkeypatch)
+    if in_unit:
+        monkeypatch.setenv("INVOCATION_ID", "abc123")
+    else:
+        monkeypatch.delenv("INVOCATION_ID", raising=False)
+    popen = []
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: popen.append((cmd, kw.get("start_new_session"))))
+    monkeypatch.setattr(rest_api, "QUIT_DELAY_S", 0.05)
+    config = tmp_path / "device.json"
+    config.write_text(json.dumps({"schema": 1, "device_id": "ssafy-02", "role": "participant", "lang": "ko"}),
+                      encoding="utf-8")
+    args = main.parse_args(["--mic", "--config", str(config), "--bundle", str(tmp_path / "없는-번들"),
+                            "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port()),
+                            "--session-db", str(tmp_path / "session.db")])
+    seen = {}
+
+    async def fake_run(_got, device=None, buttons=None, log=None):
+        async with ClientSession() as session, \
+                session.put(f"http://127.0.0.1:{args.http_port}/api/config", json={"role": "moderator"}) as r:
+            seen["put"] = (r.status, (await r.json())["role"])
+        await asyncio.sleep(0.3)  # QUIT_DELAY_S(0.05) 뒤에 다시 띄우는 함수가 돈다
+        device.close()
+
+    monkeypatch.setattr(main.node, "run", fake_run)
+    asyncio.run(main._run(args))
+    assert seen["put"] == (200, "moderator")
+    if in_unit:
+        assert popen == [(["systemctl", "--user", "--no-block", "try-restart", "e111-backend.service"], True)]
+    else:
+        assert popen == []
+
+
 def test_the_device_carries_its_number_and_role_to_the_screen(monkeypatch):
     """화면에 내리는 device.info 가 이 값으로 찬다 (계약 §5-1). A 는 제 것을 따로 안다."""
     fake_interp(monkeypatch)

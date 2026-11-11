@@ -12,9 +12,13 @@
 #
 # ⚠️ 역할은 파일에만 저장한다.  돌고 있는 백엔드에는 **다시 띄운 뒤부터** 적용된다.
 #    백엔드는 device.json 을 시작할 때만 읽고(control/settings.py apply_config), 역할이 바뀌면
-#    A 의 발언권 판정 · 브로커 접속이 통째로 달라진다.  누가 다시 띄울지는 이 스토리 밖이다.
+#    A 의 발언권 판정 · 브로커 접속이 통째로 달라진다.
 #    그래서 저장 뒤 화면에 다시 보내는 device.info 의 role 은 **지금 돌고 있는 값** 그대로다 (2026-11-09 결정).
 #    저장한 값은 GET 으로 보인다 (명령 인자로 받은 칸은 빼고).
+# ⚠️ 역할이 바뀐 PUT 이면 답을 보낸 뒤 단말 유닛을 다시 띄운다 (on_role = main.py systemctl try-restart, S15P31E111-221).
+#    그 PUT 뒤에는(끝나기 전에 온 PUT 도) device.info 를 안 보낸다 — 옛 역할을 싣기 때문이다.  다시 뜬 백엔드가 새 역할로 보낸다.
+#    on_role 이 예외를 내거나 RESTART_GIVE_UP_S 가 지나도 이 프로세스가 돌면 그때 보낸다 (_restart_failed · _restart_gave_up).
+#    on_role 이 없는 회차(유닛 밖 노트북)는 위처럼 저장만 한다
 # ⚠️ 언어는 저장하고 **바로 건다** (S15P31E111-203, on_lang = DeviceB.set_lang).  받아 적기 · 옮기기 · 합성 모델이
 #    두 언어를 이미 올려 두어서 다시 띄울 까닭이 없다.  발언 중이면 다음 발언부터다 (device_b.py set_lang).
 #    device.info 의 lang 은 새 값, configured 는 true 다.
@@ -52,7 +56,10 @@ SCHEMA = 1  # infra/device-config.md §3. control/settings.py SCHEMA 와 같아�
 CONFIG = "/api/config"
 LOG = "/api/log"
 QUIT = "/api/quit"  # 설정 화면 「종료」 (S15P31E111-217 화면 → -224 백엔드)
-QUIT_DELAY_S = 0.5  # 200 을 답한 뒤 이만큼 지나서 끈다 — 답이 화면에 닿을 시간
+QUIT_DELAY_S = 0.5  # 200 을 답한 뒤 이만큼 지나서 끈다 — 답이 화면에 닿을 시간.  역할이 바뀐 PUT 뒤 on_role 도 같은 값 (S15P31E111-221)
+# on_role 을 부르고 이만큼 지나도 이 프로세스가 살아 있으면 다시 띄우기가 안 된 것으로 본다 (S15P31E111-221).
+# on_role(systemctl --no-block)은 작업을 못 걸어도 예외를 안 낸다.  단말 유닛 TimeoutStopSec(5초) 뒤 SIGKILL 보다 넉넉히 길게
+RESTART_GIVE_UP_S = 10.0
 
 SESSION_KEYS = ("id", "started", "ended")
 LINE_KEYS = ("n", "session", "at", "kind", "sender", "turn", "idx", "lang", "text", "heard", "local_id")
@@ -203,14 +210,20 @@ class RestApi:
                                그래서 role · lang 은 「시작할 때 값」이다 — 바꾼 뒤 지금 언어는 device.info 가 보인다
     on_lang                    저장한 언어를 지금 돌고 있는 단말에 거는 함수 (DeviceB.set_lang, S15P31E111-203).
                                **루프 스레드**에서 부른다.  None 이면 저장만 한다
-    quit                       설정 화면 「종료」가 부르는 함수 (S15P31E111-224, main.py _quit_units: 화면 앱 · 백엔드 유닛을
+    quit                       설정 화면 「종료」가 부르는 함수 (S15P31E111-224, main.py _systemctl stop: 화면 앱 · 백엔드 유닛을
                                같이 멈춘다).  POST /api/quit 이 200 을 답한 뒤 QUIT_DELAY_S 지나서 루프 스레드에서 부른다.
                                None 이면(유닛 밖에서 띄운 노트북 회차) 404 — 화면은 「아직 이 단말에서 종료할 수 없습니다」로 받는다
+    on_role                    역할이 바뀐 PUT 뒤에 백엔드 유닛을 다시 띄우는 함수 (S15P31E111-221, main.py _systemctl try-restart).
+                               역할은 시작할 때 한 번 읽으므로(control/node.py) 다시 띄워야 바뀐다.
+                               PUT 이 200 이고 **role 칸이 왔고** 다시 띄우면 돌 역할(답의 몸통 role)이 지금 역할과 다를 때만,
+                               답을 보낸 뒤 QUIT_DELAY_S 지나서 루프 스레드에서 **한 번** 부른다(그 사이 온 PUT 은 다시 안 건다).
+                               그래서 언어만 · 목소리만 · 같은 역할 ·
+                               명령 인자 --role(몸통 role = 인자 값) · 400 · 500 이면 안 부른다.  None 이면 저장만 한다(노트북 회차)
     """
 
     def __init__(self, *, config_path, read_config, device_no, role, lang, roles, langs, app_version,
                  screen=None, log_path=None, pinned=(), voices=(), voice=None, apply_voice=None,
-                 on_lang=None, quit=None):
+                 on_lang=None, quit=None, on_role=None):
         self.config_path = Path(config_path)
         self._read_config = read_config
         self.device_no = device_no
@@ -227,6 +240,9 @@ class RestApi:
         self._apply_voice = apply_voice
         self._on_lang = on_lang
         self._quit = quit
+        self._on_role = on_role
+        self._restarting = False  # on_role 을 걸어 두었다 — 끝나기 전까지 device.info 를 안 보내고 다시 걸지 않는다
+        self._restart_try = 0  # 몇 번째 다시 띄우기인가 — 지난 시도의 포기 타이머가 새 시도를 되돌리지 않게
 
     def attach(self, app):
         """화면 앱 서버에 /api/* 를 단다.  /ws 와 같은 자리에서 한 번.
@@ -307,27 +323,75 @@ class RestApi:
         #    「다시 띄운 뒤 값」이다.  역할만 보낸 PUT 이 화면에서 고른 지금 언어를 인자 값으로 되돌리면 안 된다
         if "lang" in body and self._on_lang is not None:
             self._on_lang(lang)
-        if self.screen is not None and not voice_only:
+        answer = self.current()
+        # ⚠️ device.info 는 **옛 역할**을 싣는다.  끝내기 전에 보내면 화면이 고른 역할 화면을 옛 화면으로 되돌렸다가
+        #    다시 뜬 뒤에 또 바꾼다 (화면 앱은 device.info 의 role 로 화면을 고른다).  다시 뜬 백엔드가 새 역할로 보낸다
+        if self._restarting:
+            # 이미 끝내기를 걸어 둔 뒤에 온 PUT (QUIT_DELAY_S 안).  저장은 했다 — 다시 뜨면 이 값으로 돈다.  한 번만 끝낸다
+            _log.info("끝내기를 걸어 둔 뒤의 저장이다. device.info 는 다시 뜬 뒤에 간다")
+        elif self._on_role is not None and "role" in body and answer["role"] != self.role:
+            # ⚠️ **role 칸이 온 PUT 만** 본다.  파일 역할이 이미 지금과 다른 단말(끝내기가 실패했거나 파일을 손으로 고쳤다)에서
+            #    언어만 · 목소리만 바꾼 PUT 이 세션 도중에 백엔드를 끝내면 안 된다
+            # 역할이 바뀌었다 — 답을 먼저 보내고 끝낸다
+            self._restarting = True
+            self._restart_try += 1
+            self._call_later(self._on_role, "역할을 바꾸려고 다시 띄우는 함수가 예외를 냈다", self._restart_failed)
+            try_no = self._restart_try
+            asyncio.get_running_loop().call_later(QUIT_DELAY_S + RESTART_GIVE_UP_S, self._restart_gave_up, try_no)
+            _log.warning("역할이 %s → %s 로 바뀌었다. %.1f초 뒤 단말 유닛을 다시 띄운다",
+                         self.role, answer["role"], QUIT_DELAY_S)
+        elif self.screen is not None and not voice_only:
             self.screen.mark_configured()  # device.info 한 번. 위에서 건 언어를 싣는다
-        return web.json_response(self.current())
+        return web.json_response(answer)
+
+    def _restart_failed(self):
+        """다시 띄우기가 안 됐다 — 백엔드가 그대로 돈다.  미뤄 둔 device.info 를 보내고 걸어 둔 표시를 푼다.
+        안 그러면 첫 부팅 단말의 화면이 configured=true 를 못 받아 설정 화면에 남고, 다음 역할 PUT 도 다시 띄우지 않는다.
+        on_role 이 예외를 냈을 때(_call_later) 와 RESTART_GIVE_UP_S 가 지났을 때(_restart_gave_up) 부른다."""
+        self._restarting = False
+        if self.screen is not None:
+            self.screen.mark_configured()
+
+    def _restart_gave_up(self, try_no):
+        """on_role 을 부르고 RESTART_GIVE_UP_S 가 지났는데 이 프로세스가 돈다 — systemctl 이 조용히 실패했다.
+        그 사이 실패로 이미 풀었거나(_restart_failed) 새로 걸었으면(try_no 가 다르다) 아무것도 안 한다."""
+        if not self._restarting or try_no != self._restart_try:
+            return
+        _log.error("다시 띄우기를 걸고 %.0f초가 지나도 백엔드가 그대로 돈다. 역할은 저장만 됐다", RESTART_GIVE_UP_S)
+        try:
+            self._restart_failed()
+        except Exception:  # noqa: BLE001 - 뒷수습이 루프를 깨지 않는다
+            _log.exception("다시 띄우기를 포기한 뒤 device.info 를 못 보냈다")
+
+    @staticmethod
+    def _call_later(fn, failed, on_error=None):
+        """답을 보낸 뒤 QUIT_DELAY_S 지나서 루프 스레드에서 fn 을 부른다.  예외는 로그로 막아 루프를 지킨다 (그 뒤 on_error)."""
+        def go():
+            try:
+                fn()
+            except Exception:  # noqa: BLE001 - 무엇을 내든 루프는 지킨다
+                _log.exception(failed)
+                if on_error is None:
+                    return
+                try:
+                    on_error()
+                except Exception:  # noqa: BLE001 - 뒷수습도 루프를 깨지 않는다
+                    _log.exception("%s - 뒷수습도 예외를 냈다", failed)
+
+        asyncio.get_running_loop().call_later(QUIT_DELAY_S, go)
 
     async def _post_quit(self, _request):
         """POST /api/quit — 설정 화면 「종료」 (S15P31E111-224).  200 을 **먼저** 답하고 QUIT_DELAY_S 뒤에 끄는 함수를 부른다.
 
-        끄는 함수는 이 프로세스까지 멈추므로(main.py _quit_units: e111-backend 유닛) 답을 보낸 뒤에 불러야 화면이 「종료하는 중…」을
+        끄는 함수는 이 프로세스까지 멈추므로(main.py _systemctl stop: e111-backend 유닛) 답을 보낸 뒤에 불러야 화면이 「종료하는 중…」을
         받는다.  그 뒤 연결이 끊기면 화면의 연결 중 덮개가 이어 받는다 (frontend quitApp.ts).  quit 이 없으면 404 — 화면 규칙이
         404 · 405 를 「아직 이 단말에서 종료할 수 없다」로 본다.
         """
         if self._quit is None:
             return _error(404, "이 단말에서는 끌 수 없다")
 
-        def go():
-            try:
-                self._quit()
-            except Exception:  # noqa: BLE001 - 무엇을 내든 루프는 지킨다. 못 끈 것은 로그로 남고 화면은 시한 뒤 「종료하지 못했습니다」
-                _log.exception("끄는 함수가 예외를 냈다")
-
-        asyncio.get_running_loop().call_later(QUIT_DELAY_S, go)
+        # 못 끈 것은 로그로 남고 화면은 시한 뒤 「종료하지 못했습니다」
+        self._call_later(self._quit, "끄는 함수가 예외를 냈다")
         _log.warning("설정 화면에서 종료를 눌렀다. %.1f초 뒤 끈다", QUIT_DELAY_S)
         return web.json_response({"ok": True})
 
