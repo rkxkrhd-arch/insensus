@@ -40,6 +40,54 @@ _BREAK_AFTER = frozenset({"JKS", "JKC", "JKG", "JKO", "JKB", "JKV", "JKQ", "JX",
 _CONTENT = frozenset({"NNG", "NNP", "NNB", "NR", "NP", "VV", "VA", "MAG", "MM", "SN", "XR"})
 
 
+_TRAILING = ".,?!…~\"'”’)]"
+_SENTENCE_END = ".?!…"
+
+
+def _ending_ends_at(tokens, edge: int) -> bool:
+    """edge 자리에서 끝나는 형태소 가운데 종결 어미(EF)가 있나. tokens 는 Kiwi tokenize(어절) 결과."""
+    return any(t.tag.split("-")[0] == "EF" and t.start + getattr(t, "len", len(t.form)) == edge for t in tokens)
+
+
+def collapse_doubled_endings(text: str, endings: tuple[str, ...], tokenize) -> tuple[str, str]:
+    """어절 끝에 종결 어미의 마지막 글자가 한 번 더 붙은 곳을 줄인다 (S15P31E111-232). (고친 글, 지운 글자들) 을 준다.
+
+    안녕하세요요 → 안녕하세요.  STT 가 문장 끝 어미를 겹쳐 받아 적는 오류다. 뜻이 안 바뀌어서 밑줄로 묻지 않고 바로 고친다 -
+    물으면 문장이 5~10초 보류된다. **Kiwi 띄어쓰기를 거친 글**에 건다 (KoSpacer.dedupe).
+
+    줄이는 곳은 둘이고, 둘 다 **겹친 글자 바로 앞에서 종결 어미(EF)가 끝날 때만**이다 (tokenize = Kiwi tokenize).
+      ① 어절 몸통(뒤 문장부호를 뗀 것)이 「어미 + 어미 끝 글자」 로 끝난다            괜찮아요요 → 괜찮아요
+      ② Kiwi 가 겹친 글자를 따로 떼어 놓았다 - 한 글자짜리 어절이 문장 끝에 있고 앞 어절이 그 어미로 끝난다
+                                                                               알겠습니다 다. → 알겠습니다.
+    ⚠️ 글자만 보면 정상 말이 줄어든다 (!144 리뷰, 진짜 Kiwi 로 확인). 「요」 로 끝나는 명사 + 존댓말 「요」 (수요요 · 개요요 · 가요요)와
+       Kiwi 가 붙여 쓴 「저요요」(저 요요)가 그렇다 - 이들은 겹친 글자 앞이 명사·조사라 EF 검사에서 갈린다.
+    ⚠️ ② 는 **문장 끝에서만** 본다. 가운데의 「습니다 다 감사합니다」 는 부사 「다」 일 수 있다.
+    ⚠️ endings 에 「다」 를 넣지 않는다 - 「저기가 바다다」. 「니다」 처럼 어미 꼴 전체를 적는다. tokenize 가 None 이면 안 줄인다.
+    """
+    if not endings or tokenize is None:
+        return text, ""
+    words, removed = text.split(" "), []
+    i = 0
+    while i < len(words):
+        core = words[i].rstrip(_TRAILING)
+        tail = words[i][len(core):]
+        if i > 0 and len(core) == 1 and (i == len(words) - 1 or any(c in _SENTENCE_END for c in tail)):
+            prev = words[i - 1]
+            if any(prev.endswith(e) and e[-1] == core for e in endings) and _ending_ends_at(tokenize(prev), len(prev)):
+                words[i - 1] = prev + tail      # ② 떼어 놓인 글자를 지우고 문장부호는 앞 어절에 붙인다
+                del words[i]
+                removed.append(core)
+                continue
+        for ending in endings:
+            doubled = ending + ending[-1]
+            if core.endswith(doubled) and len(core) > len(doubled) and _ending_ends_at(tokenize(core), len(core) - 1):
+                words[i] = core[:-1] + tail     # ①
+                removed.append(core[-1])
+                break
+        i += 1
+    return " ".join(words), "".join(removed)
+
+
 def _piece_spans(text: str) -> list[tuple[int, int]]:
     """공백을 뺀 글자 위치로 본 덩어리(공백으로 나뉜 조각)의 [(시작, 끝)]."""
     out, pos = [], 0
@@ -115,3 +163,9 @@ class KoSpacer:
             else:
                 out.append(word)
         return " ".join(out)
+
+    def dedupe(self, spaced: str, endings: tuple[str, ...]) -> tuple[str, str]:
+        """띄어 쓴 글의 겹친 종결 어미를 줄인다 (collapse_doubled_endings). Kiwi 를 못 올렸으면 그대로 둔다 - 품사를 못 보면 정상 말을 해친다."""
+        if not endings or not spaced.strip() or not self.load():
+            return spaced, ""
+        return collapse_doubled_endings(spaced, endings, self._kiwi.tokenize)

@@ -1,4 +1,4 @@
-"""ASR 엔진: Silero VAD → SenseVoice (sherpa-onnx, int8) → 걸러내기 → 한국어 Kiwi 띄어쓰기.
+"""ASR 엔진: Silero VAD → SenseVoice (sherpa-onnx, int8) → 걸러내기 → 한국어 Kiwi 띄어쓰기 → 겹친 어미 줄이기.
 
 Silero VAD 가 말소리 구간의 끝(0.5초 조용)을 잡을 때마다 그 구간(앞뒤 여유 0.2초)을 SenseVoice 로 인식하고,
 걸러내기를 통과하면 on_utterance(Utterance) 를 부른다. 구간이 8초를 넘으면 거기서 끊어 바로 인식한다.
@@ -55,6 +55,8 @@ class SenseVoiceTranscriber(Transcriber):
         self.vad_max_speech_s = float(c.get("vad_max_speech_s", 8.0))
         self.segment_pad_s = float(c.get("segment_pad_s", 0.2))
         self.ko_spacing = bool(c.get("ko_spacing", True))
+        # 어절 끝 겹친 종결 어미를 줄일 때 볼 어미들 (S15P31E111-232, spacing.collapse_doubled_endings). 비면 안 줄인다
+        self.ko_dedupe_endings: tuple[str, ...] = tuple(c.get("ko_dedupe_endings") or ())
         self.filters = FilterConfig.from_config(config.section("filters"))
         user_word_files = [Path(p).expanduser() for p in c.get("ko_user_words") or []]
         self._spacer = KoSpacer(light=bool(c.get("ko_spacing_light", True)),
@@ -218,9 +220,13 @@ class SenseVoiceTranscriber(Transcriber):
             raw = s.result.text.strip()
             reason = reject_reason(raw, seg, self.filters, self._lang, speech=speech)
             text = raw
+            deduped = ""
             if reason is None and self._lang == "ko" and self.ko_spacing:
-                text = self._spacer(raw)
-            log_event(logger, "asr_segment", lang=self._lang, text=text, raw_text=raw,
+                # 띄어쓰기 → 겹친 어미 줄이기. 줄이기는 Kiwi 가 띄운 어절과 품사를 보므로 띄어쓰기를 끈 회차에는 안 건다
+                text, deduped = self._spacer.dedupe(self._spacer(raw), self.ko_dedupe_endings)
+            # ⚠️ 로그에는 **지운 글자만** 남긴다 (deduped_tail="요"). 줄이기 전 문장을 실으면 사람이 한 말이 단말 저널과
+            #    EC2 로그로 나간다 - 백엔드가 가리는 칸은 text · raw_text 둘뿐이다 (backend/main.py HIDDEN, !144 리뷰)
+            log_event(logger, "asr_segment", lang=self._lang, text=text, raw_text=raw, deduped_tail=deduped or None,
                       speech_s=round(len(speech) / SAMPLE_RATE, 3), crest=round(crest_factor(speech), 1),
                       decode_s=round(time.perf_counter() - t0, 3), rejected=reason,
                       detected_lang=getattr(s.result, "lang", None))
