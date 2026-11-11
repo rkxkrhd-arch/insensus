@@ -133,3 +133,90 @@ def test_sensevoice_speech_end_is_where_the_vad_segment_ended(mock_config, monke
     recognizer = SimpleNamespace(create_stream=lambda: stream, decode_stream=lambda s: None)
     asr._recognize_ready(Vad(), recognizer)
     assert [u.speech_end_s for u in got] == [1.5]
+
+
+def _segment(asr, heard, monkeypatch):
+    """_recognize_ready 를 구간 하나로 돌려 (나간 글 목록, asr_segment 로그 칸) 을 준다. 인식 결과는 heard 다."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from interp.asr import sensevoice
+
+    logged = {}
+    monkeypatch.setattr(sensevoice, "reject_reason", lambda *a, **k: None)
+    monkeypatch.setattr(sensevoice, "log_event", lambda _logger, _event, *a, **fields: logged.update(fields))
+    got = []
+    asr._on_utterance = got.append
+    asr._history = np.zeros(48_000, dtype=np.float32)
+    front = SimpleNamespace(start=16_000, samples=np.ones(8_000, dtype=np.float32) * 0.1)
+
+    class Vad:
+        def __init__(self):
+            self.left = [front]
+
+        def empty(self):
+            return not self.left
+
+        @property
+        def front(self):
+            return self.left[0]
+
+        def pop(self):
+            self.left.pop(0)
+
+    stream = SimpleNamespace(accept_waveform=lambda *a: None, result=SimpleNamespace(text=heard, lang=asr._lang))
+    asr._recognize_ready(Vad(), SimpleNamespace(create_stream=lambda: stream, decode_stream=lambda s: None))
+    return [u.text for u in got], logged
+
+
+class _GluingKiwi:
+    """Kiwi 처럼 「저 요요」 는 붙여 쓰고 나머지는 그대로 둔다. 품사는 진짜 Kiwi 가 낸 것."""
+
+    def space(self, text, reset_whitespace=True):
+        return text.replace("저 요요", "저요요")
+
+    def tokenize(self, word):
+        from types import SimpleNamespace as T
+
+        return {"안녕하세요요.": [T(form="세요", tag="EF", start=3, len=2)],
+                "안녕하세요요": [T(form="세요", tag="EF", start=3, len=2)],
+                "저요요": [T(form="요", tag="JX", start=1, len=1), T(form="요", tag="JX", start=2, len=1)]}.get(word, [])
+
+
+def _sensevoice(mock_config, lang, **overrides):
+    from interp.asr.spacing import KoSpacer
+
+    asr = create_transcriber(mock_config.with_overrides({"asr": {"engine": "sensevoice", "sensevoice": overrides}}))
+    asr._lang = lang
+    asr._spacer = KoSpacer()
+    asr._spacer._kiwi = _GluingKiwi()
+    return asr
+
+
+def test_sensevoice_collapses_a_doubled_ending_after_spacing_and_logs_only_the_removed_syllable(mock_config, monkeypatch):
+    """띄어쓰기 → 줄이기 차례 (S15P31E111-232). 로그에는 지운 글자만 - 줄이기 전 문장은 싣지 않는다 (!144 리뷰)."""
+    texts, logged = _segment(_sensevoice(mock_config, "ko"), "안녕하세요요. 저 요요 주세요.", monkeypatch)
+    assert texts == ["안녕하세요. 저요요 주세요."]          # 겹친 어미만 줄고, Kiwi 가 붙여 쓴 「저요요」 는 그대로다
+    assert logged["deduped_tail"] == "요"
+    assert "deduped_from" not in logged
+    assert all("안녕하세요요" not in str(v) for k, v in logged.items() if k not in ("text", "raw_text"))
+
+
+def test_sensevoice_leaves_english_and_clean_korean_alone(mock_config, monkeypatch):
+    texts, logged = _segment(_sensevoice(mock_config, "en"), "Hello yoyo.", monkeypatch)
+    assert texts == ["Hello yoyo."] and logged["deduped_tail"] is None
+    texts, logged = _segment(_sensevoice(mock_config, "ko"), "안녕하세요.", monkeypatch)
+    assert texts == ["안녕하세요."] and logged["deduped_tail"] is None
+
+
+def test_sensevoice_reads_the_ending_list_from_the_config(mock_config, monkeypatch):
+    texts, _ = _segment(_sensevoice(mock_config, "ko", ko_dedupe_endings=[]), "안녕하세요요.", monkeypatch)
+    assert texts == ["안녕하세요요."]                      # 빈 목록이면 꺼진다
+
+
+def test_the_default_ending_list_has_the_four_endings_and_no_bare_da():
+    """「다」 가 들어가면 「저기가 바다다」 가 「바다」 가 된다."""
+    from interp.common.config import load_config
+
+    assert load_config().section("asr").section("sensevoice").get("ko_dedupe_endings") == ["요", "니다", "니까", "죠"]

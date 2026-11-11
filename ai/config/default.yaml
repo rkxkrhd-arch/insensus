@@ -23,6 +23,10 @@ asr:
                               # (S15P31E111-75, 2026-11-02 2호기 eval/asr: 실제 속도 ko CER 5.2→4.8%, en WER 13.5→12.0%, 나빠진 곳 없음)
     segment_pad_s: 0.2        # 구간 앞뒤로 붙이는 여유 (첫소리·끝소리 잘림 방지)
     ko_spacing: true          # 한국어 결과를 Kiwi 로 다시 띄어쓰기
+    ko_dedupe_endings: [요, 니다, 니까, 죠]   # 겹쳐 받아 적힌 종결 어미를 줄인다 (안녕하세요요 → 안녕하세요, S15P31E111-232). [] 이면 끔.
+                                           # Kiwi 가 겹친 글자 앞을 종결 어미로 볼 때만 줄인다 - 「수요요」·「가요요」 는 그대로다.
+                                           # 니다·니까는 Kiwi 가 겹친 글자를 떼어 놓아서(알겠습니다 다.) 문장 끝에서만 줄인다.
+                                           # ⚠️ 「다」 는 넣지 않는다 - 「바다다」. ko_spacing 이 꺼져 있으면 이것도 안 돈다
     ko_spacing_light: true    # 오타·복합어 사전을 올리지 않는다 (메모리 +505MB → +308MB)
     ko_user_words: [glossary/glossary.yaml, glossary/slang.yaml]   # Kiwi 사용자 사전에 넣을 용어집·은어집 ([] 이면 안 넣음)
   filters:                    # 확정 문장 걸러내기 (asr/filters.py)
