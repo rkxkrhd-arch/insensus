@@ -1,4 +1,4 @@
-# test_selfnet.py: selfnet.sh 시험 (S15P31E111-63)
+# test_selfnet.py: selfnet.sh 시험 (S15P31E111-63, -215)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest infra/scripts/tests/test_selfnet.py -q
@@ -45,7 +45,7 @@ printf '%s\n' "${FAKE_ADDR:-}"
 """,
     # hotspot_offline.sh 대신. selfnet.sh 가 진짜처럼 bash 로 부른다. 받은 인자를 한 줄 JSON 으로 남긴다
     "hotspot_offline.sh": r"""#!/usr/bin/env bash
-python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" >>"$FAKE_DIR/offline.args"
+python3 -I -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" >>"$FAKE_DIR/offline.args"
 """,
 }
 
@@ -69,6 +69,8 @@ class Lab:
         self.pidf = self.conf / "selfnet.payload"
         self.unit_dir = tmp_path / "units"
         self.unit = self.unit_dir / "e111-selfnet-restore.service"
+        self.logroot = tmp_path / "log"   # hotspot_offline.sh 의 root 소유 로그 자리 (/var/log/e111-hotspot)
+        self.lib = tmp_path / "lib"       # install_selfnet_sudo.sh 의 설치본 자리 (/usr/local/lib/e111-selfnet)
         self.role("participant")
 
     def role(self, role):
@@ -87,6 +89,8 @@ class Lab:
             "E111_COMMON": str(self.common),
             "E111_HOTSPOT_OFFLINE": str(self.fake / "hotspot_offline.sh"),
             "E111_SELFNET_UNIT_DIR": str(self.unit_dir),
+            "HOTSPOT_LOG_ROOT": str(self.logroot),
+            "E111_SELFNET_LIB": str(self.lib),
         })
         env.update(extra)
         return env
@@ -116,7 +120,7 @@ class Lab:
         raise AssertionError(f"{word!r} 호출이 없다: {self.calls()}")
 
     def run_dir(self, name, pid):
-        run = self.home / "e111-hotspot" / name
+        run = self.logroot / name
         run.mkdir(parents=True)
         (run / "main.pid").write_text(f"{pid}\n")
         (run / "run.log").write_text("10:00:00 본 실행 pid\n")
@@ -144,19 +148,25 @@ def test_on_passes_role_time_and_payload(lab, role, mode):
     assert lab.offline_args() == [[mode, "--at", "14:30", "--for", "40", "--", "bash", str(SCRIPT), "payload", "--for", "40"]]
 
 
-def test_on_defaults_two_minutes_ahead_and_30_minutes(lab):
-    before = time.time()
+@pytest.mark.parametrize("role, mode", [("participant", "join"), ("moderator", "host")])
+def test_on_starts_now_without_at(lab, role, mode):
+    # -215: 시각을 안 주면 --at 을 넘기지 않는다 → hotspot_offline.sh 가 바로 시작해 상태 확인으로 넘어간다 (11/10 의 「2분 뒤 정각」 없음)
+    lab.role(role)
     r = lab.run("on")
     assert r.returncode == 0, r.stderr
-    args = lab.offline_args()[0]
-    assert args[3:5] == ["--for", "30"]
-    hh, mm = map(int, args[2].split(":"))
-    at = time.localtime(before)
-    at_s = time.mktime((at.tm_year, at.tm_mon, at.tm_mday, hh, mm, 0, 0, 0, -1))
-    if at_s < before:   # 자정을 넘긴 경우
-        at_s += 86400
-    # 스크립트는 정수 초(date +%s)에 120초를 더해 올림한다. hotspot_offline.sh 는 30초 안의 시각만 거절한다
-    assert 120 <= at_s - int(before) <= 179 + 5
+    assert lab.offline_args() == [[mode, "--for", "30", "--", "bash", str(SCRIPT), "payload", "--for", "30"]]
+    assert "--at" not in r.stdout
+
+
+def test_on_ignores_python_modules_in_current_dir(lab, tmp_path):
+    # on 은 root 로 돈다(sudo 는 현재 폴더를 그대로 둔다). 거기 둔 json.py 를 root 가 import 하면 비밀번호 없는 권한 상승이다
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    (cwd / "json.py").write_text(f"open({str(tmp_path / 'planted')!r}, 'w').write('ran')\n")
+    r = subprocess.run(["bash", str(SCRIPT), "on", "--for", "30"], capture_output=True, text=True, timeout=30, env=lab.env(), cwd=cwd)
+    assert r.returncode == 0, r.stderr
+    assert not (tmp_path / "planted").exists()
+    assert lab.offline_args()[0][0] == "join"   # device.json 의 role 을 진짜 json 으로 읽었다
 
 
 def test_on_no_reboot_passed_through(lab):
@@ -362,8 +372,8 @@ def test_payload_arms_timer_and_boot_unit(lab):
     assert "Before=e111-backend.service" in unit and "WantedBy=default.target" in unit
     calls = lab.calls()
     assert "systemctl --user enable e111-selfnet-restore.service" in calls
-    # T+4 에 시작했으니 T+F+12 까지 (30-4+12)분
-    assert "systemd-run --user --unit=e111-selfnet-restore.service --on-active=2280s --timer-property=AccuracySec=1s" in calls
+    # 복귀 보증 시각을 모르면(손으로 부른 시나리오) 지금부터 F+12분 = (30+12)분
+    assert "systemd-run --user --unit=e111-selfnet-restore.service --on-active=2520s --timer-property=AccuracySec=1s" in calls
     assert lab.pidf.read_text().split() == [str(proc.pid), boot_id(), "active"]   # 셋째 칸: 끝날 때 다시 띄울지
     stop(proc)
     after = lab.calls()[len(calls):]
@@ -375,7 +385,18 @@ def test_payload_arms_timer_and_boot_unit(lab):
 def test_payload_timer_uses_hotspot_minute(lab):
     proc = lab.start_payload("--for", "5", HOTSPOT_MINUTE="6")
     lab.wait_for("systemd-run")
-    assert any("--on-active=78s" in c for c in lab.calls())   # (5-4+12) x 6초
+    assert any("--on-active=102s" in c for c in lab.calls())   # (5+12) x 6초
+    stop(proc)
+
+
+def test_payload_timer_follows_guard_time(lab):
+    # -215: hotspot_offline.sh 가 복귀 보증 시각(E111_HOTSPOT_GUARD_AT)을 넘긴다. 시나리오 시작이 언제든 그 2분 뒤에 복원한다
+    guard = int(time.time()) + 600
+    proc = lab.start_payload("--for", "30", E111_HOTSPOT_GUARD_AT=str(guard))
+    lab.wait_for("systemd-run")
+    run = [c for c in lab.calls() if c.startswith("systemd-run")][0]
+    secs = int(run.split("--on-active=")[1].split("s")[0])
+    assert 718 <= secs <= 720, run
     stop(proc)
 
 
@@ -492,16 +513,19 @@ def test_restore_without_sum_still_restores(lab):
 
 # ---------- off: 지금 끝내기 ----------
 
-def test_off_sends_sigterm_to_latest_running_run(lab):
+def test_off_marks_latest_running_run_without_signal(lab):
+    # -215: off 는 신호 대신 root 소유 로그 폴더에 stop 을 만든다. 본 실행이 1초마다 보고 끝낸다
+    # (bash 5.2 는 $(...) 를 펼치는 도중 온 신호의 trap 을 잃는다, !129)
     old = subprocess.Popen(["sleep", "60"])
     new = subprocess.Popen(["sleep", "60"])
     try:
-        lab.run_dir("20261110-090000-host", old.pid)
-        lab.run_dir("20261110-100000-join", new.pid)
+        old_run = lab.run_dir("20261110-090000-host", old.pid)
+        new_run = lab.run_dir("20261110-100000-join", new.pid)
         r = lab.run("off")
         assert r.returncode == 0, r.stderr
-        assert new.wait(timeout=5) == -signal.SIGTERM
-        assert old.poll() is None
+        assert (new_run / "stop").exists() and not (old_run / "stop").exists()
+        time.sleep(0.2)
+        assert new.poll() is None and old.poll() is None
         assert "20261110-100000-join" in r.stdout
     finally:
         for p in (old, new):
@@ -561,7 +585,9 @@ def test_plan_changes_nothing_and_prints_command(lab):
     assert "hotspot_offline.sh join" in r.stdout
     assert "192.168.30.58 (backend.env --host)" in r.stdout
     assert "on --at 14:30 --for 20" in r.stdout
-    assert "T+21" in r.stdout and "T+30" in r.stdout
+    assert "흐름 (14:30 에 시작," in r.stdout
+    assert "+30분" in r.stdout   # 복귀 보증 시작+F+10
+    assert "sudo bash" in r.stdout and "install_selfnet_sudo.sh install" in r.stdout   # 설치본이 없다
     assert lab.offline_args() == []
     assert not lab.orig.exists()
     assert not any("restart" in c or "nmcli connection" in c for c in lab.calls())
@@ -571,3 +597,19 @@ def test_unknown_command_prints_usage(lab):
     r = lab.run("what")
     assert r.returncode == 2
     assert "selfnet.sh" in r.stdout
+
+
+@pytest.mark.parametrize("same, want", [(True, "비밀번호 없음"), (False, "설치본이 이 판과 다르다")])
+def test_plan_points_to_installed_copy(lab, same, want):
+    # 설치본이 이 판과 같으면 비밀번호 없는 경로를 알려 준다. 배포 뒤 설치를 안 했으면(다르면) 알린다
+    lab.lib.mkdir()
+    for name in ("selfnet.sh", "hotspot_offline.sh", "hotspot_test.sh"):
+        (lab.lib / name).write_bytes((SCRIPT.parent / name).read_bytes())
+    if not same:
+        (lab.lib / "hotspot_offline.sh").write_text("# 옛 판\n")
+    r = lab.run("plan", "--for", "20")
+    assert r.returncode == 0, r.stderr
+    assert want in r.stdout
+    if same:
+        assert f"sudo {lab.lib}/selfnet.sh on --for 20" in r.stdout
+    assert "바로" in r.stdout

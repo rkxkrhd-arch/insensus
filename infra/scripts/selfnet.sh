@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
-# selfnet.sh — 시험 직전에 자체망(진행자 핫스팟)으로 옮기고 끝나면 SSAFY_202 로 돌아오는 전환 (Jira S15P31E111-63)
+# selfnet.sh — 시험 직전에 자체망(진행자 핫스팟)으로 옮기고 끝나면 SSAFY_202 로 돌아오는 전환 (Jira S15P31E111-63, -215)
 #
 # 망 전환·복귀 보증 타이머·PSK 처리는 hotspot_offline.sh(-155)가 한다. 이 파일은 그 위에 두 가지만 더한다.
-#   1. 역할을 device.json 에서 읽어 host(진행자)·join(참여자)을 고르고, 시각을 안 주면 2분 뒤 정각으로 잡는다
+#   1. 역할을 device.json 에서 읽어 host(진행자)·join(참여자)을 고른다. 시각을 안 주면 바로 시작한다(-215)
 #   2. 시나리오(payload)로 백엔드 브로커를 10.42.0.1 로 바꾸고 백엔드를 다시 띄운다. 끝날 때 원래 값으로 되돌린다
 #
 #   bash selfnet.sh plan  [--at HH:MM] [--for 분]   미리보기. 아무것도 바꾸지 않는다 (sudo 없음)
-#   sudo bash selfnet.sh on [--at HH:MM] [--for 분] [--no-reboot]
-#                                     자체망으로. 세 대에 같은 --at 을 준다. PSK 는 hotspot_offline.sh 가 두 번 묻는다
-#                                     --for 가 자동 복귀 시각이다(기본 30분). T+F+2~3 에 SSAFY_202 로, T+F+10 에 복귀 보증 타이머
-#   sudo bash selfnet.sh off          지금 끝냄: 도는 실행에 SIGTERM → 백엔드 브로커 복원 → SSAFY_202. 참여자 먼저, 진행자 나중
-#   bash selfnet.sh status            역할·wlan0·최근 실행·복귀 타이머·백엔드 브로커 (sudo 없음)
+#   sudo /usr/local/lib/e111-selfnet/selfnet.sh on [--at HH:MM] [--for 분] [--no-reboot]
+#                                     자체망으로. 바로 시작해 단계를 상태 확인으로 넘긴다. PSK 는 hotspot_offline.sh 가 두 번 묻는다
+#                                     진행자: 핫스팟 → AP·10.42.0.1:1883 확인 → 백엔드 브로커 전환
+#                                     참여자: E111-TEST 보일 때까지 스캔 → 붙음 → ping·1883 확인 → 백엔드 브로커 전환
+#                                     --for 는 망이 선 뒤 시험 길이(기본 30분). 시작+F+10분에 복귀 보증 타이머
+#                                     --at 을 주면 그 시각까지 기다렸다 시작한다(세 대를 한 시각에)
+#   sudo /usr/local/lib/e111-selfnet/selfnet.sh off
+#                                     지금 끝냄: 로그 폴더에 stop 표시 → 참여자: SSAFY_202 확인 → 백엔드 되돌림
+#                                     진행자: 참여자 0대(최대 2분) → 핫스팟 끔 → SSAFY_202 → 백엔드 되돌림. 참여자 먼저, 진행자 나중
+#   bash selfnet.sh status            역할·wlan0·최근 실행·복귀 타이머·백엔드 브로커·설치본 (sudo 없음)
 #   bash selfnet.sh restore           백엔드 브로커만 되돌린다(시나리오가 SIGKILL 로 죽어 백업이 남았을 때. sudo 없음)
+#   sudo 비밀번호 없이 on·off: install_selfnet_sudo.sh install 이 root 소유 /usr/local/lib/e111-selfnet 에 복사본을 둔다.
+#   설치본이 없으면 sudo bash ~/e111/infra/scripts/selfnet.sh on … (비밀번호). 배포 뒤에는 설치를 다시 한다(plan·status 가 알린다)
 #
 # 시나리오가 SIGKILL 로 죽어도(10초 안에 안 끝남, 복귀 보증의 그룹 종료) 되돌리게, 시나리오가 시작할 때 사용자 유닛
-# e111-selfnet-restore.service(restore --auto)를 두고 두 번 부르게 한다: 타이머 T+F+12(복귀 보증 2분 뒤), 다음 부팅(백엔드보다 먼저).
+# e111-selfnet-restore.service(restore --auto)를 두고 두 번 부르게 한다: 타이머(복귀 보증 2분 뒤), 다음 부팅(백엔드보다 먼저).
 # 시나리오가 아직 돌면 아무것도 안 한다. backend.env 가 전환 뒤에 또 바뀌었으면(sha256 다름) 덮지 않고 알린다.
 #
 # 브로커는 ~/.config/e111/backend.env 의 E111_BACKEND_ARGS --host 로 바꾼다. /etc/e111/common.json 은 건드리지 않는다:
@@ -38,6 +45,9 @@ SUM="$CONF/backend.env.selfnet-sum"        # 전환 직후 backend.env 의 sha25
 PIDF="$CONF/selfnet.payload"               # 시나리오 pid 와 boot_id. 복원 유닛이 「아직 도나」를 본다
 RUNIT=e111-selfnet-restore.service         # 복원 유닛 (사용자). 타이머와 부팅이 같은 유닛을 부른다
 UNITDIR="${E111_SELFNET_UNIT_DIR:-$UH/.config/systemd/user}"
+LOGROOT="${HOTSPOT_LOG_ROOT:-/var/log/e111-hotspot}"   # hotspot_offline.sh 의 로그 자리(root 소유). 시험만 바꾼다
+LIB="${E111_SELFNET_LIB:-/usr/local/lib/e111-selfnet}"   # install_selfnet_sudo.sh 의 root 소유 설치본. 시험만 바꾼다
+SRC="$HERE"; [ "$HERE" != "$LIB" ] || SRC="$UH/e111/infra/scripts"   # 저장소 판. 설치본에서 돌 때는 배포 자리(~/e111)
 
 log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
 die() { log "오류: $*" >&2; exit 1; }
@@ -50,7 +60,9 @@ as_user() {
 }
 
 read_role() {   # device.json 의 role. 없거나 틀리면 빈 글자
-  python3 - "$CONF/device.json" <<'PY' 2>/dev/null
+  # python3 -I(이 파일의 python 모두): on 은 root 로 돌고 sudo 는 현재 폴더를 그대로 둔다. -I 가 없으면
+  # python3 - 가 현재 폴더를 sys.path 맨 앞에 넣어, 거기 둔 json.py 를 root 로 import 한다 (-215, 노트북에서 재현)
+  python3 -I - "$CONF/device.json" <<'PY' 2>/dev/null
 import json, sys
 role = json.load(open(sys.argv[1], encoding="utf-8")).get("role")
 print(role if role in ("moderator", "participant") else "")
@@ -60,7 +72,7 @@ PY
 mode_of() { case "$1" in moderator) echo host ;; participant) echo join ;; *) echo "" ;; esac; }
 
 effective_host() {   # 백엔드가 지금 쓸 브로커 주소와 출처 (node.py: --host > common.json mqtt.host > localhost)
-  python3 - "$BENV" "$COMMON" <<'PY'
+  python3 -I - "$BENV" "$COMMON" <<'PY'
 import json, re, shlex, sys
 try:
     for line in open(sys.argv[1], encoding="utf-8"):
@@ -86,7 +98,7 @@ PY
 }
 
 set_host() {   # backend.env 의 E111_BACKEND_ARGS 에서 --host 를 빼고 --host <주소> 를 붙인다. 다른 줄·인자는 그대로
-  python3 - "$BENV" "$1" <<'PY'
+  python3 -I - "$BENV" "$1" <<'PY'
 import os, re, sys
 path, host = sys.argv[1], sys.argv[2]
 try:
@@ -171,10 +183,26 @@ restart_backend() {   # restart_backend <restart|stop>
   else log "$UNIT $1 실패 (유닛이 없나? journalctl --user -u e111-backend -n 30)"; fi
 }
 
-latest_run() {   # hotspot_offline.sh 의 가장 최근 실행 폴더 (~/e111-hotspot/<일시>-host|join)
+latest_run() {   # hotspot_offline.sh 의 가장 최근 실행 폴더 (/var/log/e111-hotspot/<일시>-host|join, root 소유라 off 가 믿고 쓴다)
   local d last=""
-  for d in "$UH"/e111-hotspot/*-host "$UH"/e111-hotspot/*-join; do [ -d "$d" ] && last="$(printf '%s\n%s\n' "$last" "$d" | sort | tail -n 1)"; done
+  for d in "$LOGROOT"/*-host "$LOGROOT"/*-join; do [ -d "$d" ] && last="$(printf '%s\n%s\n' "$last" "$d" | sort | tail -n 1)"; done
   printf '%s' "$last"
+}
+
+lib_state() {   # root 소유 설치본이 저장소 판(SRC)과 같은가: same · differ · none
+  local f
+  [ -f "$LIB/selfnet.sh" ] || { echo none; return; }
+  for f in selfnet.sh hotspot_offline.sh hotspot_test.sh; do cmp -s "$SRC/$f" "$LIB/$f" || { echo differ; return; }; done
+  echo same
+}
+
+on_cmd() {   # 사람이 칠 on 명령. 설치본이 이 판과 같으면 비밀번호가 필요 없는 그 경로
+  local args="on${AT:+ --at $AT} --for $FOR${NOREBOOT:+ --no-reboot}"
+  case "$(lib_state)" in
+    same) echo "sudo $LIB/selfnet.sh $args   (비밀번호 없음)" ;;
+    differ) echo "sudo bash $SRC/selfnet.sh $args   (설치본이 이 판과 다르다 → 먼저 sudo bash $SRC/install_selfnet_sudo.sh install)" ;;
+    *) echo "sudo bash $SRC/selfnet.sh $args   (비밀번호. 없이 하려면 sudo bash $SRC/install_selfnet_sudo.sh install)" ;;
+  esac
 }
 
 alive() { local s; s="$(sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -c1)"; [ -n "$s" ] && [ "$s" != Z ]; }   # root 프로세스도 sudo 없이 본다 (hotspot_offline.sh 와 같은 방식)
@@ -191,8 +219,6 @@ same_ssid() {   # F-14-R13: 진행자가 켜려는 SSID 가 이미 보이면 경
   fi
 }
 
-default_at() { date -d "@$(( ($(date +%s) + 120 + 59) / 60 * 60 ))" +%H:%M; }   # 2분 이상 뒤의 정각
-
 parse_opts() {
   AT=""; FOR=30; NOREBOOT=""
   while [ $# -gt 0 ]; do
@@ -204,8 +230,7 @@ parse_opts() {
     esac; shift
   done
   case "$FOR" in ''|*[!0-9]*) die "--for 는 분(정수)" ;; esac
-  [ "$FOR" -ge 5 ] || die "--for 는 5분 이상 (hotspot_offline.sh 가 T+4 에 시나리오를 시작한다)"
-  [ -n "$AT" ] || AT="$(default_at)"
+  [ "$FOR" -ge 5 ] || die "--for 는 5분 이상"
 }
 
 do_plan() {
@@ -220,11 +245,13 @@ do_plan() {
   log "  wlan0 지금: $(nmcli -g GENERAL.CONNECTION device show "$IFACE" 2>/dev/null || echo ?)"
   log "  백엔드 브로커 지금: $(effective_host) → 시험 동안 10.42.0.1 (backend.env --host)"
   backup_left && log "  주의: 지난 실행의 백업이 남아 있다 → 먼저 bash $0 restore"
-  log "시간표 (T=$AT, F=${FOR}분)"
-  log "  T      진행자 핫스팟 + mosquitto · T+1 참여자 E111-TEST 로 (안 보이면 T+6 까지 재시도)"
-  log "  T+4    백엔드 브로커 10.42.0.1 로 바꾸고 다시 띄움 (시험 시작 가능)"
-  log "  T+$(( FOR + 1 ))  백엔드 브로커 되돌림 · T+$(( FOR + 2 ))~$(( FOR + 3 )) SSAFY_202 로 · T+$(( FOR + 10 )) 복귀 보증 타이머"
-  log "실행: sudo bash $0 on --at $AT --for $FOR   (세 대 같은 --at)"
+  [ "$(lib_state)" != differ ] || log "  주의: $LIB 설치본이 이 판과 다르다(배포 뒤 설치 안 함) → sudo bash $SRC/install_selfnet_sudo.sh install"
+  if [ -n "$AT" ]; then log "흐름 ($AT 에 시작, F=${FOR}분은 망이 선 뒤부터)"; else log "흐름 (바로 시작, F=${FOR}분은 망이 선 뒤부터)"; fi
+  log "  진행자  핫스팟 켬 → AP·10.42.0.1:1883 확인 → 백엔드 브로커 10.42.0.1 로 다시 띄움"
+  log "  참여자  E111-TEST 보일 때까지 스캔(최대 5분) → 붙음 → 10.42.0.1 ping·1883 확인 → 백엔드 브로커 10.42.0.1"
+  log "  끝      F분 뒤 또는 off: 참여자 SSAFY_202 확인 → 백엔드 되돌림 · 진행자 참여자 0대(최대 2분) → 핫스팟 끔 → SSAFY_202 → 백엔드 되돌림"
+  log "  시작+F+10분(+$(( FOR + 10 ))분) 아직 안 돌아왔으면 복귀 보증 타이머"
+  log "실행: $(on_cmd)"
 }
 
 do_on() {
@@ -234,11 +261,11 @@ do_on() {
   [ -n "$mode" ] || die "$CONF/device.json 의 role 이 moderator·participant 가 아니다 → 노트북에서 e111 role N <역할>"
   [ -f "$HO" ] || die "$HO 가 없다 → -155 의 hotspot_offline.sh·hotspot_test.sh 를 이 폴더에 복사 (RUNBOOK-1110)"
   ! backup_left || die "지난 실행의 백엔드 백업이 남아 있다($ORIG). 먼저 bash $0 restore 로 되돌린 뒤 다시"
-  local pid; if pid="$(running_pid)"; then die "도는 실행이 있다 (본 실행 pid $pid, $(latest_run)). 끝내려면 sudo bash $0 off, 끝난 뒤 다시"; fi
+  local pid; if pid="$(running_pid)"; then die "도는 실행이 있다 (본 실행 pid $pid, $(latest_run)). 끝내려면 sudo $SELF off, 끝난 뒤 다시"; fi
   [ "$mode" != host ] || same_ssid
-  log "역할 $role → hotspot_offline.sh $mode --at $AT --for $FOR. 다른 단말에도 같은 --at $AT"
-  log "끝내기: 노트북을 E111-TEST 에 붙여 ssh 로 들어와 sudo bash $0 off (참여자 먼저, 진행자 나중)"
-  exec bash "$HO" "$mode" --at "$AT" --for "$FOR" ${NOREBOOT:+--no-reboot} -- bash "$SELF" payload --for "$FOR"
+  log "역할 $role → hotspot_offline.sh $mode ${AT:+--at $AT }--for $FOR${AT:+. 다른 단말에도 같은 --at $AT}"
+  log "끝내기: 노트북을 E111-TEST 에 붙여 ssh 로 들어와 sudo $SELF off (참여자 먼저, 진행자 나중)"
+  exec bash "$HO" "$mode" ${AT:+--at "$AT"} --for "$FOR" ${NOREBOOT:+--no-reboot} -- bash "$SELF" payload --for "$FOR"
 }
 
 payload_end() {   # 되돌리기(본 셸의 trap). 백업이 없으면(바꾸기 전에 신호가 왔으면) backend.env 는 그대로다
@@ -270,11 +297,18 @@ payload_setup() {   # payload_setup <주소> <분>: do_payload 의 자식 셸에
   env_sum >"$SUM"
   log "백엔드 브로커 → $(effective_host) (전: $UNIT ${was:-?})"
   restart_backend restart
-  # 시간표(hotspot_offline.sh): 지금 T+4, 끝냄 T+F+1, 복귀 보증 T+F+10. 그 2분 뒤 = T+F+12. HOTSPOT_MINUTE 는 시험용 1분 길이
-  arm_restore $(( (f - 4 + 12) * ${HOTSPOT_MINUTE:-60} ))
+  arm_restore "$(restore_after "$f")"
 }
 
-do_payload() {   # hotspot_offline.sh 가 T+4 에 사용자 권한으로 부른다. T+F+1 의 SIGTERM 을 받으면 10초 안에 되돌리고 끝낸다
+restore_after() {   # 복원 타이머까지 초: 복귀 보증(hotspot_offline.sh 가 넘긴 E111_HOTSPOT_GUARD_AT) 2분 뒤.
+  # 그 값이 없으면(손으로 부른 시나리오) 지금부터 F+12분. HOTSPOT_MINUTE 는 시험용 1분 길이
+  local m="${HOTSPOT_MINUTE:-60}" g="${E111_HOTSPOT_GUARD_AT:-}" s
+  case "$g" in ''|*[!0-9]*) echo $(( ($1 + 12) * m )); return ;; esac
+  s=$(( g + 2 * m - $(date +%s) )); [ "$s" -ge 1 ] || s=1
+  echo "$s"
+}
+
+do_payload() {   # hotspot_offline.sh 가 망을 확인한 뒤 사용자 권한으로 부른다. 끝(참여자는 SSAFY_202 확인 뒤)에 SIGTERM 을 받으면 10초 안에 되돌리고 끝낸다
   local host="${E111_BROKER:-10.42.0.1}" f=30 rc
   [ "${1:-}" != --for ] || f="${2:-30}"
   case "$f" in ''|*[!0-9]*) f=30 ;; esac
@@ -291,17 +325,20 @@ do_payload() {   # hotspot_offline.sh 가 T+4 에 사용자 권한으로 부른�
   while :; do sleep 5 & wait $!; done
 }
 
-do_off() {
+do_off() {   # 본 실행에 신호를 보내지 않고 root 소유 로그 폴더에 stop 을 만든다. 본 실행이 1초마다 본다
+  # 신호를 안 쓰는 까닭: bash 5.2 는 $(...) 를 펼치는 도중 온 신호의 trap 을 잃는다(!129, hotspot_offline.sh 머리말)
   need_root off
   local pid run; run="$(latest_run)"
   if pid="$(running_pid)"; then
-    kill -TERM "$pid" || die "pid $pid 에 신호를 못 보냈다"
-    log "본 실행(pid $pid)에 끝내라고 알림 → 백엔드 브로커 되돌림 → SSAFY_202. 이 SSH 는 곧 끊긴다"
+    : >"$run/stop" || die "$run/stop 을 못 만들었다"
+    log "본 실행(pid $pid)에 끝내라고 표시함 ($run/stop). 1초 안에 본다"
+    log "  참여자: SSAFY_202 확인 → 백엔드 되돌림 · 진행자: 참여자 0대(최대 2분) → 핫스팟 끔 → SSAFY_202 → 백엔드 되돌림. 이 SSH 는 곧 끊긴다"
     log "결과: $run/summary.md (SSAFY_202 에서 다시 들어와 bash $0 status)"
     return 0
   fi
   log "도는 실행이 없다${run:+ (최근: $run)}"
-  if backup_left && restore_env; then restart_backend restart; fi
+  # 백업 되돌리기는 사용자 권한으로: root 가 사용자 폴더(~/.config/e111)의 파일을 옮기거나 지우지 않게
+  if backup_left; then as_user bash "$SELF" restore; fi
   log "wlan0: $(nmcli -g GENERAL.CONNECTION device show "$IFACE" 2>/dev/null || echo ?)  (SSAFY_202 가 아니면 sudo nmcli con up SSAFY_202)"
 }
 
@@ -335,6 +372,11 @@ do_status() {
   log "백엔드 브로커: $(effective_host) · $UNIT $(as_user systemctl --user is-active "$UNIT" 2>/dev/null)"
   if backup_left; then log "백업 남음 → 실행이 끝났는데 남아 있으면 bash $0 restore"; fi
   log "복원 유닛: 타이머 $(as_user systemctl --user is-active "${RUNIT%.service}.timer" 2>/dev/null || true) · 부팅 $(as_user systemctl --user is-enabled "$RUNIT" 2>/dev/null || true)"
+  case "$(lib_state)" in
+    same) log "설치본: $LIB 이 판과 같음 → sudo $LIB/selfnet.sh on|off (비밀번호 없음)" ;;
+    differ) log "설치본: $LIB 이 판과 다르다 → sudo bash $SRC/install_selfnet_sudo.sh install" ;;
+    *) log "설치본: 없음 (sudo 비밀번호로 on·off. 없이 하려면 install_selfnet_sudo.sh install)" ;;
+  esac
   if [ "$role" = moderator ] && [ -r /var/lib/NetworkManager/dnsmasq-wlan0.leases ]; then
     log "핫스팟에 붙은 기기 (시각 MAC IP 이름):"; sed 's/^/    /' /var/lib/NetworkManager/dnsmasq-wlan0.leases
   fi
@@ -347,5 +389,5 @@ off) do_off ;;
 status) do_status ;;
 restore) shift; do_restore "$@" ;;
 payload) shift; do_payload "$@" ;;
-*) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+*) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac; exit $?   # 같은 줄에서 끝낸다: 도는 동안 배포로 이 파일이 바뀌어도 bash 가 뒷부분을 다시 읽지 않게
