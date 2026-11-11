@@ -13,10 +13,11 @@ function Screen() {
   // 수신 중에 대기열 화면을 열어 둔 발언의 turn. 새 발언자가 잡으면 turn이 오르므로(floor.py)
   // 발언자가 바뀌는 순간 저절로 수신 화면으로 돌아간다
   const [queueViewTurn, setQueueViewTurn] = useState<number | null>(null);
-  // 발언자가 없을 때 진행자가 대기열의 나가기로 수신 화면을 골랐다 (S15P31E111-225). 요청 수 버튼으로 대기열을 열면 끝난다.
-  // 설정 화면으로 돌아가면 지운다 — 다음 세션은 대기열에서 시작한다 (렌더 중에 고치는 것은 React 의 「이전 렌더 값에 맞추기」)
-  const [receivingView, setReceivingView] = useState(false);
-  if (state.phase === "setup" && receivingView) setReceivingView(false);
+  // 발언자가 없을 때 대기열 대신 수신 화면을 보인다. 입장하면 수신 화면부터다 (S15P31E111-226).
+  // 요청 수 버튼으로 대기열을 열면 끄고, 대기열의 나가기로 다시 켠다 (S15P31E111-225).
+  // 설정 화면으로 돌아가면 다시 켠다 — 다음 세션도 수신 화면에서 시작한다 (렌더 중에 고치는 것은 React 의 「이전 렌더 값에 맞추기」)
+  const [receivingView, setReceivingView] = useState(true);
+  if (state.phase === "setup" && !receivingView) setReceivingView(true);
   const openQueue = (turn: number) => {
     setReceivingView(false);
     setQueueViewTurn(turn);
