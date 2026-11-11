@@ -50,6 +50,18 @@ def wait_until(predicate, timeout=WAIT_S):
     return predicate()
 
 
+def logged(caplog, text):
+    """text 가 든 로그 줄이 찍힐 때까지 기다린다.
+
+    ⚠️ source.stops·starts 가 바뀐 것만으로는 로그가 아직이다. _stop_mic 은 마이크를 닫고(stops)
+       받아 적는 쪽을 멈춘 **뒤에** 「마이크 닫힘」을 적고, 장치 줄(「기본 입력 장치」·「다시 찾았다」)은
+       연(starts) 뒤 finally 의 _note_device 가 적는다.
+       pytest -n 2(CI) 에서 그 틈에 확인해 fail 났다 (-214, develop 파이프라인 288106).
+       info 줄이면 caplog.at_level 블록 **안에서** 기다린다. 블록을 나간 뒤 찍히면 안 잡힌다
+    """
+    return wait_until(lambda: any(text in r.getMessage() for r in caplog.records))
+
+
 def write_wav(path, frames, rate=16_000):
     """16kHz·모노·int16 WAV 하나. 톱니 모양이라 무음이 아니다."""
     samples = bytearray()
@@ -227,6 +239,7 @@ def test_blocks_arrive_and_are_counted(started, caplog):
     with caplog.at_level(logging.INFO, logger="device.device_b"):
         b.handle(MicClose(EndReason.SELF))
         assert wait_until(lambda: source.stops == 1)
+        assert logged(caplog, "마이크 닫힘")
 
     적은줄 = [r.getMessage() for r in caplog.records if "마이크 닫힘" in r.getMessage()]
     assert 적은줄, f"닫은 자국이 없다: {[r.getMessage() for r in caplog.records]}"
@@ -247,6 +260,7 @@ def test_zero_blocks_is_a_warning_not_a_quiet_success(started, caplog):
     with caplog.at_level(logging.INFO, logger="device.device_b"):
         b.handle(MicClose(EndReason.SELF))
         assert wait_until(lambda: source.stops == 1)
+        assert logged(caplog, "마이크 닫힘")
 
     적은줄 = [r for r in caplog.records if "마이크 닫힘" in r.getMessage()]
     assert 적은줄, "닫은 자국이 없다"
@@ -319,6 +333,7 @@ def test_having_no_input_device_at_all_reads_differently(started, caplog):
     with caplog.at_level(logging.WARNING, logger="device.device_b"):
         b.handle(MicOpen(1, 10.0))
         assert wait_until(lambda: source.starts == 1)
+        logged(caplog, "기본 입력 장치")   # 못 찾으면 아래 assert 가 같은 말로 fail 낸다
 
     떨어진줄 = [r.getMessage() for r in caplog.records if "기본 입력 장치" in r.getMessage()]
     assert 떨어진줄, "한 줄도 안 남았다"
@@ -339,8 +354,7 @@ def test_finding_the_card_again_is_logged(started, caplog):
         source.fell_back_to_default = False  # USB 카드를 다시 꽂았다
         b.handle(MicOpen(2, 10.0))
         assert wait_until(lambda: source.starts == 2)
-
-    assert [r.getMessage() for r in caplog.records if "다시 찾았다" in r.getMessage()]
+        assert logged(caplog, "다시 찾았다")
 
 
 # --- 끝내기 (4-6절) ---------------------------------------------------------
@@ -2819,8 +2833,7 @@ def test_a_transcriber_that_fails_to_load_does_not_take_the_mic_down(speaking, c
     assert wait_until(lambda: control.of(SilenceReached)), "글이 안 나오는데 발언권이 안 풀린다"
     b.handle(MicClose(EndReason.SELF))
     assert wait_until(lambda: source.stops == 1)
-    assert [r.getMessage() for r in caplog.records if "블록을 **하나도 못 받았다**" in r.getMessage()], \
-        "마이크 쪽 자국이 한 줄도 안 남았다"
+    assert logged(caplog, "블록을 **하나도 못 받았다**"), "마이크 쪽 자국이 한 줄도 안 남았다"   # 경고 줄이라 블록 밖에서도 잡힌다
 
 
 # ---- 장치 실패를 A 에 알린다 (S15P31E111-187) ----
