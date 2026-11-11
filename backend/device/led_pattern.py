@@ -62,8 +62,14 @@ class Local(str, Enum):
     contract/events.py 96행이 "설정 오류·설정 화면은 B 가 이 값과 합쳐 보여 준다(안건 14, -117)"
     로 이 파일을 가리킨다. 그래서 A 의 5상태 옆에 이 칸을 따로 둔다.
 
-    설정 오류가 무엇인지는 infra/device-config.md 4번이다 — 설정 파일이 없거나 깨졌거나
-    schema 가 다르면 백엔드가 **종료하지 않고** 설정 오류 상태로 설정 화면을 띄운다.
+    설정 오류는 **설정 파일(device.json)이 깨졌을 때**다 — 읽을 수 없음 · dict 아님 · schema 가 틀림 ·
+    값이 틀림 (control/settings.py read_config 가 이유를 돌려준다). main.py 가 그 결과를 진짜 B 에 넘긴다
+    (S15P31E111-174).
+    ⚠️ **번호를 --name 으로 준 회차만** 종료하지 않고 기본값으로 계속 돈다. 깨진 파일은 번호(device_id)도
+       같이 버려서, 번호를 파일에서 읽는 단말 유닛은 「단말 번호 없음」으로 끝나 이 값까지 못 온다.
+    ⚠️ **파일이 없는 것은 설정 오류로 안 친다** (infra/device-config.md 6절도 그렇게 맞췄다) —
+       단말은 첫 부팅이 늘 파일을 만들고(같은 문서 5절), 없는 것은 노트북의 보통 상태다. 그리고 아직
+       설정 화면(SETUP)을 알릴 길이 없어서, 없음까지 넣으면 첫 부팅 단말이 빨강 점등이 된다.
     """
 
     NORMAL = "normal"
@@ -75,12 +81,12 @@ class Color(str, Enum):
     """표가 말하는 "색". 실제 RGB 값은 LedColors 가 들고 있다.
 
     표와 값을 나눠 두는 이유: F-08-R7 의 "같은 조합을 두 상태에 쓰면 안 된다" 는 **표**에 걸리는
-    규칙이지 색값에 걸리는 규칙이 아니다. 주황을 다른 값으로 바꿔도 표는 그대로 성립해야 한다.
+    규칙이지 색값에 걸리는 규칙이 아니다. 노랑을 다른 값으로 바꿔도 표는 그대로 성립해야 한다.
     나눠 두면 조합 시험이 설정값과 무관하게 돈다.
     """
 
     OFF = "off"
-    ORANGE = "orange"
+    YELLOW = "yellow"
     GREEN = "green"
     RED = "red"
     BLUE = "blue"
@@ -207,7 +213,7 @@ def _participant(status: DeviceStatus) -> Pattern:
         case DeviceStatus.IDLE:
             return OFF  # 대기. 세션 대기와 같은 소등이고, 그래도 된다 (위 머리 주석)
         case DeviceStatus.REQUESTING:
-            return Pattern(Color.ORANGE, blink=True)
+            return Pattern(Color.YELLOW, blink=True)
         case DeviceStatus.SPEAKING:
             return Pattern(Color.GREEN, blink=False)
         case DeviceStatus.DISCONNECTED:
@@ -239,10 +245,10 @@ def _moderator(status: DeviceStatus, has_requests: bool) -> Pattern:
             return Pattern(Color.RED, blink=True)  # 브로커 끊김
         case DeviceStatus.REQUESTING:
             # ⚠️ 표에 없는 줄이다. 진행자는 요청하지 않는다 — 승인 없이 바로 말한다.
-            # 그래도 받는다: 참여자와 같은 주황 점멸로 둔다. 진행자 표의 다른 네 줄
+            # 그래도 받는다: 참여자와 같은 노랑 점멸로 둔다. 진행자 표의 다른 네 줄
             # (소등 · 파랑 점등 · 초록 점등 · 빨강 점멸) 과 안 겹쳐서 F-08-R7 이 안 깨진다.
             # 조용히 넘기지는 않는다 — StatusLed.show() 가 센다.
-            return Pattern(Color.ORANGE, blink=True)
+            return Pattern(Color.YELLOW, blink=True)
     raise AssertionError(f"DeviceStatus 에 없던 값이다: {status!r}")
 
 

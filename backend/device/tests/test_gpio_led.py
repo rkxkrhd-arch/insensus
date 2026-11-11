@@ -140,10 +140,10 @@ def test_잡는_동안_아무_색도_안_켜진다(factory):
             assert lit == [], f"핀 {n} 에 잡는 동안 {lit} 가 켜졌다"
 
 
-def test_주황은_세_칸이_섞인_값이다(factory):
+def test_yellow_is_a_mix_of_three_channels(factory):
     """PWM 이 없으면 못 내는 색이다. **핀에 쓰인 값**으로 pwm=True 가 살아 있는지 본다.
 
-    ⚠️ 앞 판은 LedColors().orange 라는 상수만 보고 핀을 안 봤다. 그래서 RGBLED 가 아예
+    ⚠️ 앞 판은 LedColors().yellow 라는 상수만 보고 핀을 안 봤다. 그래서 RGBLED 가 아예
     안 열려도 통과했다 — pwm=True 를 False 로 바꿔 보면 다른 시험 셋은 빨개지는데
     **정작 그 회귀를 지키라고 지은 이 시험만 안 빨개졌다.**
 
@@ -154,8 +154,8 @@ def test_주황은_세_칸이_섞인_값이다(factory):
     with StatusLed(pin_factory=factory, timing=slow) as led:
         led.show(state_of(DeviceStatus.REQUESTING))
         assert led.is_open, "핀이 안 열렸는데 아래 값을 믿으면 안 된다"
-        written = wait_pins(factory, led.pins, LedColors().orange)
-        assert written == LedColors().orange == (1.0, 0.02, 0.0)
+        written = wait_pins(factory, led.pins, LedColors().yellow)
+        assert written == LedColors().yellow == (1.0, 0.35, 0.0)
         assert 0.0 < written[1] < 1.0, f"가운데 칸이 {written[1]} — PWM 없이도 낼 수 있는 값이다"
 
 
@@ -163,7 +163,7 @@ def test_기본값이_실물에_꽂힌_번호다():
     """핀 번호를 설정으로 넘기지 않고 **기본값 그대로** 돌리는 것이 S15P31E111-154 다.
 
     ⚠️ 이 시험이 없으면 둘 다 조용히 틀린다. 핀 번호는 틀려도 open() 이 True 를 답하고
-    (gpio_in.py 머리), 주황은 틀려도 색이 나오기는 한다.
+    (gpio_in.py 머리), 노랑은 틀려도 색이 나오기는 한다.
 
     ⚠️ **LedPins.blue 13 과 GpioPins.dial_switch 20 은 서로 맞바뀐 자리다.** 한쪽만 되돌리면
     두 부품이 같은 핀을 집는다 — 아래 겹침 검사가 그것을 잡는다.
@@ -173,7 +173,8 @@ def test_기본값이_실물에_꽂힌_번호다():
     led, gpio = LedPins(), GpioPins()
     assert (led.red, led.green, led.blue) == (12, 19, 13)
     assert (gpio.button, gpio.dial_a, gpio.dial_b, gpio.dial_switch) == (21, 26, 5, 20)
-    assert LedColors().orange == (1.0, 0.02, 0.0)
+    # 요청 중은 노랑이다 (S15P31E111-174). 주황 (1.0, 0.02, 0.0) 은 번역 중에 빨강으로 보여 버렸다
+    assert LedColors().yellow == (1.0, 0.35, 0.0)
 
     # 일곱 핀이 서로 안 겹친다
     used = [led.red, led.green, led.blue, gpio.button, gpio.dial_a, gpio.dial_b, gpio.dial_switch]
@@ -195,7 +196,7 @@ def test_점멸이면_점멸_스레드가_돈다(factory):
 def test_점멸_중에_상태가_바뀌면_앞_점멸이_멈춘다(factory):
     """완료 조건: 진행 중인 점멸을 멈추고 새 패턴으로 간다. 두 패턴이 겹쳐 돌지 않는다."""
     with StatusLed(pin_factory=factory) as led:
-        led.show(state_of(DeviceStatus.REQUESTING))  # 주황 점멸
+        led.show(state_of(DeviceStatus.REQUESTING))  # 노랑 점멸
         first = blink_thread(led)
         assert first is not None
 
@@ -251,8 +252,8 @@ def test_local_이_normal_로_돌아오면_상태를_다시_그린다(factory):
         assert led.pattern == Pattern(Color.RED, blink=False)
         assert led.state.status is DeviceStatus.REQUESTING  # A 가 보낸 것은 그대로 쥐고 있다
         led.show_local(Local.NORMAL)
-        assert led.pattern == Pattern(Color.ORANGE, blink=True)
-        assert wait_pins(factory, led.pins, LedColors().orange) == LedColors().orange
+        assert led.pattern == Pattern(Color.YELLOW, blink=True)
+        assert wait_pins(factory, led.pins, LedColors().yellow) == LedColors().yellow
 
 
 def test_설정_오류_중에_온_상태는_쌓였다가_나중에_그려진다(factory):
@@ -266,13 +267,13 @@ def test_설정_오류_중에_온_상태는_쌓였다가_나중에_그려진다(
 
 def test_색값과_주기와_밝기가_설정값이다(factory):
     """완료 조건: 값이 정해지면(D-57) 코드가 아니라 설정을 고친다."""
-    my_colors = LedColors(orange=(0.9, 0.2, 0.05), green=(0.1, 0.8, 0.0))
+    my_colors = LedColors(yellow=(0.9, 0.2, 0.05), green=(0.1, 0.8, 0.0))
     my_timing = LedTiming(blink_on_s=0.11, blink_off_s=0.07, brightness=1.0)
     with StatusLed(pin_factory=factory, colors=my_colors, timing=my_timing) as led:
         led.show(state_of(DeviceStatus.SPEAKING))
         assert pin_values(factory, led.pins) == (0.1, 0.8, 0.0)
         led.show(state_of(DeviceStatus.REQUESTING))
-        assert led.pattern == Pattern(Color.ORANGE, blink=True)  # 표는 색값과 무관하다
+        assert led.pattern == Pattern(Color.YELLOW, blink=True)  # 표는 색값과 무관하다
 
 
 def test_점멸_주기가_설정값이다(factory, monkeypatch):
@@ -293,14 +294,14 @@ def test_점멸_주기가_설정값이다(factory, monkeypatch):
     monkeypatch.setattr(RGBLED, "blink", spy)
     timing = LedTiming(blink_on_s=0.11, blink_off_s=0.07, brightness=1.0)
     with StatusLed(pin_factory=factory, timing=timing) as led:
-        led.show(state_of(DeviceStatus.REQUESTING))  # 주황 점멸
+        led.show(state_of(DeviceStatus.REQUESTING))  # 노랑 점멸
     assert (seen["on_time"], seen["off_time"]) == (0.11, 0.07)
 
 
 def test_밝기가_세_칸에_곱해진다():
-    colors = LedColors(orange=(1.0, 0.4, 0.0))
-    assert colors.rgb(Color.ORANGE, 1.0) == (1.0, 0.4, 0.0)
-    assert colors.rgb(Color.ORANGE, 0.5) == (0.5, 0.2, 0.0)
+    colors = LedColors(yellow=(1.0, 0.4, 0.0))
+    assert colors.rgb(Color.YELLOW, 1.0) == (1.0, 0.4, 0.0)
+    assert colors.rgb(Color.YELLOW, 0.5) == (0.5, 0.2, 0.0)
     assert colors.rgb(Color.OFF, 1.0) == (0.0, 0.0, 0.0)
 
 
@@ -499,7 +500,7 @@ def test_핀이_없어도_패턴을_기억한다():
     led = StatusLed(pin_factory=BrokenFactory())
     led.open()
     led.show(state_of(DeviceStatus.REQUESTING))
-    assert led.pattern == Pattern(Color.ORANGE, blink=True)
+    assert led.pattern == Pattern(Color.YELLOW, blink=True)
     led.close()
 
 
@@ -703,10 +704,10 @@ def test_설정이_json_이면_색값이_list_로_온다():
     「세 칸짜리 수가 아니다」라고 **거짓말까지** 적게 된다 — LedPins 가 핀 번호를 두고
     안 하기로 한 바로 그것이다.
     """
-    c = LedColors(**json.loads('{"orange": [1.0, 0.5, 0.0], "green": [0.0, 0.8, 0.0]}'))
-    assert c.orange == (1.0, 0.5, 0.0), "설정값을 버리고 기본값으로 돌아갔다"
+    c = LedColors(**json.loads('{"yellow": [1.0, 0.5, 0.0], "green": [0.0, 0.8, 0.0]}'))
+    assert c.yellow == (1.0, 0.5, 0.0), "설정값을 버리고 기본값으로 돌아갔다"
     assert c.green == (0.0, 0.8, 0.0)
-    assert isinstance(c.orange, tuple), "핀에 쓰기 전에 tuple 로 바꿔 둔다"
+    assert isinstance(c.yellow, tuple), "핀에 쓰기 전에 tuple 로 바꿔 둔다"
 
 
 def test_색값_칸에_참거짓이_오면_되돌린다(caplog):
@@ -809,7 +810,7 @@ def test_글자로_받은_진행자도_표에_없는_줄을_센다(factory, capl
         with StatusLed(role="moderator", pin_factory=factory) as led:
             assert led.role is Role.MODERATOR, f"글자가 그대로 남았다: {led.role!r}"
             led.show(state_of(DeviceStatus.REQUESTING))
-            assert led.pattern == Pattern(Color.ORANGE, blink=True)
+            assert led.pattern == Pattern(Color.YELLOW, blink=True)
             assert led.off_table == 1, "표에 없는 줄을 안 셌다"
     assert any("표에 없는 줄" in r.message for r in caplog.records)
 
@@ -1509,15 +1510,14 @@ def test_밝기가_1_을_넘으면_천장으로_내린다(caplog):
     rgb() 가 칸마다 따로 1.0 에서 깎기 때문이다 — 이미 1.0 인 칸은 더 못 오르고 작은 칸만
     오른다. 핀 값은 안 넘쳐서 아무 데서도 예외가 안 난다. 조용히 다른 색이 된다.
 
-    ⚠️ **색값을 여기서 집어 준다.** 기본 주황은 (1.0, 0.02, 0.0) 이라 3 을 곱해도 노랑까지
-    안 가서(가운데가 0.06), 기본값으로는 「틀어진다」가 눈에 안 띈다. 기본값 자체는
-    test_기본값이_실물에_꽂힌_번호다 가 따로 못 박는다.
+    ⚠️ **색값을 여기서 집어 준다.** 기본값이 바뀌어도(2026-11-05 에 주황에서 노랑으로) 이
+    시험이 같은 것을 보게 한다. 기본값 자체는 test_기본값이_실물에_꽂힌_번호다 가 따로 못 박는다.
     """
-    assert LedColors(orange=(1.0, 0.35, 0.0)).rgb(Color.ORANGE, 3.0) == (1.0, 1.0, 0.0), (
-        "주황이 노랑이 안 됐다"
+    assert LedColors(yellow=(1.0, 0.35, 0.0)).rgb(Color.YELLOW, 3.0) == (1.0, 1.0, 0.0), (
+        "가운데 칸만 올라 색이 바뀌어야 한다"
     )
-    # 기본값으로도 비율은 틀어진다 — 가운데만 세 배가 된다
-    assert LedColors().rgb(Color.ORANGE, 3.0) == (1.0, pytest.approx(0.06), 0.0)
+    # 가운데가 작은 색일수록 덜 눈에 띄지만 비율은 똑같이 틀어진다 — 가운데만 세 배가 된다
+    assert LedColors(yellow=(1.0, 0.02, 0.0)).rgb(Color.YELLOW, 3.0) == (1.0, pytest.approx(0.06), 0.0)
     with caplog.at_level(logging.ERROR):
         t = LedTiming(brightness=3.0)
     assert t.brightness == 1.0
@@ -1639,7 +1639,7 @@ def test_진행자에게_요청_중이_오면_세고_그린다(factory, caplog):
     with caplog.at_level(logging.WARNING):
         with StatusLed(role=Role.MODERATOR, pin_factory=factory) as led:
             led.show(state_of(DeviceStatus.REQUESTING))
-            assert led.pattern == Pattern(Color.ORANGE, blink=True)
+            assert led.pattern == Pattern(Color.YELLOW, blink=True)
             assert led.off_table == 1
     assert any("표에 없는 줄" in r.message for r in caplog.records)
 

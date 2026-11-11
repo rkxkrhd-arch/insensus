@@ -109,8 +109,22 @@
 #   모델을 단말에 깔기           지금은 저장소의 ai/src 를 경로에 끼워 쓴다 (asr_in.py 머리)
 #   장치가 빠진 것을 알아채기     마이크는 조용히 죽는다(뽑아도 예외가 발생하지 않는다).
 #                            여기서는 「블록 0개」를 경고로 남기는 데까지다
-#   LED                       이 객체에 나중에 얹힌다 (S15P31E111-174)
 #   다이얼로 메뉴 움직이기       화면 앱이 한다. 여기서는 스텝 · 누름을 화면 서버에 넘기는 데까지다 (-206)
+#   설정 화면 LED(Local.SETUP)   화면 앱이 「설정 화면을 띄웠다」를 알려 줄 메시지가 없다
+#
+# ---- 상태 LED (S15P31E111-174) ----
+#
+# A 가 보낸 DeviceState 를 handle() 이 그대로 StatusLed.show() 에 건다. 색은 표(led_pattern.py)가 정한다.
+# 설정 파일이 깨졌으면 main.py 가 config_error 로 알려 주고, start() 가 빨강 **점등**으로 건다.
+# ⚠️ **1초마다 LED 가 살아 있는지 본다** (_check_led). 점멸은 gpiozero 가 제 스레드에서 돌려서,
+#    거기서 예외가 나면 그 스레드만 죽고 우리 쪽엔 안 온다 (gpio_led.py check()). 상태가 와야
+#    부르는 구조면 끊겨서 상태가 안 오는 동안 죽은 것을 영영 못 본다 - 빨강 점멸이 그 칸이다.
+#    전용 스레드를 안 두고 **루프에 call_later 로 건다.** check() 는 핀에 쓰고 핀을 해제하므로
+#    show() 와 같은 스레드여야 하는데(gpio_led.py 머리 "스레드 계약") 이 길이면 저절로 맞는다.
+#    루프가 1초 알람을 얼마나 늦추나 단말에서 쟀다 - 번역·합성을 돌리는 동안 최대 3.5 ms (2026-11-05).
+# ⚠️ 끝낼 때 1초 확인이 남아 있으면 안 된다. 닫은 LED 에 check() 는 거짓이라 다음 확인이 open() 으로
+#    **닫은 LED 를 다시 켠다** (gpio_led.py close()). 그래서 _stop_led 가 알람을 취소하고 _led 를 비우며,
+#    _check_led 도 _led 가 비었으면 아무것도 안 한다 - 둘 중 하나만 있어도 막힌다.
 #
 # ---- ⚠️ 마이크는 **작업 스레드**에서 연다 ----
 #
@@ -331,6 +345,7 @@
 # ⚠️ 작업 스레드가 **모델을 올리는 중**이면 못 기다린다 (파이 3.6~8.9초 > _JOIN_S 2.0). 켠 직후
 #    Ctrl+C 를 누르는 회차가 그것이다. 오류 한 줄을 남기고 나가고, 데몬이라 프로세스는 끝난다.
 
+import asyncio
 import collections
 import logging
 import queue
@@ -344,6 +359,7 @@ from contract.events import (ButtonPress, DeviceFault, DeviceState, FaultKind, L
 from device.asr_in import AsrInput
 from device.audio_in import BLOCK_BYTES, BLOCK_FRAMES, SAMPLE_RATE, DeviceSource, MicInput
 from device.audio_out import CHANNELS, SAMPLE_WIDTH, CardGoneError, DeviceSink, EarOutput
+from device.led_pattern import Local, Role
 from device.log_gate import LogGate
 from device.mic_meter import MicMeter
 from device.play import Speaking, stream_clauses
@@ -405,6 +421,8 @@ _BY = {"고름": "pick", "그대로": "keep", "시간 초과": "timeout", "끝�
 # 재생·이어폰 합 3.5 + PUBACK 1초 + 이것 0.3 = 4.8초로 단말에 주어진 5초 안이다.
 # 평소에는 큐에 몇 행만 남아 있어 금방 끝난다. 못 끝내면 남은 행만 잃고 앞 행은 커밋돼 있다
 _LOG_JOIN_S = 0.3
+# 상태 LED 가 살아 있는지 보는 간격 (S15P31E111-174, 머리 "상태 LED")
+LED_CHECK_S = 1.0
 # ⚠️ 0.06초는 **받아 적는 쪽이 없던 때** 값이라 다시 쟀다. 지금은 끝내면서 asr.stop() 이
 #    남은 구간을 확정한다. 2026-11-04 교육장 파이(sensevoice): 말하는 중 close() 가
 #    **0.07초 · 0.20초**, 진짜 마이크를 연 채로 **0.00초**. _JOIN_S(2.0) 안에 넉넉히 든다.
@@ -519,7 +537,8 @@ class DeviceB:
     def __init__(self, source=None, *, transcriber=None, lang=None, mt=None, tts=None, glossary=None,
                  suggesters=None, hold_s=HOLD_S, picked=None,
                  split=None, sink=None, fill_first=True, device_no=None, role=None,
-                 configured=False, session_log=None, buttons=None, voice=None, log=None):
+                 configured=False, session_log=None, buttons=None, led=None, config_error=False,
+                 voice=None, log=None):
         self._source = source if source is not None else DeviceSource()
         # 계측 로그. A 와 같은 EventLog 하나를 쓴다 (main.py). 안 주면 쓰지 않는 것이고 원문도 사람용 줄에 안 쓴다
         self._log = log if log is not None else EventLog(device_no)
@@ -651,6 +670,17 @@ class DeviceB:
         self._make_buttons = buttons
         self._buttons = None
         self._status = None  # 마지막으로 받은 DeviceState.status. 바뀔 때만 버튼을 0.3초 막는다
+        # 상태 LED (S15P31E111-174, 머리 "상태 LED"). led 는 StatusLed 를 만드는 함수다 - main.py --gpio 가 넘긴다.
+        # 여닫기 · show · check 는 전부 루프 스레드에서 부른다 (gpio_led.py 머리 "스레드 계약")
+        self._make_led = led
+        self._led = None
+        # role 이 None 이면(시험에서 안 준 회차) 참여자로 둔다. StatusLed 에 None 을 그대로 주면
+        # 「설정의 role 이 틀렸다」로 적는데, 그건 설정 오류가 아니다
+        self._led_role = role if role is not None else Role.PARTICIPANT
+        self._config_error = config_error  # 설정 파일이 깨졌다 (main.py 가 read_config 결과로 준다)
+        self._led_loop = None
+        self._led_timer = None  # 다음 _check_led 알람 (asyncio.TimerHandle)
+        self._led_gate = LogGate()  # 「LED 를 다루다 예외가 발생했다」. 1초마다 부르므로 누른다
 
     # ---- 계약이 정한 셋 (A 의 루프 스레드에서 불린다) ----
 
@@ -667,6 +697,7 @@ class DeviceB:
             self._buttons = self._make_buttons(on_press=lambda: self._send(ButtonPress()),
                                                on_rotate=self.screen.dial, on_select=self.screen.select)
             self._buttons.open()  # 핀을 못 열어도 예외가 안 난다. 빠진 것은 GpioInput 이 로그에 남긴다
+        self._start_led()
         if self._thread is not None:
             return  # 두 번 불러도 스레드는 하나다
         if self._asr is not None and self._lang is None:
@@ -784,11 +815,15 @@ class DeviceB:
                 except Exception:
                     _log.exception("끼어들기를 처리하다 예외가 발생했다: %s", sender)
             case DeviceState(status):
+                # ⚠️ DeviceState 를 받는 case 는 **이 하나뿐이어야 한다.** match 는 처음 맞는 것만 돌아서,
+                #    둘로 나누면 뒤의 것(버튼 막기 또는 LED)이 조용히 안 돈다
                 # 상태가 **바뀐** 직후 0.3초 누름을 안 받는다 (가짜 B 와 같은 규칙, control/fake_b.py).
                 # 같은 상태가 다시 오면 막지 않는다 - 계약이 「같은 값이 다시 와도 결과가 같게」다
                 if status != self._status and self._buttons is not None:
                     self._buttons.state_changed()
                 self._status = status
+                # 상태 LED (머리 "상태 LED"). 같은 값이 다시 와도 StatusLed 가 핀을 안 건드린다 - 매번 넘긴다
+                self._led_call(lambda led: led.show(event))
             case _:
                 pass  # 나머지는 위 화면 서버가 받았다
 
@@ -831,6 +866,61 @@ class DeviceB:
                 except Exception:
                     _log.exception("세션 로그를 닫다 예외가 발생했다")
 
+    # ---- 상태 LED (S15P31E111-174). 전부 루프 스레드다 ----
+
+    def _start_led(self):
+        if self._make_led is None or self._led is not None:
+            return  # 안 붙이는 회차거나 두 번째 start()
+        try:
+            led = self._make_led(role=self._led_role)
+            if self._config_error:
+                # 여는 **앞에** 건다. 열 때 지금 상태에서 고르므로 소등을 한 번 거치지 않고 바로 빨강 점등이 된다
+                led.show_local(Local.CONFIG_ERROR)
+            led.open()  # 핀을 못 열어도 예외가 안 난다. 1초 확인이 다시 열어 본다
+        except Exception:
+            _log.exception("상태 LED 를 붙이다 예외가 발생했다. LED 없이 계속 간다")
+            return
+        self._led = led
+        try:
+            self._led_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            # 루프 밖에서 start() 를 부른 회차(시험)다. 상태는 그대로 걸리고 1초 확인만 빠진다
+            _log.warning("루프 밖에서 시작했다. 상태 LED 의 1초 확인을 안 건다")
+            return
+        self._led_timer = self._led_loop.call_later(LED_CHECK_S, self._check_led)
+
+    def _check_led(self):
+        """1초마다. 죽어 있으면 check() 가 핀을 해제하고, 여기서 다시 열어 본다."""
+        self._led_timer = None
+        if self._led is None:
+            return  # 닫혔다
+        # ⚠️ 예외를 막아야 다음 알람이 걸린다. 안 막으면 한 번 터진 뒤로 확인이 영영 끊긴다
+        self._led_call(lambda led: led.check() or led.open())
+        self._led_timer = self._led_loop.call_later(LED_CHECK_S, self._check_led)
+
+    def _led_call(self, act):
+        led = self._led
+        if led is None:
+            return
+        try:
+            act(led)
+        except Exception:
+            # handle() 과 같은 까닭이다 - 올려 보내면 LED 하나 때문에 루프가 끝나고 MQTT·마이크가 같이 죽는다
+            if self._led_gate.fail():
+                _log.exception("상태 LED 를 다루다 예외가 발생했다 (%d번째)", self._led_gate.total)
+
+    def _stop_led(self):
+        timer, self._led_timer = self._led_timer, None
+        if timer is not None:
+            timer.cancel()
+        led, self._led = self._led, None
+        if led is None:
+            return
+        try:
+            led.close()
+        except Exception:
+            _log.exception("상태 LED 핀을 해제하다 예외가 발생했다")
+
     def _close_threads(self):
         # 버튼 · 다이얼 핀부터 해제한다 (-205). 루프 스레드라 GpioInput 계약에 맞고, 해제한 뒤에는 누름이 _send 로,
         # 다이얼이 화면으로 안 간다.
@@ -841,7 +931,10 @@ class DeviceB:
                 buttons.close()
             except Exception:
                 _log.exception("버튼 핀을 해제하다 예외가 발생했다")
-        # ⚠️ **화면부터 닫는다.** 붙어 있는 WebSocket 처리기가 살아 있으면 뒤에서 서버를
+        # 그다음 상태 LED 를 내린다 (머리 "상태 LED"). 1초 확인도 여기서 멈춘다.
+        # ⚠️ 아래 화면 닫기와 같은 까닭으로 _stop_led 안에서 예외를 막는다 - 여기서 예외가 나면 마이크가 열린 채 남는다
+        self._stop_led()
+        # ⚠️ **스레드보다 화면을 먼저 닫는다.** 붙어 있는 WebSocket 처리기가 살아 있으면 뒤에서 서버를
         #    내릴 때(main.py 의 runner.cleanup) 그것을 기다린다 - 단말에 주어진 시간은 5초다.
         #    기다리지 않고 걸어만 두므로 아래 시한을 안 먹는다 (2026-11-04 실측 7 ms)
         try:

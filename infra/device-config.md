@@ -52,7 +52,7 @@
 1. 단말마다 다른 값은 이 파일에만. 코드·공통 설정에 `device_id` 하드코딩 금지
 2. 백엔드는 sudo 없이 읽고 씀. 경로는 `$XDG_CONFIG_HOME/e111/device.json`(없으면 `~/.config/e111/`). systemd 유닛에서는 `%h/.config/e111/`. 사용자 이름 하드코딩 금지
 3. **원자적 쓰기**: 같은 디렉터리에 `device.json.tmp` → `fsync` → `os.replace()`
-4. 파일이 없거나 깨졌거나 `schema`가 다르면 백엔드는 종료하지 않고 **"설정 오류" 상태**로 설정 화면을 띄움 (재시작 반복 방지). `device_id`만 있고 `role`·`lang`이 없으면 = 첫 부팅, 설정 화면
+4. 파일이 깨졌거나 `schema`가 다르면 백엔드는 종료하지 않고 **"설정 오류" 상태**로 설정 화면을 띄움 (재시작 반복 방지). 파일이 없는 것은 설정 오류가 아님(§6). ⚠️ 지금 종료하지 않는 것은 `--name` 을 준 회차뿐이다 — 깨진 파일은 `device_id` 도 버려져 유닛은 시작에서 끝난다. `device_id`만 있고 `role`·`lang`이 없으면 = 첫 부팅, 설정 화면
 5. 화면 앱은 이 파일을 직접 읽고 쓰지 않음 (IF-W05, 백엔드 경유)
 6. 퍼미션 0600, 디렉터리 0700
 
@@ -73,7 +73,7 @@
   "link": { "rssi_warn_dbm": -70, "lost_after_s": 10,
             "will_delay_s": 5, "session_expiry_s": 60, "reconnect_min_s": 1, "reconnect_max_s": 8 },
   "gpio": { "button": 17, "led_r": 22, "led_g": 27, "led_b": 23 },
-  "led": { "idle": "off", "requested": "orange_blink", "speaking": "green" },
+  "led": { "idle": "off", "requested": "yellow_blink", "speaking": "green" },
   "audio": { "input_card": "", "output_card": "", "capture_gain_db": 0, "volume_pct": 70 },
   "queue": { "max_items": 3 },
   "paths": { "glossary": "/etc/e111/glossary.json", "blacklist": "/etc/e111/blacklist.json" },
@@ -112,7 +112,7 @@ e111-firstboot.service (oneshot, Before=NetworkManager.service)
 ## 6. 백엔드에 넘기는 요약 (이정범)
 - 읽기: `json.load`, 경로 `Path(os.environ.get("XDG_CONFIG_HOME", Path.home()/".config"))/"e111"/"device.json"`
 - 쓰기: 임시 파일 → `fsync` → `os.replace`. `role`·`lang`·`updated_at`·`app_version`만 바꿈. `device_id`·`schema`는 보존
-- 오류: 없음/깨짐/schema≠1 → `config_error` 상태 이벤트, 설정 화면
+- 오류: 깨짐/schema≠1/값이 틀림 → `config_error` (상태 LED 빨강 점등). **없음은 오류가 아니다** — 첫 부팅이 늘 만들고(§5), 노트북에서는 보통 상태다. 깨진 파일은 `device_id` 도 버려져 `--name` 없이 띄운 유닛은 시작에서 끝난다
 - 공통: `/etc/e111/common.json` 읽기 전용. 없으면 코드 기본값으로 돔(노트북. S15P31E111-139, §4)
 
 ## 7. 남은 것
