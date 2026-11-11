@@ -12,8 +12,9 @@ function formatElapsed(totalSec: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-// onRejoin은 수신 중에 이 화면을 열었을 때만 넘어온다 — 발언 중인 참여자 줄을 누르면 그 수신 화면으로 돌아간다
-export function HostScreen({ onRejoin }: { onRejoin?: () => void }) {
+// onRejoin은 수신 중에 이 화면을 열었을 때만 넘어온다 — 발언 중인 참여자 줄을 누르면 그 수신 화면으로 돌아간다.
+// onLeaveQueue는 발언자가 없을 때 넘어온다 — 「대기 중」 줄의 나가기가 세션은 그대로 두고 수신 화면으로 간다 (S15P31E111-225)
+export function HostScreen({ onRejoin, onLeaveQueue }: { onRejoin?: () => void; onLeaveQueue?: () => void }) {
   const { state, sendCommand, leave } = useSession();
   const t = useT();
   const { session, currentSpeaker, queue, devices, turn, sessionElapsedSec } = state.moderatorFloor;
@@ -26,12 +27,12 @@ export function HostScreen({ onRejoin }: { onRejoin?: () => void }) {
         deviceNo={state.deviceNo}
         role={state.role}
         lang={state.lang}
-        // 참여 단말 수는 왼쪽(단말 번호·역할·언어 옆)으로 합치고, 오른쪽 위는 나가기 자리다 (팀장 요청 2026-11-09).
-        // 진행자의 나가기는 세션을 끝낸다 — 참여자도 모두 설정 화면으로 간다 (sessionStore leave)
+        // 참여 단말 수는 왼쪽(단말 번호·역할·언어 옆)으로 합치고, 오른쪽 위는 세션 종료 자리다 (팀장 요청 2026-11-09,
+        // S15P31E111-225 에서 나가기와 자리를 바꿨다). 세션을 끝낸다 — 참여자도 모두 설정 화면으로 간다 (sessionStore leave)
         extra={t.devicesChip(devices.length)}
         right={
           <Button variant="subtle" className="status-header__leave" onClick={leave}>
-            {t.leave}
+            {t.endSession}
           </Button>
         }
       />
@@ -57,15 +58,17 @@ export function HostScreen({ onRejoin }: { onRejoin?: () => void }) {
           )}
         </div>
       ) : (
-        // 세션 종료는 오른쪽 위 나가기와 같은 일을 한다 — 세션을 끝내고 참여자까지 모두 설정 화면으로 (S15P31E111-217)
+        // 나가기는 대기열에서 번역 수신 화면으로 간다. 세션은 그대로다 — 끝내는 것은 오른쪽 위 세션 종료다 (S15P31E111-225)
         <StatusBanner
           tone="idle"
           title={t.hostIdleTitle}
           subtitle={t.hostIdleSubtitle}
           right={
-            <Button variant="subtle" className="host-screen__end-session" onClick={leave}>
-              {t.endSession}
-            </Button>
+            onLeaveQueue && (
+              <Button variant="subtle" className="host-screen__leave-queue" onClick={onLeaveQueue}>
+                {t.leave}
+              </Button>
+            )
           }
         />
       )}

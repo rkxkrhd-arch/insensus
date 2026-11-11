@@ -54,8 +54,8 @@ const KO = {
   dialHint: "돌려서 이동 · 눌러서 선택",
   dialHintEditing: "돌려서 변경 · 눌러서 확정",
   leave: "나가기",
-  // 대기열 「대기 중」 줄의 버튼 (S15P31E111-217). 나가기와 같은 함수라 참여자 전부가 설정 화면으로 간다 —
-  // 「홈으로」면 내 화면만 돌아가는 줄 알아서 하는 일을 이름으로 쓴다 (!132 리뷰)
+  // 진행자 대기열 오른쪽 위 버튼 (S15P31E111-217 · -225). 세션을 끝내 참여자 전부가 설정 화면으로 간다 —
+  // 「홈으로」면 내 화면만 돌아가는 줄 알아서 하는 일을 이름으로 쓴다 (!132 리뷰). 진행자의 「나가기」는 수신 화면으로 가기다
   endSession: "세션 종료",
   // 설정 화면 왼쪽 아래 종료 (S15P31E111-217). 실제로 끄는 일은 백엔드가 한다 — 키오스크가 Restart=always 라 창을 닫아도 다시 뜬다
   quit: "종료",
@@ -71,6 +71,7 @@ const KO = {
   sessionWaitDesc: "진행자가 세션을 시작하면 바로 들을 수 있어요.",
 
   receiving: "수신 중",
+  receivingIdle: "대기 중", // 수신 화면인데 말하는 사람이 없다 (S15P31E111-225)
   speakerLine: (deviceNo: string, speakerRole?: Role) =>
     speakerRole ? `발화자 · ${roleLabel(speakerRole, "ko")}` : `발화자 · ${deviceNo}`,
   waitingPlaceholder: "대기 중입니다.",
@@ -160,6 +161,7 @@ const EN: typeof KO = {
   sessionWaitDesc: "You can listen as soon as the host starts the session.",
 
   receiving: "Receiving",
+  receivingIdle: "Idle",
   speakerLine: (deviceNo, speakerRole) =>
     speakerRole ? `Speaker · ${roleLabel(speakerRole, "en")}` : `Speaker · ${deviceNo}`,
   waitingPlaceholder: "Waiting.",

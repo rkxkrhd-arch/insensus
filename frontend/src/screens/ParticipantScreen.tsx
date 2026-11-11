@@ -81,12 +81,23 @@ function SessionWaitBody() {
   );
 }
 
-// 진행자도 남이 말하는 동안은 참여자와 같은 수신 화면을 쓴다 (App.tsx)
+// 진행자도 남이 말하는 동안은 참여자와 같은 수신 화면을 쓴다 (App.tsx). 이 화면은 진행자만 온다.
+// 오른쪽 위는 대기열 화면과 같은 세션 종료다 — 대기열을 거치지 않고 여기서 바로 끝낸다 (S15P31E111-225 팀 요청)
 export function ReceivingScreen({ onOpenQueue }: { onOpenQueue: () => void }) {
-  const { state } = useSession();
+  const { state, leave } = useSession();
+  const t = useT();
   return (
     <div className="participant-screen">
-      <StatusHeader deviceNo={state.deviceNo} role={state.role} lang={state.lang} right={null} />
+      <StatusHeader
+        deviceNo={state.deviceNo}
+        role={state.role}
+        lang={state.lang}
+        right={
+          <Button variant="subtle" className="status-header__leave" onClick={leave}>
+            {t.endSession}
+          </Button>
+        }
+      />
       <ListeningBody onOpenQueue={onOpenQueue} />
     </div>
   );
@@ -124,13 +135,18 @@ function ListeningBody({ onOpenQueue }: { onOpenQueue?: () => void }) {
   // 발언자 하나뿐이라 앞 줄이 누구 것인지 알 수 없다 (!98 리뷰). 한 사람뿐이면 부제로 충분하다
   const mixed = utterances.some((u) => u.fromDeviceNo !== utterances[0].fromDeviceNo);
   const speakerChanged = (i: number) => mixed && (i === 0 || utterances[i - 1].fromDeviceNo !== utterances[i].fromDeviceNo);
+  // 지금 말하는 사람이 없으면 「수신 중」이 아니라 「대기 중」이다 — 진행자가 대기열의 나가기로 왔을 때
+  // 「수신 중 · 발화자 …」면 누가 말하는 줄 안다 (S15P31E111-225 리뷰). 지난 발화자 부제도 같이 뺀다.
+  // 진행자는 발언이 막 끝난 유지 동안(receivingHold) 마지막 문장이 아직 오므로 수신 중으로 둔다
+  const speaker = state.role === "moderator" ? state.moderatorFloor.currentSpeaker : state.participantFloor.currentSpeaker;
+  const receiving = speaker != null ||(state.role === "moderator" && state.receivingHold);
 
   return (
     <>
       <StatusBanner
         tone="idle"
-        title={t.receiving}
-        subtitle={latest ? t.speakerLine(latest.fromDeviceNo, latest.fromRole) : undefined}
+        title={receiving ? t.receiving : t.receivingIdle}
+        subtitle={receiving && latest ? t.speakerLine(latest.fromDeviceNo, latest.fromRole) : undefined}
       />
       {/* 받은 문장을 아래로 쌓는다 — 최신이 맨 아래이고 앞 문장은 흐리게. 넘치면 드래그로 스크롤하고,
           새 문장·새 구가 붙으면 맨 아래를 따라간다 (실기기 시험 2026-11-09: 한 칸이라 앞 문장이 덮였다).
