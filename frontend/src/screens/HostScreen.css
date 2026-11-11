@@ -110,9 +110,9 @@
   padding: 6px 12px;
 }
 
-/* 「대기 중」 줄 오른쪽 세션 종료 (S15P31E111-217). 줄 높이를 늘리지 않게 작게 — 20px 이면 부제
+/* 「대기 중」 줄 오른쪽 나가기 (S15P31E111-217, -225 에서 세션 종료와 자리를 바꿨다). 줄 높이를 늘리지 않게 작게 — 20px 이면 부제
    「발언 중인 참여자가 없습니다」가 말줄임으로 잘려서 18px 로 줄였다 (480px, 2026-11-11 미리보기) */
-.btn.host-screen__end-session {
+.btn.host-screen__leave-queue {
   font-size: 18px;
   line-height: 1.2;
   padding: 3px 8px;
