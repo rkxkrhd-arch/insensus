@@ -43,11 +43,11 @@ bash infra/scripts/e111 role 1 moderator        # device.json 이 없으면 먼�
 ```
 `device.json` 이 없으면 백엔드는 "단말 번호 없음"으로 끝나고 6초마다 다시 뜬다(설치 스크립트가 경고한다). 첫 부팅 oneshot(-68)이 생기면 그쪽이 만든다.
 
-백엔드 venv 는 `~/e111/venv-backend`(backend/main.py 머리말과 같다). 10/30 1호기에는 paho 만 들어 있어서(10/22 만든 것) 한 번 채워야 한다. 설치 스크립트가 `import paho, sounddevice, gpiozero` 로 확인하고 모자라면 아래 명령을 알려 준다:
+백엔드 venv 는 `~/e111/venv-backend`(backend/main.py 머리말과 같다). 10/30 1호기에는 paho 만 들어 있어서(10/22 만든 것) 한 번 채워야 한다. 설치 스크립트가 `import aiohttp, gpiozero, paho, sounddevice`(venv 안에서 오는가까지)와 핀 공장(`LGPIOFactory` 로 잡히는가, -233)을 확인하고 모자라면 아래 명령을 알려 준다. `--force-reinstall` 은 venv 가 apt 패키지를 보기 때문에 붙인다 — 없으면 apt 와 같은 판(colorzero 2.0)을 pip 가 해시 없이 넘긴다. `--ignore-installed` 는 venv 의 옛 판 위에 덮어 써서 dist-info 가 둘 남는다. `install_units.sh --check` 는 이 확인만 하고 모자라면 exit 1 로 끝난다(deploy.sh 검증이 부른다):
 ```bash
-PIP_CONFIG_FILE=/dev/null ~/e111/venv-backend/bin/pip install --require-hashes -r ~/e111/backend/requirements.lock.txt
+PIP_CONFIG_FILE=/dev/null ~/e111/venv-backend/bin/pip install --require-hashes --force-reinstall -r ~/e111/backend/requirements.lock.txt
 ```
-(`libportaudio2` 는 apt, setup_base.sh 1/6. 핀 공장 lgpio 는 venv 에 없어서 버튼 입력만 빠지고 나머지는 돈다 — requirements.txt 주석.)
+(`libportaudio2` 는 apt, setup_base.sh 1/6. 핀 공장 lgpio 도 apt(`python3-lgpio`)다. PyPI 에 cp313 aarch64 휠이 없어 lock 에 못 넣으므로 venv 는 `python3 -m venv --system-site-packages ~/e111/venv-backend` 로 만든다(setup_base.sh 4/6 과 같다, -233). 이미 있는 venv 가 `include-system-site-packages = false` 면 설치 스크립트가 플래그 한 줄을 바꾸는 명령과 다시 만드는 명령을 같이 알려 준다. 공장을 못 잡으면 백엔드는 버튼·다이얼·LED 없이 돈다 — requirements.txt 주석.)
 
 ## 검증 절차 (AC)
 
@@ -86,4 +86,4 @@ unit 을 설치한 단말은 백엔드가 늘 active 라서, deploy.sh 는 "실�
 `e111 role N …` 은 device.json 을 바꾼 뒤 `systemctl --user try-restart e111-backend` 를 해서 새 역할을 바로 읽게 한다(백엔드는 시작할 때만 읽는다).
 
 ## 1호기 ExecStopPost·GPIO (10/30)
-stop 때마다 `gpio_led.py --off` 가 돌아 `껐다 · 핀을 잡았나: False` 를 남긴다. `~/e111/venv-backend` 에 lgpio 가 없어서다(`from gpiozero.pins.lgpio import LGPIOFactory` → ModuleNotFoundError, venv 는 system-site-packages 아님). 버튼·다이얼도 "핀을 하나도 못 열었다" 로 돌고 있다. venv 를 `--system-site-packages` 로 다시 만들거나(setup_base.sh 4/6 방식) lock 에 lgpio 를 넣는 결정이 필요하다 — 이 티켓 밖, 정범님과.
+stop 때마다 `gpio_led.py --off` 가 돌아 `껐다 · 핀을 잡았나: False` 를 남긴다. `~/e111/venv-backend` 에 lgpio 가 없어서다(`from gpiozero.pins.lgpio import LGPIOFactory` → ModuleNotFoundError, venv 는 system-site-packages 아님). 버튼·다이얼도 "핀을 하나도 못 열었다" 로 돌고 있다. → **S15P31E111-233 에서 `--system-site-packages` 로 정했다** (lock 에 lgpio 를 넣는 길은 PyPI 에 cp313 aarch64 휠이 없어 막혀 있다). 설치 안내 명령에 플래그를 넣었고, `install_units.sh` 점검과 deploy.sh 검증이 `LGPIOFactory` 로 잡히는지 본다. 이미 있는 venv 는 스크립트가 안 바꾼다 — 단말마다 플래그를 바꾸거나 다시 만든다(위 「설치 (단말마다 한 번)」 절).
