@@ -66,7 +66,19 @@ cmd_keys() {
 
 cmd_ssh() { [ $# -ge 1 ] || usage 2; read -r t _ < <(resolve "$1"); shift; if [ $# -gt 0 ]; then ssh "${SSH_OPTS[@]}" "$t" "$@"; else ssh -t "${SSH_OPTS[@]}" "$t"; fi; }
 
-cmd_deploy() { [ $# -ge 1 ] || usage 2; local who="$1"; shift; targets "$who" | while read -r t l; do echo "===== $l ($t)"; bash "$HERE/deploy.sh" --target "$t" "$@"; done; }
+# 한 단말이 실패해도(rc=5 핀 공장 · rc=4 버전 고정표 · rc=3 세션 중) 다음 단말로 간다. 끝 코드는 처음 실패한 단말의 것 (-233).
+#   전에는 set -e 아래 「targets | while」 이라 첫 실패에서 남은 단말이 코드를 아예 못 받았다.
+#   목록은 먼저 받아 두고(단말 하나를 못 찾으면 resolve 의 die 가 여기서 끝낸다. all 은 hosts.json 이 없어도 빈 목록이라
+#   아무 데도 안 보내고 0 으로 끝난다 — 전부터 그랬다) fd 3 으로 읽는다. 표준 입력으로 읽으면 deploy.sh 의 ssh 가
+#   남은 줄을 읽어 가고, --setup 의 ssh -t 는 터미널이 아니게 된다
+cmd_deploy() { [ $# -ge 1 ] || usage 2; local who="$1" list t l r rc=0; shift
+  list="$(targets "$who")" || exit 1
+  while read -r t l <&3; do
+    [ -n "$t" ] || continue   # 목록이 비어도 here-string 은 빈 줄 하나를 준다
+    echo "===== $l ($t)"; r=0; bash "$HERE/deploy.sh" --target "$t" "$@" || r=$?
+    if [ $r -ne 0 ]; then echo "  → $l 끝 코드 $r"; [ $rc -ne 0 ] || rc=$r; fi
+  done 3<<<"$list"
+  return $rc; }
 
 cmd_logs() {
   [ $# -ge 1 ] || usage 2; read -r t _ < <(resolve "$1"); shift

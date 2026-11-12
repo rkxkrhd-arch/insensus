@@ -16,14 +16,18 @@
 # — cp313 aarch64 manylinux 휠 해시가 전부 이 파일에 있다 (2026-11-03, PyPI JSON API).
 #
 # 설치
-#   인터넷   pip install --require-hashes --only-binary=:all: -r backend/requirements.lock.txt
-#   오프라인 pip install --require-hashes --no-index --find-links <wheel 폴더> -r backend/requirements.lock.txt
+#   인터넷   pip install --require-hashes --force-reinstall --only-binary=:all: -r backend/requirements.lock.txt
+#   오프라인 pip install --require-hashes --force-reinstall --no-index --find-links <wheel 폴더> -r backend/requirements.lock.txt
+#   --force-reinstall: 단말 venv 는 apt 패키지를 본다(--system-site-packages, S15P31E111-233). 그러면 apt 에 같은 판이 있는
+#   것(colorzero 2.0)을 pip 가 「이미 있다」로 넘어가고 해시를 안 본다. 붙이면 전부 venv 안에 해시를 보고 깐다(apt 쪽은
+#   「outside environment」라 안 지운다). --ignore-installed 는 venv 의 옛 판 dist-info 를 남긴다 (2026-11-11 ssafy-03)
 #
 # ⚠️ Linux 에서 sounddevice 는 libportaudio2 가 따로 있어야 돈다 (PyPI 에 Linux 휠이 없다).
 #    단말 이미지에 들어가야 한다 — infra/version-pin.md 「아직 설치하지 않은 것」
 #
 # ⚠️ gpiozero·colorzero 는 순수 파이썬이라 휠이 하나뿐이다(any). 대신 파이 5 에서 핀을 잡으려면
-#    lgpio 핀 공장이 따로 있어야 한다. 그건 여기 없다 — backend/requirements.txt 의 주석.
+#    lgpio 핀 공장이 따로 있어야 한다. 그건 여기 없다 — venv 를 --system-site-packages 로 만들어
+#    apt 의 python3-lgpio 를 본다 (S15P31E111-233, backend/requirements.txt 의 주석).
 #
 # ⚠️ setuptools 가 왜 단말까지 따라오나. colorzero 의 메타데이터가 Requires-Dist: setuptools 로
 #    적어 두어서다. 정작 colorzero 코드에는 setuptools·pkg_resources 를 쓰는 줄이 없다

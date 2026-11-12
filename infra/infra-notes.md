@@ -37,7 +37,7 @@
 |---|---|---|---|
 | D1 | 프로젝트 루트 `~/e111`, venv `~/e111/venv`, 모델 ID `gemma4-e2b` | 1호기가 이미 `~/e111` 사용, gemma-translator 와 모델 ID 동일 유지 | 제안 |
 | D2 | litert-lm **0.13.1** 고정 (gemma-translator 핀) | 3호기 검증 중인 버전. 최신 0.18.0 은 별도 검증 후 교체 | 제안 |
-| D3 | venv는 `--system-site-packages` | apt의 gpiozero/lgpio(Pi 5 핀 팩토리) 재사용 | 제안 |
+| D3 | venv는 `--system-site-packages` | apt의 gpiozero/lgpio(Pi 5 핀 팩토리) 재사용. PyPI 의 lgpio 휠에 cp313 aarch64 가 없어 lock 에 못 넣는다 | 정함 (S15P31E111-233, 백엔드 venv `~/e111/venv-backend` 포함) |
 | D4 | mosquitto: 전 단말 설치, `0.0.0.0:1883`, 익명 허용, persistence off | 폐쇄망·인터넷 미노출. 진행자 단말 브로커만 쓰고 참여자는 role 전환 시 중지 예정 | 제안 |
 | D5 | hostapd/dnsmasq 설치하되 **비활성** 상태 유지 | dnsmasq 가 53포트 선점하면 NM hotspot·시스템 DNS 와 충돌 | 제안 |
 | D6 | Node 20 LTS, NodeSource | 3호기 선례, Vite 요구 ≥18 | 제안 |

@@ -10,9 +10,11 @@ paho-mqtt==2.1.0
 sounddevice==0.5.6
 
 # 다이얼·버튼 (S15P31E111-116). 순수 파이썬이라 단말·노트북이 같은 휠을 쓴다.
-# ⚠️ 핀 공장(pin factory)은 여기 없다. 파이 5 는 lgpio 로만 돌고, 단말에는 apt 로 깔려 있는데
-#    (infra/version-pins.txt python3-lgpio) 그건 venv 에서 안 보인다. venv 를 어떻게 만들지는
-#    인프라와 정할 일이라 여기서 고르지 않았다. 공장이 없으면 gpio_in 이 입력만 빼고 계속 간다.
+# ⚠️ 핀 공장(pin factory)은 여기 없다. 파이 5 는 lgpio 로만 도는데, PyPI 의 lgpio 휠에 cp313 aarch64 가
+#    없어 해시로 고정할 수 없다. 그래서 단말 venv 를 --system-site-packages 로 만들어 apt 의 python3-lgpio 를
+#    본다 (S15P31E111-233, setup_base.sh 4/6 과 같다). 판은 infra/version-pins.txt 의 apt 고정이 묶는다.
+#    venv 가 그걸 보는지는 install_units.sh --check 와 deploy.sh 검증이 본다 (핀 공장 LGPIOFactory).
+#    공장이 없으면 gpio_in·gpio_led 가 핀만 빼고 계속 간다 — 그래서 점검 말고는 드러나지 않는다.
 gpiozero==2.0.1.post3
 
 # 화면 앱 번들을 내주는 HTTP 서버와 /healthz (S15P31E111-158). 뒤에 올 WebSocket 을 같은 포트(8000)에

@@ -9,7 +9,7 @@
 #   --model           배포 뒤 install_model.sh 실행 (인터넷 필요)
 #   --units           배포 뒤 install_units.sh 실행 (사용자 systemd 유닛 설치·enable, sudo 없음, -64)
 #   --no-restart      사용자 서비스 재시작 생략
-#   --no-verify       검증(version_check·healthz) 생략
+#   --no-verify       검증(version_check·핀 공장·healthz) 생략
 #   --force           백엔드가 실행 중(=세션 중일 수 있음)이어도 진행
 #   --dry-run         보낼 파일 목록만
 #
@@ -75,12 +75,16 @@ log "전송"
 rssh "mkdir -p $DEST"
 tar "${EXCL[@]}" -cf - $PATHS | rssh "tar -C $DEST -xf - && find $DEST -name '*.sh' -exec chmod +x {} + ; find $DEST -maxdepth 2 -name e111 -exec chmod +x {} +"
 # 배포 표식 (무엇이 언제 들어갔는지 — 버전 대조·운용 가이드용)
+# --src 가 git 저장소가 아니면(화면 앱을 빌드한 사본 등) git=none · dirty=? 로 적는다. 전에는 dirty 가 STAMP 대입의
+# 마지막 $(...) 였다. 대입의 종료 코드는 마지막 명령 치환의 것이라 git status 의 128 이 pipefail 로 올라왔고,
+# set -e 가 「전송」 직후 여기서 끝냈다 — 기록도 재시작도 검증도 없이 (-233)
+dirty="$(git -C "$SRC" status --porcelain 2>/dev/null | wc -l | tr -d ' ')" || dirty="?"
 STAMP="deployed_at=$(date '+%Y-%m-%dT%H:%M:%S%z')
 from=$(whoami)@$(hostname)
 src=$SRC
 paths=$PATHS
 git=$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || echo none) $(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
-dirty=$(git -C "$SRC" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+dirty=$dirty"
 printf '%s\n' "$STAMP" | rssh "cat > $DEST/DEPLOYED"
 echo "  $(printf '%s' "$STAMP" | head -1), git=$(printf '%s\n' "$STAMP" | sed -n 's/^git=//p')"
 
@@ -105,6 +109,12 @@ if [ $VERIFY -eq 1 ]; then
   if rssh "[ -f $DEST/infra/version-pins.txt ]"; then
     rssh "bash $DEST/infra/scripts/version_check.sh $DEST/infra/version-pins.txt" | tail -n +4 | sed 's/^/  /' || { echo "  → 버전 고정표와 다름 (위 표)"; rc=4; }
   fi
+  # 백엔드 venv 가 핀 공장(LGPIOFactory)을 잡는가 (-233). 버전 고정표는 apt 에 python3-lgpio 가 「있는가」만 본다 — venv 가 그걸
+  # 「보는가」는 못 본다. 못 잡으면 백엔드는 예외 없이 버튼·다이얼·LED 없이 돈다. 스크립트가 없어서 못 봐도 실패로 친다 (rc=5)
+  # 보는 자리는 --dest 와 상관없이 유닛이 쓰는 ~/e111/venv-backend · ~/e111/backend 다 (유닛 파일이 그 자리를 박아 둔다).
+  # 버전 고정표도 다르면 rc 는 5 가 4 를 덮는다 — 둘 다 위에 찍힌다
+  rssh "bash $DEST/infra/scripts/install_units.sh --check" | sed 's/^/  /' \
+    || { echo "  → 백엔드 전제 부족 (위 줄의 명령으로 고친다. 위가 'unknown: --check' 면 단말의 infra/ 가 -233 전 판이다 → --paths 에 infra 를 넣는다)"; rc=5; }
   if rssh "command -v curl >/dev/null && curl -fsS -m 3 $HEALTH" >/dev/null 2>&1; then echo "  healthz OK ($HEALTH)"
   else echo "  healthz 응답 없음 ($HEALTH) — 백엔드 미기동이면 정상"; fi
   rssh "cat $DEST/DEPLOYED | head -1"
