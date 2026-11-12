@@ -25,8 +25,11 @@ RECONNECT_MAX = 8
 
 DEFAULTS = {"role": PARTICIPANT, "lang": "ko"}
 VOICES = ("female", "male")  # 합성 목소리. 번호로 바꾸는 표는 device/device_b.py VOICE_SID (여성 F3 · 남성 M4)
+# 설정 파일에 voice 가 없을 때의 목소리 (S15P31E111-237). 화면 앱의 처음 표시(여성)와 같아야 한다 — 화면은 목소리를 **눌러서 바꿀 때만**
+# 저장하므로, 빈 값으로 두면 「여성」 이 보이는 단말의 문장에 목소리가 안 실려 듣는 단말이 제 설정으로 낸다 (11/12 3호기 → 1호기 남성)
+DEFAULT_VOICE = "female"
 FIELDS = {"device_id": ("name", None), "role": ("role", (MODERATOR, PARTICIPANT)), "lang": ("lang", LANGS),
-          "voice": ("voice", VOICES)}  # 파일 키 → (인자, 허용값). voice 는 없어도 된다 (기본 목소리)
+          "voice": ("voice", VOICES)}  # 파일 키 → (인자, 허용값). voice 는 없어도 된다 (DEFAULT_VOICE)
 
 # 공통 설정 (묶음, 키) → (인자, 기본값, 최솟값). 끊김 값은 코드에 박지 않는다 (F-12-R13). 최솟값이 None 이면 빈 글자만 막는다
 COMMON = {

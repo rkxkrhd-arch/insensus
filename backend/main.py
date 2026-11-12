@@ -56,7 +56,7 @@ import httpd
 from contract.eventlog import EventLog
 from control import node
 from control.device_info import APP_VERSION
-from control.settings import FIELDS, read_config
+from control.settings import DEFAULT_VOICE, FIELDS, read_config
 from device.configured import given_args, is_configured
 from device.gpio_in import GpioInput
 
@@ -134,8 +134,9 @@ def parse_args(argv=None):
     #    읽어서, 파일이 깨지면 「단말 번호 없음」으로 끝나 LED 까지 못 온다. 번호 살리기는 이 스토리 밖이다
     # ⚠️ device.json 만 본다. 공통 설정(common.json)이 깨진 것은 칸마다 기본값으로 메워져 여기 안 걸린다
     args.config_error = problem is not None
-    # 저장된 목소리 (설정 화면 → device.json voice, 없으면 None). 여기서 한 번 읽어 진짜 B 와 REST 에 넘긴다 (-211)
-    args.voice = from_file.get("voice")
+    # 저장된 목소리 (설정 화면 → device.json voice). 없으면 기본값이다 — 빈 값으로 두면 화면에는 「여성」 이 보이는데 문장에는
+    # 목소리가 안 실린다 (control/settings.py DEFAULT_VOICE, -237). 여기서 한 번 읽어 진짜 B 와 REST 에 넘긴다 (-211)
+    args.voice = from_file.get("voice") or DEFAULT_VOICE
     # 명령 인자로 받은 role · lang. 설정 파일보다 앞서므로 화면에서 저장해도 적용되지 않는 칸이다 (device/rest_api.py RestApi)
     args.pinned = given_args(argv)
     for name in sorted(args.pinned):
@@ -231,10 +232,9 @@ def _device(args, log=None):
     # 밑줄 찾는 것은 받을 수 있는 언어마다 만든다 - 화면에서 언어를 바꾸면 그 언어 것을 쓴다 (-203)
     mt, tts, glossary, suggesters, split = _models(play=args.play, langs=FIELDS["lang"][1])
     # 목소리 (설정 화면 → device.json voice). 내가 보내는 문장에 실려 **듣는 단말**이 이 목소리로 낸다 (device_b.py VOICE_SID).
-    # 없으면 안 싣는다 - 듣는 쪽 설정이나 기본 목소리(F1). 켠 뒤에도 /api/config 로 바뀐다 (_routes)
+    # 파일에 없으면 기본값(DEFAULT_VOICE)이라 늘 실린다. 켠 뒤에도 /api/config 로 바뀐다 (_routes)
     voice = args.voice
-    if voice is not None:
-        node.err(f"내 목소리: {voice} (듣는 단말에서 번호 {VOICE_SID[voice]})")
+    node.err(f"내 목소리: {voice} (듣는 단말에서 번호 {VOICE_SID[voice]})")
     # 표본율은 합성 모델을 올린 뒤에야 알아서, 이어폰은 만드는 함수로 넘긴다 (device_b.py)
     sink = None
     if args.play_wav is not None:

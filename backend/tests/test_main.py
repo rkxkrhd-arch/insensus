@@ -208,6 +208,33 @@ def write_wav(path, frames=320):
     return path
 
 
+def test_a_device_that_never_picked_a_voice_carries_the_default_the_screen_shows(tmp_path, monkeypatch):
+    """파일에 voice 가 없는 단말 (S15P31E111-237). 화면은 처음부터 「여성」 을 보이고 눌러서 바꿀 때만 저장한다 — 빈 값이면
+    내 문장에 목소리가 안 실려 듣는 단말이 제 설정으로 낸다 (11/12 3호기). 기본값이 문장에 실리고 GET 에도 보여야 한다."""
+    from control.settings import DEFAULT_VOICE, FIELDS
+    from device.device_b import VOICE_SID
+
+    assert DEFAULT_VOICE == "female" and DEFAULT_VOICE in FIELDS["voice"][1] and DEFAULT_VOICE in VOICE_SID
+    fake_interp(monkeypatch)
+    config = tmp_path / "device.json"
+    config.write_text(json.dumps({"schema": 1, "device_id": "ssafy-03", "role": "participant", "lang": "ko"}), encoding="utf-8")
+    args = main.parse_args(["--mic", "--config", str(config), "--bundle", str(tmp_path / "없는-번들"),
+                            "--common", str(tmp_path / "없음.json"), "--http-port", str(free_port()),
+                            "--session-db", str(tmp_path / "session.db")])
+    seen = {}
+
+    async def fake_run(_got, device=None, buttons=None, log=None):
+        seen["booted"] = device._voice
+        async with ClientSession() as session, session.get(f"http://127.0.0.1:{args.http_port}/api/config") as r:
+            seen["get"] = (await r.json())["voice"]
+        device.close()
+
+    monkeypatch.setattr(main.node, "run", fake_run)
+    asyncio.run(main._run(args))
+    assert seen == {"booted": "female", "get": "female"}
+    assert "voice" not in json.loads(config.read_text(encoding="utf-8"))  # 기본값은 파일에 쓰지 않는다 — 고른 것만 남긴다
+
+
 def test_the_saved_voice_rides_on_the_real_b_and_a_put_changes_it_at_once(tmp_path, monkeypatch):
     """저장한 목소리는 다시 켠 뒤에도 내 문장에 실리고, 켠 채로 PUT 하면 바로 바뀐다 (S15P31E111-211).
     main.py 의 연결 넷을 한 번에 지킨다 - 파일의 voice 읽기, DeviceB 에 넘기기, RestApi 의 voices · apply_voice (!125 리뷰)."""
@@ -398,7 +425,7 @@ def test_the_rest_api_is_attached_with_the_mic_flag_and_saves_to_the_config_file
 
     with_mic = run_once(["--mic"])  # 단말 번호는 파일의 device_id 에서 온다
     assert with_mic["put"] == 200 and with_mic["log"] == 200
-    assert with_mic["get"] == (200, {"deviceNo": "ssafy-02", "role": "moderator", "lang": "en", "langs": ["ko", "en"], "voice": None})
+    assert with_mic["get"] == (200, {"deviceNo": "ssafy-02", "role": "moderator", "lang": "en", "langs": ["ko", "en"], "voice": "female"})
     assert (with_mic["running_role"], with_mic["configured"]) == ("participant", True)
     assert with_mic["running_lang"] == ("en", "en"), "PUT 한 언어가 돌고 있는 단말에 안 걸렸다 (on_lang = device.set_lang)"
     saved = json.loads(config.read_text(encoding="utf-8"))
