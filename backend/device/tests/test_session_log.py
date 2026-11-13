@@ -514,3 +514,36 @@ def test_a_close_that_times_out_counts_the_rows_it_may_lose(tmp_path, caplog):
         assert log.close(timeout=0.05) is False
     gate.set()
     assert "최대 3행을 잃는다 (큐 3 · 쓰는 중 0" in caplog.text  # 시작 · 받은 원문 · close() 의 끝 시각
+
+
+# ---- 고른 후보 다시 읽기 (S15P31E111-239) ----
+
+
+def test_read_picks_counts_each_pair_per_language_and_ignores_other_kinds(tmp_path):
+    from device.session_log import read_picks
+
+    path = tmp_path / "session.db"
+    log = SessionLog(path)
+    log.started("s-1")
+    log.add("picked", "s-1", lang="ko", text="크레인", heard="트레인")
+    log.add("spoken", "s-1", lang="ko", text="크레인 작업")            # 고른 행이 아니다
+    log.add("picked", "s-1", lang="ko", text="크레인", heard="트레인")
+    log.started("s-2")                                               # 다른 세션에서 고른 것도 같이 센다
+    log.add("picked", "s-2", lang="ko", text="포크레인", heard="트레인")
+    log.add("picked", "s-2", lang="en", text="crane", heard="train")
+    assert log.close()
+
+    assert sorted(read_picks(path)) == [("en", "train", "crane", 1), ("ko", "트레인", "크레인", 2), ("ko", "트레인", "포크레인", 1)]
+
+
+def test_read_picks_is_empty_without_a_file_or_a_table_and_does_not_raise_on_a_broken_file(tmp_path, caplog):
+    from device.session_log import read_picks
+
+    assert read_picks(tmp_path / "없음.db") == []
+    empty = tmp_path / "empty.db"
+    empty.write_bytes(b"")
+    assert read_picks(empty) == []                                    # 표가 아직 없다
+    broken = tmp_path / "broken.db"
+    broken.write_bytes(b"not a database at all" * 10)
+    assert read_picks(broken) == []
+    assert "고른 후보 기록을 못 읽었다" in caplog.text

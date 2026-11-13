@@ -604,7 +604,7 @@ def fake_interp(monkeypatch):
     tts = types.ModuleType("interp.tts")
     tts.split_clauses = lambda text: [text]
     suggest = types.ModuleType("interp.asr.suggest")
-    suggest.load_suggester = lambda lang, paths: f"밑줄:{lang}:{','.join(map(str, paths))}"
+    suggest.load_suggester = lambda lang, paths, picks=(): f"밑줄:{lang}:{','.join(map(str, paths))}"
     monkeypatch.setitem(sys.modules, "interp", mod)
     monkeypatch.setitem(sys.modules, "interp.tts", tts)
     monkeypatch.setitem(sys.modules, "interp.asr", types.ModuleType("interp.asr"))
@@ -623,7 +623,7 @@ def test_a_broken_glossary_for_the_underline_does_not_stop_the_device(monkeypatc
 
     fake_interp(monkeypatch)
 
-    def broken(lang, paths):
+    def broken(lang, paths, picks=()):
         raise ValueError("용어집 항목 모양이 틀렸다")
 
     monkeypatch.setattr(sys.modules["interp.asr.suggest"], "load_suggester", broken)
@@ -1017,3 +1017,49 @@ def test_without_the_log_flag_nothing_is_written(tmp_path, monkeypatch):
     monkeypatch.setattr(main.node, "run", fake_run)
     asyncio.run(main._run(args))
     assert not seen["log"].enabled and not seen["log"].keep_text
+
+
+def test_past_picks_are_read_from_the_session_log_and_a_new_pick_reaches_that_languages_suggester(tmp_path, monkeypatch):
+    """밑줄 후보에서 고른 것을 기억한다 (S15P31E111-239). 켤 때 대화 기록의 picked 행을 언어별로 넘기고(다시 켜도 기억),
+    켠 뒤에 고르면 그 언어의 밑줄 찾기에 바로 알린다. 고른 기록을 파일에 남기는 것은 DeviceB 의 일이라 여기서 안 본다."""
+    import sys
+
+    from device.session_log import SessionLog
+
+    db = tmp_path / "session.db"
+    log = SessionLog(db)
+    log.started("s-1")
+    for heard, term, lang in [("트레인", "크레인", "ko"), ("트레인", "크레인", "ko"), ("트레인", "포크레인", "ko"), ("train", "crane", "en")]:
+        log.add("picked", "s-1", lang=lang, text=term, heard=heard)
+    assert log.close()
+
+    fake_interp(monkeypatch)
+    made = {}
+
+    class Suggester:
+        def __init__(self, lang, picks):
+            self.lang, self.loaded, self.added = lang, sorted(picks), []
+
+        def add_pick(self, heard, term):
+            self.added.append((heard, term))
+
+    def load(lang, paths, picks=()):
+        made[lang] = Suggester(lang, picks)
+        return made[lang]
+
+    monkeypatch.setattr(sys.modules["interp.asr.suggest"], "load_suggester", load)
+    device = main._device(main.parse_args(["--name", "ssafy-02", "--mic", "--session-db", str(db)]))
+    try:
+        assert made["ko"].loaded == [("트레인", "크레인", 2), ("트레인", "포크레인", 1)]
+        assert made["en"].loaded == [("train", "crane", 1)]
+
+        device._picked("트래인", "타워크레인", "ko")       # 화면에서 후보를 골랐다 (device_b.py _on_suggest 가 부른다)
+        device._picked("무엇", "something", "ja")        # 밑줄 찾기가 없는 언어 - 조용히 지나간다
+        assert made["ko"].added == [("트래인", "타워크레인")] and made["en"].added == []
+    finally:
+        device.close()
+
+
+def test_without_a_session_log_there_are_no_past_picks(monkeypatch):
+    fake_interp(monkeypatch)
+    assert main._picks("") == []

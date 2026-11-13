@@ -329,6 +329,8 @@ class Suggester:
         for t in terms:
             self._add_term(t)
         self._misheard = misheard or {}
+        # 사용자가 후보를 고른 횟수: 들은 말(겉모양) → {용어: 횟수} (S15P31E111-239, add_pick). 후보의 **순서**에만 쓴다
+        self._picks: dict[str, dict[str, int]] = {}
         # 바르게 들은 말로만 보는 말 (은어집). 이 자리에는 밑줄을 치지 않지만 후보로는 띄우지 않는다
         self._surfs |= {surf(w) for w in known if w and w.strip()}
 
@@ -346,6 +348,27 @@ class Suggester:
         stem = _en_stem(t) if self.lang == "en" else None
         if stem:
             _index(self._stem_by_len, phone_key(stem, self.lang), t)
+
+    def add_pick(self, heard: str, term: str, count: int = 1) -> None:
+        """사용자가 heard 의 후보 가운데 term 을 골랐다 (S15P31E111-239). 다음에 **같은 말**이 밑줄로 나오면 term 이 다른 후보보다
+        앞에 뜬다 - 여러 개를 골랐으면 많이 고른 순이다.
+
+        ⚠️ 후보의 순서만 바꾼다. 밑줄을 긋는 규칙(어디에 치나 · 겹칠 때 무엇을 남기나)은 그대로다 - 밑줄이 늘면 그 문장이
+           5~10초 보류된다. 그래서 add_misheard(그 말에 늘 밑줄을 친다)와 따로 둔다.
+        suggest() 는 받아 적기 스레드에서 돌고 이 함수는 루프 스레드에서 불린다. 제자리에서 고치지 않고 새 사전으로 바꿔 끼운다.
+        """
+        heard, term = surf(heard), (term or "").strip()
+        if not heard or not term or count <= 0:
+            return
+        mine = self._picks.get(heard, {})
+        self._picks = {**self._picks, heard: {**mine, term: mine.get(term, 0) + int(count)}}
+
+    def _picked_first(self, scored: list[tuple[float, str]], heard: str) -> list[tuple[float, str]]:
+        """후보(거리순)에서 heard 에 대해 고른 적 있는 용어를 앞으로. 많이 고른 순, 같으면 원래 순서. 나머지는 그대로 뒤에."""
+        mine = self._picks.get(surf(heard))
+        if not mine:
+            return scored
+        return sorted(scored, key=lambda dt: -mine.get(dt[1], 0))   # sorted 는 순서를 지킨다 (안정 정렬)
 
     def add_misheard(self, heard: str, term: str) -> None:
         """사용자가 고른 교정(들은 말 → 용어)을 바로 반영한다 (S15P31E111-208). 다음 문장부터 그 말이 나오면
@@ -424,7 +447,8 @@ class Suggester:
                 continue
             scored = [(0.0, t) for t in direct]
             scored += sorted((round(d, 3), t) for d, t in self._near(keys, self.cap, stem_key) if t not in direct)
-            props.append((scored[0][0], s - e, s, e, scored[:self.max_cands]))
+            # 밑줄을 고르는 기준(거리 · 1등 후보)은 거리순 그대로 둔다. **보여 줄 순서**만 고른 적 있는 것을 앞으로 (-239)
+            props.append((scored[0][0], s - e, s, e, scored[0][1], self._picked_first(scored, text[s:e])[:self.max_cands]))
 
         def blocked(s: int, e: int, top: str) -> bool:
             """바르게 알아들은 용어 자리와 겹치면 막는다. 단 그 자리를 통째로 품고 1등 후보가 더 긴 용어이면
@@ -437,8 +461,8 @@ class Suggester:
 
         taken: list[tuple[int, int]] = []
         out = []
-        for _, _, s, e, cands in sorted(props):
-            if blocked(s, e, cands[0][1]) or any(s < b and a < e for a, b in taken):
+        for _, _, s, e, top, cands in sorted(props, key=lambda p: p[:4]):
+            if blocked(s, e, top) or any(s < b and a < e for a, b in taken):
                 continue
             taken.append((s, e))
             out.append(Suspect(s, e, text[s:e], tuple(Candidate(t, d) for d, t in cands)))
@@ -466,7 +490,8 @@ def _existing(paths: Iterable[str | Path | None]) -> Iterator[Path]:
 
 def load_suggester(lang: Lang, paths: Iterable[str | Path | None],
                    known_paths: Iterable[str | Path | None] = (),
-                   extra_misheard: Iterable[tuple[str, str]] = (), **kwargs) -> Suggester:
+                   extra_misheard: Iterable[tuple[str, str]] = (),
+                   picks: Iterable[tuple[str, str, int]] = (), **kwargs) -> Suggester:
     """용어집 파일들(paths)로 한 언어의 Suggester 를 만든다. 없는 파일은 건너뛴다.
 
     ko: 항목의 ko 와 forms 가 용어, misheard·misheard_ctx(+context) 가 바로 의심할 말.
@@ -477,6 +502,7 @@ def load_suggester(lang: Lang, paths: Iterable[str | Path | None],
       은어를 잘못 알아들은 꼴은 은어집 항목의 misheard 에 적는다. 그 항목은 후보로 띄운다.
     extra_misheard: 단말이 저장해 둔 사용자 교정 (들은 말, 용어) 쌍 (S15P31E111-208). misheard 와 같이 바로 의심하고,
       용어가 사전에 없으면 후보로도 넣는다.
+    picks: 단말이 기억해 둔 (들은 말, 고른 용어, 횟수) (S15P31E111-239). 그 말의 후보에서 고른 용어를 앞에 보인다. 밑줄은 안 늘린다.
     """
     pre = "" if lang == "ko" else f"{lang}_"   # 오인식 키: ko 는 misheard, en 은 en_misheard
 
@@ -511,4 +537,6 @@ def load_suggester(lang: Lang, paths: Iterable[str | Path | None],
         # 실행 중에 고른 것과 **같은 길**이다 (!127 리뷰). 용어집 misheard_ctx 로 뜬 후보를 골랐으면 같은 term 이 이미 있어
         # 건너뛰고 문맥 조건이 남는다 - 따로 넣으면 문맥 없는 쌍이 하나 더 생겨 그 말이 든 모든 문장에 밑줄이 붙는다
         suggester.add_misheard(heard, term)
+    for heard, term, count in picks:
+        suggester.add_pick(heard, term, count)   # 단말이 기억해 둔 (들은 말, 고른 용어, 횟수). 후보 순서에만 쓴다 (-239)
     return suggester
