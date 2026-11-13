@@ -90,3 +90,76 @@ def test_a_new_term_from_add_misheard_is_also_a_distance_candidate():
     s = Suggester("ko", ["크레인"])
     s.add_misheard("우전기", "운전기사")
     assert [(u.heard, u.candidates[0].term) for u in s.suggest("운전기서가 왔습니다.")] == [("운전기서", "운전기사")]
+
+
+# ---- 고른 후보를 앞에 (S15P31E111-239) ----
+# 「트레인」 은 세 용어와 다 가깝다. 거리순으로는 크레인 · 타워크레인 · 포크레인 이다.
+
+CRANES = ["크레인", "타워크레인", "포크레인"]
+
+
+def _cands(suggester, text):
+    found = suggester.suggest(text)
+    assert len(found) == 1, found
+    return [c.term for c in found[0].candidates]
+
+
+def _wide():
+    return Suggester("ko", CRANES, theta=0.5, cand_slack=0.5)   # 세 용어가 다 후보에 들게 넉넉히
+
+
+def test_before_any_pick_the_candidates_come_in_distance_order():
+    order = _cands(_wide(), "트레인 작업을 시작합니다.")
+    assert order[0] == "크레인" and set(order) == set(CRANES)
+
+
+def test_a_picked_candidate_comes_first_the_next_time_the_same_word_is_underlined():
+    s = _wide()
+    before = _cands(s, "트레인 작업을 시작합니다.")
+    last = before[-1]
+
+    s.add_pick("트레인", last)
+
+    after = _cands(s, "트레인 작업을 마칩니다.")
+    assert after[0] == last                                  # 지난번에 고른 것이 맨 앞
+    assert after[1:] == [t for t in before if t != last]      # 나머지는 원래 순서 그대로
+
+
+def test_the_one_picked_more_often_comes_before_the_one_picked_less():
+    s = _wide()
+    s.add_pick("트레인", "포크레인")
+    s.add_pick("트레인", "타워크레인")
+    s.add_pick("트레인", "타워크레인")
+    assert _cands(s, "트레인 작업을 시작합니다.")[:2] == ["타워크레인", "포크레인"]
+
+
+def test_a_pick_changes_only_the_order_not_which_words_are_underlined():
+    """밑줄이 늘면 문장이 보류된다. 고른 기록은 밑줄을 만들지도 없애지도 않고, 후보의 거리도 그대로 둔다."""
+    s = _wide()
+    texts = ["트레인 작업을 시작합니다.", "사다리가 옵니다.", "크레인이 옵니다.", "트레인과 사다리"]
+    before = [[(u.start, u.end, sorted((c.term, c.distance) for c in u.candidates)) for u in s.suggest(t)] for t in texts]
+
+    s.add_pick("트레인", "포크레인")
+    s.add_pick("사다리", "크레인")       # 밑줄이 없던 말을 골랐다고 해도 (있을 수 없지만) 밑줄이 생기지 않는다
+
+    after = [[(u.start, u.end, sorted((c.term, c.distance) for c in u.candidates)) for u in s.suggest(t)] for t in texts]
+    assert after == before
+
+
+def test_a_pick_for_one_word_does_not_reorder_another_word():
+    s = Suggester("ko", CRANES, theta=0.5, cand_slack=0.5)
+    other_before = _cands(s, "트래인 작업을 시작합니다.")
+    s.add_pick("트레인", "포크레인")
+    assert _cands(s, "트래인 작업을 시작합니다.") == other_before   # 「같은 말」 일 때만이다
+
+
+def test_picks_given_at_load_are_remembered_and_blank_or_zero_ones_are_ignored(tmp_path):
+    glossary = tmp_path / "glossary.yaml"
+    glossary.write_text("".join(f"- ko: {t}\n" for t in CRANES), encoding="utf-8")
+    fresh = load_suggester("ko", [glossary], theta=0.5, cand_slack=0.5)
+    last = _cands(fresh, "트레인 작업을 시작합니다.")[-1]
+
+    again = load_suggester("ko", [glossary], theta=0.5, cand_slack=0.5,
+                           picks=[("트레인", last, 3), ("", "크레인", 1), ("트레인", "", 1), ("트레인", "크레인", 0)])
+
+    assert _cands(again, "트레인 작업을 시작합니다.")[0] == last

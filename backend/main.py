@@ -230,7 +230,8 @@ def _device(args, log=None):
     source = WavSource(args.mic_wav, realtime=True) if args.mic_wav is not None else DeviceSource()
     # ⚠️ 번역기는 **늘** 만든다. --play 는 이어폰만 가른다 (머리 --play). 합성기는 그때만 만든다
     # 밑줄 찾는 것은 받을 수 있는 언어마다 만든다 - 화면에서 언어를 바꾸면 그 언어 것을 쓴다 (-203)
-    mt, tts, glossary, suggesters, split = _models(play=args.play, langs=FIELDS["lang"][1])
+    # 지난번에 고른 밑줄 후보 (대화 기록의 picked 행). 그 말의 후보에서 고른 용어를 앞에 보인다 (-239)
+    mt, tts, glossary, suggesters, split = _models(play=args.play, langs=FIELDS["lang"][1], picks=_picks(args.session_db))
     # 목소리 (설정 화면 → device.json voice). 내가 보내는 문장에 실려 **듣는 단말**이 이 목소리로 낸다 (device_b.py VOICE_SID).
     # 파일에 없으면 기본값(DEFAULT_VOICE)이라 늘 실린다. 켠 뒤에도 /api/config 로 바뀐다 (_routes)
     voice = args.voice
@@ -258,7 +259,41 @@ def _device(args, log=None):
                    device_no=args.name, role=args.role, configured=args.configured, session_log=session_log,
                    buttons=GpioInput if args.gpio else None,  # 버튼 · 다이얼 핀은 진짜 B 가 start() 에서 연다 (-205 · -206)
                    led=StatusLed if args.gpio else None, config_error=args.config_error,  # LED 핀도 같다 (-174)
-                   voice=voice, log=log, cards=cards)
+                   voice=voice, log=log, cards=cards, picked=_remember_pick(suggesters))
+
+
+def _session_db(path):
+    """대화 기록 파일의 자리. path 가 None 이면 기본 자리, 빈 값이면 None(기록 안 함)."""
+    from device.session_log import default_path
+
+    if path == "":
+        return None
+    # ⚠️ expanduser - backend.env · 설정 파일에서 온 '~/…' 는 셸이 안 풀어 준다. 안 풀면 작업 폴더에 「~」 폴더가 생긴다
+    return Path(path).expanduser() if path is not None else default_path()
+
+
+def _picks(path):
+    """지난 회차까지 고른 밑줄 후보 [(언어, 들은 말, 고른 용어, 횟수)] (S15P31E111-239). 기록을 끈 회차면 빈 목록 -
+    그때는 켜 둔 동안만 기억한다 (_remember_pick)."""
+    from device.session_log import read_picks
+
+    path = _session_db(path)
+    return read_picks(path) if path is not None else []
+
+
+def _remember_pick(suggesters):
+    """후보를 골랐을 때 부를 함수 (DeviceB picked). 그 언어의 밑줄 찾기에 알려, 다음에 같은 말이 밑줄로 나오면 고른 용어가
+    앞에 뜨게 한다 (interp.asr.suggest add_pick). 파일에 남기는 일은 DeviceB 가 이미 한다 (대화 기록의 picked 행) -
+    다시 켜면 _picks 가 그 행을 읽는다. **루프 스레드**에서 불린다."""
+    from device.device_b import _log_pick
+
+    def picked(heard, term, lang):
+        _log_pick(heard, term, lang)
+        suggester = suggesters.get(lang)
+        if suggester is not None:
+            suggester.add_pick(heard, term)
+
+    return picked
 
 
 def _session_log(path):
@@ -266,12 +301,11 @@ def _session_log(path):
 
     ⚠️ 못 만들어도 멈추지 않는다. 기록이 없는 것과 단말이 안 뜨는 것은 다르다 - 오류 한 줄을 남기고 간다.
     """
-    from device.session_log import SessionLog, default_path
+    from device.session_log import SessionLog
 
-    if path == "":
+    path = _session_db(path)
+    if path is None:
         return None
-    # ⚠️ expanduser - backend.env · 설정 파일에서 온 '~/…' 는 셸이 안 풀어 준다. 안 풀면 작업 폴더에 「~」 폴더가 생긴다
-    path = Path(path).expanduser() if path is not None else default_path()
     try:
         log = SessionLog(path)
     except OSError as exc:
@@ -281,7 +315,7 @@ def _session_log(path):
     return log
 
 
-def _models(*, play, langs):
+def _models(*, play, langs, picks=()):
     """번역기·합성기·용어집·의심 단어 찾기·구 나누기를 만든다. 아직 load() 전이다 - 올리는 것은 DeviceB 의 스레드들이다.
 
     의심 단어 찾기(S15P31E111-191)는 번역기와 **같은 용어집 파일**(mt.glossary)로 받을 수 있는 언어(langs)마다
@@ -319,7 +353,8 @@ def _models(*, play, langs):
     suggesters = {}
     for lang in langs:
         try:
-            suggesters[lang] = load_suggester(lang, [glossary_path])
+            mine = [(heard, term, count) for at, heard, term, count in picks if at == lang]
+            suggesters[lang] = load_suggester(lang, [glossary_path], picks=mine)
         except Exception as exc:
             # ⚠️ 밑줄 때문에 단말이 못 뜨면 안 된다. 못 만들면 밑줄 없이 바로 보낸다 (device_b.py _suspects).
             #    용어집 항목 모양이 틀리면 load_suggester 는 예외를 내는데 번역기 쪽 Glossary.load 는 지나갈 수 있다

@@ -74,6 +74,30 @@ CREATE INDEX IF NOT EXISTS lines_session ON lines(session, n);
 _STOP = object()
 
 
+def read_picks(path):
+    """대화 기록의 picked 행을 [(언어, 들은 말, 고른 용어, 횟수)] 로 모은다 (S15P31E111-239). **읽기 전용 연결**이다.
+
+    밑줄 후보에서 지난번에 고른 것을 앞에 보이려고 켤 때 한 번 읽는다 (main.py → interp.asr.suggest load_suggester picks).
+    표를 따로 두지 않는다 - picked 행이 이미 (들은 말, 고른 용어, 언어) 를 갖고 있다 (머리 표).
+    파일이나 표가 없으면 빈 목록이다. 못 읽어도 빈 목록이다 - 순서를 못 기억하는 것과 단말이 안 뜨는 것은 다르다.
+    """
+    path = Path(path)
+    if not path.is_file():
+        return []
+    try:
+        db = sqlite3.connect(path.absolute().as_uri() + "?mode=ro", uri=True)
+        try:
+            return [tuple(row) for row in db.execute(
+                "SELECT lang, heard, text, COUNT(*) FROM lines WHERE kind = 'picked'"
+                " AND lang IS NOT NULL AND heard IS NOT NULL AND text IS NOT NULL"
+                " GROUP BY lang, heard, text ORDER BY MIN(n)")]
+        finally:
+            db.close()
+    except sqlite3.Error as exc:
+        _log.warning("고른 후보 기록을 못 읽었다 (%s: %s). 후보 순서를 처음부터 다시 배운다", path, exc)
+        return []
+
+
 def default_path(env=os.environ):
     """$XDG_DATA_HOME/e111/session.db, 없으면 ~/.local/share/e111/session.db.
 
