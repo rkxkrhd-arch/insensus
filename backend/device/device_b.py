@@ -346,7 +346,19 @@
 #            둘 다 REOPEN_TRY_S 동안 읽을 때마다 다시 해 본다 (_card_tick) - 목록에 뜬 직후에는 장치 파일 권한이 아직 안
 #            붙어 열기가 실패할 수 있다고 봤다 (udev. 파이에서 안 쟀다)
 #   마이크   돌아와도 미리 안 연다. 발언마다 여는 것이라 다음 MicOpen 에서 연다
-#   ⚠️ 띄울 때 못 연 이어폰(self._ear 가 None)은 돌아와도 안 연다 - -204 와 같다 (_revive_ear 독스트링)
+#   ⚠️ 띄울 때 못 연 이어폰(self._ear 가 None)은 돌아와도 안 연다 - -204 와 같다 (_revive_ear 독스트링).
+#      **USB 카드가 없어서** 못 연 것은 다르다 (-240, 아래)
+#
+# ---- -240 이 하는 것: 카드 없이 켠 단말도 나중에 꽂으면 소리가 난다 ----
+#
+# 11/13 ssafy-02: 14:54 카드 없이 켰다 → 이름으로 못 찾아 기본 장치(HDMI)로 열다 「Sample format not supported」.
+# 15:07 카드를 꽂았다. 마이크는 다음 발언에서 열렸는데 이어폰은 _ear 가 None 이라 16:33 까지 「소리를 못 낸다」였다.
+#   띄울 때   USB 카드가 없어서 못 열었으면(이름으로 못 찾아 기본 장치로 떨어졌다 · CardGoneError) 닫힌 EarOutput 을
+#             _ear 에 둔다 (_ear_awaits_card). 카드를 보는 회차에만 그런다 - 안 보면 열어 줄 쪽이 없다
+#   돌아옴    감시 스레드가 그것을 연다 (_reopen_ear). 재생 때는 안 열어 본다 (_revive_ear) - 카드가 없는 동안
+#             재생마다 기본 장치를 열다 막히는 일을 되풀이하지 않게
+#   기본 장치로 열려 있었으면(모니터가 소리를 받는 단말) 돌아온 때 닫는다 (_leave_default_output). 열린 스트림이 있으면
+#             PortAudio 목록을 못 다시 읽고 소리도 HDMI 에 남는다. 닫은 뒤 위 길로 USB 카드에 다시 연다
 #
 # ⚠️ 한 코어 100% 는 **우리 파이썬 고리가 아니다.** 빠진 카드에 열린 스트림이 남으면 PortAudio 의 C 콜백 스레드가 쉬지 않고
 #    돈다 (alsa_card.py 머리 「한 코어 100%」 - 근거 행과 시각). 카드가 돌아와도 안 멎고 스트림을 닫아야 멎는다. 그래서 빠지면
@@ -621,6 +633,8 @@ class DeviceB:
         self._late_error = None  # _too_late 가 락 밑에서 받은 예외. 이어폰 스레드만 건드린다 (_ear_work 가 적는다)
         # 죽은 이어폰 출력 다시 열기 (-204, _revive_ear). -218 부터 감시 스레드도 _ear_lock 을 쥐고 만진다
         self._ear_stuck = False  # 죽은 출력을 닫다 시간이 찼다. 그 뒤로는 다시 열지 않는다
+        # 띄울 때 USB 카드가 없어서 못 열었다 (-240). 카드가 돌아오면 감시 스레드가 열고 내린다. _ear_lock 안에서만 바꾼다
+        self._ear_awaits_card = False
         self._reopen_gate = LogGate()  # 「다시 못 열었다」를 누른다. 재생마다 다시 열어 본다
         # 번역·재생 (S15P31E111-162 · -178). **스레드가 둘이고 서는 조건이 다르다.**
         #   번역기(mt)가 있으면   재생 스레드가 선다. 받은 발화를 옮겨 **자막**을 내린다
@@ -1716,7 +1730,17 @@ class DeviceB:
             if self._tracing:
                 ear.watch(lambda tag, at_ns: self._heard.put((tag, at_ns)))  # 장치 스레드다. 큐에 넣고 바로 돌아온다
             with self._ear_lock:  # 감시 스레드가 PortAudio 목록을 다시 읽는 중이면 기다린다 (머리 "-218" 잠금 순서)
-                ear.open()
+                try:
+                    ear.open()
+                except Exception as exc:
+                    if not self._no_card(sink, exc):
+                        raise
+                    # USB 카드가 없어서 못 열었다 (-240). 닫힌 채로 두면 카드가 돌아올 때 감시 스레드가 연다 (_reopen_ear).
+                    # ⚠️ 락 안에서 둔다 - 여는 사이에 돌아온 카드를 감시 스레드가 「열 것이 없다」로 지나치지 않게
+                    self._ear, self._ear_awaits_card = ear, True
+                    _log.error("이어폰을 못 열었다 (%dHz) - USB 사운드카드가 없다. 꽂으면 연다. "
+                               "그때까지 받은 발화는 소리로 안 난다 (자막은 뜬다): %s", rate, exc)
+                    return
                 self._ear = ear
         except Exception:
             # 단말에서 목 합성기(24000)로 띄우면 여기서 난다 (USB 카드가 그 값을 안 받는다).
@@ -1730,13 +1754,25 @@ class DeviceB:
             _log.warning("USB 사운드카드가 아닌 기본 출력 장치로 열렸다: %s - 단말이면 HDMI 라 이어폰에서 안 들린다", name)
         _log.info("이어폰 열림 (%dHz, %s)", rate, name or type(sink).__name__)
 
+    def _no_card(self, sink, exc):
+        """띄울 때 이어폰을 못 연 까닭이 「USB 카드가 없다」인가 (-240). 카드를 안 보는 회차면 늘 거짓 - 열어 줄 쪽이 없다.
+
+        카드가 없으면 둘 중 하나로 막힌다: 이름으로 못 찾아 기본 장치로 떨어진 뒤 그 장치가 안 열린다 (11/13 ssafy-02) ·
+        PortAudio 목록에는 남았는데 /proc 에 없다 (CardGoneError). 표본율처럼 카드가 있는데 막힌 것은 여기 안 든다.
+        """
+        if self._cards is None:
+            return False
+        return isinstance(exc, CardGoneError) or bool(getattr(sink, "fell_back_to_default", False))
+
     def _revive_ear(self):
         """이어폰 출력이 죽었으면 닫고, 닫혀 있으면 다시 연다 (S15P31E111-204, 머리 "-204"). 이어폰 스레드만 부른다.
 
         로그는 한 줄씩이다 - 죽음 감지(경고) · 다시 열기 성공(정보) · 실패(경고, LogGate) · 닫다 막힘(오류).
         카드가 없어 못 열면 여기서는 안 적는다. CardWatch 가 빠짐·다른 번호·돌아옴을 이미 한 줄씩 적는다.
         ⚠️ 띄울 때 못 연 이어폰(self._ear 가 None)은 다시 열어 보지 않는다. 그때는 까닭이 카드가 아니라
-           표본율 · 기본 장치 같은 설정이라 (_open_ear) 재생마다 다시 열어도 같은 데서 막힌다.
+           표본율 같은 설정이라 (_open_ear) 재생마다 다시 열어도 같은 데서 막힌다.
+        ⚠️ 띄울 때 USB 카드가 없어서 못 연 이어폰(_ear_awaits_card, -240)도 여기서는 안 연다. 카드가 돌아오면 감시 스레드가
+           연다 (_reopen_ear) - 없는 동안 재생마다 기본 장치를 열다 막히는 일을 되풀이하지 않는다.
         ⚠️ _ear_lock 안에서 돈다 (-218). 감시 스레드가 같은 출력을 닫고 여는 일과 겹치지 않게. 로그도 락 안에서 적는다 -
            이 락을 기다리는 것은 감시 스레드뿐이라 표준 오류가 막혀도 루프 · 재생 스레드는 안 선다.
         """
@@ -1745,7 +1781,7 @@ class DeviceB:
 
     def _revive_ear_locked(self):
         ear = self._ear
-        if ear is None or self._ear_stuck:
+        if ear is None or self._ear_stuck or self._ear_awaits_card:
             return
         if ear.is_open:
             stalled = ear.stalled_s
@@ -1930,6 +1966,7 @@ class DeviceB:
                              "백엔드를 다시 켜야 잡는다 (자막은 간다)", card.num, REOPEN_TRY_S)
             return
         if not self._card_reloaded:
+            self._leave_default_output()
             self._card_reloaded = self._reload_portaudio(card)
         if self._card_reloaded and self._reopen_ear():
             self._card_back = None
@@ -1954,6 +1991,23 @@ class DeviceB:
         if not closed:
             _log.error("빠진 카드의 이어폰 출력을 닫다 %.1f초 넘게 막혔다 - 다시 열지 않는다. "
                        "백엔드를 다시 켜야 소리가 난다 (자막은 간다)", EAR_ABORT_S)
+
+    def _leave_default_output(self):
+        """USB 카드가 돌아왔는데 이어폰이 기본 장치(단말이면 HDMI)로 열려 있으면 닫는다 (-240). **감시 스레드**.
+
+        카드 없이 켰는데 기본 장치가 열린 단말이다 (모니터가 소리를 받는다). 그대로 두면 그 스트림 때문에 PortAudio 목록을
+        못 다시 읽고 소리는 HDMI 에 남는다. 닫으면 바로 뒤의 _reload_portaudio · _reopen_ear 가 USB 카드로 연다.
+        기본 장치는 살아 있으므로 abort 가 아니라 close 로 닫는다 (_reopen_ear 가 기본 장치로 열린 것을 닫는 것과 같다).
+        """
+        with self._ear_lock:
+            ear = self._ear
+            if (self._stopping.is_set() or ear is None or not ear.is_open
+                    or not getattr(ear.sink, "fell_back_to_default", False)):
+                return
+            unheard = ear.take_marks()  # 버릴 소리에 달린 첫 소리 · 재생 끝 표시 (-183). 닫기 전에 뗀다
+            ear.close()
+        _log.info("기본 출력 장치로 열려 있던 이어폰을 닫았다 (오디오 장치 돌아옴) - USB 사운드카드로 다시 연다")
+        self._tell_unheard(unheard, "ear_dead")
 
     def _reload_portaudio(self, card):
         """돌아온 카드를 PortAudio 목록이 모르면(다른 번호로 돌아왔다) 다시 읽는다. 맞췄거나 할 일이 없으면 참. **감시 스레드**.
@@ -1983,7 +2037,8 @@ class DeviceB:
     def _reopen_ear(self):
         """닫힌 이어폰을 돌아온 카드로 다시 연다. 열었거나 열 것이 없으면 참, 다시 해 볼 일이면 거짓. **감시 스레드**.
 
-        열 것이 없다 = 이어폰이 없다(띄울 때 못 열었다 · 합성 모델을 아직 올리는 중) · 닫다 막혔다 · 이미 열려 있다.
+        열 것이 없다 = 이어폰이 없다(띄울 때 설정 때문에 못 열었다 · 합성 모델을 아직 올리는 중) · 닫다 막혔다 · 이미 열려 있다.
+        띄울 때 USB 카드가 없어서 못 연 이어폰(_ear_awaits_card, -240)도 여기서 연다.
         """
         with self._ear_lock:
             ear = self._ear
@@ -2002,6 +2057,8 @@ class DeviceB:
                     # 다시 못 읽고 소리는 HDMI 로 간다 - 닫고 다시 해 본다
                     ear.close()
                     failed = RuntimeError("USB 카드가 아닌 기본 출력 장치로 열렸다")
+                else:
+                    self._ear_awaits_card = False  # 이제 여느 이어폰이다. 죽으면 재생 때도 다시 연다 (_revive_ear)
         if failed is not None:
             if self._reopen_gate.fail():
                 _log.warning("오디오 장치가 돌아왔는데 이어폰 출력을 아직 못 연다 - 다시 해 본다: %s", failed)
