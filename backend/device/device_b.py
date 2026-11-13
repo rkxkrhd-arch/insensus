@@ -346,6 +346,8 @@
 #            둘 다 REOPEN_TRY_S 동안 읽을 때마다 다시 해 본다 (_card_tick) - 목록에 뜬 직후에는 장치 파일 권한이 아직 안
 #            붙어 열기가 실패할 수 있다고 봤다 (udev. 파이에서 안 쟀다)
 #   마이크   돌아와도 미리 안 연다. 발언마다 여는 것이라 다음 MicOpen 에서 연다
+#            ⚠️ 그런데 마이크도 **같은 PortAudio 목록**에서 이름으로 찾는다. 그래서 목록을 「안다」고 칠 때 그 카드의 입력
+#               쪽까지 떴는지 본다 (-241, _reload_portaudio). 재생 쪽만 뜬 목록으로 이어폰을 열면 못 다시 읽는다
 #   ⚠️ 띄울 때 못 연 이어폰(self._ear 가 None)은 돌아와도 안 연다 - -204 와 같다 (_revive_ear 독스트링).
 #      **USB 카드가 없어서** 못 연 것은 다르다 (-240, 아래)
 #
@@ -1964,6 +1966,10 @@ class DeviceB:
             else:
                 _log.warning("오디오 장치가 card%d 로 돌아왔는데 %.0f초 안에 PortAudio 목록을 못 다시 읽었다 - "
                              "백엔드를 다시 켜야 잡는다 (자막은 간다)", card.num, REOPEN_TRY_S)
+                # 입력 쪽만 끝내 안 떴고 재생 쪽은 목록에 있으면 이어폰은 연다 (-241). 안 열면 카드 없이 켠 단말(-240)은
+                # 소리까지 영영 없다. 마이크는 못 찾은 채다 - 위 줄대로 백엔드를 다시 켜야 한다
+                if self._portaudio.knows(card):
+                    self._reopen_ear()
             return
         if not self._card_reloaded:
             self._leave_default_output()
@@ -2019,13 +2025,18 @@ class DeviceB:
         with self._ear_lock:
             if self._stopping.is_set():
                 return True  # 끝내는 중이다. 할 일이 없다 (_close_threads)
-            if self._portaudio.knows(card):
+            # 마이크가 달린 카드면 **입력 쪽까지** 목록에 떠야 안다고 친다 (-241). 재생 쪽만 뜬 목록으로 이어폰을 열면
+            # 그 스트림 때문에 목록을 못 다시 읽고, 마이크는 백엔드를 다시 켤 때까지 이름으로 못 찾는다 (11/13 ssafy-02).
+            # 같은 번호로 돌아온 카드도 여기서 걸린다 - 입력 쪽이 빠진 낡은 목록이면 다시 읽는다
+            capture = self._card_captures(card)
+            if self._portaudio.knows(card, capture=capture):
                 return True
             why = self._portaudio.reload()
             # ⚠️ 다시 읽은 뒤에도 본다. 카드가 /proc 에 뜬 직후라 장치 파일을 아직 못 열면 PortAudio 가 훑을 때 그 카드를
             #    빼먹는다(짐작, 파이에서 안 봤다). 그 목록으로 열면 기본 장치(단말이면 HDMI)로 떨어져 거기 남는다
-            if why is None and not self._portaudio.knows(card):
-                why = f"다시 읽었는데 목록에 card{card.num} 가 아직 없다"
+            if why is None and not self._portaudio.knows(card, capture=capture):
+                why = (f"다시 읽었는데 목록에 card{card.num} 의 입력 쪽이 아직 없다" if self._portaudio.knows(card)
+                       else f"다시 읽었는데 목록에 card{card.num} 가 아직 없다")
         if why is None:
             self._card_gate.clear()
             return True
@@ -2033,6 +2044,11 @@ class DeviceB:
             _log.warning("오디오 장치가 card%d 로 돌아왔는데 PortAudio 목록을 아직 못 다시 읽는다 (%s) - 다시 해 본다",
                          card.num, why)
         return False
+
+    def _card_captures(self, card):
+        """돌아온 카드에 마이크 쪽이 있나 (/proc, -241). 옛 모양의 가짜(captures 가 없다)는 「없다」로 친다."""
+        captures = getattr(self._cards, "captures", None)
+        return bool(captures(card.num)) if captures is not None else False
 
     def _reopen_ear(self):
         """닫힌 이어폰을 돌아온 카드로 다시 연다. 열었거나 열 것이 없으면 참, 다시 해 볼 일이면 거짓. **감시 스레드**.

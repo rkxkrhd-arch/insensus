@@ -1804,17 +1804,24 @@ class FakePortAudio:
     def __init__(self, cards):
         self._cards = cards
         self.known = set(parse_card_table(cards.text or ""))
+        self.inputs = set(self.known)  # 입력 쪽까지 뜬 카드 번호 (-241). 시험이 input_lag 로 늦춘다
+        self.input_lag = 0  # 다시 읽기 몇 번 동안 새 카드의 입력 쪽이 안 뜨나
         self.streams = 0
         self.reloads = 0
 
-    def knows(self, card):
-        return card.num in self.known
+    def knows(self, card, *, capture=False):
+        return card.num in self.known and (not capture or card.num in self.inputs)
 
     def reload(self):
         if self.streams:
             return f"열린 스트림이 {self.streams}개 남아 있다"
         self.reloads += 1
         self.known = set(parse_card_table(self._cards.text or ""))
+        if self.input_lag:
+            self.input_lag -= 1
+            self.inputs &= self.known  # 새로 뜬 카드는 재생 쪽만 보인다
+        else:
+            self.inputs = set(self.known)
         return None
 
 
@@ -3484,3 +3491,76 @@ def test_without_a_card_watch_an_ear_that_could_not_open_is_not_kept(started, ca
         assert wait_until(lambda: "이어폰을 못 열었다 (1000Hz). 받은 발화는 소리로 안 난다" in caplog.text)
 
     assert kit.b._ear is None and not kit.b._ear_awaits_card
+
+
+# --- 꽂은 직후의 목록에 마이크 쪽이 없으면 굳히지 않는다 (S15P31E111-241) -------------------
+#
+# 11/13 ssafy-02: 꽂고 0.54초에 읽은 목록으로 이어폰이 열렸다. 그 목록에 입력 쪽이 없어서(짐작) 마이크가 「걸리는 입력 장치가
+# 없다」로 9번 실패했다. 열린 이어폰 스트림 때문에 목록은 못 다시 읽는다 - 백엔드를 다시 켜야 풀렸다.
+
+INPUT_MISSING = "입력 쪽이 아직 없다"
+
+
+def with_mic(kit):
+    """그 카드에 마이크 쪽이 있다고 /proc 이 말한다 (ProcCards.captures)."""
+    kit.cards.captures = lambda num: True
+    return kit
+
+
+def test_a_list_that_only_shows_the_playback_side_is_reread_before_the_ear_opens(started, caplog):
+    """다른 번호로 돌아온 카드. 처음 다시 읽은 목록에는 재생 쪽만 있다 → 이어폰을 안 열고 다음 읽기에서 다시 읽는다.
+
+    ⚠️ 고치기 전: 카드 번호만 보고 「안다」고 쳐서 첫 목록으로 이어폰을 열었다. 마이크는 그 목록에서 못 찾는다.
+    """
+    with caplog.at_level(logging.INFO):
+        kit = with_mic(watched(started))
+        unplug(kit)
+        kit.pa.input_lag = 1
+        replug(kit, CARDS_MOVED, num=3, usb="003/012")
+        assert INPUT_MISSING in caplog.text and not kit.b._ear.is_open, "재생 쪽만 뜬 목록으로는 안 연다"
+        assert kit.pa.reloads == 1
+        kit.stepper.step()
+
+    assert REOPENED in caplog.text and kit.b._ear.is_open
+    assert kit.pa.reloads == 2 and kit.pa.inputs == {0, 1, 3}
+
+
+def test_a_card_back_on_the_same_number_with_a_stale_list_missing_its_input_is_reread(started, caplog):
+    """11/13 17:29 그대로. 같은 번호로 돌아왔는데 쥐고 있는 목록에 그 카드의 입력 쪽이 없다 → 「아는 카드」로 넘기지 않고 다시 읽는다."""
+    with caplog.at_level(logging.INFO):
+        kit = with_mic(watched(started))
+        unplug(kit)
+        kit.pa.inputs.discard(2)  # 앞서 굳은 낡은 목록
+        replug(kit)
+
+    assert REOPENED in caplog.text and kit.b._ear.is_open
+    assert kit.pa.reloads == 1 and 2 in kit.pa.inputs
+
+
+def test_a_card_without_a_microphone_does_not_wait_for_an_input_side(started, caplog):
+    """대조군. /proc 에 입력 쪽이 없는 카드(재생만 한다)는 지금처럼 번호만 보고 연다."""
+    with caplog.at_level(logging.INFO):
+        kit = watched(started)
+        kit.cards.captures = lambda num: False
+        unplug(kit)
+        kit.pa.input_lag = 99
+        replug(kit, CARDS_MOVED, num=3, usb="003/012")
+
+    assert REOPENED in caplog.text and kit.b._ear.is_open
+    assert kit.pa.reloads == 1 and INPUT_MISSING not in caplog.text
+
+
+def test_if_the_input_side_never_shows_up_the_ear_still_opens_when_the_time_is_up(started, caplog):
+    """입력 쪽이 끝내 안 뜬다. REOPEN_TRY_S 가 차면 적고, 재생 쪽은 목록에 있으니 이어폰은 연다 - 소리까지 잃지 않게."""
+    with caplog.at_level(logging.INFO):
+        kit = with_mic(watched(started))
+        unplug(kit)
+        kit.pa.input_lag = 99
+        replug(kit, CARDS_MOVED, num=3, usb="003/012")
+        assert not kit.b._ear.is_open
+        kit.clock.t += device_b.REOPEN_TRY_S + 0.1
+        kit.stepper.step()
+
+    assert "PortAudio 목록을 못 다시 읽었다 - 백엔드를 다시 켜야 잡는다" in caplog.text
+    assert REOPENED in caplog.text and kit.b._ear.is_open
+    assert 3 not in kit.pa.inputs

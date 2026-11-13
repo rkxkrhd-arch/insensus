@@ -514,3 +514,35 @@ def test_스트림을_만드는_동안에는_다시_읽기가_기다린다(monke
     t.join(1.0)
     reloader.join(1.0)
     assert calls == ["terminate", "initialize"]
+
+
+# --- 입력 쪽까지 떴는지 본다 (S15P31E111-241) ---
+
+
+def test_입력_쪽까지_보라면_입력_채널이_있어야_안다(monkeypatch):
+    """꽂은 직후의 목록에는 재생 쪽만 있을 수 있다. 번호만 보면 그 목록을 「안다」고 친다."""
+    module, _ = _fake_sd(monkeypatch, [])
+    card = Card(2, "Device", "USB Audio Device")
+    pa = PortAudio()
+
+    module.query_devices = lambda: [{"name": "USB Audio Device: - (hw:2,0)", "max_input_channels": 0,
+                                     "max_output_channels": 2}]
+    assert pa.knows(card) and not pa.knows(card, capture=True)
+
+    module.query_devices = lambda: [{"name": "USB Audio Device: - (hw:2,0)", "max_input_channels": 1,
+                                     "max_output_channels": 2}]
+    assert pa.knows(card) and pa.knows(card, capture=True)
+
+    module.query_devices = lambda: [{"name": "USB Audio Device: - (hw:3,0)", "max_input_channels": 1}]
+    assert not pa.knows(card, capture=True), "딴 번호의 입력은 안 친다"
+
+
+def test_proc_에서_카드에_입력_쪽이_있는지_읽는다(monkeypatch, tmp_path):
+    """ssafy-02 의 card2 에는 pcm0c · pcm0p 가 있고, HDMI(card0)에는 pcm0p 뿐이다 (11/13)."""
+    (tmp_path / "card2" / "pcm0c").mkdir(parents=True)
+    (tmp_path / "card2" / "pcm0p").mkdir()
+    (tmp_path / "card0" / "pcm0p").mkdir(parents=True)
+    monkeypatch.setattr(C, "CARDS_PATH", tmp_path / "cards")
+    cards = C.ProcCards()
+    assert cards.captures(2) and not cards.captures(0)
+    assert not cards.captures(7), "없는 카드"
