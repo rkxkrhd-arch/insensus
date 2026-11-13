@@ -3335,3 +3335,152 @@ def test_the_underline_uses_the_suggester_of_the_language_the_sentence_was_heard
         b.close()
 
     assert calls == [("en", "Hello."), ("en", "Still English."), ("ko", "안녕하세요.")]
+
+
+# --- 카드 없이 켠 단말도 나중에 꽂으면 소리가 난다 (S15P31E111-240) ------------------------
+#
+# 11/13 ssafy-02: 카드 없이 켰다 → 「이어폰을 못 열었다」 → 13분 뒤 꽂았는데 _ear 가 None 이라 백엔드를 다시 켤 때까지 소리가 없었다.
+# 위 -218 의 가짜(FakeCards · FakePortAudio · Stepper)를 그대로 쓴다. 다른 것은 **처음부터 카드가 없다**는 것 하나다.
+
+AWAITS = "USB 사운드카드가 없다. 꽂으면 연다"
+
+
+class FallbackSink(WatchedSink):
+    """진짜 DeviceSink 처럼 군다: USB 카드를 못 찾으면 기본 장치로 떨어진다. default_opens 가 거짓이면 그 장치가 안 열린다."""
+
+    def __init__(self, samplerate, cards, pa, *, default_opens):
+        super().__init__(samplerate, cards, pa)
+        self.default_opens = default_opens
+        self.fell_back_to_default = False
+        self.opened_on = []  # 열린 곳을 차례로
+
+    def open(self, pull):
+        self.fell_back_to_default = not self.card
+        if not self.fell_back_to_default:
+            self._pa.streams = 0  # 시험이 세운 「HDMI 에 열린 스트림」은 닫힌 뒤다
+            super().open(pull)
+            self.opened_on.append("usb")
+            return
+        self.tries += 1
+        if not self.default_opens:
+            raise RuntimeError("Error opening RawOutputStream: Sample format not supported [PaErrorCode -9994]")
+        PullingSink.open(self, pull)
+        self._pa.streams = 1  # 열린 스트림이 있으면 PortAudio 목록을 못 다시 읽는다
+        self.opened_on.append("default")
+
+    def close(self):
+        super().close()
+        self._pa.streams = 0
+
+
+def cardless(started, make, *, tts=None, watch=True):
+    """USB 카드 없이 켠 DeviceB. 이어폰 스레드가 열어 보기를 끝낸 뒤에 돌려준다. kit.b · kit.sink 를 더한다."""
+    kit = card_kit(FakeCards(CARDS_UNPLUGGED, usb={}))
+    sinks = []
+
+    def make_sink(rate):
+        sinks.append(make(rate, kit))
+        return sinks[-1]
+
+    kit.b, _ = started(lang="ko", mt=EchoTranslator(), tts=tts or SecondsSynthesizer(1.0), split=split,
+                       sink=make_sink, **(watch_args(kit) if watch else {}))
+    if watch:
+        kit.stepper.ready()
+    assert wait_until(lambda: sinks and sinks[0].tries == 1)
+    kit.sink = sinks[0]
+    return kit
+
+
+def test_an_ear_that_could_not_open_for_lack_of_a_card_opens_when_the_card_is_plugged_in(started, caplog):
+    """11/13 ssafy-02 그대로. 카드 없이 켰다 → 기본 장치로 떨어져 못 열었다 → 꽂으면 재생을 안 기다리고 연다.
+
+    ⚠️ 고치기 전: _ear 가 None 으로 남아 꽂아도 안 열렸다. 받은 발화마다 「소리를 못 낸다」였다 (14:54 ~ 16:33).
+    """
+    tts = SecondsSynthesizer(1.0)
+    with caplog.at_level(logging.INFO):
+        kit = cardless(started, lambda rate, kit: FallbackSink(rate, kit.cards, kit.pa, default_opens=False), tts=tts)
+        assert wait_until(lambda: AWAITS in caplog.text)
+        assert kit.b._ear is not None and not kit.b._ear.is_open
+
+        kit.b.handle(play(index=1, text="하나."))  # 카드가 없는 동안 받은 발화
+        assert wait_until(lambda: "소리를 못 낸다" in caplog.text and ear_idle(kit.b))
+        assert kit.sink.tries == 1, "카드가 없는 동안에는 재생 때 다시 열어 보지 않는다"
+
+        kit.clock.t += 814.0
+        replug(kit)
+        assert REOPENED in caplog.text and kit.b._ear.is_open
+
+        kit.b.handle(play(index=2, text="둘."))
+        assert wait_until(lambda: "재생 [ssafy-03] 발언 1-2" in caplog.text)
+
+    assert [c[0] for c in tts.calls] == ["둘."], "카드가 없는 동안 받은 발화는 합성하지 않았다"
+    assert kit.sink.opened_on == ["usb"] and not kit.sink.fell_back_to_default
+    assert kit.pa.reloads == 1, "띄울 때 없던 카드라 PortAudio 목록을 다시 읽은 뒤에 연다"
+    assert kit.sink.pull(4)[:4] == b"\x01\x00\x01\x00", "꽂은 뒤 받은 발화가 소리로 나간다"
+    assert not kit.b._ear_awaits_card
+    assert "오디오 장치 돌아옴 card=2 id=Device" in caplog.text
+
+
+def test_an_ear_blocked_by_the_card_check_at_start_also_opens_when_the_card_comes(started, caplog):
+    """PortAudio 목록에는 있는데 /proc 에 없어서 막힌 것(CardGoneError)도 같은 길이다."""
+    with caplog.at_level(logging.INFO):
+        kit = cardless(started, lambda rate, kit: WatchedSink(rate, kit.cards, kit.pa))
+        assert wait_until(lambda: AWAITS in caplog.text)
+        replug(kit)
+
+    assert REOPENED in caplog.text and kit.b._ear.is_open
+    assert (kit.sink.tries, kit.sink.opened) == (2, 1)
+
+
+def test_an_ear_opened_on_the_default_output_moves_to_the_card_when_it_is_plugged_in(started, caplog):
+    """카드 없이 켰는데 기본 장치(모니터 소리)가 열린 단말. 꽂으면 그 스트림을 닫고 USB 카드로 다시 연다.
+
+    ⚠️ 고치기 전: 열려 있으니 「열 것이 없다」로 지나쳤다. 그 스트림 때문에 목록도 못 다시 읽고 소리는 HDMI 에 남았다.
+    """
+    with caplog.at_level(logging.INFO):
+        kit = cardless(started, lambda rate, kit: FallbackSink(rate, kit.cards, kit.pa, default_opens=True))
+        assert wait_until(lambda: kit.b._ear is not None and kit.b._ear.is_open)
+        assert "USB 사운드카드가 아닌 기본 출력 장치로 열렸다" in caplog.text
+        replug(kit)
+
+    assert "기본 출력 장치로 열려 있던 이어폰을 닫았다 (오디오 장치 돌아옴)" in caplog.text
+    assert REOPENED in caplog.text and kit.b._ear.is_open
+    assert kit.sink.opened_on == ["default", "usb"] and kit.pa.reloads == 1
+    assert kit.sink.closed == 1 and kit.sink.aborted == 0, "기본 장치는 살아 있다 - abort 가 아니라 close 로 닫는다"
+
+
+def test_an_ear_that_failed_at_start_with_the_card_present_is_still_left_alone(started, caplog):
+    """대조군. 카드는 있는데 못 열었다(표본율 같은 설정)면 지금처럼 _ear 를 비워 두고 다시 열어 보지 않는다."""
+
+    class WrongRate(WatchedSink):
+        def open(self, pull):
+            self.tries += 1
+            raise RuntimeError("Invalid sample rate [PaErrorCode -9997]")
+
+    kit = card_kit()
+    sinks = []
+
+    def make_sink(rate):
+        sinks.append(WrongRate(rate, kit.cards, kit.pa))
+        return sinks[-1]
+
+    with caplog.at_level(logging.INFO):
+        b, _ = started(lang="ko", mt=EchoTranslator(), tts=SecondsSynthesizer(1.0), split=split, sink=make_sink,
+                       **watch_args(kit))
+        kit.stepper.ready()
+        assert wait_until(lambda: "이어폰을 못 열었다 (1000Hz). 받은 발화는 소리로 안 난다" in caplog.text)
+        kit.b = b
+        unplug(kit)
+        replug(kit)
+
+    assert b._ear is None and not b._ear_awaits_card and sinks[0].tries == 1
+    assert AWAITS not in caplog.text
+
+
+def test_without_a_card_watch_an_ear_that_could_not_open_is_not_kept(started, caplog):
+    """대조군. 카드를 안 보는 회차(시험 · WAV · 노트북)는 열어 줄 쪽이 없다 - 지금처럼 _ear 를 비워 둔다."""
+    with caplog.at_level(logging.INFO):
+        kit = cardless(started, lambda rate, kit: WatchedSink(rate, kit.cards, kit.pa), watch=False)
+        assert wait_until(lambda: "이어폰을 못 열었다 (1000Hz). 받은 발화는 소리로 안 난다" in caplog.text)
+
+    assert kit.b._ear is None and not kit.b._ear_awaits_card
