@@ -208,7 +208,7 @@ class Judge:
         self.seen("S5", MOD, rf"^발언권: revoke {ko} barge_in · 발언자 {mod} ", lo, hi, "끼어들기 회수")
         self.seen("S5", KO, r"^나: 대기$", lo, hi, "회수된 단말이 대기")
         self.seen("S5", MOD, r"^나: 발언 중$", lo, hi, "진행자가 발언 중")
-        # 끼어들기 때만 회수된 단말 말고 모두 재생 멈춤 (device_link.py:90-92)
+        # 끼어들기 · 진행자 회수 때 회수된 단말 말고 모두 재생 멈춤 (device_link.py STOPS, -242)
         for who in (MOD, EN):
             self.seen("S5", who, rf"^재생 멈춤: {ko}$", lo, hi, f"{self.cast.name(who)} 재생 멈춤")
         self.absent("S5", KO, r"^재생 멈춤: ", lo, hi, "회수된 단말 자신은 재생 멈춤 없음")

@@ -285,14 +285,26 @@ def test_끼어들기_직후_늦게_온_발화는_버린다():
     [
         pytest.param(Release(X, 1, FloorReason.SELF), id="self"),
         pytest.param(Release(X, 1, FloorReason.TIMEOUT), id="timeout"),
-        pytest.param(Revoke(X), id="moderator"),
     ],
 )
-def test_반납_시간_초과_진행자_회수_직후_늦게_온_발화는_받는다(end):
-    # 반납·시간 초과는 진행 중이던 문장을 확정해 보낸다 (D-32). 끼어들기와 끊김 회수는 위아래 시험이 본다
+def test_반납_시간_초과_직후_늦게_온_발화는_받는다(end):
+    # 반납·시간 초과는 진행 중이던 문장을 확정해 보낸다 (D-32). 끼어들기 · 진행자 회수 · 끊김 회수는 위아래 시험이 본다
     room = Room()
     room.do(*granted(X), end)
     assert room.hear(X, 1, index=2) == Judgement(Verdict.PLAY, Reason.OK)
+
+
+def test_진행자_회수_직후_늦게_온_발화는_버리고_다음_발언자는_받는다():
+    # 회수 때 받아 둔 발화의 재생도 멈춘다 (device_link.py STOPS). 늦은 것을 받으면 멈춘 소리 뒤에 그 사람 말이 다시
+    # 들린다. 회수 직전에 보내 회수 알림보다 늦게 닿은 문장이다 (S15P31E111-242)
+    room = Room()
+    room.do(*granted(X))
+    assert room.hear(X, 1, index=1).verdict == Verdict.PLAY
+    room.do(Revoke(X))
+    assert room.hear(X, 1, index=2) == Judgement(Verdict.DROP, Reason.MODERATOR)
+    room.do(*granted(Y))
+    assert room.hear(X, 1, index=3).reason == Reason.MODERATOR  # 다음 발언이 시작돼도 계속 버린다
+    assert room.hear(Y, 2) == Judgement(Verdict.PLAY, Reason.OK)
 
 
 def test_끊김으로_회수된_발언의_문장이_재접속_뒤에_오면_버린다():

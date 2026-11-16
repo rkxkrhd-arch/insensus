@@ -1361,6 +1361,86 @@ def test_a_barge_in_does_not_block_that_senders_next_play(started):
     assert seen[-1][1] == "Hello."
 
 
+class GatedSynthesizer(MockSynthesizer):
+    """gate 가 든 구에서 go 가 설 때까지 선다. cancel 이 오면 바로 풀리고 소리를 안 낸다 (S15P31E111-242)."""
+
+    def __init__(self, gate):
+        super().__init__()
+        self.gate, self.waiting, self.go = gate, threading.Event(), threading.Event()
+
+    def synthesize(self, text, lang):
+        if self.gate in text:
+            self.waiting.set()
+            self.go.wait(WAIT_S)
+            if self.cancelled:
+                return
+        yield from super().synthesize(text, lang)
+
+    def cancel(self):
+        super().cancel()
+        self.go.set()
+
+
+def test_a_stop_after_the_synthesis_finished_still_empties_the_ear(started):
+    """합성은 끝나고 소리만 통에 남아 들리는 중이다. 그 사람 StopPlay 면 그래도 비운다 (S15P31E111-242, _sounding).
+
+    11/16 ssafy-02 10:21:25 진행자 회수가 이 자리였다 (1.5초 더 났다). StopPlay 가 왔어도 「소리 내던 중」이 아니라 안 비웠을 자리다."""
+    b, _, _, _, _ = playing(started)
+    b.handle(play(sender="ssafy-03", lang="ko", text="안녕하세요.", translate=False))
+    assert wait_until(lambda: b._ear.queued_bytes > 0 and b._now_speaking is None), "합성을 마치고 쉬지 않는다"
+
+    b.handle(StopPlay("ssafy-03"))
+
+    assert b._ear.queued_bytes == 0, "합성을 마친 소리가 통에 남았다"
+
+
+def test_a_stop_on_the_previous_sender_leaves_the_next_sender_being_synthesized(started):
+    """⚠️ 남는 한계: 다음 사람 발화를 합성 중이면 앞 사람 꼬리는 안 비운다. 통이 사람별로 안 나뉘어, 비우면 다음
+    사람 발화까지 끊긴다 (_stop_play sounding). 회수 · 세션 종료 때 앞 사람 발화가 뒤에 밀려 있는 일은 드물다."""
+    tts = GatedSynthesizer("둘째")
+    b, _, _, _, _ = playing(started, tts=tts)
+    b.handle(play(sender="ssafy-03", lang="ko", text="첫째.", translate=False))
+    b.handle(play(sender="ssafy-04", lang="ko", text="둘째.", translate=False))
+    assert wait_until(tts.waiting.is_set), "둘째 합성에 아직 안 들어갔다"
+    before = b._ear.queued_bytes
+
+    b.handle(StopPlay("ssafy-03"))
+    left = b._ear.queued_bytes
+    tts.go.set()
+
+    assert left == before > 0 and not tts.cancelled, "앞 사람을 멈추다 다음 사람 발화를 끊었다"
+    assert wait_until(lambda: b._ear.queued_bytes > before), "다음 사람 소리가 통에 안 들어갔다"
+
+
+class FailingSynthesizer(MockSynthesizer):
+    """fail 이 든 구에서 소리를 하나도 안 내고 터진다."""
+
+    def __init__(self, fail):
+        super().__init__()
+        self.fail, self.failed = fail, threading.Event()
+
+    def synthesize(self, text, lang):
+        if self.fail in text:
+            self.failed.set()
+            raise RuntimeError("합성하다 터졌다")
+        yield from super().synthesize(text, lang)
+
+
+def test_a_stop_on_a_sender_whose_play_failed_before_any_sound_leaves_the_previous_sound(started):
+    """앞 사람(04) 소리가 통에 남은 채 03 발화가 소리를 하나도 못 넣고 예외로 끝났다. 03 StopPlay 는 통을 안 비운다 -
+    통에 든 것은 04 소리다 (_sounding 은 실제로 넣은 발화만, !153 리뷰 2)."""
+    tts = FailingSynthesizer("터짐")
+    b, _, _, _, _ = playing(started, tts=tts)
+    b.handle(play(sender="ssafy-04", lang="ko", text="첫째.", translate=False))
+    b.handle(play(sender="ssafy-03", lang="ko", text="터짐.", translate=False))
+    assert wait_until(lambda: tts.failed.is_set() and b._now_speaking is None), "03 발화가 끝나지 않았다"
+    before = b._ear.queued_bytes
+
+    b.handle(StopPlay("ssafy-03"))
+
+    assert b._ear.queued_bytes == before > 0, "소리를 못 낸 사람을 멈추다 앞 사람 소리를 버렸다"
+
+
 # --- 늦은 발화의 소리 건너뛰기 (S15P31E111-193) ------------------------------
 #
 # 들리기까지 지연 = 받은 지 지난 시간 + 이어폰 버퍼에 남은 소리 길이. 버퍼가 실제 시간으로 줄어야
