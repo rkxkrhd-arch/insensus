@@ -289,8 +289,13 @@ class PortAudio:
         with self._count_lock:
             self._streams = max(0, self._streams - 1)
 
-    def knows(self, card: Card) -> bool:
-        """지금 PortAudio 목록이 이 카드를 이 번호로 아나. sounddevice 를 아직 안 들였으면 참이다 - 들일 때 새로 읽는다."""
+    def knows(self, card: Card, *, capture: bool = False) -> bool:
+        """지금 PortAudio 목록이 이 카드를 이 번호로 아나. sounddevice 를 아직 안 들였으면 참이다 - 들일 때 새로 읽는다.
+
+        capture  참이면 그 카드의 **입력 쪽**(max_input_channels > 0)도 목록에 있어야 안다고 친다 (S15P31E111-241).
+                 꽂은 직후에 읽은 목록에는 재생 쪽만 있을 수 있다. 그 목록으로 굳으면 마이크가 이름으로 못 찾는다
+                 (11/13 ssafy-02: 꽂고 0.54초에 읽은 목록 → 이어폰은 열렸는데 「걸리는 입력 장치가 없다」가 9번)
+        """
         sounddevice = sys.modules.get("sounddevice")
         if sounddevice is None:
             return True
@@ -300,7 +305,10 @@ class PortAudio:
                 devices = list(sounddevice.query_devices())
             except Exception:  # noqa: BLE001 - 다시 켜기가 터져 PortAudio 가 꺼져 있다 (reload 독스트링). 모르는 것으로 쳐야
                 return False  # 다음 reload 가 켜기만 해 본다. 참으로 치면 꺼진 채 남는다
-        return any(d["name"].startswith(f"{card.name}: ") and tail.search(d["name"]) for d in devices)
+        found = [d for d in devices if d["name"].startswith(f"{card.name}: ") and tail.search(d["name"])]
+        if capture:
+            return any(d.get("max_input_channels", 0) > 0 for d in found)
+        return bool(found)
 
     def reload(self) -> str | None:
         """열린 스트림이 0개면 목록을 다시 읽는다 (Pa_Terminate → Pa_Initialize). 못 했으면 그 까닭, 했으면 None.
@@ -345,7 +353,7 @@ def holding_portaudio(method):
 
 
 class ProcCards:
-    """진짜 /proc/asound 를 읽는다. 시험은 같은 모양(read · usb)의 가짜를 준다."""
+    """진짜 /proc/asound 를 읽는다. 시험은 같은 모양(read · usb · captures)의 가짜를 준다."""
 
     def read(self) -> str | None:
         return _read_cards_text()
@@ -355,6 +363,17 @@ class ProcCards:
             return (CARDS_PATH.parent / f"card{num}" / "usbbus").read_text(encoding="utf-8").strip() or None
         except OSError:
             return None
+
+    def captures(self, num: int) -> bool:
+        """그 카드에 입력(마이크) 쪽이 있나 - /proc/asound/cardN/pcm*c (S15P31E111-241). 못 읽으면 거짓.
+
+        커널이 카드를 올릴 때 재생 · 입력 쪽을 같이 적는다 (ssafy-02: card2 에 pcm0c · pcm0p). PortAudio 목록이 입력 쪽을
+        아직 못 봤는지를 이것과 견줘 안다 (PortAudio.knows capture). 재생만 하는 카드는 거짓이라 기다리지 않는다.
+        """
+        try:
+            return any((CARDS_PATH.parent / f"card{num}").glob("pcm*c"))
+        except OSError:
+            return False
 
 
 def _same(a: Card | None, b: Card | None) -> bool:
