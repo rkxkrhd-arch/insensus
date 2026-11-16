@@ -1,5 +1,5 @@
 # test_device_b_end_to_end.py: 진짜 발언권 흐름이 진짜 마이크 객체를 여는가 · 받은 발화가 이어폰과 화면까지 가는가
-# (S15P31E111-160, -162, -178)
+# (S15P31E111-160, -162, -178, -242)
 #
 # 돌려 보기
 #   .venv/bin/python -m pytest backend/tests/test_device_b_end_to_end.py -q
@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import paho.mqtt.client as mqtt
 
 from contract.eventlog import EventLog
-from contract.events import EndReason
+from contract.events import EndReason, StopPlay
 from control.device_link import DeviceLink
 from control.floor import Change, FloorState, Kind
 from control.floor_link import state_message
@@ -37,9 +37,9 @@ SESSION, EPOCH = "s-1", "e0000001"
 LIMIT = 10.0
 
 
-def state(seq, *, speaker=None, turn=0, kind=Kind.RESYNC, device=None, reason=None):
+def state(seq, *, speaker=None, turn=0, kind=Kind.RESYNC, device=None, reason=None, session_id=SESSION):
     """진행자 단말이 보낸 floor_state 의 바이트."""
-    notice = FloorState(SESSION, speaker, turn, (), Change(kind, device, reason))
+    notice = FloorState(session_id, speaker, turn, (), Change(kind, device, reason))
     return STATE, json.dumps(state_message(MOD, EPOCH, seq, notice)).encode()
 
 
@@ -324,8 +324,8 @@ def split(text):
     return [c for c in re.split(r"(?<=[,.!?])\s+", " ".join(text.split())) if c]
 
 
-def utterance(sender, turn, index, lang, text):
-    return RECEIVED, json.dumps(make_utterance(sender, SESSION, turn, index, lang, text)).encode()
+def utterance(sender, turn, index, lang, text, session_id=SESSION):
+    return RECEIVED, json.dumps(make_utterance(sender, session_id, turn, index, lang, text)).encode()
 
 
 def test_a_received_utterance_is_spoken_through_the_ear(tmp_path):
@@ -653,3 +653,182 @@ def test_a_language_picked_on_the_screen_reaches_asr_the_sent_tag_and_the_transl
     assert asr.starts == ["en", "ko"]  # 받아 적기: 열린 발언은 옛 언어, 다음 발언부터 새 언어
     assert sent_utterances(client) == [(1, "en", "Still the first turn."), (3, "ko", "안녕하세요.")]  # 보낸 꼬리표
     assert mt.calls == [("Hello everyone.", "en", "ko")]  # 받은 쪽 번역 방향 (ko 발화는 그대로)
+
+
+# ---- 진행자 회수 때 소리 멈춤 (S15P31E111-242) ----
+#
+# 11/16 ssafy-02(진행자)에서 ssafy-03 을 회수했는데 그 사람 소리가 11.3초 더 났다. A 가 StopPlay 를 끼어들기 때만
+# 보냈다. 이제 진행자 회수에도 보낸다 (control/device_link.py STOPS). 진짜 DeviceLink 가 진짜 DeviceB 의 소리를 멈추는지 본다.
+# ⚠️ 시한으로 재지 않는다. 이어폰은 꺼내 가지 않고(HeldSink) 합성기는 hold 구에서 선다 - 박자를 시험이 쥔다.
+
+
+class HeldSink:
+    """이어폰 자리. 장치처럼 꺼내 가지 않는다 - 통에 남은 소리를 시험이 그대로 본다."""
+
+    def __init__(self, samplerate):
+        self.samplerate = samplerate
+        self.fell_back_to_default = False
+        self.device_name = "held"
+        self.pull = None
+
+    def open(self, pull):
+        self.pull = pull
+
+    def close(self):
+        pass
+
+
+class MarkedSynthesizer:
+    """구의 첫 글자를 샘플 값으로 쓴다 - 통에 남은 소리가 누구 것인지 읽힌다. hold 가 든 구는 cancel 이 올 때까지 선다."""
+
+    name = "marked"
+    samplerate = 16_000
+
+    def __init__(self, hold):
+        self.calls, self.is_ready, self.hold = [], False, hold
+        self.cancels = 0
+        self._go = threading.Event()
+
+    def load(self):
+        self.is_ready = True
+
+    def synthesize(self, text, lang):
+        self.calls.append(text)
+        if self.hold in text:
+            self._go.wait(5.0)  # 안전 한도다. 고친 판은 cancel 로 바로 풀린다
+            return  # 멈춘 구는 소리를 안 낸다
+        yield bytes([ord(text[0]), 0]) * (self.samplerate // 10)  # 0.1초
+
+    def cancel(self):
+        self.cancels += 1
+        self._go.set()
+
+
+def run_listener(tmp_path, steps):
+    """진짜 DeviceLink + 진짜 DeviceB 로 듣는 단말 하나를 돌린다. steps(put, b, tts, stops) 는 루프 밖 스레드에서 사건을 넣는다.
+
+    돌려주는 것: (B 가 받은 StopPlay 마다 (사건, 처리 직후 통에 남은 바이트), 합성기, 끝에 통에 남아 있던 소리)
+    ⚠️ steps 안의 assert 는 그 스레드에서 터진다. 모아 두었다가 주 스레드에서 다시 올린다 - 그냥 두면 STOP 이 안 들어가
+       원인 대신 10초 시한(wait_for)으로만 보인다 (!153 리뷰)
+    """
+    mt, tts, sinks = FakeTranslator([]), MarkedSynthesizer(hold="hold"), []
+    b = DeviceB(WavSource(write_wav(tmp_path / "mic.wav", BLOCK_FRAMES)), lang="en", mt=mt, tts=tts, split=split,
+                sink=lambda rate: sinks.append(HeldSink(rate)) or sinks[-1])
+    node, client, stops, handle, failed = Node(ME, lang="en"), FakeClient(), [], b.handle, []
+
+    def spy(event):
+        handle(event)
+        if isinstance(event, StopPlay):
+            stops.append((event, b._ear.queued_bytes))
+
+    b.handle = spy
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        inbox = asyncio.Queue()
+
+        def put(event):
+            loop.call_soon_threadsafe(inbox.put_nowait, event)
+
+        link = DeviceLink(node, b, LIMIT)
+        link.start(lambda event: put(event))
+
+        def outside():
+            try:
+                steps(put, b, tts, stops)
+            except BaseException as exc:
+                failed.append(exc)
+            finally:
+                put((STOP, None))
+
+        feeder = threading.Thread(target=outside, name="outside")
+        feeder.start()
+        try:
+            await asyncio.wait_for(consume(inbox, node, client, link), timeout=10)
+            return sinks[-1].pull(b._ear.queued_bytes)  # 통에 남은 것을 다 꺼낸다 (모자라면 무음이 붙는다)
+        finally:
+            feeder.join()
+            link.close()
+
+    left = asyncio.run(scenario())
+    if failed:
+        raise failed[0]
+    return stops, tts, left
+
+
+def test_a_moderator_revoke_silences_that_speaker_at_once_and_the_next_speaker_is_heard(tmp_path):
+    """진행자 회수 → 그 floor_state 를 처리하는 그 자리에서 통이 빈다. 합성 중인 구 · 기다리던 발화 · 회수 뒤에 늦게
+    온 발화가 다 안 들리고, 다음 발언자는 들린다."""
+    x, y = "ssafy-03", "ssafy-04"
+
+    def steps(put, b, tts, stops):
+        put(state(1, kind=Kind.SESSION_START))
+        put(state(2, speaker=x, turn=1, kind=Kind.GRANT, device=x))
+        put(utterance(x, 1, 1, "en", "X one."))
+        put(utterance(x, 1, 2, "en", "X two hold."))
+        assert wait_until(lambda: "X two hold." in tts.calls, 5.0), "둘째 발화 합성에 아직 안 들어갔다"
+        put(utterance(x, 1, 3, "en", "X three."))  # 소리 차례를 기다린다
+        assert b._ear.queued_bytes > 0, "회수 전인데 첫 발화 소리가 통에 없다"
+        put(state(3, turn=1, kind=Kind.REVOKE, device=x, reason=EndReason.MODERATOR))
+        put(utterance(x, 1, 4, "en", "X four late."))  # 회수 직전에 보내 회수 알림보다 늦게 닿은 문장
+        put(state(4, speaker=y, turn=2, kind=Kind.GRANT, device=y))
+        put(utterance(y, 2, 1, "en", "Y one."))
+        assert wait_until(lambda: "Y one." in tts.calls and b._ear.queued_bytes > 0, 5.0), "다음 발언자 소리가 안 났다"
+
+    stops, tts, heard = run_listener(tmp_path, steps)
+
+    assert stops == [(StopPlay(x), 0)], "회수를 처리한 그 자리에서 통이 안 비었다"
+    assert tts.cancels >= 1  # 합성 중이던 구에 멈추라는 말이 갔다
+    assert tts.calls == ["X one.", "X two hold.", "Y one."], "기다리던 발화나 늦게 온 발화를 합성했다"
+    assert set(heard[0::2]) == {ord("Y")} and len(heard) == 2 * tts.samplerate // 10, "통에 회수된 사람 소리가 남았다"
+
+
+def test_a_moderator_revoke_after_the_synthesis_finished_still_empties_the_ear(tmp_path):
+    """합성은 다 끝나고 소리만 통에 남아 들리는 중에 회수해도 통이 빈다. 11/16 10:21:25 회수가 이 자리였다 - 1.5초 더 났다.
+
+    ⚠️ 전에는 B 가 그 사람 발화를 **합성 중**일 때만 통을 비웠다. 합성을 마친 소리는 남았다 (device_b.py _sounding)."""
+    x = "ssafy-03"
+
+    def steps(put, b, tts, stops):
+        put(state(1, kind=Kind.SESSION_START))
+        put(state(2, speaker=x, turn=1, kind=Kind.GRANT, device=x))
+        put(utterance(x, 1, 1, "en", "X one."))
+        assert wait_until(lambda: b._ear.queued_bytes > 0 and b._now_speaking is None, 5.0), "합성을 마치고 쉬지 않는다"
+        put(state(3, turn=1, kind=Kind.REVOKE, device=x, reason=EndReason.MODERATOR))
+        assert wait_until(lambda: stops, 5.0), "회수가 StopPlay 가 되지 않았다"
+
+    stops, tts, left = run_listener(tmp_path, steps)
+
+    assert stops == [(StopPlay(x), 0)], "회수를 처리한 그 자리에서 통이 안 비었다"
+    assert tts.calls == ["X one."]
+    assert left == b""
+
+
+def test_a_session_end_silences_every_speaker_of_that_session_and_the_next_session_is_heard(tmp_path):
+    """세션 종료 → 그 세션에서 들은 사람 **모두**의 소리가 멎는다 (S15P31E111-242). 통에 든 앞 사람 소리 · 합성 중인 구 ·
+    기다리던 발화 · 끝난 세션의 늦은 문장이 다 안 들리고, 다음 세션은 들린다."""
+    x, y, z = "ssafy-03", "ssafy-04", "ssafy-05"
+
+    def steps(put, b, tts, stops):
+        put(state(1, kind=Kind.SESSION_START))
+        put(state(2, speaker=y, turn=1, kind=Kind.GRANT, device=y))
+        put(utterance(y, 1, 1, "en", "Y one."))
+        put(state(3, turn=1, kind=Kind.RELEASE, device=y, reason=EndReason.SELF))  # 반납은 안 멈춘다
+        put(state(4, speaker=x, turn=2, kind=Kind.GRANT, device=x))
+        put(utterance(x, 2, 1, "en", "X two hold."))
+        assert wait_until(lambda: "X two hold." in tts.calls, 5.0), "X 합성에 아직 안 들어갔다"
+        put(utterance(x, 2, 2, "en", "X three."))  # 소리 차례를 기다린다
+        assert b._ear.queued_bytes > 0, "세션 종료 전인데 Y 소리가 통에 없다"
+        put(state(5, turn=2, kind=Kind.SESSION_END, device=x, reason=EndReason.SESSION_END, session_id=None))
+        put(utterance(x, 2, 3, "en", "X four late.", session_id=SESSION))  # 끝난 세션의 늦은 문장
+        put(state(6, kind=Kind.SESSION_START, session_id="s-2"))
+        put(state(7, speaker=z, turn=1, kind=Kind.GRANT, device=z, session_id="s-2"))
+        put(utterance(z, 1, 1, "en", "Z one.", session_id="s-2"))
+        assert wait_until(lambda: "Z one." in tts.calls and b._ear.queued_bytes > 0, 5.0), "다음 세션 소리가 안 났다"
+
+    stops, tts, left = run_listener(tmp_path, steps)
+
+    assert stops == [(StopPlay(x), 0), (StopPlay(y), 0)], "세션 종료를 처리한 그 자리에서 통이 안 비었다"
+    assert tts.cancels >= 1  # 합성 중이던 구에 멈추라는 말이 갔다
+    assert tts.calls == ["Y one.", "X two hold.", "Z one."], "기다리던 발화나 끝난 세션의 늦은 발화를 합성했다"
+    assert set(left[0::2]) == {ord("Z")} and len(left) == 2 * tts.samplerate // 10, "통에 끝난 세션 소리가 남았다"

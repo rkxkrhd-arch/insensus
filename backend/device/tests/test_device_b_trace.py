@@ -353,7 +353,8 @@ def test_the_second_utterance_starts_after_the_first_left_the_tub(rig):
 
 
 def test_a_play_keeps_the_session_it_arrived_in(rig):
-    """세션이 끝나도 큐에 남은 발화는 끝까지 재생한다 (contract "세션 시작 · 종료"). 키는 받은 때의 세션이다."""
+    """B 는 SessionEnded 만으로는 큐에 남은 발화를 안 멈춘다 - 멈추는 것은 A 가 앞서 보내는 StopPlay 다 (contract
+    "세션 시작 · 종료", -242). 그 사이에 들린 발화의 키는 받은 때의 세션이다."""
     r = rig()
     r.tts.gate.clear()
     r.play(index=1, translate=False)

@@ -13,6 +13,7 @@ from contract.events import (
     FloorView,
     MicClose,
     MicOpen,
+    Play,
     SessionEnded,
     SessionStarted,
     StopPlay,
@@ -27,6 +28,10 @@ SILENCE_LIMIT_S = 10.0  # 진행자 발언에도 같다 (D-03). 11/09 Pi 실기�
 
 KEPT = (EndReason.SELF, EndReason.TIMEOUT, EndReason.DEVICE_FAULT)  # 마이크를 닫은 뒤 온 문장도 보내는 사유. 회수 넷은 버린다 (D-32, F-04-R4)
 ENDED = (Kind.RELEASE.value, Kind.REVOKE.value, Kind.SESSION_END.value)  # 발언이 끝난 변화
+# 다른 단말에 그 발언자의 재생을 멈추라고 하는 회수 사유 (StopPlay). 끼어들기(D-31)와 진행자 회수(S15P31E111-242).
+# 끊김 회수는 안 멈춘다 - 진행자가 끊은 것이 아니라 연결이 끊긴 것이라, 이미 받은 말은 끝까지 들려준다.
+# 세션이 끝나면 그 세션에서 소리를 넘긴 사람 모두를 멈춘다 (heard, -242). 반납 · 무음 · 장치 실패는 안 멈춘다
+STOPS = (EndReason.BARGE_IN.value, EndReason.MODERATOR.value)
 
 
 def entry(put):
@@ -62,6 +67,7 @@ class DeviceLink:
         self.session = None  # B 에 SessionStarted 로 알리고 아직 SessionEnded 를 안 보낸 세션
         self.peers = {}  # 다른 단말 → online·offline
         self.sent = {}  # 사건 종류 → 마지막으로 보낸 값. 같으면 다시 보내지 않는다
+        self.heard = set()  # 이 세션에 B 에 Play 를 넘긴 발신 단말. 세션이 끝나면 이 사람들의 재생을 멈춘다 (-242)
 
     def start(self, put):
         self.device.start(entry(put))
@@ -71,6 +77,8 @@ class DeviceLink:
         self.device.close()
 
     def send(self, event):
+        if isinstance(event, Play):
+            self.heard.add(event.sender)
         self.device.handle(event)
 
     def presence(self, topic, payload):
@@ -89,9 +97,15 @@ class DeviceLink:
         if (view.epoch, view.seq) != self.seen:
             self.seen = (view.epoch, view.seq)
             change = view.change or {}
-            if (change.get("kind"), change.get("reason")) == (Kind.REVOKE.value, EndReason.BARGE_IN.value) \
+            if change.get("kind") == Kind.REVOKE.value and change.get("reason") in STOPS \
                     and change.get("device") != self.node.name:
-                self.send(StopPlay(change["device"]))  # 끼어들기 때만 (D-31). 회수된 단말 자신은 MicClose 를 받는다
+                self.send(StopPlay(change["device"]))  # 끼어들기 · 진행자 회수 (STOPS). 회수된 단말 자신은 MicClose 를 받는다
+        if self.session is not None and view.session_id != self.session:
+            # B 가 든 세션이 끝났다 (세션 종료 · 진행자가 다시 켜져 세션이 사라짐 · 다른 세션). 끝난 세션의 소리를 남기지 않는다.
+            # 연결만 끊긴 것은 여기 안 온다 - 세션 ID 는 다음 floor_state 까지 그대로다 (contract "세션 시작 · 종료")
+            for sender in sorted(self.heard):
+                self.send(StopPlay(sender))
+            self.heard.clear()
 
         status = self.status()
         want = (view.session_id, view.turn) if status == DeviceStatus.SPEAKING else None

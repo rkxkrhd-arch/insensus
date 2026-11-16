@@ -665,6 +665,11 @@ class DeviceB:
         # 건너뛰고 쉬는 중에 그 사람 끼어들기가 오면 버퍼를 비우는 데 쓴다 (_stop_play, 머리 조합표 ③).
         # ⚠️ 발화(_Incoming)째 들고 있지 않는다 - 그러면 아무도 안 꺼내 가는 구(clauses)가 다음 발화까지 남는다
         self._skipped_sender = None
+        # 이어폰 통에 마지막으로 소리를 넣은 발화의 단말 번호 (S15P31E111-242). 합성이 끝나도 그 소리는 통에 남아
+        # 더 들린다 (11/16 ssafy-02 회수 뒤 1.5초). 쉬는 중에 그 사람 StopPlay 가 오면 통을 비우는 데 쓴다 (_stop_play)
+        # ⚠️ **실제로 넣은 발화만** 적는다 (_speak). 못 넣고 끝난 발화(예외 · 늦어서 건너뜀 · 이어폰 없음)를 적으면
+        #    통에 든 앞사람 소리를 그 사람 것으로 알고 비운다 (!153 리뷰 2). 통을 비우면 지운다
+        self._sounding = None
         self._drop_gate = LogGate()  # 「이어폰이 없어 소리를 못 낸다」를 누른다. 발화마다 쌓이지 않게
         # ⚠️ **둘을 가른다.** 「번역기를 아예 안 받았다」(루프 스레드)와 「받았는데 못 올렸다」
         #    (재생 스레드)는 손대는 자리가 다르다 - 앞은 띄운 명령, 뒤는 모델 파일이다.
@@ -844,7 +849,8 @@ class DeviceB:
         """
         utt = cmd_ns = None
         if self._tracing and isinstance(event, Play):
-            # ⚠️ 키를 **여기서** 만든다. 세션이 끝나도 큐에 남은 발화는 끝까지 재생한다 (contract "세션 시작 · 종료")
+            # ⚠️ 키를 **여기서** 만든다. 받을 때의 세션으로 묶는다 - 꺼낼 때는 세션이 이미 바뀌었을 수 있다 (contract "세션 시작 · 종료").
+            #    끝난 세션의 남은 발화는 A 가 StopPlay 로 버리게 한다 (-242)
             # ⚠️ 화면보다 먼저 적는다. play_cmd 는 B 가 받은 시각이다
             utt, cmd_ns = utt_key(self._session_id, event.turn, event.sender, event.index), time.monotonic_ns()
             self._log.event(Stage.PLAY_CMD, utt, translate=event.translate)
@@ -1364,7 +1370,9 @@ class DeviceB:
             _log.error("이어폰을 멈추다 예외가 발생했다", exc_info=failed)
 
     def _stop_play(self, sender):
-        """끼어들기: 이 단말이 보낸 발화의 번역과 소리를 멈춘다 (contract StopPlay, D-31).
+        """재생 멈춤: 이 단말이 보낸 발화의 번역과 소리를 멈춘다 (contract StopPlay, D-31 · -242).
+
+        A 가 끼어들기 · 진행자 회수 · 세션 종료 때 보낸다. B 는 사유를 모른다 - 그래서 로그 문구에도 사유를 안 쓴다.
 
         **루프 스레드**에서 불린다. 여기서는 표를 세우고 래퍼에 멈추라고만 전한다 - 실제로
         빠져나오는 일은 재생·이어폰 스레드가 제 구 사이에서 한다.
@@ -1383,6 +1391,11 @@ class DeviceB:
             # ⚠️ 버퍼는 사람별로 안 나뉜다. 그 앞에 든 다른 사람 소리도 같이 버려진다 - 첫 줄(소리 내는 중)과 같다
             # _now_speaking 은 따로 안 본다 - _take 가 hold 를 적기 전에 _skipped_sender 를 지우므로 둘이 같이 서지 않는다
             skipped = self._skipped_sender is not None and self._skipped_sender == sender
+            # 그 사람 소리를 통에 다 넣고 쉬는 중인데 아직 들린다 (S15P31E111-242). 다음 발화를 소리 내는 중이면 안 본다 -
+            # 버퍼가 사람별로 안 나뉘어 비우면 그 발화까지 끊긴다. ⚠️ 그 앞에 든 다른 사람 꼬리는 같이 버려진다 (첫 줄과 같다)
+            ear = self._ear  # 한 번만 읽는다 - 끝낼 때 이어폰 스레드가 None 으로 바꾼다 (_close_ear_locked, !153 리뷰 3)
+            sounding = (now_speaking is None and self._sounding == sender
+                        and ear is not None and ear.queued_bytes > 0)
             waiting = self._drop_queued(self._plays, sender)
             unheard = self._drop_queued(self._speeches, sender)
             # ⚠️ **락을 쥔 채 전한다.** 놓고 나서 전하면, 그 틈에 재생 스레드가 멈춘 발화를 끝내고
@@ -1400,10 +1413,11 @@ class DeviceB:
                 failed.append((self._mt.name, self._tell_stop(self._mt)))  # 다음 구를 안 내놓게
             if speaking:
                 failed.append((self._tts.name, self._tell_stop(self._tts)))
-            if speaking or skipped:
+            if speaking or skipped or sounding:
                 # 아직 안 들린 소리를 버린다. 장치 손에 넘어간 한 블록은 더 들린다.
                 # 버린 소리에 달린 첫 소리·재생 끝 표시는 marks 로 떼어 온다 - 적는 일은 락 밖에서 (-183)
-                failed.append(("이어폰", self._hush(self._ear, marks if self._tracing else None)))
+                failed.append(("이어폰", self._hush(ear, marks if self._tracing else None)))
+                self._sounding = None  # 통을 비웠다
         # ⚠️ **버린 대기 발화의 자막을 닫는다.** 그 줄은 원문이 willTranslate=true 로 이미 나갔는데
         #    _play 를 한 번도 안 지나므로 닫아 줄 자리가 여기밖에 없다. 안 닫으면 끼어들기 뒤에
         #    대기하던 줄들이 회의 내내 「번역 중」으로 남는다
@@ -1423,10 +1437,11 @@ class DeviceB:
             self._tell_unheard(marks, "stopped", told)
         # ⚠️ 큐 둘을 **따로** 센다. 같은 발화가 「옮기는 중」이면서 「소리 차례를 기다리는 중」일 수
         #    있어서, 합쳐 세면 발화 하나가 둘로 읽힌다
-        _log.info("끼어들기: %s 의 재생을 멈춘다 (옮기던 중 %s · 소리 내던 중 %s%s · "
+        _log.info("재생 멈춤: %s (옮기던 중 %s · 소리 내던 중 %s%s · "
                   "버린 대기 발화 %d개 · 버린 대기 소리 %d개)",
                   sender, "예" if playing else "아니오", "예" if speaking else "아니오",
-                  " · 소리를 건너뛰고 쉬던 중 - 버퍼를 비운다" if skipped else "",
+                  " · 소리를 건너뛰고 쉬던 중 - 버퍼를 비운다" if skipped else
+                  " · 다 넣은 소리가 통에 남아 있었다 - 비운다" if sounding else "",
                   len(waiting), len(unheard))
 
     def _close_subtitle(self, play, seq, text="", *, stopped):
@@ -1634,7 +1649,7 @@ class DeviceB:
             "옮김 [%s] 발언 %d-%d (%s→%s, %s): 구 %d개 · 첫 자막 %s · 전부 %.2f초%s · %s",
             play.sender, play.turn, play.index, play.lang, lang, "옮김" if play.translate else "그대로",
             len(said), f"{first_at - started:.2f}초" if first_at is not None else "없음",
-            time.monotonic() - started, " · **끼어들기로 잘렸다**" if item.cancel.is_set() else "",
+            time.monotonic() - started, " · **재생 멈춤으로 잘렸다**" if item.cancel.is_set() else "",
             self._shown(" ".join(said)),
         )
 
@@ -1855,6 +1870,10 @@ class DeviceB:
                 speaking.end()  # ⚠️ 그만둘 때는 안 부른다 - 쌓아 둔 소리를 이어폰에 쏟는다 (play.py)
         finally:
             ear.finish()  # 터져도 「여기까지」를 알린다. 안 하면 뒤의 조용함이 끊김으로 세어진다
+            if speaking.started and speaking.audio_bytes:  # 통에 소리를 넣었다. 다 넣은 뒤에도 더 들린다 (_stop_play, -242)
+                with self._play_lock:
+                    if not item.cancel.is_set():  # 멈춘 발화의 소리는 _stop_play 가 이미 비웠다
+                        self._sounding = play.sender
         if trace is not None and said and not stopped:
             # 터진 발화는 _ear_work 가, 끼어들기로 멈춘 발화는 _stop_play 가 dropped 로 적는다. 끝내기로 멈춘 발화는 안 적는다.
             # 구가 하나도 안 왔으면 재생 스레드가 적는다 (_play · _play_work)
@@ -1867,7 +1886,7 @@ class DeviceB:
             speaking.clauses, speaking.held_before_start,
             f"{speaking.started_at - received:.2f}초" if speaking.started_at is not None else "없음",
             speaking.audio_bytes / 2 / self._tts.samplerate, made, ear.playback.starved,
-            " · **끼어들기로 잘렸다**" if item.cancel.is_set() else "", self._shown(" ".join(said)),
+            " · **재생 멈춤으로 잘렸다**" if item.cancel.is_set() else "", self._shown(" ".join(said)),
         )
 
     def _next_clause(self, item):

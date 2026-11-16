@@ -26,6 +26,7 @@ from contract.events import (
     Play,
     RejectReason,
     ScreenGrant,
+    ScreenRevoke,
     SessionEnded,
     SessionStarted,
     SilenceReached,
@@ -216,13 +217,91 @@ def test_끼어들기면_다른_단말은_재생을_멈추고_회수된_단말�
     assert me.of(MicClose) == [MicClose(EndReason.BARGE_IN)]
 
 
-@pytest.mark.parametrize("reason", [EndReason.MODERATOR, EndReason.DISCONNECT])
-def test_끼어들기가_아닌_회수에는_재생을_멈추지_않는다(reason):
+def test_진행자가_회수하면_다른_단말은_재생을_멈추고_회수된_단말은_마이크만_닫는다():
+    # 11/16 ssafy-02(진행자)에서 회수 뒤 ssafy-03 의 소리가 11초 더 났다 (S15P31E111-242)
+    events = (
+        state(1, kind=Kind.SESSION_START),
+        state(2, speaker=ME, turn=1, kind=Kind.GRANT, device=ME),
+        state(3, turn=1, kind=Kind.REVOKE, device=ME, reason=EndReason.MODERATOR),
+    )
+    other, _ = run(Node(OTHER), *events)
+    me, _ = run(Node(ME), *events)
+
+    assert other.of(StopPlay) == [StopPlay(ME)]
+    assert other.got.index(StopPlay(ME)) < len(other.got) - 1  # 화면보다 먼저
+    assert me.of(StopPlay) == []
+    assert me.of(MicClose) == [MicClose(EndReason.MODERATOR)]
+
+
+def test_진행자_단말이_화면에서_회수해도_제_재생을_멈춘다():
+    # 11/16 에 소리가 이어진 쪽은 진행자 단말 자신이다. floor_state 를 받는 것이 아니라 제가 정한 변화를 본다
+    cmd = json.dumps(cmd_message(ME, "floor_request")).encode()
+    b, client = run(moderator(), (TYPED, "/start"), (CMD, (CMD_FMT.format(ME), cmd)),
+                    (FROM_B, ScreenGrant(ME)), (FROM_B, ScreenRevoke(ME)))
+    assert [m["change"]["kind"] for m in client.sent(FLOOR_STATE)][-2:] == ["grant", "revoke"]
+    assert b.of(StopPlay) == [StopPlay(ME)]
+
+
+def heard(sender, turn, index=1, session_id=SESSION):
+    """다른 단말이 보낸 발화의 바이트. 수신 판정을 지나면 B 에 Play 로 간다."""
+    return RECEIVED, json.dumps(make_utterance(sender, session_id, turn, index, "ko", "x")).encode()
+
+
+def test_세션이_끝나면_그_세션에서_들은_사람_모두의_재생을_세션_끝_알림보다_먼저_멈춘다():
+    # 11/16 사용자 요청 「세션 종료 때도 소리 끊어보자」 (S15P31E111-242). 진행자 발화도 멈춘다
+    b, _ = run(
+        Node(OTHER),
+        state(1, kind=Kind.SESSION_START),
+        state(2, speaker=MOD, turn=1, kind=Kind.GRANT, device=MOD),
+        heard(MOD, 1),
+        state(3, turn=1, kind=Kind.RELEASE, device=MOD, reason=EndReason.SELF),  # 반납은 안 멈춘다
+        state(4, speaker=ME, turn=2, kind=Kind.GRANT, device=ME),
+        heard(ME, 2),
+        state(5, turn=2, kind=Kind.SESSION_END, device=ME, reason=EndReason.SESSION_END, session_id=None),
+        state(6, kind=Kind.SESSION_START, session_id="s-2"),
+        state(7, kind=Kind.SESSION_END, session_id=None),  # 새 세션에서는 아무도 안 들었다
+    )
+    assert b.of(StopPlay) == [StopPlay(MOD), StopPlay(ME)]
+    assert b.got.index(StopPlay(ME)) < b.got.index(SessionEnded(SESSION))
+
+
+def test_진행자_단말도_세션을_끝내면_제_재생을_멈춘다():
+    cmd = json.dumps(cmd_message(ME, "floor_request")).encode()
+    session = f"s-{EPOCH}-1"  # 진행자가 만든 첫 세션 (test_node.py)
+    b, _ = run(moderator(), (TYPED, "/start"), (CMD, (CMD_FMT.format(ME), cmd)), (FROM_B, ScreenGrant(ME)),
+               heard(ME, 1, session_id=session), (TYPED, "/end"))
+    assert len(b.of(Play)) == 1
+    assert b.of(StopPlay) == [StopPlay(ME)]
+    assert b.got.index(StopPlay(ME)) < b.got.index(SessionEnded(session))
+
+
+def test_연결이_끊겨도_세션은_그대로라_재생을_멈추지_않는다():
     b, _ = run(
         Node(OTHER),
         state(1, kind=Kind.SESSION_START),
         state(2, speaker=ME, turn=1, kind=Kind.GRANT, device=ME),
-        state(3, turn=1, kind=Kind.REVOKE, device=ME, reason=reason),
+        heard(ME, 1),
+        (LINK_DOWN, "끊김"),
+    )
+    assert len(b.of(Play)) == 1
+    assert b.of(StopPlay) == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [
+        pytest.param(Kind.REVOKE, EndReason.DISCONNECT, id="disconnect"),
+        pytest.param(Kind.RELEASE, EndReason.SELF, id="self"),
+        pytest.param(Kind.RELEASE, EndReason.TIMEOUT, id="timeout"),
+    ],
+)
+def test_끊김_회수와_반납에는_재생을_멈추지_않는다(kind, reason):
+    # 진행자가 끊은 것이 아니다. 이미 받은 말은 끝까지 들려준다 (device_link.py STOPS)
+    b, _ = run(
+        Node(OTHER),
+        state(1, kind=Kind.SESSION_START),
+        state(2, speaker=ME, turn=1, kind=Kind.GRANT, device=ME),
+        state(3, turn=1, kind=kind, device=ME, reason=reason),
     )
     assert b.of(StopPlay) == []
 
