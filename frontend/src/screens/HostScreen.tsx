@@ -3,23 +3,19 @@ import { StatusBanner } from "../components/StatusBanner";
 import { FooterBar } from "../components/FooterBar";
 import { Button } from "../components/Button";
 import { useSession } from "../state/sessionStore";
+import { formatElapsed, useSessionElapsed } from "../state/useSessionElapsed";
 import { useT } from "../i18n/useT";
 import "./HostScreen.css";
-
-function formatElapsed(totalSec: number) {
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
 
 // onRejoin은 수신 중에 이 화면을 열었을 때만 넘어온다 — 발언 중인 참여자 줄을 누르면 그 수신 화면으로 돌아간다.
 // onLeaveQueue는 발언자가 없을 때 넘어온다 — 「대기 중」 줄의 나가기가 세션은 그대로 두고 수신 화면으로 간다 (S15P31E111-225)
 export function HostScreen({ onRejoin, onLeaveQueue }: { onRejoin?: () => void; onLeaveQueue?: () => void }) {
   const { state, sendCommand, leave } = useSession();
   const t = useT();
-  const { session, currentSpeaker, queue, devices, turn, sessionElapsedSec } = state.moderatorFloor;
+  const { currentSpeaker, queue, devices, turn } = state.moderatorFloor;
   // 화면이 "지금 진행자가 말하는 중"인지 아는 법 — currentSpeaker.role이 moderator면 본인 발언이다 (계약 §7)
   const moderatorSpeaking = currentSpeaker?.role === "moderator";
+  const elapsedSec = useSessionElapsed();
 
   return (
     <div className="host-screen">
@@ -101,7 +97,7 @@ export function HostScreen({ onRejoin, onLeaveQueue }: { onRejoin?: () => void; 
       {/* 진행자 발언(floor.moderator_speak)도 참여자의 대화 신청과 같은 버튼·같은 자리(우측 아래)다 */}
       <FooterBar
         // 경과 시간은 세션이 열려 있을 때만 — 세션이 없는데 「0:00 경과」로 보이면 열린 줄 안다
-        left={session === "running" ? t.sessionElapsed(formatElapsed(sessionElapsedSec ?? 0)) : null}
+        left={elapsedSec !== null ? t.sessionElapsed(formatElapsed(elapsedSec)) : null}
         right={
           <Button variant="subtle" onClick={() => sendCommand({ type: "floor.moderator_speak", payload: { turn } })}>
             {t.requestFloor}

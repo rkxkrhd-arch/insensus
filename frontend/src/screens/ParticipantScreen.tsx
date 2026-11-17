@@ -6,6 +6,7 @@ import { Button } from "../components/Button";
 import { DragScroll } from "../components/DragScroll";
 import { SuggestText } from "../components/SuggestOverlay";
 import { effectiveParticipantStatus, useSession } from "../state/sessionStore";
+import { formatElapsed, useSessionElapsed } from "../state/useSessionElapsed";
 import { useT } from "../i18n/useT";
 import { displayedText, translationState } from "../state/utterance";
 import type { IncomingUtterance } from "../types/protocol";
@@ -120,6 +121,7 @@ function ListeningBody({ onOpenQueue }: { onOpenQueue?: () => void }) {
   const { state, requestFloor, sendCommand } = useSession();
   const pendingCount = state.moderatorFloor.queue.length;
   const t = useT();
+  const elapsedSec = useSessionElapsed();
   const utterances = state.utterances;
   const latest = utterances.at(-1);
   // 진행자는 승인 없이 바로 말하는 토글(floor.moderator_speak)이지만 화면에선 참여자의 대화 신청과 같은 버튼이다
@@ -189,8 +191,9 @@ function ListeningBody({ onOpenQueue }: { onOpenQueue?: () => void }) {
       )}
       {/* 대화 신청은 요청 취소·발언 종료와 같은 자리(우측 아래)에 둔다 */}
       <FooterBar
-        // 진행자 수신 화면은 가운데에 요청 수 버튼이 들어가므로 참여자용 안내(PTT 발언 요청)를 비운다
-        left={onOpenQueue ? null : t.pttRequest}
+        // 왼쪽 아래는 진행자 대기열과 같은 세션 경과 자리다 (S15P31E111-244). 세션이 없으면 참여자는 PTT 안내,
+        // 진행자 수신 화면은 가운데에 요청 수 버튼이 들어가므로 비운다
+        left={elapsedSec !== null ? t.sessionElapsed(formatElapsed(elapsedSec)) : onOpenQueue ? null : t.pttRequest}
         right={
           <Button variant="subtle" onClick={press}>
             {t.requestFloor}

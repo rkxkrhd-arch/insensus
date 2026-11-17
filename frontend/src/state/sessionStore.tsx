@@ -48,6 +48,9 @@ export interface AppState {
   // 이번 화면 연결에서 floor.state.moderator를 받았는가. 받기 전의 moderatorFloor는 기본값(session none)이라
   // 「세션이 없다」로 읽으면 안 된다 — 다시 연결되면 false로 돌아간다
   moderatorFloorSynced: boolean;
+  // moderatorFloor 를 받은 시각(Date.now). 백엔드는 이 단말이 말할 때만 1초마다 다시 보내고 그 밖에는 바뀔 때만 보낸다
+  // (backend/device/screen_ws.py _tick_if_speaking) — 화면은 sessionElapsedSec 에 이 뒤로 흐른 시간을 더해 그린다 (S15P31E111-244)
+  moderatorFloorAt: number;
   // 받은 문장 — 최근 MAX_UTTERANCES개, 오래된 것이 앞이다. 한 칸에 담으면 새 문장이 앞 문장을 덮었다
   // (실기기 시험 2026-11-09: 4문장 중 마지막 하나만 남음). 번역문은 seq로 해당 문장에 붙는다
   utterances: IncomingUtterance[];
@@ -61,6 +64,9 @@ export interface AppState {
   // suggest.done 이 오거나 화면 연결이 끊기면 빠진다
   suggestions: Suggestion[];
   session: SessionEvent | null;
+  // 이 세션의 started 를 처음 받은 시각(Date.now). 참여자는 경과 초를 못 받아서 이때부터 센다 (S15P31E111-244).
+  // 다시 붙을 때 같은 세션 번호의 started 가 또 와도 그대로 둔다. 세션이 끝나면 null
+  sessionStartedAt: number | null;
   rejection: (CommandRejected & { receivedAt: number }) | null;
   // 마지막으로 본 발언자 단말. 발언권 상태에는 끝난 단말 번호가 없어서 이 값으로 누가 끝났는지 안다.
   // 화면 연결이 끊기면 null — 끊긴 동안 누가 말했는지 모른다
@@ -134,11 +140,13 @@ const initialState: AppState = {
   participantFloor: { status: "idle", currentSpeaker: null },
   moderatorFloor: { session: "none", currentSpeaker: null, turn: 0, queue: [], devices: [] },
   moderatorFloorSynced: false,
+  moderatorFloorAt: 0,
   utterances: [],
   receivingHold: false,
   receivingHoldId: 0,
   suggestions: [],
   session: null,
+  sessionStartedAt: null,
   rejection: null,
   lastSpeaker: null,
   faultNotice: null,
@@ -374,6 +382,7 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
         ...state,
         moderatorFloor: event.payload,
         moderatorFloorSynced: true,
+        moderatorFloorAt: Date.now(),
         ...(participantEnded && { receivingHold: true, receivingHoldId: state.receivingHoldId + 1 }),
         ...fault,
       };
@@ -391,8 +400,16 @@ function applyServerEvent(state: AppState, event: ServerEvent): AppState {
     case "session":
       // 진행자가 세션을 끝내면 모든 단말이 ended를 받는다 (backend/control/device_link.py _session →
       // screen_ws.py SessionEnded). 진행자·참여자 모두 설정 화면으로 돌아간다 (팀장 요청 2026-11-09)
-      if (event.payload.state === "ended") return backToSetup({ ...state, session: event.payload });
-      return { ...state, session: event.payload };
+      if (event.payload.state === "ended") return backToSetup({ ...state, session: event.payload, sessionStartedAt: null });
+      return {
+        ...state,
+        session: event.payload,
+        // 화면이 다시 붙으면 백엔드가 같은 started 를 또 보낸다 (screen_ws.py 접속 직후 묶음) — 새 세션일 때만 다시 잰다
+        sessionStartedAt:
+          state.sessionStartedAt !== null && state.session?.state === "started" && state.session.sessionId === event.payload.sessionId
+            ? state.sessionStartedAt
+            : Date.now(),
+      };
     case "command.rejected":
       // stale_turn은 사람에게 안 보여도 된다(계약 §7) — 곧 오는 floor.state.moderator가 스스로 바로잡는다.
       // session_active도 숨긴다 — 이미 열린 세션에 Join이 session.start를 또 보낸 것뿐이고, 백엔드 상태는
