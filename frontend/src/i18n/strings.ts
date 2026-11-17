@@ -99,7 +99,6 @@ const KO = {
   ledSpeaking: "LED ● 초록 점등",
   endSpeaking: "발언 종료",
 
-  outOfRangeBadge: "약함",
   rangeLostSec: (sec: number) => `범위 이탈 ${sec}초째`,
   connecting: "연결 중…",
   reconnecting: (n: number) => `재연결 시도 중 · ${n}회`,
@@ -192,7 +191,6 @@ const EN: typeof KO = {
   ledSpeaking: "LED ● green",
   endSpeaking: "End speaking",
 
-  outOfRangeBadge: "Weak",
   rangeLostSec: (sec) => `Out of range for ${sec}s`,
   connecting: "Connecting…",
   reconnecting: (n) => `Reconnecting · x${n}`,
