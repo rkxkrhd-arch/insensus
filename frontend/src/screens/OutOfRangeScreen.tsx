@@ -1,15 +1,27 @@
 import { StatusHeader } from "../components/StatusHeader";
+import { Button } from "../components/Button";
 import { useSession } from "../state/sessionStore";
 import { useT } from "../i18n/useT";
 import "./OutOfRangeScreen.css";
 
 export function OutOfRangeScreen() {
-  const { state } = useSession();
+  const { state, leave } = useSession();
   const t = useT();
 
   return (
     <div className="out-of-range">
-      <StatusHeader deviceNo={state.deviceNo} role={state.role} lang={state.lang} right={<span>{t.outOfRangeBadge}</span>} />
+      {/* 오른쪽 위는 수신 화면과 같은 나가기다 — 진행자 단말이 안 돌아오면 이 화면에 갇혔다 (S15P31E111-243).
+          빨간 화면 전체가 이탈을 말하므로 「약함」 표시는 뺐다 */}
+      <StatusHeader
+        deviceNo={state.deviceNo}
+        role={state.role}
+        lang={state.lang}
+        right={
+          <Button variant="subtle" className="status-header__leave" onClick={leave}>
+            {t.leave}
+          </Button>
+        }
+      />
 
       <div className="out-of-range__body">
         <span className="out-of-range__icon">!</span>

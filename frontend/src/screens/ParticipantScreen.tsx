@@ -49,9 +49,10 @@ export function ParticipantScreen() {
         deviceNo={state.deviceNo}
         role={state.role}
         lang={state.lang}
-        // 나가기는 수신 화면에만 둔다 (팀장 요청 2026-11-09). 이 단말만 설정 화면으로 가고 세션은 그대로다
+        // 나가기는 수신 화면에 둔다 (팀장 요청 2026-11-09). 이 단말만 설정 화면으로 가고 세션은 그대로다.
+        // 세션 대기 중에도 둔다 — 세션이 안 열리면 나갈 길이 없었다 (S15P31E111-243)
         right={
-          shown === "idle" ? (
+          shown === "idle" || shown === "session_idle" ? (
             <Button variant="subtle" className="status-header__leave" onClick={leave}>
               {t.leave}
             </Button>
