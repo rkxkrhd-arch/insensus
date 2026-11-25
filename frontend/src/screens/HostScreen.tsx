@@ -2,19 +2,20 @@ import { StatusHeader } from "../components/StatusHeader";
 import { StatusBanner } from "../components/StatusBanner";
 import { FooterBar } from "../components/FooterBar";
 import { Button } from "../components/Button";
+import { DialHint } from "../components/DialHint";
+import { openEndSession } from "../components/EndSessionConfirm";
 import { useSession } from "../state/sessionStore";
 import { formatElapsed, useSessionElapsed } from "../state/useSessionElapsed";
 import { useT } from "../i18n/useT";
 import "./HostScreen.css";
 
-// onRejoin은 수신 중에 이 화면을 열었을 때만 넘어온다 — 발언 중인 참여자 줄을 누르면 그 수신 화면으로 돌아간다.
-// onLeaveQueue는 발언자가 없을 때 넘어온다 — 「대기 중」 줄의 나가기가 세션은 그대로 두고 수신 화면으로 간다 (S15P31E111-225)
-export function HostScreen({ onRejoin, onLeaveQueue }: { onRejoin?: () => void; onLeaveQueue?: () => void }) {
-  const { state, sendCommand, leave } = useSession();
+// 진행자 대기열. 발언자가 없을 때만 온다 — 참여자가 말하면 수신 화면, 진행자 본인이 말하면 발언 화면이다 (App.tsx).
+// 승인하면 바로 그 참여자의 수신 화면으로 간다. 대화 신청은 없다 — 진행자 발언은 단말 버튼으로 한다 (S15P31E111-247)
+// onLeaveQueue: 「대기 중」 띠의 나가기. 세션은 그대로 두고 발언자 없는 수신 화면으로 간다 (S15P31E111-225 자리, -247 에서 다시 넣음)
+export function HostScreen({ onLeaveQueue }: { onLeaveQueue: () => void }) {
+  const { state, sendCommand } = useSession();
   const t = useT();
-  const { currentSpeaker, queue, devices, turn } = state.moderatorFloor;
-  // 화면이 "지금 진행자가 말하는 중"인지 아는 법 — currentSpeaker.role이 moderator면 본인 발언이다 (계약 §7)
-  const moderatorSpeaking = currentSpeaker?.role === "moderator";
+  const { currentSpeaker, queue, devices } = state.moderatorFloor;
   const elapsedSec = useSessionElapsed();
 
   return (
@@ -24,57 +25,40 @@ export function HostScreen({ onRejoin, onLeaveQueue }: { onRejoin?: () => void; 
         role={state.role}
         lang={state.lang}
         // 참여 단말 수는 왼쪽(단말 번호·역할·언어 옆)으로 합치고, 오른쪽 위는 세션 종료 자리다 (팀장 요청 2026-11-09,
-        // S15P31E111-225 에서 나가기와 자리를 바꿨다). 세션을 끝낸다 — 참여자도 모두 설정 화면으로 간다 (sessionStore leave)
+        // S15P31E111-225 에서 나가기와 자리를 바꿨다). 확인 창을 거쳐 세션을 끝낸다 (EndSessionConfirm)
         extra={t.devicesChip(devices.length)}
         right={
-          <Button variant="subtle" className="status-header__leave" onClick={leave}>
+          <Button variant="subtle" className="status-header__leave" onClick={openEndSession}>
             {t.endSession}
           </Button>
         }
       />
 
-      {currentSpeaker ? (
-        // 남이 말하는 중에는 수신 화면에서 이 화면을 연 경우뿐이다 — 대기열이 보이도록 한 줄로 줄인다.
-        // 발언자 이름 버튼이 그 수신 화면으로 돌아가는 길이다
-        <div className="host-screen__speaking">
-          <button type="button" className="host-screen__rejoin" title={t.rejoin} onClick={onRejoin} disabled={!onRejoin}>
-            <span className="host-screen__speaking-dot" />
-            {currentSpeaker.deviceNo}
-            {onRejoin && " ▶"}
-          </button>
-          {/* 진행자 본인이 말하는 중일 때 회수 명령은 moderator_speaking 사유로 거부된다 (계약 §7) — 버튼 자체를 안 보여준다 */}
-          {!moderatorSpeaking && (
-            <Button
-              variant="subtle"
-              className="host-screen__revoke"
-              onClick={() => sendCommand({ type: "floor.revoke", payload: { deviceNo: currentSpeaker.deviceNo } })}
-            >
-              {t.revokeFloor}
-            </Button>
-          )}
-        </div>
-      ) : (
-        // 나가기는 대기열에서 번역 수신 화면으로 간다. 세션은 그대로다 — 끝내는 것은 오른쪽 위 세션 종료다 (S15P31E111-225)
-        <StatusBanner
-          tone="idle"
-          title={t.hostIdleTitle}
-          subtitle={t.hostIdleSubtitle}
-          right={
-            onLeaveQueue && (
-              <Button variant="subtle" className="host-screen__leave-queue" onClick={onLeaveQueue}>
-                {t.leave}
-              </Button>
-            )
-          }
-        />
-      )}
+      {/* 다이얼 순서: 세션 종료 → 나가기 → 줄마다 승인. 처음엔 1번 줄 승인, 대기열이 비었으면 나가기가 골라져 있다 */}
+      <StatusBanner
+        tone="idle"
+        title={t.hostIdleTitle}
+        subtitle={t.hostIdleSubtitle}
+        right={
+          <Button
+            variant="subtle"
+            className="host-screen__leave-queue"
+            data-dial-default={queue.length === 0 || undefined}
+            onClick={onLeaveQueue}
+          >
+            {t.leave}
+          </Button>
+        }
+      />
 
       <div className="host-screen__queue">
         <div className="host-screen__queue-label">{t.queueCount(queue.length)}</div>
         <ul className="host-screen__queue-list">
-          {/* 발언 중인 사람이 있으면 승인 버튼을 막는다 — 먼저 회수해야 승인 가능 (계약 §7 speaker_busy) */}
+          {/* 줄마다 승인할 수 있다 — 백엔드도 대기열에 있는 누구든 받는다 (backend/control/floor.py Grant, 팀 요청 11/25).
+              화면이 뜨면 맨 앞 줄 승인이 골라져 있다 (DialNavigator data-dial-default).
+              발언자가 있을 때는 이 화면에 오지 않지만, 상태가 막 바뀌는 순간을 위해 막아 둔다 (계약 §7 speaker_busy) */}
           {queue.map((entry, idx) => {
-            const canApprove = idx === 0 && !currentSpeaker;
+            const canApprove = !currentSpeaker;
             return (
               <li key={entry.deviceNo} className="host-screen__queue-item">
                 <span className="host-screen__queue-pos">{idx + 1}</span>
@@ -82,11 +66,12 @@ export function HostScreen({ onRejoin, onLeaveQueue }: { onRejoin?: () => void; 
                 <span className="host-screen__queue-name">{entry.deviceNo}</span>
                 <span className="host-screen__queue-wait">{t.waitTime(entry.waitingSec)}</span>
                 <Button
-                  variant={canApprove ? "primary" : "outline"}
+                  variant="subtle"
                   disabled={!canApprove}
+                  data-dial-default={(canApprove && idx === 0) || undefined}
                   onClick={() => sendCommand({ type: "floor.grant", payload: { deviceNo: entry.deviceNo } })}
                 >
-                  {currentSpeaker ? t.approveBlocked : t.approve}
+                  {t.approve}
                 </Button>
               </li>
             );
@@ -94,16 +79,9 @@ export function HostScreen({ onRejoin, onLeaveQueue }: { onRejoin?: () => void; 
         </ul>
       </div>
 
-      {/* 진행자 발언(floor.moderator_speak)도 참여자의 대화 신청과 같은 버튼·같은 자리(우측 아래)다 */}
-      <FooterBar
-        // 경과 시간은 세션이 열려 있을 때만 — 세션이 없는데 「0:00 경과」로 보이면 열린 줄 안다
-        left={elapsedSec !== null ? t.sessionElapsed(formatElapsed(elapsedSec)) : null}
-        right={
-          <Button variant="subtle" onClick={() => sendCommand({ type: "floor.moderator_speak", payload: { turn } })}>
-            {t.requestFloor}
-          </Button>
-        }
-      />
+      {/* 경과 시간은 세션이 열려 있을 때만 — 세션이 없는데 「0:00 경과」로 보이면 열린 줄 안다 */}
+      <FooterBar left={elapsedSec !== null ? t.sessionElapsed(formatElapsed(elapsedSec)) : null} />
+      <DialHint dial={t.dialApprove} led={{ tone: "idle", text: t.ledModeratorSpeak }} />
     </div>
   );
 }

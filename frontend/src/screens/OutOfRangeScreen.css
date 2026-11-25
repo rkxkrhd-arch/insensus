@@ -25,9 +25,9 @@
   justify-content: center;
   font-size: 40px;
   font-weight: 800;
-  color: var(--color-danger);
-  border: 3px solid var(--color-danger);
-  border-radius: 14px;
+  color: var(--color-danger-bg);
+  background: var(--color-danger);
+  border-radius: 50%;
 }
 
 .out-of-range__title {
@@ -48,11 +48,6 @@
   color: var(--color-text-dim);
 }
 
-.out-of-range__footer {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 18px;
-  font-size: 20px;
-  color: var(--color-text-dim);
-  border-top: 1px solid rgba(255, 92, 92, 0.3);
+.out-of-range__lost {
+  color: #ff8a8a;
 }

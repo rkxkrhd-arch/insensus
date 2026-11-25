@@ -25,6 +25,7 @@
 }
 
 .status-header__role {
+  flex-shrink: 0;
   font-size: 20px;
   color: var(--color-text-dim);
   font-family: var(--font-ui);
@@ -75,4 +76,14 @@
   line-height: 1.2;
   padding: 5px 10px;
   border-radius: 9px;
+}
+
+/* 머리줄 오른쪽 세션 경과 · 범위 이탈 초 (S15P31E111-247 비터치 시안). 버튼보다 먼저 줄어든다 */
+.status-header__elapsed {
+  font-size: 17px;
+  color: #c9ced8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }

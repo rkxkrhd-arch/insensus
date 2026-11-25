@@ -1,0 +1,54 @@
+/* 비터치 시안 M4 (S15P31E111-247): 화면을 어둡게 덮고 가운데 카드. 연결 중 덮개(30)보다 아래다 */
+.end-session-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 6, 10, 0.82);
+}
+
+.end-session-confirm__card {
+  width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  text-align: center;
+  background: var(--color-surface-alt);
+  border: 1px solid #2e3543;
+  border-radius: 12px;
+}
+
+.end-session-confirm__hint {
+  font-size: 14px;
+  color: var(--color-text-dim);
+}
+
+.end-session-confirm__title {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.end-session-confirm__desc {
+  font-size: 16px;
+  color: var(--color-text-dim);
+}
+
+.end-session-confirm__actions {
+  align-self: stretch;
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.end-session-confirm__actions > .btn {
+  flex: 1;
+}
+
+/* 골라지지 않은 세션 종료는 빨간 글자. 골라지면 다른 버튼처럼 주황으로 채운다 (DialNavigator.css) */
+.btn.end-session-confirm__end:not([data-dial-focus]) {
+  color: #ff8a8a;
+}

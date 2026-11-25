@@ -468,6 +468,58 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // 노트북 시연용 키보드 (S15P31E111-247, 팀 요청 11/25 — 단말 한 대를 노트북으로 대신한다).
+  // ← → = 다이얼 돌리기, Space = 다이얼 누르기, Enter = 아케이드(단말) 버튼. 단말에는 키보드가 없어 늘 켜 둔다.
+  // Enter 는 단말 버튼과 같은 명령을 보낸다 — 백엔드가 화면 명령을 버튼과 똑같이 받는다
+  // (screen_ws.py floor.request·cancel·release, control/floor.py ScreenToggle = 진행자 버튼)
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  });
+  useEffect(() => {
+    const listeners = dialListeners.current;
+    const press = () => {
+      const s = stateRef.current;
+      const socket = socketRef.current;
+      if (!socket) return;
+      if (s.role === "moderator") {
+        socket.send({ type: "floor.moderator_speak", payload: { turn: s.moderatorFloor.turn } });
+        return;
+      }
+      const status = effectiveParticipantStatus(s);
+      if (status === "idle") {
+        socket.send({ type: "floor.request" });
+        dispatch({ kind: "SET_LOCAL_REQUESTING", value: true });
+      } else if (status === "requesting") {
+        socket.send({ type: "floor.cancel" });
+        dispatch({ kind: "SET_LOCAL_REQUESTING", value: false });
+      } else if (status === "speaking") {
+        socket.send({ type: "floor.release" });
+      }
+      // session_idle · disconnected: 받아 줄 세션·진행자가 없다
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const dial: DialInput | null =
+        e.key === "ArrowLeft" ? { type: "input.dial", payload: { step: -1 } }
+        : e.key === "ArrowRight" ? { type: "input.dial", payload: { step: 1 } }
+        : e.key === " " ? { type: "input.select", payload: {} }
+        : null;
+      if (!dial && e.key !== "Enter") return;
+      // 다이얼이 고른 버튼에 브라우저 포커스도 가 있어 Space · Enter 가 그 버튼을 한 번 더 누르지 않게 막는다
+      e.preventDefault();
+      if (e.type !== "keydown" || (e.repeat && e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      if (dial) listeners.forEach((listener) => listener(dial));
+      else press();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey); // Space 는 keyup 에서 버튼을 누른다 — 그것도 막는다
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+    };
+  }, []);
+
   useEffect(() => {
     const listeners = dialListeners.current;
     const socket = connectScreenSocket({

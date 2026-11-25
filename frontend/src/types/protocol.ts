@@ -120,7 +120,8 @@ export interface SessionEvent {
 }
 
 // 다이얼 (S15P31E111-206 백엔드 · -222 화면). 한 스텝에 하나씩 온다 — 시계방향 +1. 뜻(이동·값 바꾸기)은 화면이 정한다
-// (backend/device/screen_ws.py 머리 「다이얼」). 쓰는 곳은 설정 화면뿐이다 — 다른 화면은 터치와 발언 버튼이 있다
+// (backend/device/screen_ws.py 머리 「다이얼」). 설정 화면은 SetupScreen, 나머지 화면은 DialNavigator 가 받는다 —
+// 화면이 터치가 안 되므로 화면 조작은 다이얼뿐이다 (S15P31E111-247)
 export type DialInput = { type: "input.dial"; payload: { step: 1 | -1 } } | { type: "input.select"; payload: Record<string, never> };
 
 export type RejectReason =

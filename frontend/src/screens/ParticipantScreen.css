@@ -6,37 +6,11 @@
   position: relative;
 }
 
-/* 진행자 수신 화면의 발언 요청 수. 누르면 대기열 화면으로 간다. 하단 바(약 60px) 가운데에 놓는다 */
-.participant-screen__queue-btn {
-  position: absolute;
-  left: 50%;
-  bottom: 6px;
-  transform: translateX(-50%);
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 2px solid var(--color-border);
-  background: var(--color-surface-alt);
-  color: var(--color-text-dim);
-  font-size: 22px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 5;
-}
-
-.participant-screen__queue-btn--pending {
-  border-color: var(--color-requesting);
-  background: var(--color-requesting);
-  color: #1a0f00;
-}
-
+/* 위아래 여백은 6px — 메뉴줄·안내줄(S15P31E111-247)이 들어와 본문이 줄었다 */
 .participant-screen__body {
   flex: 1;
   min-height: 0;
-  padding: 10px 18px;
+  padding: 6px 18px;
 }
 
 /* 발언 중 화면: 「인식 중」 표시는 위에 고정, 아래 글 상자만 스크롤한다 */
@@ -47,6 +21,11 @@
 
 .participant-screen__live {
   flex: 1;
+}
+
+/* 맨 아래 줄의 아래 여백은 빈칸일 뿐이다 — 최신 줄이 한 칸이라도 더 보이게 뺀다 */
+.participant-screen__live > :last-child {
+  margin-bottom: 0;
 }
 
 .participant-screen__placeholder {
@@ -156,6 +135,7 @@
 }
 
 .participant-screen__waiting-title {
+  word-break: keep-all; /* 「중입 / 니다」처럼 낱말 가운데서 꺾지 않게 */
   font-size: 26px;
   font-weight: 800;
   margin: 0 0 6px;
