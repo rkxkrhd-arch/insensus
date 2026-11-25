@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "../state/sessionStore";
 import { useT } from "../i18n/useT";
+import { roleText } from "../i18n/strings";
 import { Button } from "../components/Button";
+import { DialHint } from "../components/DialHint";
 import { requestQuit } from "../net/quitApp";
 import type { DialInput } from "../types/protocol";
 import "./SetupScreen.css";
@@ -13,7 +15,8 @@ const QUIT_GIVEUP_MS = 10000;
 // 목록형 레이아웃이다. focusedIndex 가 "다이얼 커서"가 지금 가리키는 자리다.
 // 문장 교정(2)·목소리(3)는 한 줄에 반씩 놓는다 — 다섯 줄을 다 쌓으면 Join 줄이 화면 밖으로 밀린다 (S15P31E111-209)
 // 다이얼은 한 축이다 (S15P31E111-222). 돌리면 커서가 위에서 아래 순서(0 → 5)로 움직이고, 누르면 그 자리를 실행한다.
-// 값 줄(0~3)은 누르면 편집 모드 — 돌려서 값을 바꾸고 다시 눌러서 확정한다. 편집 중에는 커서가 안 움직인다
+// 값 줄(0~3)은 누르면 편집 모드 — 돌려서 값을 바꾸고 다시 눌러서 확정한다. 편집 중에는 커서가 안 움직인다.
+// 화면은 터치가 안 된다 (S15P31E111-247). 값 양옆 ◀ ▶ 는 누르는 단추가 아니라 편집 중 표시다
 type RowIndex = 0 | 1 | 2 | 3 | 4 | 5;
 const JOIN: RowIndex = 4;
 const QUIT: RowIndex = 5;
@@ -75,7 +78,8 @@ export function SetupScreen() {
       return;
     }
     if (quitStep === "confirm") {
-      if (input.type === "input.dial") setQuitChoice(input.payload.step > 0 ? "quit" : "cancel");
+      // 버튼이 둘이라 어느 쪽으로 돌려도 다른 쪽으로 넘어간다 (다른 화면처럼 끝에서 반대쪽으로 도는 것과 같다)
+      if (input.type === "input.dial") setQuitChoice((c) => (c === "quit" ? "cancel" : "quit"));
       else if (quitChoice === "quit") void confirmQuit();
       else setQuitStep(null);
       return;
@@ -88,7 +92,8 @@ export function SetupScreen() {
 
     if (input.type === "input.dial") {
       if (editing) cycle(focusedIndex);
-      else setFocusedIndex((i) => Math.min(LAST, Math.max(0, i + input.payload.step)) as RowIndex);
+      // 끝에서 더 돌리면 반대쪽 끝으로 넘어간다 — 종료 줄에서 시계로 돌리면 역할 줄 (팀 요청 11/25)
+      else setFocusedIndex((i) => ((((i + input.payload.step) % (LAST + 1)) + LAST + 1) % (LAST + 1)) as RowIndex);
       return;
     }
     if (focusedIndex === JOIN) join();
@@ -107,10 +112,6 @@ export function SetupScreen() {
     focused: focusedIndex === index,
     editing: editing && focusedIndex === index,
     onFocus: () => focus(index),
-    onCycle: () => {
-      focus(index);
-      cycle(index);
-    },
   });
 
   return (
@@ -118,10 +119,18 @@ export function SetupScreen() {
       <header className="setup-screen__header">
         <span className="setup-screen__title">{t.setupTitle}</span>
         <span className="setup-screen__device">{t.deviceStatus(state.deviceNo || "—")}</span>
+        {/* 진행자 단말 감지는 참여자에게만 보인다. 진행자 단말 이름은 아직 화면에 안 와서 이름 없이 둔다 */}
+        {!isModerator && (
+          <span className={`setup-screen__host ${state.hostDetected ? "setup-screen__host--found" : ""}`}>
+            ● {state.hostDetected ? t.hostDetected : t.hostSearching}
+          </span>
+        )}
       </header>
 
-      <ul className="setup-screen__list">
-        <SetupRow {...rowProps(0)} label="역할 · ROLE" value={state.role === "moderator" ? "진행자" : "참여자"} />
+      {/* 비터치 시안 S1·S2 (S15P31E111-247): 고른 줄은 주황으로 채우고, 값을 바꾸는 동안은 그 줄만 남기고 흐리게 한다 */}
+      <ul className={`setup-screen__list ${editing ? "setup-screen__list--editing" : ""}`}>
+        {/* 역할 값은 고른 언어를 따른다 — 언어 줄 값(한국어 · English)은 그 언어 이름이라 그대로다 */}
+        <SetupRow {...rowProps(0)} label="역할 · ROLE" value={roleText(state.role, state.lang)} />
         <SetupRow {...rowProps(1)} label="언어 · LANGUAGE" value={state.lang === "ko" ? "한국어" : "English"} />
         {/* 교정은 화면에만 남고, 목소리는 백엔드에 저장돼 바로 바뀐다 (sessionStore suggestEnabled · ttsVoice) */}
         <li className="setup-screen__pair">
@@ -137,27 +146,20 @@ export function SetupScreen() {
           }}
         >
           <span className="setup-screen__row-label">{t.join}</span>
-          <span className="setup-screen__row-arrow">↵</span>
         </li>
-      </ul>
-
-      <footer className="setup-screen__footer">
-        <Button
-          variant="subtle"
-          className={`setup-screen__quit ${focusedIndex === QUIT ? "setup-screen__quit--focused" : ""}`}
+        {/* 프로그램 종료 (S15P31E111-217). 왼쪽 아래 버튼이던 것을 목록 맨 끝 줄로 옮겼다 — 다이얼 순서 그대로 */}
+        <li
+          className={`setup-screen__row setup-screen__row--quit ${focusedIndex === QUIT ? "setup-screen__row--focused" : ""}`}
           onClick={() => {
             focus(QUIT);
             openQuit();
           }}
         >
-          {t.quit}
-        </Button>
-        {/* 진행자 단말 감지는 참여자에게만 보인다. 진행자 단말 이름은 아직 화면에 안 와서 이름 없이 둔다 */}
-        {!isModerator && (
-          <div className="setup-screen__footer-text">{state.hostDetected ? t.hostDetected : t.hostSearching}</div>
-        )}
-        <div className="setup-screen__dial-hint">{editing ? t.dialHintEditing : t.dialHint}</div>
-      </footer>
+          {t.quitRow}
+        </li>
+      </ul>
+
+      <DialHint dial={editing ? t.dialHintEditing : t.dialHint} tone={editing ? "edit" : undefined} />
 
       {quitStep && (
         <div className="setup-screen__quit-overlay">
@@ -218,7 +220,6 @@ function SetupRow({
   label,
   value,
   onFocus,
-  onCycle,
 }: {
   compact?: boolean; // 반 줄짜리 — 바깥 줄(setup-screen__pair) 안에 둘이 들어가므로 li 가 아니다
   focused: boolean;
@@ -226,37 +227,22 @@ function SetupRow({
   label: string;
   value: string;
   onFocus: () => void;
-  onCycle: () => void;
 }) {
+  const t = useT();
   const Tag = compact ? "div" : "li";
   return (
     <Tag
       className={`setup-screen__row ${compact ? "setup-screen__row--compact" : ""} ${focused ? "setup-screen__row--focused" : ""} ${editing ? "setup-screen__row--editing" : ""}`}
       onClick={onFocus}
     >
-      <span className="setup-screen__row-label">{label}</span>
+      <span className="setup-screen__row-label">
+        {label}
+        {editing && <small className="setup-screen__editing">{t.setupEditing}</small>}
+      </span>
       <span className="setup-screen__row-value">
-        <button
-          type="button"
-          className="setup-screen__chevron"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCycle();
-          }}
-        >
-          ◀
-        </button>
+        {editing && <span className="setup-screen__chevron">◀</span>}
         {value}
-        <button
-          type="button"
-          className="setup-screen__chevron"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCycle();
-          }}
-        >
-          ▶
-        </button>
+        {editing && <span className="setup-screen__chevron">▶</span>}
       </span>
     </Tag>
   );

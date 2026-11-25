@@ -6,44 +6,6 @@
   position: relative;
 }
 
-/* 남이 말하는 중에 연 대기열 화면의 발언자 줄 — 대기열이 보이도록 한 줄로 줄였다 */
-.host-screen__speaking {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 18px;
-  background: var(--color-speaking-bg);
-  border-bottom: 3px solid var(--color-speaking);
-}
-
-/* 발언자 이름 자체가 "그 수신 화면으로 돌아가기" 버튼이다 */
-.host-screen__rejoin {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--color-speaking);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--color-speaking);
-  font-size: 22px;
-  font-weight: 800;
-  padding: 4px 12px;
-  white-space: nowrap;
-}
-
-.host-screen__speaking-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--color-speaking);
-}
-
-.btn.host-screen__revoke {
-  margin-left: auto;
-  font-size: 20px;
-  padding: 6px 12px;
-}
-
 .host-screen__queue {
   flex: 1;
   min-height: 0;
@@ -110,8 +72,8 @@
   padding: 6px 12px;
 }
 
-/* 「대기 중」 줄 오른쪽 나가기 (S15P31E111-217, -225 에서 세션 종료와 자리를 바꿨다). 줄 높이를 늘리지 않게 작게 — 20px 이면 부제
-   「발언 중인 참여자가 없습니다」가 말줄임으로 잘려서 18px 로 줄였다 (480px, 2026-11-11 미리보기) */
+/* 「대기 중」 띠 오른쪽 나가기 (S15P31E111-225 자리, -247 에서 다시 넣음). 띠 높이를 늘리지 않게 작게 —
+   20px 이면 부제 「발언 중인 참여자가 없습니다」가 말줄임으로 잘려서 18px 로 줄였다 (480px, 2026-11-11 미리보기) */
 .btn.host-screen__leave-queue {
   font-size: 18px;
   line-height: 1.2;

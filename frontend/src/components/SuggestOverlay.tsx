@@ -69,9 +69,6 @@ function SentenceWithUnderlines({ suggestion, onPick }: { suggestion: Suggestion
         type="button"
         className={`suggest-text__heard ${picked ? "suggest-text__heard--picked" : ""}`}
         disabled={chosen !== null}
-        // 글 상자(DragScroll)가 pointerdown 에서 포인터를 잡아 두면 click 이 이 단추까지 안 온다 —
-        // 밑줄 위에서 시작한 누름은 끌기가 아니라 고르기로 본다
-        onPointerDown={(e) => e.stopPropagation()}
         onClick={() => onPick(i)}
       >
         {picked ?? original.slice(s.start, s.end)}
