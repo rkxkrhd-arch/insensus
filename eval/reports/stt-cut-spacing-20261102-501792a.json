@@ -1,0 +1,924 @@
+{
+ "name": "stt-cut-spacing-20261102-501792a",
+ "story": "S15P31E111-75",
+ "date": "2026-11-02",
+ "device": "ssafy-02",
+ "vad_fast_100": {
+  "base_max8_pad0.2": {
+   "n": 100,
+   "ko_cer": 8.6,
+   "en_wer": 18.2,
+   "split": 17,
+   "kw_ko": "52/74",
+   "kw_en": "36/70"
+  },
+  "max12": {
+   "n": 100,
+   "ko_cer": 8.5,
+   "en_wer": 17.9,
+   "split": 14,
+   "kw_ko": "53/74",
+   "kw_en": "36/70"
+  },
+  "max15": {
+   "n": 100,
+   "ko_cer": 8.5,
+   "en_wer": 17.9,
+   "split": 14,
+   "kw_ko": "53/74",
+   "kw_en": "36/70"
+  },
+  "max30": {
+   "n": 100,
+   "ko_cer": 8.5,
+   "en_wer": 17.9,
+   "split": 14,
+   "kw_ko": "53/74",
+   "kw_en": "36/70"
+  },
+  "pad0.3": {
+   "n": 100,
+   "ko_cer": 8.8,
+   "en_wer": 17.7,
+   "split": 17,
+   "kw_ko": "52/74",
+   "kw_en": "37/70"
+  },
+  "pad0.4": {
+   "n": 100,
+   "ko_cer": 8.1,
+   "en_wer": 18.2,
+   "split": 17,
+   "kw_ko": "56/74",
+   "kw_en": "39/70"
+  },
+  "max15_pad0.3": {
+   "n": 100,
+   "ko_cer": 8.4,
+   "en_wer": 17.1,
+   "split": 14,
+   "kw_ko": "53/74",
+   "kw_en": "38/70"
+  },
+  "max15_pad0.4": {
+   "n": 100,
+   "ko_cer": 7.9,
+   "en_wer": 17.7,
+   "split": 14,
+   "kw_ko": "56/74",
+   "kw_en": "39/70"
+  }
+ },
+ "vad_realtime_14": {
+  "base_max8_pad0.2": {
+   "n": 14,
+   "ko_cer": 5.2,
+   "en_wer": 13.5,
+   "split": 5,
+   "kw_ko": "8/12",
+   "kw_en": "8/12"
+  },
+  "max15": {
+   "n": 14,
+   "ko_cer": 4.8,
+   "en_wer": 12.0,
+   "split": 2,
+   "kw_ko": "9/12",
+   "kw_en": "8/12"
+  },
+  "max15_pad0.4": {
+   "n": 14,
+   "ko_cer": 4.8,
+   "en_wer": 14.3,
+   "split": 2,
+   "kw_ko": "9/12",
+   "kw_en": "8/12"
+  }
+ },
+ "kiwi": {
+  "before_word_error": 28.8,
+  "after_word_error": 28.4,
+  "word_edits": [
+   200,
+   197
+  ],
+  "words": 694,
+  "inputs": "eval/asr ko 50 x 읽기 2가지 = 100 SenseVoice 원문"
+ },
+ "realtime_utterances": [
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko01",
+   "dur": 2.47,
+   "n_utts": 1,
+   "utts": [
+    "잠깐 멈춰 주세요."
+   ],
+   "ref": "잠깐 멈춰 주세요.",
+   "char_edits": 0,
+   "char_len": 7,
+   "word_edits": 0,
+   "word_len": 3,
+   "kw_hit": 1,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko05",
+   "dur": 2.9,
+   "n_utts": 1,
+   "utts": [
+    "트레인 작업 반경 안으로 들어가지 마세요."
+   ],
+   "ref": "크레인 작업 반경 안으로 들어가지 마세요.",
+   "char_edits": 1,
+   "char_len": 17,
+   "word_edits": 1,
+   "word_len": 6,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko10",
+   "dur": 2.39,
+   "n_utts": 1,
+   "utts": [
+    "혹시 다친 사람이 있습니까?"
+   ],
+   "ref": "혹시 다친 사람 있습니까?",
+   "char_edits": 1,
+   "char_len": 10,
+   "word_edits": 1,
+   "word_len": 4,
+   "kw_hit": 1,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko20",
+   "dur": 6.57,
+   "n_utts": 1,
+   "utts": [
+    "오늘 오후에는 비 예보가 있어서 외부 작업을 오전에 마무리하고 오후에는 실내 정리 작업으로 바꾸겠습니다."
+   ],
+   "ref": "오늘 오후에는 비 예보가 있어서 외부 작업을 오전에 마무리하고, 오후에는 실내 정리 작업으로 바꾸겠습니다.",
+   "char_edits": 0,
+   "char_len": 44,
+   "word_edits": 0,
+   "word_len": 14,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko45",
+   "dur": 4.8,
+   "n_utts": 1,
+   "utts": [
+    "내일 오전에 자재가 들어오니 출입과 공간을 미리 비워 두시기 바랍니다."
+   ],
+   "ref": "내일은 오전에 자재가 들어오니 출입구 앞 공간을 미리 비워 두시기 바랍니다.",
+   "char_edits": 3,
+   "char_len": 31,
+   "word_edits": 3,
+   "word_len": 11,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko49",
+   "dur": 11.97,
+   "n_utts": 2,
+   "utts": [
+    "오늘 오전에는 3 층 거품 작업을 하고 점심 이후에는 자재를 정리한 다음 4시부터는 다음 주 작업을 위해 안전 점검을 진행하겠습니다.",
+    "끝까지 안전을 이해해 주세요."
+   ],
+   "ref": "오늘 오전에는 3층 거푸집 작업을 하고, 점심 이후에는 자재를 정리한 다음, 4시부터는 다음 주 작업을 위해 안전 점검을 진행하겠습니다. 끝까지 안전에 유의해 주세요.",
+   "char_edits": 5,
+   "char_len": 67,
+   "word_edits": 5,
+   "word_len": 23,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko50",
+   "dur": 12.95,
+   "n_utts": 2,
+   "utts": [
+    "이 둘레길은 옛날 마을 사람들이, 장을 보러 다니던 길로 길을 따라 걸으시다 보면 오래된 돌담과 작은 사탄을 보실 수 있습니다.",
+    "사진은 찍으셔도 되지만 차 탈 안에서는 조용히 해 주세요."
+   ],
+   "ref": "이 둘레길은 옛날 마을 사람들이 장을 보러 다니던 길로, 길을 따라 걸으시다 보면 오래된 돌담과 작은 사찰을 보실 수 있습니다. 사진은 찍으셔도 되지만 사찰 안에서는 조용히 해 주세요.",
+   "char_edits": 3,
+   "char_len": 73,
+   "word_edits": 3,
+   "word_len": 28,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "en",
+   "id": "en01",
+   "dur": 3.35,
+   "n_utts": 1,
+   "utts": [
+    "Please, talk for a moment."
+   ],
+   "ref": "Please stop for a moment.",
+   "char_edits": 4,
+   "char_len": 24,
+   "word_edits": 1,
+   "word_len": 5,
+   "kw_hit": 0,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "en",
+   "id": "en05",
+   "dur": 4.12,
+   "n_utts": 1,
+   "utts": [
+    "Do not enter the crs working stadium."
+   ],
+   "ref": "Do not enter the crane's working radius.",
+   "char_edits": 6,
+   "char_len": 38,
+   "word_edits": 2,
+   "word_len": 7,
+   "kw_hit": 0,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "en",
+   "id": "en10",
+   "dur": 2.37,
+   "n_utts": 1,
+   "utts": [
+    "Is anyone hurt."
+   ],
+   "ref": "Is anyone hurt?",
+   "char_edits": 0,
+   "char_len": 14,
+   "word_edits": 0,
+   "word_len": 3,
+   "kw_hit": 1,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "en",
+   "id": "en20",
+   "dur": 12.29,
+   "n_utts": 2,
+   "utts": [
+    "Rain is forecast for this afternoon, so we will finish the outdoor work in the morning and switch to indoor cleanup in the.",
+    "Hello."
+   ],
+   "ref": "Rain is forecast for this afternoon, so we will finish the outdoor work in the morning and switch to indoor cleanup in the afternoon.",
+   "char_edits": 7,
+   "char_len": 131,
+   "word_edits": 1,
+   "word_len": 24,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "en",
+   "id": "en45",
+   "dur": 7.85,
+   "n_utts": 1,
+   "utts": [
+    "Materials are tomorrow morning. so please clear the space in front of the entrance in advance."
+   ],
+   "ref": "Materials arrive tomorrow morning, so please clear the space in front of the entrance in advance.",
+   "char_edits": 3,
+   "char_len": 95,
+   "word_edits": 1,
+   "word_len": 16,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "en",
+   "id": "en49",
+   "dur": 19.24,
+   "n_utts": 4,
+   "utts": [
+    "This morning, we will do the floor mark on the third floor. After launch, we will organize the materials.",
+    "And the from four o'clock.",
+    "We will launch a safety inspection for next week to work.",
+    "Please stay safe. until the end."
+   ],
+   "ref": "This morning we will do the formwork on the third floor, after lunch we will organize the materials, and from four o'clock we will run a safety inspection for next week's work. Please stay safe until the end.",
+   "char_edits": 17,
+   "char_len": 202,
+   "word_edits": 7,
+   "word_len": 38,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "base_max8_pad0.2",
+   "realtime": true,
+   "lang": "en",
+   "id": "en50",
+   "dur": 20.14,
+   "n_utts": 3,
+   "utts": [
+    "This trail is the old road that villagers use to walk to the market as they walk around it.",
+    "You can see all the stone wire and a small temple you may take photos.",
+    "But please keep quiet inside the temple."
+   ],
+   "ref": "This trail is the old road that villagers used to walk to the market. As you walk along it, you can see old stone walls and a small temple. You may take photos, but please keep quiet inside the temple.",
+   "char_edits": 18,
+   "char_len": 196,
+   "word_edits": 6,
+   "word_len": 40,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko01",
+   "dur": 2.47,
+   "n_utts": 1,
+   "utts": [
+    "잠깐 멈춰 주세요."
+   ],
+   "ref": "잠깐 멈춰 주세요.",
+   "char_edits": 0,
+   "char_len": 7,
+   "word_edits": 0,
+   "word_len": 3,
+   "kw_hit": 1,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko05",
+   "dur": 2.9,
+   "n_utts": 1,
+   "utts": [
+    "트레인 작업 반경 안으로 들어가지 마세요."
+   ],
+   "ref": "크레인 작업 반경 안으로 들어가지 마세요.",
+   "char_edits": 1,
+   "char_len": 17,
+   "word_edits": 1,
+   "word_len": 6,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko10",
+   "dur": 2.39,
+   "n_utts": 1,
+   "utts": [
+    "혹시 다친 사람이 있습니까?"
+   ],
+   "ref": "혹시 다친 사람 있습니까?",
+   "char_edits": 1,
+   "char_len": 10,
+   "word_edits": 1,
+   "word_len": 4,
+   "kw_hit": 1,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko20",
+   "dur": 6.57,
+   "n_utts": 1,
+   "utts": [
+    "오늘 오후에는 비 예보가 있어서 외부 작업을 오전에 마무리하고 오후에는 실내 정리 작업으로 바꾸겠습니다."
+   ],
+   "ref": "오늘 오후에는 비 예보가 있어서 외부 작업을 오전에 마무리하고, 오후에는 실내 정리 작업으로 바꾸겠습니다.",
+   "char_edits": 0,
+   "char_len": 44,
+   "word_edits": 0,
+   "word_len": 14,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko45",
+   "dur": 4.8,
+   "n_utts": 1,
+   "utts": [
+    "내일 오전에 자재가 들어오니 출입과 공간을 미리 비워 두시기 바랍니다."
+   ],
+   "ref": "내일은 오전에 자재가 들어오니 출입구 앞 공간을 미리 비워 두시기 바랍니다.",
+   "char_edits": 3,
+   "char_len": 31,
+   "word_edits": 3,
+   "word_len": 11,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko49",
+   "dur": 11.97,
+   "n_utts": 1,
+   "utts": [
+    "오늘 오전에는 3 층 거품 집 작업을 하고 점심 이후에는 자재 정리한 다음 4시부터는 다음 주 작업을 위해 안전 점검을 진행하겠습니다 끝까지 안전을 이해해 주세요세요."
+   ],
+   "ref": "오늘 오전에는 3층 거푸집 작업을 하고, 점심 이후에는 자재를 정리한 다음, 4시부터는 다음 주 작업을 위해 안전 점검을 진행하겠습니다. 끝까지 안전에 유의해 주세요.",
+   "char_edits": 7,
+   "char_len": 67,
+   "word_edits": 8,
+   "word_len": 23,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko50",
+   "dur": 12.95,
+   "n_utts": 1,
+   "utts": [
+    "이 둘레길은 옛날 마을 사람들이 장을 보러 다니던 길로 길을 따라 걸으시다 보면 오래된 돌담과 작은 사찰을 보실 수 있습니다 사진은 찍으셔도 되지만 사찰 안에서는 조용히 해 주세요."
+   ],
+   "ref": "이 둘레길은 옛날 마을 사람들이 장을 보러 다니던 길로, 길을 따라 걸으시다 보면 오래된 돌담과 작은 사찰을 보실 수 있습니다. 사진은 찍으셔도 되지만 사찰 안에서는 조용히 해 주세요.",
+   "char_edits": 0,
+   "char_len": 73,
+   "word_edits": 0,
+   "word_len": 28,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "en",
+   "id": "en01",
+   "dur": 3.35,
+   "n_utts": 1,
+   "utts": [
+    "Please, talk for a moment."
+   ],
+   "ref": "Please stop for a moment.",
+   "char_edits": 4,
+   "char_len": 24,
+   "word_edits": 1,
+   "word_len": 5,
+   "kw_hit": 0,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "en",
+   "id": "en05",
+   "dur": 4.12,
+   "n_utts": 1,
+   "utts": [
+    "Do not enter the crs working stadium."
+   ],
+   "ref": "Do not enter the crane's working radius.",
+   "char_edits": 6,
+   "char_len": 38,
+   "word_edits": 2,
+   "word_len": 7,
+   "kw_hit": 0,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "en",
+   "id": "en10",
+   "dur": 2.37,
+   "n_utts": 1,
+   "utts": [
+    "Is anyone hurt."
+   ],
+   "ref": "Is anyone hurt?",
+   "char_edits": 0,
+   "char_len": 14,
+   "word_edits": 0,
+   "word_len": 3,
+   "kw_hit": 1,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "en",
+   "id": "en20",
+   "dur": 12.29,
+   "n_utts": 1,
+   "utts": [
+    "Rain is forecast for this afternoon, so we will finish the outdoor work in the morning and switch to indoor cleanup in the afternoon."
+   ],
+   "ref": "Rain is forecast for this afternoon, so we will finish the outdoor work in the morning and switch to indoor cleanup in the afternoon.",
+   "char_edits": 0,
+   "char_len": 131,
+   "word_edits": 0,
+   "word_len": 24,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "en",
+   "id": "en45",
+   "dur": 7.85,
+   "n_utts": 1,
+   "utts": [
+    "Materials are tomorrow morning. so please clear the space in front of the entrance in advance."
+   ],
+   "ref": "Materials arrive tomorrow morning, so please clear the space in front of the entrance in advance.",
+   "char_edits": 3,
+   "char_len": 95,
+   "word_edits": 1,
+   "word_len": 16,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "en",
+   "id": "en49",
+   "dur": 19.24,
+   "n_utts": 4,
+   "utts": [
+    "This morning, we will do the floor mark on the third floor. After launch, we will organize the materials.",
+    "And the from four o'clock.",
+    "We will launch a safety inspection for next week to work.",
+    "Please stay safe. until the end."
+   ],
+   "ref": "This morning we will do the formwork on the third floor, after lunch we will organize the materials, and from four o'clock we will run a safety inspection for next week's work. Please stay safe until the end.",
+   "char_edits": 17,
+   "char_len": 202,
+   "word_edits": 7,
+   "word_len": 38,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15",
+   "realtime": true,
+   "lang": "en",
+   "id": "en50",
+   "dur": 20.14,
+   "n_utts": 2,
+   "utts": [
+    "This trail is the old road that villagers use to walk to the market as you walk around it. you can see all the stone walls and the small temple, you may take photos.",
+    "But please keep quiet inside the temple."
+   ],
+   "ref": "This trail is the old road that villagers used to walk to the market. As you walk along it, you can see old stone walls and a small temple. You may take photos, but please keep quiet inside the temple.",
+   "char_edits": 13,
+   "char_len": 196,
+   "word_edits": 5,
+   "word_len": 40,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko01",
+   "dur": 2.47,
+   "n_utts": 1,
+   "utts": [
+    "잠깐 멈춰 주세요."
+   ],
+   "ref": "잠깐 멈춰 주세요.",
+   "char_edits": 0,
+   "char_len": 7,
+   "word_edits": 0,
+   "word_len": 3,
+   "kw_hit": 1,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko05",
+   "dur": 2.9,
+   "n_utts": 1,
+   "utts": [
+    "크레인 작업 반경 안으로 들어가지 마세요."
+   ],
+   "ref": "크레인 작업 반경 안으로 들어가지 마세요.",
+   "char_edits": 0,
+   "char_len": 17,
+   "word_edits": 0,
+   "word_len": 6,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko10",
+   "dur": 2.39,
+   "n_utts": 1,
+   "utts": [
+    "혹시 다친 사람이 있습니까?"
+   ],
+   "ref": "혹시 다친 사람 있습니까?",
+   "char_edits": 1,
+   "char_len": 10,
+   "word_edits": 1,
+   "word_len": 4,
+   "kw_hit": 1,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko20",
+   "dur": 6.57,
+   "n_utts": 1,
+   "utts": [
+    "오늘 오후에는 비 예보가 있어서 외부 작업을 오전에 마무리하고 오후에는 실내 정리 작업으로 바꾸겠습니다."
+   ],
+   "ref": "오늘 오후에는 비 예보가 있어서 외부 작업을 오전에 마무리하고, 오후에는 실내 정리 작업으로 바꾸겠습니다.",
+   "char_edits": 0,
+   "char_len": 44,
+   "word_edits": 0,
+   "word_len": 14,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko45",
+   "dur": 4.8,
+   "n_utts": 1,
+   "utts": [
+    "내일 오전에 자제가 들어오니 출입과 공간을 미리 배워 두시기 바랍니다."
+   ],
+   "ref": "내일은 오전에 자재가 들어오니 출입구 앞 공간을 미리 비워 두시기 바랍니다.",
+   "char_edits": 5,
+   "char_len": 31,
+   "word_edits": 5,
+   "word_len": 11,
+   "kw_hit": 0,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko49",
+   "dur": 11.97,
+   "n_utts": 1,
+   "utts": [
+    "오늘 오전에는 3 층 거품 집 작업을 하고 점심 이후에는 자를 정리한 다음 4시부터는 다음 주 작업을 위해 안전 점검 검을 진행하겠습니다 끝까지 안전을 이해해 주세요."
+   ],
+   "ref": "오늘 오전에는 3층 거푸집 작업을 하고, 점심 이후에는 자재를 정리한 다음, 4시부터는 다음 주 작업을 위해 안전 점검을 진행하겠습니다. 끝까지 안전에 유의해 주세요.",
+   "char_edits": 6,
+   "char_len": 67,
+   "word_edits": 9,
+   "word_len": 23,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "ko",
+   "id": "ko50",
+   "dur": 12.95,
+   "n_utts": 1,
+   "utts": [
+    "이 둘레길은 옛날 마을 사람들이 장을 보러 다니던 길로 길을 따라 걸으시다 보면 오래된 돌담과 작은 사찰을 보실 수 있습니다 사진은 찍으셔도 되지만 사찰 안에서는 조용히 해 주세요."
+   ],
+   "ref": "이 둘레길은 옛날 마을 사람들이 장을 보러 다니던 길로, 길을 따라 걸으시다 보면 오래된 돌담과 작은 사찰을 보실 수 있습니다. 사진은 찍으셔도 되지만 사찰 안에서는 조용히 해 주세요.",
+   "char_edits": 0,
+   "char_len": 73,
+   "word_edits": 0,
+   "word_len": 28,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "en",
+   "id": "en01",
+   "dur": 3.35,
+   "n_utts": 1,
+   "utts": [
+    "Please, tough forward a moment."
+   ],
+   "ref": "Please stop for a moment.",
+   "char_edits": 8,
+   "char_len": 24,
+   "word_edits": 2,
+   "word_len": 5,
+   "kw_hit": 0,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "en",
+   "id": "en05",
+   "dur": 4.12,
+   "n_utts": 1,
+   "utts": [
+    "Do not enter the cranes working stadium."
+   ],
+   "ref": "Do not enter the crane's working radius.",
+   "char_edits": 3,
+   "char_len": 38,
+   "word_edits": 1,
+   "word_len": 7,
+   "kw_hit": 0,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "en",
+   "id": "en10",
+   "dur": 2.37,
+   "n_utts": 1,
+   "utts": [
+    "Is anyone hurt."
+   ],
+   "ref": "Is anyone hurt?",
+   "char_edits": 0,
+   "char_len": 14,
+   "word_edits": 0,
+   "word_len": 3,
+   "kw_hit": 1,
+   "kw_n": 1,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "en",
+   "id": "en20",
+   "dur": 12.29,
+   "n_utts": 1,
+   "utts": [
+    "Rain is forecast for this afternoon, so we will finish the outdoor work in the morning and switch to indoor cleanup in the afternoon."
+   ],
+   "ref": "Rain is forecast for this afternoon, so we will finish the outdoor work in the morning and switch to indoor cleanup in the afternoon.",
+   "char_edits": 0,
+   "char_len": 131,
+   "word_edits": 0,
+   "word_len": 24,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "en",
+   "id": "en45",
+   "dur": 7.85,
+   "n_utts": 1,
+   "utts": [
+    "Materials are light tomorrow morning. so please clear the space in front of the entrance in advance."
+   ],
+   "ref": "Materials arrive tomorrow morning, so please clear the space in front of the entrance in advance.",
+   "char_edits": 6,
+   "char_len": 95,
+   "word_edits": 2,
+   "word_len": 16,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "en",
+   "id": "en49",
+   "dur": 19.24,
+   "n_utts": 4,
+   "utts": [
+    "This morning, we will to the for mark on the third floor. After launch, we will organize the materials.",
+    "In the from  four o'clock.",
+    "We will loan a safety inspection for next week to work.",
+    "Please stay safe until the end."
+   ],
+   "ref": "This morning we will do the formwork on the third floor, after lunch we will organize the materials, and from four o'clock we will run a safety inspection for next week's work. Please stay safe until the end.",
+   "char_edits": 16,
+   "char_len": 202,
+   "word_edits": 9,
+   "word_len": 38,
+   "kw_hit": 1,
+   "kw_n": 2,
+   "head_lost": false
+  },
+  {
+   "variant": "max15_pad0.4",
+   "realtime": true,
+   "lang": "en",
+   "id": "en50",
+   "dur": 20.14,
+   "n_utts": 2,
+   "utts": [
+    "This trail is the old road that villagers use to walk to the market as you walk around it. You can see all the stone walls and the small temple. you may take photos.",
+    "But please keep quiet inside the temple."
+   ],
+   "ref": "This trail is the old road that villagers used to walk to the market. As you walk along it, you can see old stone walls and a small temple. You may take photos, but please keep quiet inside the temple.",
+   "char_edits": 13,
+   "char_len": 196,
+   "word_edits": 5,
+   "word_len": 40,
+   "kw_hit": 2,
+   "kw_n": 2,
+   "head_lost": false
+  }
+ ]
+}

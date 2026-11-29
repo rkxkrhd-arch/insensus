@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interp"
+version = "0.2.0"
+description = "온디바이스 한↔영 통역 AI 모듈 — 백엔드 ↔ 모델 래퍼 계약 v2 의 ASR·MT·TTS 래퍼"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "soundfile",
+    "PyYAML",
+]
+
+[project.optional-dependencies]
+# 실제 엔진. Pi 와 PC 모두 같은 판을 쓴다 (버전은 infra 의 version-pins 와 맞춘다)
+sherpa = ["sherpa-onnx>=2.0"]            # SenseVoice ASR · Silero VAD · Supertonic TTS
+litert = ["litert-lm==0.13.1"]           # Gemma 4 E2B. 올릴 때는 128토큰 경계 등 실측을 다시 한다
+kiwi = ["kiwipiepy==0.24.*"]             # 한국어 띄어쓰기
+ctranslate = ["ctranslate2>=4.5", "sentencepiece"]   # 미세조정 quickmt 번역기 (mt.engine: quickmt)
+models = ["huggingface_hub"]             # models/download.py
+engines = ["interp[sherpa,litert,kiwi,ctranslate]"]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["integration: 실제 모델이 필요한 테스트 (pytest -m integration 으로 실행)"]
+addopts = "-m 'not integration' -p no:cacheprovider"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

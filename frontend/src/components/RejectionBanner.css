@@ -1,0 +1,29 @@
+.rejection-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 66px; /* 하단 바(약 58px) 바로 위 — 하단 바의 안내·버튼을 덮지 않게 */
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+  font-size: 18px; /* 다른 화면 글자 기준(보조 18~22px)에 맞춘다 */
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 마이크 열기 실패 안내는 두 줄이다. 말줄임하면 「연결을 확인하세요」가 잘리므로 넘치면 꺾는다.
+   width 를 안 주면 left: 50% 때문에 틀의 절반(240px)에서 꺾인다 — 긴 줄 폭에 맞추고 max-width 에서만 꺾는다 */
+.rejection-banner--fault {
+  white-space: normal;
+  width: max-content;
+}
+
+.rejection-banner__line {
+  display: block;
+}

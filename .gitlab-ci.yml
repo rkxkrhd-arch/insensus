@@ -1,0 +1,242 @@
+# E111 GitLab CI 뼈대 (인프라, 2026-10-20) — 레포 루트에 둔다. 경로는 레포 구조 확정 뒤 infra/·eval/ 로 맞춘다.
+# 잡 설명: eval/README.md "CI" 절. SSAFY GitLab 공유 러너·Pi 러너 등록 가능 여부 ⚠️ 미확인 → 안 되면 해당 잡은 수동(when: manual) 유지.
+stages: [lint, test, eval, portability, deploy]
+
+variables:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  # pip 가 받은 wheel 을 러너 캐시에 둔다 (-214). 캐시를 올리고 내리는 것은 아래 .pip-cache 를 단 잡뿐이다
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  # pytest 를 잡 하나 안에서 몇 갈래로 나눌지 (-214). EC2 4코어·러너 동시 4 기준.
+  # -n auto 는 코어 수(4)만큼 띄워, 잡 4개가 겹치면 pytest 프로세스가 16개가 된다
+  PYTEST_WORKERS: "2"
+
+# 파이프라인은 MR·develop·예약에서만 만든다 (-214). 지금 잡들의 rules 를 합친 범위와 같다.
+# rules 를 빠뜨린 잡이 생겨도 브랜치 push 마다 브랜치 파이프라인이 하나 더 생기지 않게 한다 (같은 커밋에 MR 파이프라인과 두 번)
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+
+default:
+  interruptible: true
+
+# requirements-dev 를 까는 잡이 같이 쓴다. 키는 그 파일 둘(dev 가 -r 로 requirements.txt 를 읽는다)
+.pip-cache: &pip-cache
+  key:
+    files: [backend/requirements-dev.txt, backend/requirements.txt]
+  paths: [.cache/pip]
+
+# ---------- 1. 문법·컴파일 (모든 MR) ----------
+lint:
+  stage: lint
+  image: python:3.13-slim
+  script:
+    - for f in infra/scripts/*.sh infra/scripts/e111; do [ -f "$f" ] || continue; bash -n "$f"; done
+    - for f in infra/scripts/check_devices.py eval/run_mt_eval.py eval/asr/evaluate.py eval/asr/metrics.py infra/monitoring/pi/e111-logship; do [ -f "$f" ] || continue; python -m py_compile "$f"; done
+    - |
+      python - <<'PY'
+      import json; n=0
+      for l in open("eval/data/mt_v0.jsonl", encoding="utf-8"):
+          if l.strip() and not l.startswith("#"): json.loads(l); n+=1
+      print("dataset ok:", n)
+      PY
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 1.5 백엔드 단위 시험 (모든 MR) ----------
+# backend/*/tests 와 infra/monitoring(e111-logship, -142) 의 pytest 를 MR 마다 돌린다. 시험은 PortAudio·journald 없이 돈다(10/29 python:3.13-slim 확인).
+# rsync 만 apt 로 넣는다: test_logship 의 --append-verify 시험이 실제 rsync 를 로컬 폴더로 돌린다.
+# infra/scripts/tests 는 아래 test-infra 잡이 돌린다 (-213).
+# -n·--dist loadgroup(-214): 노트북 브로커 하나를 같이 쓰는 시험(needs_broker)은 한 워커에 모인다. CI 에는 브로커가 없어 건너뛴다
+test-backend:
+  stage: test
+  image: python:3.13-slim
+  cache: *pip-cache
+  before_script:
+    - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends rsync >/dev/null
+    - rsync --version | sed -n 1p
+    - pip install -q -r backend/requirements-dev.txt
+  script:
+    - python -m pytest backend eval/asr/test_metrics.py infra/monitoring -q -n "$PYTEST_WORKERS" --dist loadgroup --junitxml=junit-backend.xml
+  artifacts:
+    when: always
+    reports:
+      junit: junit-backend.xml
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 1.55 infra/scripts 시험 (infra/scripts 를 바꾼 MR, develop) ----------
+# 따로 뗀 이유(-213): 이 시험은 진짜 bash 프로세스·신호·타이머를 기다려 느리다. test-backend 에 넣었을 때(-62) 그 잡이 약 95초에서 약 500초가 됐다.
+# MR 에서는 infra/scripts 가 바뀔 때만 돌고, develop 에서는 늘 돈다. 이 파일만 바꾼 MR 의 실수는 develop 파이프라인이 잡는다.
+# needs: [] 로 lint 를 기다리지 않고 test-backend 와 함께 돈다.
+# 시험은 가짜 nmcli·systemctl 로 돈다. root 에서는 "root 아니면 멈춤" 시험만 건너뛴다(11/06 python:3.13-slim root 확인).
+# procps: touch_map.sh(-69, !120)와 그 시험이 pgrep 을 부른다. slim 에는 pgrep 이 없다.
+# compileall(-214): 가짜 명령이 python3 이라 시험 하나가 python3 을 수백 번 띄운다. 이미지에 표준 라이브러리 .pyc 가 없고
+#   PYTHONDONTWRITEBYTECODE=1 이라 뜰 때마다 다시 컴파일한다(한 번 124ms, 미리 만들면 29ms. 같은 이미지 2 CPU, 11/10). 만드는 데 약 5초
+test-infra:
+  stage: test
+  image: python:3.13-slim
+  needs: []
+  cache: *pip-cache
+  before_script:
+    - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends procps >/dev/null
+    - pgrep -V
+    - python -m compileall -q -j0 "$(python -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')" >/dev/null
+    - pip install -q -r backend/requirements-dev.txt
+  script:
+    - python -m pytest infra/scripts/tests -q -n "$PYTEST_WORKERS" --dist loadgroup --junitxml=junit-infra.xml
+  artifacts:
+    when: always
+    reports:
+      junit: junit-infra.xml
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [infra/scripts/**/*]
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 1.6 화면 앱 lint·build (모든 MR, develop) ----------
+# 산출물은 frontend-deploy 가 EC2 미리보기로 보낸다. 단말에는 보내지 않는다.
+# 저장소 전체 체크아웃이어야 한다. S15P31E111-185 가 들어오면 빌드가 ../backend/control/device_link.py 의 SILENCE_LIMIT_S 를 읽는다.
+# GIT_STRATEGY: none 이나 일부만 받는 설정을 넣지 않는다. changes 를 걸지 않아 그 파일만 고친 MR 에서도 돈다.
+frontend-build:
+  stage: test
+  image: node:24.21.0-slim
+  script:
+    - cd frontend
+    - npm ci --no-audit --no-fund
+    - npm run lint
+    - npm run build
+  artifacts:
+    paths: [frontend/dist/]
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 2. 평가 파이프라인 검증 (모델 없음, 모든 MR) ----------
+# eval·portability 잡은 needs: [] 다(-214): 시험 결과를 쓰지 않는다. 단계 순서대로 두면 가장 긴 test-infra 가 끝날 때까지 기다린다
+eval-dry:
+  stage: eval
+  image: python:3.13-slim
+  needs: []
+  script:
+    - python eval/run_mt_eval.py --dry-run --label ci --out ci-reports
+  artifacts:
+    paths: [ci-reports/]
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 2.5 ASR 평가 흐름 검증 (모델 없음, mock 엔진) ----------
+# eval/asr/evaluate.py 는 엔진으로 asr_twopass(권준선, ai/ 패키지로 이동 중 -94)를 쓴다. 아직 저장소에 없으면 건너뛴다.
+# -94 병합 뒤: 아래 PYTHONPATH 를 그 패키지 경로로 맞추고 건너뛰기 조건을 뺀다.
+eval-asr-dry:
+  stage: eval
+  image: python:3.13-slim
+  needs: []
+  variables:
+    PYTHONPATH: ai/asr_twopass/src
+  script:
+    - pip install -q numpy soundfile
+    - |
+      if ! python -c "import asr_twopass" 2>/dev/null; then
+        echo "asr_twopass 없음 (ai/ 패키지 -94 병합 전) → mock 평가 건너뜀. test_metrics 는 test-backend 잡이 돌린다"; exit 0
+      fi
+    - cd eval/asr && python evaluate.py --lang ko --engine mock && python evaluate.py --lang en --engine mock --limit 10
+  artifacts:
+    paths: [eval/asr/reports/]
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ---------- 3. 실제 모델 평가 (Pi 러너, 수동/스케줄) ----------
+# Pi 에 gitlab-runner(shell executor, tag pi5) 등록 필요. 모델·venv 는 단말에 이미 있음.
+eval-mt-pi:
+  stage: eval
+  tags: [pi5]
+  variables:
+    E111_VENV: $HOME/e111/gemma-translator/venv
+  script:
+    - |
+      if ! curl -fsS -m 3 http://127.0.0.1:9379/v1/models >/dev/null; then
+        nohup "$E111_VENV/bin/litert-lm" serve >/tmp/litert-serve.log 2>&1 &
+        for i in $(seq 1 60); do curl -fsS -m 2 http://127.0.0.1:9379/v1/models >/dev/null && break; sleep 1; done
+      fi
+    - python3 eval/run_mt_eval.py --label "pi-$(hostname)" --runs 3 --out eval/reports
+    - vcgencmd get_throttled; vcgencmd measure_temp
+  artifacts:
+    paths: [eval/reports/]
+    expire_in: 4 weeks
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+      allow_failure: true
+  # 보고서를 자동 커밋하려면 CI_PUSH_TOKEN(프로젝트 액세스 토큰, write_repository) 을 CI 변수로 넣고 아래를 켠다 ⚠️ 미검증
+  # after_script:
+  #   - git config user.name "e111-ci" && git config user.email "ci@e111"
+  #   - git add eval/reports && git commit -m "[infra-chore] eval report $CI_COMMIT_SHORT_SHA" || exit 0
+  #   - git push "https://oauth2:${CI_PUSH_TOKEN}@lab.ssafy.com/s15-final/S15P31E111.git" HEAD:$CI_COMMIT_REF_NAME
+
+# ---------- 4. 타 OS 이식성 (읽기 전용 스크립트가 다른 배포판에서 도는지) ----------
+.portability-base: &portability
+  stage: portability
+  needs: []
+  script:
+    # apt 가 미러에서 멈추면 이 잡이 러너 칸을 10분 가까이 쥔다(11/10 보통 22초, 최대 590초). 2분에서 끊고 지금처럼 다음 줄로 간다 (-214)
+    - timeout 120 sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 iw' >/dev/null 2>&1 || true
+    - '[ -f infra/scripts/pi_check.sh ] || { echo "infra/scripts 없음(-48 병합 전) → 건너뜀"; exit 0; }'
+    - bash infra/scripts/pi_check.sh --pretty
+    - bash infra/scripts/version_check.sh --dump
+    - python3 --version || echo "python3 없음"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [infra/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == "develop"
+      changes: [infra/**/*, .gitlab-ci.yml]
+  allow_failure: true   # 매트릭스 "미확인 → 됨/안 됨" 채우는 용도. 결과는 docs/portability.md 에 손으로 기록
+
+portability:debian-trixie:
+  <<: *portability
+  image: debian:trixie-slim
+
+portability:ubuntu-24.04:
+  <<: *portability
+  image: ubuntu:24.04
+
+# ---------- 5. 화면 앱 미리보기 자동 배포 (develop) ----------
+# PREVIEW_DEPLOY_KEY 를 등록하기 전에는 이 잡이 파이프라인에 생기지 않는다. 등록 절차: infra/preview/README.md
+# 키는 rrsync 로 /srv/e111-preview 쓰기에만 묶는다. 그래서 컨테이너를 재시작하지 못한다:
+#   번들(dist)은 바로 반영된다. server.py·compose.yaml·Dockerfile 이 바뀌면 사람이 다시 띄운다 (README).
+# changes 의 device_link.py: S15P31E111-185 부터 번들에 무음 한도가 빌드 때 들어간다. 빼면 한도만 바꾼 merge 에서 미리보기가 옛 값으로 남는다.
+frontend-deploy:
+  stage: deploy
+  image: alpine:3.23.8
+  needs: [frontend-build]
+  interruptible: false      # 보내는 도중에 취소되지 않게 한다
+  resource_group: preview   # 배포는 한 번에 하나만 돈다
+  variables:
+    PREVIEW_HOST: k15e111.p.ssafy.io
+  script:
+    - apk add --no-cache rsync openssh-client-default >/dev/null
+    - |
+      key="$(mktemp)"
+      tr -d '\r' < "$PREVIEW_DEPLOY_KEY" > "$key"
+      echo >> "$key"
+      ssh_cmd="ssh -i $key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$PREVIEW_DEPLOY_KNOWN_HOSTS"
+      remote="$PREVIEW_DEPLOY_USER@$PREVIEW_HOST"
+      echo "$CI_COMMIT_SHORT_SHA" > infra/preview/VERSION
+      rsync -a --delete-delay --delay-updates --chmod=D755,F644 -e "$ssh_cmd" frontend/dist/ "$remote:dist/"
+      rsync -a --chmod=D755,F644 -e "$ssh_cmd" infra/preview/server.py infra/preview/Dockerfile infra/preview/compose.yaml infra/preview/VERSION "$remote:./"
+      rm -f "$key"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop" && $PREVIEW_DEPLOY_KEY
+      changes: [frontend/**/*, infra/preview/**/*, backend/control/device_link.py]

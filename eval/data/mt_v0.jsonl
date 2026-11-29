@@ -1,0 +1,22 @@
+# mt_v0.jsonl — MT 평가 기준선용 임시 문장 (v0, 2026-10-20 인프라 작성). 현장 문장 50개(WP-40, 차서영→권준선)가 나오면 mt_v1.jsonl 로 교체.
+# 형식: 한 줄 JSON {id, src_lang, tgt_lang, src, ref, glossary:[{src,tgt}]}. 참조 번역은 사람이 검수한 것이 아님 ⚠️.
+{"id":"ko-001","src_lang":"ko","tgt_lang":"en","src":"안전모를 쓰지 않으면 현장에 들어갈 수 없습니다.","ref":"You cannot enter the site without a hard hat.","glossary":[]}
+{"id":"ko-002","src_lang":"ko","tgt_lang":"en","src":"굴착기가 움직이는 동안에는 2미터 이상 떨어져 주세요.","ref":"Please stay at least two meters away while the excavator is moving.","glossary":[]}
+{"id":"ko-003","src_lang":"ko","tgt_lang":"en","src":"오늘 오후 세 시에 전체 안전 점검이 있습니다.","ref":"There is a full safety inspection at three o'clock this afternoon.","glossary":[]}
+{"id":"ko-004","src_lang":"ko","tgt_lang":"en","src":"이 구간은 낙석 위험이 있으니 빨리 지나가세요.","ref":"This section has a risk of falling rocks, so pass through quickly.","glossary":[]}
+{"id":"ko-005","src_lang":"ko","tgt_lang":"en","src":"물은 정상 휴게소에서 받을 수 있습니다.","ref":"You can get water at the rest area on the summit.","glossary":[]}
+{"id":"ko-006","src_lang":"ko","tgt_lang":"en","src":"질문이 있으면 버튼을 누르고 기다려 주세요.","ref":"If you have a question, press the button and wait.","glossary":[]}
+{"id":"ko-007","src_lang":"ko","tgt_lang":"en","src":"자재는 지정된 장소에만 쌓아 주시기 바랍니다.","ref":"Please stack materials only in the designated area.","glossary":[]}
+{"id":"ko-008","src_lang":"ko","tgt_lang":"en","src":"비가 오면 작업을 중단하고 대피소로 이동합니다.","ref":"If it rains, we stop work and move to the shelter.","glossary":[]}
+{"id":"ko-009","src_lang":"ko","tgt_lang":"en","src":"오니온에이아이 담당자가 곧 도착할 예정입니다.","ref":"The person in charge from Onion AI will arrive soon.","glossary":[{"src":"오니온에이아이","tgt":"Onion AI"}]}
+{"id":"ko-010","src_lang":"ko","tgt_lang":"en","src":"점심은 열두 시 반에 식당 앞에서 모입니다.","ref":"For lunch, we meet in front of the cafeteria at twelve thirty.","glossary":[]}
+{"id":"en-001","src_lang":"en","tgt_lang":"ko","src":"Please check that your radio is charged before we leave.","ref":"출발하기 전에 무전기가 충전되어 있는지 확인해 주세요.","glossary":[]}
+{"id":"en-002","src_lang":"en","tgt_lang":"ko","src":"The crane will lift the beam in five minutes, so clear the area.","ref":"5분 뒤에 크레인이 빔을 들어 올리니 그 구역을 비워 주세요.","glossary":[]}
+{"id":"en-003","src_lang":"en","tgt_lang":"ko","src":"Keep to the left side of the trail where the ground is wet.","ref":"땅이 젖은 곳에서는 등산로 왼쪽으로 다녀 주세요.","glossary":[]}
+{"id":"en-004","src_lang":"en","tgt_lang":"ko","src":"We will take a ten minute break at the next checkpoint.","ref":"다음 체크포인트에서 10분 쉬겠습니다.","glossary":[]}
+{"id":"en-005","src_lang":"en","tgt_lang":"ko","src":"Do not touch the cables on the ground; they may be live.","ref":"바닥의 케이블은 만지지 마세요. 전기가 흐르고 있을 수 있습니다.","glossary":[]}
+{"id":"en-006","src_lang":"en","tgt_lang":"ko","src":"Can everyone hear me clearly through the earpiece?","ref":"이어폰으로 제 말이 잘 들리시나요?","glossary":[]}
+{"id":"en-007","src_lang":"en","tgt_lang":"ko","src":"The concrete pour starts at nine tomorrow morning.","ref":"콘크리트 타설은 내일 아침 아홉 시에 시작합니다.","glossary":[]}
+{"id":"en-008","src_lang":"en","tgt_lang":"ko","src":"If you feel dizzy, stop and tell the moderator right away.","ref":"어지러우면 멈추고 바로 진행자에게 말씀해 주세요.","glossary":[]}
+{"id":"en-009","src_lang":"en","tgt_lang":"ko","src":"Our guide from Onion AI will explain the next section.","ref":"오니온에이아이의 가이드가 다음 구간을 설명하겠습니다.","glossary":[{"src":"Onion AI","tgt":"오니온에이아이"}]}
+{"id":"en-010","src_lang":"en","tgt_lang":"ko","src":"Please return the helmets to the box at the entrance when you finish.","ref":"끝나면 헬멧을 입구에 있는 상자에 반납해 주세요.","glossary":[]}

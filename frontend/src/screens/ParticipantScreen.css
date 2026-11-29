@@ -1,0 +1,148 @@
+/* 480×320 기준 크기: 본문 큰 글 30px · 보조 18~22px · 여백 8~18px (설정 화면과 같은 기준, 2026-11-09) */
+.participant-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+}
+
+/* 위아래 여백은 6px — 메뉴줄·안내줄(S15P31E111-247)이 들어와 본문이 줄었다 */
+.participant-screen__body {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 18px;
+}
+
+/* 발언 중 화면: 「인식 중」 표시는 위에 고정, 아래 글 상자만 스크롤한다 */
+.participant-screen__body--column {
+  display: flex;
+  flex-direction: column;
+}
+
+.participant-screen__live {
+  flex: 1;
+}
+
+/* 맨 아래 줄의 아래 여백은 빈칸일 뿐이다 — 최신 줄이 한 칸이라도 더 보이게 뺀다 */
+.participant-screen__live > :last-child {
+  margin-bottom: 0;
+}
+
+.participant-screen__placeholder {
+  color: var(--color-text-faint);
+  font-size: 22px;
+  margin: 0;
+}
+
+.participant-screen__original {
+  font-size: 22px;
+  color: var(--color-text-dim);
+  margin: 0 0 10px;
+}
+
+.participant-screen__translated {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.35;
+  margin: 0 0 8px;
+}
+
+/* 앞 문장 — 최신 문장(맨 아래)과 갈리게 흐리게 */
+.participant-screen__translated--past {
+  color: var(--color-text-dim);
+}
+
+.participant-screen__live .participant-screen__placeholder {
+  margin-bottom: 8px;
+}
+
+/* 발언자가 바뀌는 줄 위의 단말 번호 (ParticipantScreen ListeningBody) */
+.participant-screen__from {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: var(--color-text-faint);
+  margin: 4px 0 0;
+}
+
+/* 끼어들기로 잘린 번역문 끝에 붙는 작은 표시 — 줄을 새로 쓰지 않는다 */
+.participant-screen__stopped {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text-faint);
+}
+
+.participant-screen__section-label {
+  font-size: 18px;
+  color: var(--color-text-faint);
+  margin-bottom: 4px;
+}
+
+.participant-screen__original--live {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.participant-screen__cursor {
+  display: inline-block;
+  width: 4px;
+  height: 26px;
+  background: var(--color-speaking);
+  margin-left: 3px;
+  vertical-align: text-bottom;
+}
+
+.participant-screen__requesting-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 22px;
+}
+
+.participant-screen__queue-circle {
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 3px solid var(--color-requesting);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.participant-screen__queue-pulse {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-requesting);
+  animation: participant-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes participant-pulse {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.participant-screen__waiting-title {
+  word-break: keep-all; /* 「중입 / 니다」처럼 낱말 가운데서 꺾지 않게 */
+  font-size: 26px;
+  font-weight: 800;
+  margin: 0 0 6px;
+}
+
+.participant-screen__waiting-desc {
+  font-size: 18px;
+  color: var(--color-text-dim);
+  margin: 0;
+}

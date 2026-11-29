@@ -1,0 +1,41 @@
+# e111-backend.service — 단말 백엔드 (backend/main.py: control + device). 사용자 유닛 (S15P31E111-64)
+# 설치: bash ~/e111/infra/scripts/install_units.sh   (→ ~/.config/systemd/user/, sudo 없음)
+# 로그: journalctl --user -u e111-backend -f   또는 노트북에서  e111 logs N
+#
+# 순서: 진행자 단말의 브로커(mosquitto, 시스템 유닛)는 사용자 유닛에서 After= 로 걸 수 없다.
+#       백엔드가 스스로 1·2·4·8초 간격으로 다시 붙는다(F-12-R9, settings.py RECONNECT_*). 그래서 순서를 걸지 않는다.
+# 단말 번호·역할은 ~/.config/e111/device.json 에서 읽는다(settings.py). 파일이 없으면 "단말 번호 없음" 으로 끝나고 3초 뒤 다시 뜬다
+#   → 먼저  e111 role N moderator|participant  (device.json 생성) 또는 첫 부팅 oneshot(-68)
+
+[Unit]
+Description=E111 단말 백엔드 (MQTT 제어 + 버튼·LED)
+Documentation=file:%h/e111/infra/systemd/README.md
+# After= 는 걸지 않는다: 사용자 매니저에는 network.target 이 없고(효과 없음), 브로커(시스템 유닛)도 걸 수 없다. 백엔드가 스스로 다시 붙는다
+# 재시작을 포기하지 않는다(단말은 사람이 안 본다). RestartSec 과 함께 6초마다 다시 뜬다
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/e111/backend
+# 선택: ~/.config/e111/backend.env 에  E111_BACKEND_ARGS="--lang en --log"  처럼 인자 추가. 없어도 된다
+#   --log 는 계측 줄을 켠다. 원문은 --log-text 를 더 줘야 남는다 (infra/monitoring/e2e-trace.md)
+EnvironmentFile=-%h/.config/e111/backend.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/e111/venv-backend/bin/python -m main --gpio $E111_BACKEND_ARGS
+# kill -9 등으로 죽으면 LED 핀이 켜진 채 남는다 → 밖에서 한 번 더 끈다 (device/gpio_led.py --off, 실패해도 무시)
+ExecStopPost=-%h/e111/venv-backend/bin/python -m device.gpio_led --off
+# SIGTERM 은 node.py 가 사건으로 받아 offline 을 보내고 끝낸다(D-17). 5초 안에 안 끝나면 SIGKILL
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=5
+# 비정상 종료(예외·kill -9)만 다시 띄운다. 정상 종료(SIGTERM, exit 0)는 그대로 둔다. 포기하지 않는다(단말은 사람이 안 본다)
+# ⚠️ RestartSec 은 Will Delay(common.json link.will_delay_s, 기본 5초, presence.py WILL_DELAY)보다 길어야 한다.
+#    그 안에 다시 붙으면 브로커가 offline 을 안 보내 진행자가 발언자를 회수하지 않고, 새 프로세스의 발화 번호가 1부터라 받는 쪽이 duplicate 로 버린다 (!61 리뷰, 상해 실측)
+Restart=on-failure
+RestartSec=6
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=e111-backend
+
+[Install]
+WantedBy=default.target

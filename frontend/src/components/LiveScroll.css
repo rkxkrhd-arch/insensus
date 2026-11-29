@@ -1,0 +1,22 @@
+.live-scroll {
+  overflow-y: hidden; /* 스크롤은 코드로만 한다 — 터치·드래그가 없다 (S15P31E111-247) */
+  min-height: 0; /* flex 안에서 내용만큼 늘어나지 않고 남은 높이에 맞추게 */
+}
+
+/* 위로 가려진 글이 있을 때 위쪽 가장자리(24px)를 흐리게 — 잘린 첫 줄이 「위에 더 있다」로 보이게.
+   본문이 메뉴줄·안내줄만큼 줄어 40px 이면 보이는 줄 절반을 덮었다 (S15P31E111-247).
+   mask-image 는 스크롤 상자에서 그려지지 않아(2026-11-09 헤드리스 크롬 확인) 맨 위에 붙는 띠로 덮는다 */
+.live-scroll__fade {
+  position: sticky;
+  top: 0;
+  height: 24px;
+  margin-bottom: -24px;
+  background: linear-gradient(to bottom, var(--color-bg), transparent);
+  pointer-events: none;
+  z-index: 1;
+  visibility: hidden;
+}
+
+.live-scroll[data-above="true"] .live-scroll__fade {
+  visibility: visible;
+}

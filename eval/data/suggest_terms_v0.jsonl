@@ -1,0 +1,19 @@
+# suggest_terms_v0.jsonl — 밑줄·후보 시험(S15P31E111-118)에서 ai/glossary/glossary.yaml 에 더해 쓰는 임시 용어 (v0, 2026-10-28).
+# glossary.yaml 은 형식 예시 6개뿐이라, 후보 2~3개 중 고르는 상황(안전모·안전대·안전화처럼 비슷한 용어끼리)이 안 생긴다.
+# 진짜 용어집(S15P31E111-61·-112)이 ai/glossary/glossary.yaml 에 들어오면 이 파일 없이 다시 돌린다 (--no-extra-terms).
+# 형식: 한 줄 JSON {ko, en, source}. 영어 번역어는 사람이 검수한 것이 아님 ⚠️.
+{"ko":"크레인","en":"crane","source":"Jira S15P31E111-76 오인식 예 (크레인→트레인, crane→cr)"}
+{"ko":"콘크리트","en":"concrete","source":"Jira S15P31E111-76 오인식 예 (콘크리트→홈크리트)"}
+{"ko":"거푸집","en":"formwork","source":"Jira S15P31E111-76 오인식 예 (거푸집→거품)"}
+{"ko":"레미콘","en":"ready-mix truck","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"펌프카","en":"concrete pump","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"철근","en":"rebar","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"굴착기","en":"excavator","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"지게차","en":"forklift","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"안전대","en":"safety harness","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"안전화","en":"safety shoes","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"동바리","en":"shoring","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"타설","en":"pouring","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"안전난간","en":"guardrail","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"고소작업대","en":"aerial work platform","source":"임시: 건설 현장 흔한 말 (의견)"}
+{"ko":"용접","en":"welding","source":"임시: 건설 현장 흔한 말 (의견)"}

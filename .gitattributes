@@ -1,0 +1,15 @@
+# 단말(Linux)에 그대로 올라가는 파일은 Windows checkout 에서도 LF 유지 (deploy.sh 가 tar 로 그대로 보냄)
+*.sh      text eol=lf
+*.py      text eol=lf
+*.conf    text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.jsonl   text eol=lf
+*.txt     text eol=lf
+*.toml    text eol=lf
+Dockerfile text eol=lf
+infra/scripts/e111 text eol=lf
+*.md      text
+*.tsv     text eol=lf
+*.csv     text eol=lf
+*.wav     binary

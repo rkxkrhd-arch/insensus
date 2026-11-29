@@ -1,0 +1,82 @@
+/* 480×320 기준: 머리줄·상태 띠·하단 바를 빼고 대기열이 두 줄 이상 보이게 (2026-11-09) */
+.host-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+}
+
+.host-screen__queue {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 18px;
+  overflow: auto;
+}
+
+.host-screen__queue-label {
+  font-size: 18px;
+  color: var(--color-text-faint);
+  margin-bottom: 6px;
+}
+
+.host-screen__queue-label span {
+  color: var(--color-text-dim);
+}
+
+.host-screen__queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.host-screen__queue-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.host-screen__queue-pos {
+  font-size: 18px;
+  color: var(--color-text-faint);
+  width: 16px;
+}
+
+.host-screen__queue-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-requesting);
+}
+
+.host-screen__queue-name {
+  font-weight: 700;
+  font-size: 22px;
+}
+
+.host-screen__queue-wait {
+  margin-left: auto;
+  font-size: 18px;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+}
+
+.host-screen__queue-item .btn {
+  font-size: 20px;
+  padding: 6px 12px;
+}
+
+/* 「대기 중」 띠 오른쪽 나가기 (S15P31E111-225 자리, -247 에서 다시 넣음). 띠 높이를 늘리지 않게 작게 —
+   20px 이면 부제 「발언 중인 참여자가 없습니다」가 말줄임으로 잘려서 18px 로 줄였다 (480px, 2026-11-11 미리보기) */
+.btn.host-screen__leave-queue {
+  font-size: 18px;
+  line-height: 1.2;
+  padding: 3px 8px;
+  border-radius: 9px;
+}

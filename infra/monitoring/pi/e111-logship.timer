@@ -1,0 +1,18 @@
+# e111-logship.timer: 켜진 뒤 20·40·60초에 한 번씩, 그다음 1분마다 e111-logship.service 를 부른다 (S15P31E111-115)
+# 앞 실행이 안 끝났으면 겹쳐 돌지 않는다 (oneshot 이 아직 activating)
+# 켠 직후를 20초 간격으로 촘촘히 하는 것은 -183: Wi-Fi 가 붙자마자 상태 줄의 주소가 EC2 에 올라가게.
+#   OnBootSec 는 부팅 시각 기준이다. 사용자 관리자가 그보다 늦게 뜨면(linger 없이 로그인 때) 지난 값은 한 번만 곧바로 돈다
+#   (11/09 노트북 systemd 255 에서 확인: 세 값이 다 지난 뒤 켜니 한 번 돌고 60초 뒤가 다음)
+#   AccuracySec=1s: 연결 뒤 다음 실행까지 늦어도 약 61초 (전에는 10s 라 약 70초까지 밀렸다)
+[Unit]
+Description=E111 개발용 로그 운반 1분마다
+
+[Timer]
+OnBootSec=20s
+OnBootSec=40s
+OnBootSec=60s
+OnUnitActiveSec=1min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

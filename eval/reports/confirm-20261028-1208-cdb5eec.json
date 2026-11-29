@@ -1,0 +1,650 @@
+{
+ "stamp": "20261028-1208-cdb5eec",
+ "time": "2026-10-28T12:08:56",
+ "env": {
+  "git": "cdb5eec",
+  "branch": "common-docs/S15P31E111-110-d98-confirm"
+ },
+ "mt_report": "mt-20261021-1029-fd18a38.json",
+ "mt_env": {
+  "host": "ssafy-03",
+  "os": "Linux-6.18.50+rpt-rpi-2712-aarch64-with-glibc2.41",
+  "python": "3.13.5",
+  "server": "http://127.0.0.1:9379",
+  "git": "fd18a38",
+  "branch": "",
+  "temp": "temp=57.1'C",
+  "throttled": "throttled=0x0",
+  "label": "pi-03"
+ },
+ "inputs": {
+  "vad_wait_s": 0.5,
+  "asr_final_s": 0.4,
+  "t_text_s": 0.9,
+  "net_s": 0.0,
+  "tts_clause_s": [
+   1.0,
+   2.0
+  ],
+  "mt_cancel_s": 0.7,
+  "target_s": 2.0,
+  "e2e_measured_s": 6.0,
+  "windows_s": [
+   0.5,
+   1.0,
+   1.5,
+   2.0,
+   3.0
+  ]
+ },
+ "scenarios": {
+  "now-tts1": "지금 Pi · 구 합성 1초",
+  "now-tts2": "지금 Pi · 구 합성 2초",
+  "target": "목표 2초 파이프라인"
+ },
+ "hidden_s": {
+  "now-tts1": {
+   "min": 3.164,
+   "p10": 3.981,
+   "p50": 4.652,
+   "p90": 5.426
+  },
+  "now-tts2": {
+   "min": 4.164,
+   "p10": 4.981,
+   "p50": 5.652,
+   "p90": 6.426
+  },
+  "target": {
+   "min": 1.1,
+   "p10": 1.1,
+   "p50": 1.1,
+   "p90": 1.1
+  }
+ },
+ "first_audio": [
+  {
+   "candidate": "none",
+   "name": "확인 없음",
+   "window_s": null,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 5.552,
+     "p90": 6.326
+    },
+    "now-tts2": {
+     "p50": 6.552,
+     "p90": 7.326
+    },
+    "target": {
+     "p50": 2.0,
+     "p90": 2.0
+    }
+   }
+  },
+  {
+   "candidate": "before",
+   "name": "보내기 전 확인 (고정 창)",
+   "window_s": 0.5,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 6.052,
+     "p90": 6.826
+    },
+    "now-tts2": {
+     "p50": 7.052,
+     "p90": 7.826
+    },
+    "target": {
+     "p50": 2.5,
+     "p90": 2.5
+    }
+   }
+  },
+  {
+   "candidate": "before",
+   "name": "보내기 전 확인 (고정 창)",
+   "window_s": 1.0,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 6.552,
+     "p90": 7.326
+    },
+    "now-tts2": {
+     "p50": 7.552,
+     "p90": 8.326
+    },
+    "target": {
+     "p50": 3.0,
+     "p90": 3.0
+    }
+   }
+  },
+  {
+   "candidate": "before",
+   "name": "보내기 전 확인 (고정 창)",
+   "window_s": 1.5,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 7.052,
+     "p90": 7.826
+    },
+    "now-tts2": {
+     "p50": 8.052,
+     "p90": 8.826
+    },
+    "target": {
+     "p50": 3.5,
+     "p90": 3.5
+    }
+   }
+  },
+  {
+   "candidate": "before",
+   "name": "보내기 전 확인 (고정 창)",
+   "window_s": 2.0,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 7.552,
+     "p90": 8.326
+    },
+    "now-tts2": {
+     "p50": 8.552,
+     "p90": 9.326
+    },
+    "target": {
+     "p50": 4.0,
+     "p90": 4.0
+    }
+   }
+  },
+  {
+   "candidate": "before",
+   "name": "보내기 전 확인 (고정 창)",
+   "window_s": 3.0,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 8.552,
+     "p90": 9.326
+    },
+    "now-tts2": {
+     "p50": 9.552,
+     "p90": 10.326
+    },
+    "target": {
+     "p50": 5.0,
+     "p90": 5.0
+    }
+   }
+  },
+  {
+   "candidate": "hold",
+   "name": "임시 발행 + 재생 보류",
+   "window_s": 0.5,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 5.552,
+     "p90": 6.326
+    },
+    "now-tts2": {
+     "p50": 6.552,
+     "p90": 7.326
+    },
+    "target": {
+     "p50": 2.0,
+     "p90": 2.0
+    }
+   }
+  },
+  {
+   "candidate": "hold",
+   "name": "임시 발행 + 재생 보류",
+   "window_s": 1.0,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 5.552,
+     "p90": 6.326
+    },
+    "now-tts2": {
+     "p50": 6.552,
+     "p90": 7.326
+    },
+    "target": {
+     "p50": 2.0,
+     "p90": 2.0
+    }
+   }
+  },
+  {
+   "candidate": "hold",
+   "name": "임시 발행 + 재생 보류",
+   "window_s": 1.5,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 5.552,
+     "p90": 6.326
+    },
+    "now-tts2": {
+     "p50": 6.552,
+     "p90": 7.326
+    },
+    "target": {
+     "p50": 2.4,
+     "p90": 2.4
+    }
+   }
+  },
+  {
+   "candidate": "hold",
+   "name": "임시 발행 + 재생 보류",
+   "window_s": 2.0,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 5.552,
+     "p90": 6.326
+    },
+    "now-tts2": {
+     "p50": 6.552,
+     "p90": 7.326
+    },
+    "target": {
+     "p50": 2.9,
+     "p90": 2.9
+    }
+   }
+  },
+  {
+   "candidate": "hold",
+   "name": "임시 발행 + 재생 보류",
+   "window_s": 3.0,
+   "first_audio_s": {
+    "now-tts1": {
+     "p50": 5.552,
+     "p90": 6.326
+    },
+    "now-tts2": {
+     "p50": 6.552,
+     "p90": 7.326
+    },
+    "target": {
+     "p50": 3.9,
+     "p90": 3.9
+    }
+   }
+  }
+ ],
+ "late_cancel": [
+  {
+   "window_s": 0.5,
+   "late": {
+    "now-tts1": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "now-tts2": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "target": {
+     "share": 0.0,
+     "max_s": 0.0
+    }
+   }
+  },
+  {
+   "window_s": 1.0,
+   "late": {
+    "now-tts1": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "now-tts2": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "target": {
+     "share": 0.0,
+     "max_s": 0.0
+    }
+   }
+  },
+  {
+   "window_s": 1.5,
+   "late": {
+    "now-tts1": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "now-tts2": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "target": {
+     "share": 1.0,
+     "max_s": 0.4
+    }
+   }
+  },
+  {
+   "window_s": 2.0,
+   "late": {
+    "now-tts1": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "now-tts2": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "target": {
+     "share": 1.0,
+     "max_s": 0.9
+    }
+   }
+  },
+  {
+   "window_s": 3.0,
+   "late": {
+    "now-tts1": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "now-tts2": {
+     "share": 0.0,
+     "max_s": 0.0
+    },
+    "target": {
+     "share": 1.0,
+     "max_s": 1.9
+    }
+   }
+  }
+ ],
+ "fix_offset_s": {
+  "now-tts1": 6.252,
+  "now-tts2": 7.252,
+  "target": 2.7
+ },
+ "rows": [
+  {
+   "id": "ko-001",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.295,
+   "total_s": 2.985,
+   "first_clause_chars": 50,
+   "chars": 50,
+   "mt_first_clause_s": 2.985,
+   "hidden_s": {
+    "1": 3.985,
+    "2": 4.985
+   }
+  },
+  {
+   "id": "ko-002",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.79,
+   "total_s": 4.09,
+   "first_clause_chars": 60,
+   "chars": 68,
+   "mt_first_clause_s": 3.887,
+   "hidden_s": {
+    "1": 4.887,
+    "2": 5.887
+   }
+  },
+  {
+   "id": "ko-003",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.575,
+   "total_s": 4.163,
+   "first_clause_chars": 56,
+   "chars": 71,
+   "mt_first_clause_s": 3.689,
+   "hidden_s": {
+    "1": 4.689,
+    "2": 5.689
+   }
+  },
+  {
+   "id": "ko-004",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.758,
+   "total_s": 4.503,
+   "first_clause_chars": 44,
+   "chars": 68,
+   "mt_first_clause_s": 3.615,
+   "hidden_s": {
+    "1": 4.615,
+    "2": 5.615
+   }
+  },
+  {
+   "id": "ko-005",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.485,
+   "total_s": 3.178,
+   "first_clause_chars": 46,
+   "chars": 46,
+   "mt_first_clause_s": 3.178,
+   "hidden_s": {
+    "1": 4.178,
+    "2": 5.178
+   }
+  },
+  {
+   "id": "ko-006",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.563,
+   "total_s": 3.589,
+   "first_clause_chars": 59,
+   "chars": 59,
+   "mt_first_clause_s": 3.589,
+   "hidden_s": {
+    "1": 4.589,
+    "2": 5.589
+   }
+  },
+  {
+   "id": "ko-007",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.425,
+   "total_s": 2.946,
+   "first_clause_chars": 51,
+   "chars": 51,
+   "mt_first_clause_s": 2.946,
+   "hidden_s": {
+    "1": 3.946,
+    "2": 4.946
+   }
+  },
+  {
+   "id": "ko-008",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.533,
+   "total_s": 3.651,
+   "first_clause_chars": 12,
+   "chars": 47,
+   "mt_first_clause_s": 2.164,
+   "hidden_s": {
+    "1": 3.164,
+    "2": 4.164
+   }
+  },
+  {
+   "id": "ko-009",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.67,
+   "total_s": 4.535,
+   "first_clause_chars": 57,
+   "chars": 70,
+   "mt_first_clause_s": 4.085,
+   "hidden_s": {
+    "1": 5.085,
+    "2": 6.085
+   }
+  },
+  {
+   "id": "ko-010",
+   "dir": "ko→en",
+   "run": 0,
+   "ttft_s": 1.406,
+   "total_s": 3.009,
+   "first_clause_chars": 44,
+   "chars": 44,
+   "mt_first_clause_s": 3.009,
+   "hidden_s": {
+    "1": 4.009,
+    "2": 5.009
+   }
+  },
+  {
+   "id": "en-001",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.39,
+   "total_s": 4.209,
+   "first_clause_chars": 27,
+   "chars": 27,
+   "mt_first_clause_s": 4.209,
+   "hidden_s": {
+    "1": 5.209,
+    "2": 6.209
+   }
+  },
+  {
+   "id": "en-002",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.319,
+   "total_s": 5.768,
+   "first_clause_chars": 25,
+   "chars": 39,
+   "mt_first_clause_s": 4.399,
+   "hidden_s": {
+    "1": 5.399,
+    "2": 6.399
+   }
+  },
+  {
+   "id": "en-003",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.294,
+   "total_s": 3.542,
+   "first_clause_chars": 18,
+   "chars": 18,
+   "mt_first_clause_s": 3.542,
+   "hidden_s": {
+    "1": 4.542,
+    "2": 5.542
+   }
+  },
+  {
+   "id": "en-004",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.339,
+   "total_s": 4.104,
+   "first_clause_chars": 25,
+   "chars": 25,
+   "mt_first_clause_s": 4.104,
+   "hidden_s": {
+    "1": 5.104,
+    "2": 6.104
+   }
+  },
+  {
+   "id": "en-005",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.327,
+   "total_s": 4.664,
+   "first_clause_chars": 20,
+   "chars": 35,
+   "mt_first_clause_s": 3.425,
+   "hidden_s": {
+    "1": 4.425,
+    "2": 5.425
+   }
+  },
+  {
+   "id": "en-006",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.319,
+   "total_s": 3.312,
+   "first_clause_chars": 16,
+   "chars": 16,
+   "mt_first_clause_s": 3.312,
+   "hidden_s": {
+    "1": 4.312,
+    "2": 5.312
+   }
+  },
+  {
+   "id": "en-007",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.328,
+   "total_s": 4.373,
+   "first_clause_chars": 25,
+   "chars": 25,
+   "mt_first_clause_s": 4.373,
+   "hidden_s": {
+    "1": 5.373,
+    "2": 6.373
+   }
+  },
+  {
+   "id": "en-008",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.384,
+   "total_s": 5.124,
+   "first_clause_chars": 30,
+   "chars": 30,
+   "mt_first_clause_s": 5.124,
+   "hidden_s": {
+    "1": 6.124,
+    "2": 7.124
+   }
+  },
+  {
+   "id": "en-009",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.331,
+   "total_s": 4.667,
+   "first_clause_chars": 33,
+   "chars": 33,
+   "mt_first_clause_s": 4.667,
+   "hidden_s": {
+    "1": 5.667,
+    "2": 6.667
+   }
+  },
+  {
+   "id": "en-010",
+   "dir": "en→ko",
+   "run": 0,
+   "ttft_s": 1.361,
+   "total_s": 4.386,
+   "first_clause_chars": 22,
+   "chars": 22,
+   "mt_first_clause_s": 4.386,
+   "hidden_s": {
+    "1": 5.386,
+    "2": 6.386
+   }
+  }
+ ]
+}

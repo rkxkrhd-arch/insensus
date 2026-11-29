@@ -1,0 +1,62 @@
+# infra/monitoring/ec2/compose.yaml: 개발용 로그 보기 서버 (S15P31E111-115). EC2 에서, 이 폴더에서:
+#   sudo docker compose up -d     → Grafana http://127.0.0.1:${GRAFANA_PORT:-3000}/grafana/ (노트북에서는 ssh -L 로 연다. README)
+#   공개 주소 https://k15e111.p.ssafy.io/grafana/ 는 EC2 의 nginx 가 넘긴다 (nginx/e111-grafana.conf, S15P31E111-123)
+#
+#   alloy    단말이 rsync 로 올린 ${EC2_LOG_DIR:-/srv/e111-logs}/<단말>/*.jsonl 을 따라 읽어 Loki 로 넣는다
+#   loki     파일 저장, 14일 보존 (loki.yaml)
+#   grafana  데이터 소스·대시보드는 grafana/ 에서 자동으로 올린다. 관리자 비밀번호는 첫 로그인 때 화면에서 바꾼다
+#
+# 이미지 태그는 정확히 고정한다 (10/28: 나온 지 한 달 넘은 마이너의 마지막 패치). 올릴 때는 노트북에서 표본으로 먼저 확인한다
+# 포트는 127.0.0.1 에만 연다. Loki·Alloy 는 밖에 열지 않는다
+name: e111-logs
+
+services:
+  loki:
+    image: grafana/loki:3.7.9
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.20.1
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./alloy.alloy:/etc/alloy/config.alloy:ro
+      - ${EC2_LOG_DIR:-/srv/e111-logs}:/srv/e111-logs:ro
+      - alloy-data:/var/lib/alloy/data   # 파일마다 어디까지 읽었는지. 지우면 처음부터 다시 넣는다
+    depends_on: [loki]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.5
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/e111-pi.json
+      # /grafana/ 하위 경로로 연다. ROOT_URL 의 경로가 하위 경로가 되고, 주소 부분은 Grafana 가 만드는 절대 링크에 쓰인다.
+      # EC2 에서는 이 폴더의 .env 에 GRAFANA_ROOT_URL=https://k15e111.p.ssafy.io/grafana/ 를 둔다 (README "공개 주소")
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://127.0.0.1:${GRAFANA_PORT:-3000}/grafana/}
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      # 비밀번호를 정하거나 바꿀 때 12자 이상, 대문자·소문자·숫자·기호를 하나씩 요구한다
+      GF_AUTH_BASIC_PASSWORD_POLICY: "true"
+      # 로그인 쿠키에 Secure 를 붙여 웹 브라우저가 HTTPS 로만 보내게 한다 (!51 리뷰). X-Forwarded-Proto 와 상관없이 늘 붙는다 (노트북 13.2.5 에서 확인).
+      # 터널(http://127.0.0.1:3000)은 웹 브라우저가 안전한 곳으로 쳐서 그대로 로그인된다고 본다. 확인 전 (EC2 설치 뒤 확인)
+      GF_SECURITY_COOKIE_SECURE: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [loki]
+    restart: unless-stopped
+
+volumes:
+  loki-data:
+  alloy-data:
+  grafana-data:

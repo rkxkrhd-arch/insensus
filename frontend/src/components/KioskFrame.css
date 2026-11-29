@@ -1,0 +1,25 @@
+.kiosk-frame {
+  padding: 24px;
+}
+
+.kiosk-frame__screen {
+  width: 480px;
+  height: 320px;
+  background: var(--color-bg);
+  border: 1px solid #333;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative; /* ConnectingOverlay·RejectionBanner가 이 틀 안에 고정되도록 */
+}
+
+/* 배포: 480×320 상자를 왼쪽 위에 두고 창 크기만큼 늘린다 (KioskFrame.tsx FullScreen 의 transform) */
+.kiosk-frame__screen--full {
+  position: fixed;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  border: none;
+  border-radius: 0;
+}

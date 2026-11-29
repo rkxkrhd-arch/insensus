@@ -1,0 +1,105 @@
+.reconnected {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: radial-gradient(ellipse at center, var(--color-speaking-bg) 0%, var(--color-bg) 75%);
+  border: 3px solid var(--color-speaking);
+  color: var(--color-text);
+}
+
+.reconnected__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 18px;
+}
+
+.reconnected__icons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.reconnected__check {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-speaking);
+  color: #04130a;
+  font-size: 22px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reconnected__signal {
+  color: var(--color-speaking);
+  font-size: 24px;
+  letter-spacing: 1px;
+}
+
+.reconnected__title {
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.reconnected__title-en {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-speaking);
+  margin-bottom: 6px;
+}
+
+.reconnected__desc {
+  font-size: 18px;
+  color: var(--color-text-dim);
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+
+.reconnected__progress-track {
+  width: 200px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.reconnected__progress-fill {
+  height: 100%;
+  background: var(--color-speaking);
+  animation: reconnected-countdown 1s linear forwards;
+}
+
+@keyframes reconnected-countdown {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.reconnected__footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 18px;
+  font-size: 20px;
+  color: var(--color-text-dim);
+  border-top: 1px solid rgba(47, 191, 113, 0.3);
+}
+
+.reconnected__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-speaking);
+  margin-right: 8px;
+}

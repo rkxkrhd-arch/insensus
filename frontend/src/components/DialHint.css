@@ -1,0 +1,57 @@
+/* 시안(11px)보다 키웠다 — 글자 크기는 지금 화면 기준을 따른다 (S15P31E111-247) */
+.dial-hint {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 12px;
+  background: #07090d;
+  font-size: 15px;
+  color: #9aa1ae;
+  white-space: nowrap;
+}
+
+.dial-hint__item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dial-hint__item svg {
+  flex: none;
+}
+
+/* 다이얼 안내가 먼저 줄고(말줄임), 버튼 안내는 끝까지 남긴다 */
+.dial-hint__item--dial {
+  flex-shrink: 2;
+}
+
+.dial-hint__led {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.dial-hint__led--idle {
+  background: var(--color-idle);
+}
+
+.dial-hint__led--requesting {
+  background: var(--color-requesting);
+}
+
+.dial-hint__led--speaking {
+  background: var(--color-speaking);
+}
+
+.dial-hint--edit {
+  color: #ffb27a;
+}
+
+.dial-hint--danger {
+  background: #120606;
+}

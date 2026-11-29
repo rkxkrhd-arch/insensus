@@ -1,0 +1,11 @@
+/* 다이얼 커서 (S15P31E111-234). 비터치 시안(S15P31E111-247)대로 테두리가 아니라 주황으로 꽉 채운다 —
+   480×320 에서 테두리만으로는 어느 버튼인지 한눈에 안 들어왔다. button:focus 테두리(index.css)는 겹치지 않게 끈다 */
+button[data-dial-focus],
+button[data-dial-focus]:focus {
+  background: var(--color-focus);
+  border-color: var(--color-focus);
+  color: #170900;
+  opacity: 1;
+  outline: none;
+  box-shadow: none;
+}

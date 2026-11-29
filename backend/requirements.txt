@@ -1,0 +1,26 @@
+# backend/ 가 단말에서 쓰는 것. 사람이 읽고 고치는 쪽이다.
+#
+# 여기를 고치면 해시 고정판을 다시 만든다:
+#   uv pip compile --generate-hashes backend/requirements.txt -o backend/requirements.lock.txt
+# 단말에 설치할 때는 고정판을 쓴다 (SRS N-08-R4: == 와 해시로 고정).
+#
+# 노트북에서 개발할 때는 requirements-dev.txt 를 깐다. 이 파일까지 같이 깔린다.
+
+paho-mqtt==2.1.0
+sounddevice==0.5.6
+
+# 다이얼·버튼 (S15P31E111-116). 순수 파이썬이라 단말·노트북이 같은 휠을 쓴다.
+# ⚠️ 핀 공장(pin factory)은 여기 없다. 파이 5 는 lgpio 로만 도는데, PyPI 의 lgpio 휠에 cp313 aarch64 가
+#    없어 해시로 고정할 수 없다. 그래서 단말 venv 를 --system-site-packages 로 만들어 apt 의 python3-lgpio 를
+#    본다 (S15P31E111-233, setup_base.sh 4/6 과 같다). 판은 infra/version-pins.txt 의 apt 고정이 묶는다.
+#    venv 가 그걸 보는지는 install_units.sh --check 와 deploy.sh 검증이 본다 (핀 공장 LGPIOFactory).
+#    공장이 없으면 gpio_in·gpio_led 가 핀만 빼고 계속 간다 — 그래서 점검 말고는 드러나지 않는다.
+gpiozero==2.0.1.post3
+
+# 화면 앱 번들을 내주는 HTTP 서버와 /healthz (S15P31E111-158). 뒤에 올 WebSocket 을 같은 포트(8000)에
+# 달 수 있어서 골랐다. 파이썬 기본 제공(http.server)으로는 한 포트에 WebSocket 을 못 붙인다.
+# ⚠️ 딸려 오는 것이 여덟이라 후보 중 제일 많다 (aiohappyeyeballs·aiosignal·attrs·frozenlist·
+#    idna·multidict·propcache·yarl). aiohttp 와 C 확장 넷(frozenlist·multidict·propcache·yarl)은
+#    PyPI 에 cp313 aarch64 휠이 있고, 나머지 넷은 순수 파이썬이라 휠이 하나뿐이다(any).
+#    해시가 고정판에 들어 있는 것을 PyPI 와 대조해 확인했다 (2026-11-03)
+aiohttp==3.14.5

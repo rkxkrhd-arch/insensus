@@ -1,0 +1,108 @@
+# suggest_v0.jsonl — 밑줄·후보 시험 세트 (S15P31E111-118, v0, 2026-10-28). 용어는 ai/glossary/glossary.yaml + suggest_terms_v0.jsonl.
+# 형식: 한 줄 JSON {id, lang, heard, truth, errors:[{heard, term, type}], source}
+#   heard  STT 가 낸 글 (시험 입력)     truth  사람이 말한 글     errors  heard 안의 잘못 알아들은 곳과 맞는 용어
+#   source 관측 = 오인식 낱말이 Jira S15P31E111-76 실측 예 (문장 앞뒤는 합성) · 합성 = 오인식도 사람이 지어냄
+# ⚠️ 합성 오인식은 "STT 가 이렇게 틀릴 것"이라는 추측이다. 발음 방법이 묶는 소리(ㄱ·ㅋ·ㄲ 등)와 같은 갈래로 지어서 그 방법에 유리하다.
+#    보고서는 관측과 합성을 따로 센다. 녹음 세트(WP-122)·-76 검증 녹음이 나오면 관측을 늘린다.
+# 오인식 (ko)
+{"id":"ko-o01","lang":"ko","heard":"트레인 내려올 때 밑에 서 있지 마세요","truth":"크레인 내려올 때 밑에 서 있지 마세요","errors":[{"heard":"트레인","term":"크레인","type":"자음"}],"source":"관측"}
+{"id":"ko-o02","lang":"ko","heard":"무정낀 채널 3번으로 맞춰 주세요","truth":"무전기 채널 3번으로 맞춰 주세요","errors":[{"heard":"무정낀","term":"무전기","type":"받침+자음"}],"source":"관측"}
+{"id":"ko-o03","lang":"ko","heard":"홈크리트 오후에 들어옵니다","truth":"콘크리트 오후에 들어옵니다","errors":[{"heard":"홈크리트","term":"콘크리트","type":"자음+받침"}],"source":"관측"}
+{"id":"ko-o04","lang":"ko","heard":"거품 해체는 내일 합니다","truth":"거푸집 해체는 내일 합니다","errors":[{"heard":"거품","term":"거푸집","type":"다른 낱말"}],"source":"관측"}
+{"id":"ko-s01","lang":"ko","heard":"비게 위에서는 뛰지 마세요","truth":"비계 위에서는 뛰지 마세요","errors":[{"heard":"비게","term":"비계","type":"모음"}],"source":"합성"}
+{"id":"ko-s02","lang":"ko","heard":"신오수 손짓을 보고 움직이세요","truth":"신호수 손짓을 보고 움직이세요","errors":[{"heard":"신오수","term":"신호수","type":"ㅎ 빠짐"}],"source":"합성"}
+{"id":"ko-s03","lang":"ko","heard":"안정모 턱끈을 꽉 매세요","truth":"안전모 턱끈을 꽉 매세요","errors":[{"heard":"안정모","term":"안전모","type":"받침"}],"source":"합성"}
+{"id":"ko-s04","lang":"ko","heard":"타워 트레인 점검이 끝났습니다","truth":"타워크레인 점검이 끝났습니다","errors":[{"heard":"타워 트레인","term":"타워크레인","type":"자음"}],"source":"합성"}
+{"id":"ko-s05","lang":"ko","heard":"무전끼 배터리를 바꿔 주세요","truth":"무전기 배터리를 바꿔 주세요","errors":[{"heard":"무전끼","term":"무전기","type":"자음"}],"source":"합성"}
+{"id":"ko-s06","lang":"ko","heard":"둘래길 쪽으로 대피하세요","truth":"둘레길 쪽으로 대피하세요","errors":[{"heard":"둘래길","term":"둘레길","type":"모음"}],"source":"합성"}
+{"id":"ko-s07","lang":"ko","heard":"레미컨 차가 정문에 왔습니다","truth":"레미콘 차가 정문에 왔습니다","errors":[{"heard":"레미컨","term":"레미콘","type":"모음"}],"source":"합성"}
+{"id":"ko-s08","lang":"ko","heard":"범프카 위치를 옮겨 주세요","truth":"펌프카 위치를 옮겨 주세요","errors":[{"heard":"범프카","term":"펌프카","type":"자음"}],"source":"합성"}
+{"id":"ko-s09","lang":"ko","heard":"철군 간격을 다시 재세요","truth":"철근 간격을 다시 재세요","errors":[{"heard":"철군","term":"철근","type":"모음"}],"source":"합성"}
+{"id":"ko-s10","lang":"ko","heard":"굴찹기 뒤로 지나가지 마세요","truth":"굴착기 뒤로 지나가지 마세요","errors":[{"heard":"굴찹기","term":"굴착기","type":"받침"}],"source":"합성"}
+{"id":"ko-s11","lang":"ko","heard":"지개차 지나갑니다 비켜 주세요","truth":"지게차 지나갑니다 비켜 주세요","errors":[{"heard":"지개차","term":"지게차","type":"모음"}],"source":"합성"}
+{"id":"ko-s12","lang":"ko","heard":"안전데 고리를 난간에 거세요","truth":"안전대 고리를 난간에 거세요","errors":[{"heard":"안전데","term":"안전대","type":"모음"}],"source":"합성"}
+{"id":"ko-s13","lang":"ko","heard":"동발이 빼기 전에 저한테 말하세요","truth":"동바리 빼기 전에 저한테 말하세요","errors":[{"heard":"동발이","term":"동바리","type":"연음 표기"}],"source":"합성"}
+{"id":"ko-s14","lang":"ko","heard":"다설 시작합니다 물러나세요","truth":"타설 시작합니다 물러나세요","errors":[{"heard":"다설","term":"타설","type":"자음"}],"source":"합성"}
+{"id":"ko-s15","lang":"ko","heard":"안전남간 잡고 올라가세요","truth":"안전난간 잡고 올라가세요","errors":[{"heard":"안전남간","term":"안전난간","type":"받침"}],"source":"합성"}
+{"id":"ko-s16","lang":"ko","heard":"고소자겁대 올리기 전에 바퀴를 고정하세요","truth":"고소작업대 올리기 전에 바퀴를 고정하세요","errors":[{"heard":"고소자겁대","term":"고소작업대","type":"연음 표기"}],"source":"합성"}
+{"id":"ko-s17","lang":"ko","heard":"용젭 불꽃 조심하세요","truth":"용접 불꽃 조심하세요","errors":[{"heard":"용젭","term":"용접","type":"모음"}],"source":"합성"}
+{"id":"ko-s18","lang":"ko","heard":"콩크리트 양생 중입니다","truth":"콘크리트 양생 중입니다","errors":[{"heard":"콩크리트","term":"콘크리트","type":"받침"}],"source":"합성"}
+{"id":"ko-s19","lang":"ko","heard":"거프집 못을 정리하세요","truth":"거푸집 못을 정리하세요","errors":[{"heard":"거프집","term":"거푸집","type":"모음"}],"source":"합성"}
+{"id":"ko-s20","lang":"ko","heard":"크래인 작업 반경에 들어가지 마세요","truth":"크레인 작업 반경에 들어가지 마세요","errors":[{"heard":"크래인","term":"크레인","type":"모음"}],"source":"합성"}
+{"id":"ko-s21","lang":"ko","heard":"안전와 끈을 묶으세요","truth":"안전화 끈을 묶으세요","errors":[{"heard":"안전와","term":"안전화","type":"ㅎ 빠짐"}],"source":"합성"}
+{"id":"ko-s22","lang":"ko","heard":"비개 해체 순서를 지키세요","truth":"비계 해체 순서를 지키세요","errors":[{"heard":"비개","term":"비계","type":"모음"}],"source":"합성"}
+{"id":"ko-s23","lang":"ko","heard":"고소작대 위에서 안전대를 거세요","truth":"고소작업대 위에서 안전대를 거세요","errors":[{"heard":"고소작대","term":"고소작업대","type":"음절 빠짐"}],"source":"합성"}
+{"id":"ko-s24","lang":"ko","heard":"타워크인 신호는 신호수가 줍니다","truth":"타워크레인 신호는 신호수가 줍니다","errors":[{"heard":"타워크인","term":"타워크레인","type":"음절 빠짐"}],"source":"합성"}
+{"id":"ko-s25","lang":"ko","heard":"철거 이음 길이를 확인하세요","truth":"철근 이음 길이를 확인하세요","errors":[{"heard":"철거","term":"철근","type":"다른 낱말"}],"source":"합성"}
+{"id":"ko-s26","lang":"ko","heard":"동아리 간격이 너무 넓어요","truth":"동바리 간격이 너무 넓어요","errors":[{"heard":"동아리","term":"동바리","type":"다른 낱말"}],"source":"합성"}
+{"id":"ko-s27","lang":"ko","heard":"구착기 기사님 잠깐 내려오세요","truth":"굴착기 기사님 잠깐 내려오세요","errors":[{"heard":"구착기","term":"굴착기","type":"받침"}],"source":"합성"}
+{"id":"ko-s28","lang":"ko","heard":"안전무 벗지 마세요","truth":"안전모 벗지 마세요","errors":[{"heard":"안전무","term":"안전모","type":"모음"}],"source":"합성"}
+{"id":"ko-s29","lang":"ko","heard":"트레인 기사한테 무정기로 알려 주세요","truth":"크레인 기사한테 무전기로 알려 주세요","errors":[{"heard":"트레인","term":"크레인","type":"자음"},{"heard":"무정기로","term":"무전기","type":"받침"}],"source":"합성"}
+{"id":"ko-s30","lang":"ko","heard":"용적 끝나면 불씨를 확인하세요","truth":"용접 끝나면 불씨를 확인하세요","errors":[{"heard":"용적","term":"용접","type":"받침"}],"source":"합성"}
+# 외래어 표기 (2바퀴 추가). 규칙: 영어에서 온 낱말의 끝 모음 빠짐, ㅡ↔ㅜ, ㅔ↔ㅐ, 받침 ㄴ↔ㅇ
+{"id":"ko-s31","lang":"ko","heard":"콘크릿 다 굳었나요","truth":"콘크리트 다 굳었나요","errors":[{"heard":"콘크릿","term":"콘크리트","type":"외래어 표기"}],"source":"합성"}
+{"id":"ko-s32","lang":"ko","heard":"펌푸카 기사님 오셨어요","truth":"펌프카 기사님 오셨어요","errors":[{"heard":"펌푸카","term":"펌프카","type":"외래어 표기"}],"source":"합성"}
+{"id":"ko-s33","lang":"ko","heard":"타워크래인 작업 끝났어요","truth":"타워크레인 작업 끝났어요","errors":[{"heard":"타워크래인","term":"타워크레인","type":"외래어 표기"}],"source":"합성"}
+{"id":"ko-s34","lang":"ko","heard":"래미콘 몇 대 왔어요","truth":"레미콘 몇 대 왔어요","errors":[{"heard":"래미콘","term":"레미콘","type":"외래어 표기"}],"source":"합성"}
+{"id":"ko-s35","lang":"ko","heard":"크레잉 고리를 확인하세요","truth":"크레인 고리를 확인하세요","errors":[{"heard":"크레잉","term":"크레인","type":"외래어 표기"}],"source":"합성"}
+# 정상 (ko). 용어와 비슷한 보통 낱말(비가·신호·안전·거품·철거·무전·지게·펌프)과, 바르게 알아들은 용어가 든 문장
+{"id":"ko-c01","lang":"ko","heard":"오늘 오후에 비가 온다고 합니다","truth":"오늘 오후에 비가 온다고 합니다","errors":[],"source":"합성"}
+{"id":"ko-c02","lang":"ko","heard":"신호 보내면 천천히 내리세요","truth":"신호 보내면 천천히 내리세요","errors":[],"source":"합성"}
+{"id":"ko-c03","lang":"ko","heard":"안전이 제일 중요합니다","truth":"안전이 제일 중요합니다","errors":[],"source":"합성"}
+{"id":"ko-c04","lang":"ko","heard":"거품이 생기면 다시 섞으세요","truth":"거품이 생기면 다시 섞으세요","errors":[],"source":"합성"}
+{"id":"ko-c05","lang":"ko","heard":"철거 작업은 다음 주에 합니다","truth":"철거 작업은 다음 주에 합니다","errors":[],"source":"합성"}
+{"id":"ko-c06","lang":"ko","heard":"점심은 열두 시에 먹습니다","truth":"점심은 열두 시에 먹습니다","errors":[],"source":"합성"}
+{"id":"ko-c07","lang":"ko","heard":"물을 자주 마시세요","truth":"물을 자주 마시세요","errors":[],"source":"합성"}
+{"id":"ko-c08","lang":"ko","heard":"계단으로 천천히 내려가세요","truth":"계단으로 천천히 내려가세요","errors":[],"source":"합성"}
+{"id":"ko-c09","lang":"ko","heard":"트럭이 정문으로 들어옵니다","truth":"트럭이 정문으로 들어옵니다","errors":[],"source":"합성"}
+{"id":"ko-c10","lang":"ko","heard":"다들 모였으면 시작하겠습니다","truth":"다들 모였으면 시작하겠습니다","errors":[],"source":"합성"}
+{"id":"ko-c11","lang":"ko","heard":"무전으로 연락 주세요","truth":"무전으로 연락 주세요","errors":[],"source":"합성"}
+{"id":"ko-c12","lang":"ko","heard":"동그라미 표시한 곳만 파세요","truth":"동그라미 표시한 곳만 파세요","errors":[],"source":"합성"}
+{"id":"ko-c13","lang":"ko","heard":"용지에 이름을 적어 주세요","truth":"용지에 이름을 적어 주세요","errors":[],"source":"합성"}
+{"id":"ko-c14","lang":"ko","heard":"크게 말씀해 주세요","truth":"크게 말씀해 주세요","errors":[],"source":"합성"}
+{"id":"ko-c15","lang":"ko","heard":"지게를 지고 올라가면 안 됩니다","truth":"지게를 지고 올라가면 안 됩니다","errors":[],"source":"합성"}
+{"id":"ko-c16","lang":"ko","heard":"안전모를 쓰고 비계에 올라가세요","truth":"안전모를 쓰고 비계에 올라가세요","errors":[],"source":"합성"}
+{"id":"ko-c17","lang":"ko","heard":"타워크레인 신호는 신호수가 줍니다","truth":"타워크레인 신호는 신호수가 줍니다","errors":[],"source":"합성"}
+{"id":"ko-c18","lang":"ko","heard":"콘크리트 타설은 내일 아침입니다","truth":"콘크리트 타설은 내일 아침입니다","errors":[],"source":"합성"}
+{"id":"ko-c19","lang":"ko","heard":"펌프 소리가 너무 큽니다","truth":"펌프 소리가 너무 큽니다","errors":[],"source":"합성"}
+{"id":"ko-c20","lang":"ko","heard":"다시 한번 말해 주세요","truth":"다시 한번 말해 주세요","errors":[],"source":"합성"}
+{"id":"ko-c21","lang":"ko","heard":"콘센트에 꽂으세요","truth":"콘센트에 꽂으세요","errors":[],"source":"합성"}
+{"id":"ko-c22","lang":"ko","heard":"크레파스로 표시해 두세요","truth":"크레파스로 표시해 두세요","errors":[],"source":"합성"}
+{"id":"ko-c23","lang":"ko","heard":"펌프장 쪽으로 가세요","truth":"펌프장 쪽으로 가세요","errors":[],"source":"합성"}
+# 겹침 규칙 확인 (3바퀴 추가): 바르게 들은 용어 뒤에 다른 낱말이 붙어도 더 긴 용어로 밑줄을 치지 않아야 한다
+{"id":"ko-c24","lang":"ko","heard":"크레인 타워 쪽으로 가세요","truth":"크레인 타워 쪽으로 가세요","errors":[],"source":"합성"}
+# 오인식 (en)
+{"id":"en-o01","lang":"en","heard":"Stay clear of the cr while it is moving","truth":"Stay clear of the crane while it is moving","errors":[{"heard":"cr","term":"crane","type":"잘림"}],"source":"관측"}
+{"id":"en-o02","lang":"en","heard":"Wear your hard head at all times","truth":"Wear your hard hat at all times","errors":[{"heard":"hard head","term":"hard hat","type":"다른 낱말"}],"source":"관측"}
+{"id":"en-s01","lang":"en","heard":"The scuffolding on the east side is loose","truth":"The scaffolding on the east side is loose","errors":[{"heard":"scuffolding","term":"scaffolding","type":"모음"}],"source":"합성"}
+{"id":"en-s02","lang":"en","heard":"Watch the signal or before you move","truth":"Watch the signaler before you move","errors":[{"heard":"signal or","term":"signaler","type":"띄어쓰기+모음"}],"source":"합성"}
+{"id":"en-s03","lang":"en","heard":"The tower train is out of service today","truth":"The tower crane is out of service today","errors":[{"heard":"tower train","term":"tower crane","type":"자음"}],"source":"합성"}
+{"id":"en-s04","lang":"en","heard":"Check your ready oh battery","truth":"Check your radio battery","errors":[{"heard":"ready oh","term":"radio","type":"다른 낱말"}],"source":"합성"}
+{"id":"en-s05","lang":"en","heard":"The con creed truck is at the gate","truth":"The concrete truck is at the gate","errors":[{"heard":"con creed","term":"concrete","type":"띄어쓰기+자음"}],"source":"합성"}
+{"id":"en-s06","lang":"en","heard":"Remove the foam work after three days","truth":"Remove the formwork after three days","errors":[{"heard":"foam work","term":"formwork","type":"띄어쓰기+모음"}],"source":"합성"}
+{"id":"en-s07","lang":"en","heard":"Cut the rebel to two meters","truth":"Cut the rebar to two meters","errors":[{"heard":"rebel","term":"rebar","type":"다른 낱말"}],"source":"합성"}
+{"id":"en-s08","lang":"en","heard":"Keep away from the escalator arm","truth":"Keep away from the excavator arm","errors":[{"heard":"escalator","term":"excavator","type":"다른 낱말"}],"source":"합성"}
+{"id":"en-s09","lang":"en","heard":"The fork left is coming through","truth":"The forklift is coming through","errors":[{"heard":"fork left","term":"forklift","type":"띄어쓰기+모음"}],"source":"합성"}
+{"id":"en-s10","lang":"en","heard":"Clip your safety hardness to the rail","truth":"Clip your safety harness to the rail","errors":[{"heard":"safety hardness","term":"safety harness","type":"자음"}],"source":"합성"}
+{"id":"en-s11","lang":"en","heard":"Wear safety shoos on site","truth":"Wear safety shoes on site","errors":[{"heard":"safety shoos","term":"safety shoes","type":"모음"}],"source":"합성"}
+{"id":"en-s12","lang":"en","heard":"Hold the guard real when you climb","truth":"Hold the guardrail when you climb","errors":[{"heard":"guard real","term":"guardrail","type":"띄어쓰기+모음"}],"source":"합성"}
+{"id":"en-s13","lang":"en","heard":"The welling sparks can start a fire","truth":"The welding sparks can start a fire","errors":[{"heard":"welling","term":"welding","type":"자음"}],"source":"합성"}
+{"id":"en-s14","lang":"en","heard":"Do not remove the shoving yet","truth":"Do not remove the shoring yet","errors":[{"heard":"shoving","term":"shoring","type":"다른 낱말"}],"source":"합성"}
+{"id":"en-s15","lang":"en","heard":"The concrete bump is blocked","truth":"The concrete pump is blocked","errors":[{"heard":"concrete bump","term":"concrete pump","type":"자음"}],"source":"합성"}
+# 정상 (en). 용어와 비슷한 보통 낱말(train·form·left·ready·concert·hard·escalator)과, 바르게 알아들은 용어가 든 문장
+{"id":"en-c01","lang":"en","heard":"It is going to rain this afternoon","truth":"It is going to rain this afternoon","errors":[],"source":"합성"}
+{"id":"en-c02","lang":"en","heard":"Wait for the signal before you lift","truth":"Wait for the signal before you lift","errors":[],"source":"합성"}
+{"id":"en-c03","lang":"en","heard":"The train was late this morning","truth":"The train was late this morning","errors":[],"source":"합성"}
+{"id":"en-c04","lang":"en","heard":"Fill out the form at the office","truth":"Fill out the form at the office","errors":[],"source":"합성"}
+{"id":"en-c05","lang":"en","heard":"Turn left at the main gate","truth":"Turn left at the main gate","errors":[],"source":"합성"}
+{"id":"en-c06","lang":"en","heard":"Are you ready to start","truth":"Are you ready to start","errors":[],"source":"합성"}
+{"id":"en-c07","lang":"en","heard":"The concert was canceled","truth":"The concert was canceled","errors":[],"source":"합성"}
+{"id":"en-c08","lang":"en","heard":"He is a hard worker","truth":"He is a hard worker","errors":[],"source":"합성"}
+{"id":"en-c09","lang":"en","heard":"Take the stairs, not the elevator","truth":"Take the stairs, not the elevator","errors":[],"source":"합성"}
+{"id":"en-c10","lang":"en","heard":"Drink plenty of water","truth":"Drink plenty of water","errors":[],"source":"합성"}
+{"id":"en-c11","lang":"en","heard":"Put on your hard hat and safety harness","truth":"Put on your hard hat and safety harness","errors":[],"source":"합성"}
+{"id":"en-c12","lang":"en","heard":"The tower crane is checked every morning","truth":"The tower crane is checked every morning","errors":[],"source":"합성"}
+{"id":"en-c13","lang":"en","heard":"Pour the concrete after lunch","truth":"Pour the concrete after lunch","errors":[],"source":"합성"}
+{"id":"en-c14","lang":"en","heard":"Please say that again","truth":"Please say that again","errors":[],"source":"합성"}
+{"id":"en-c15","lang":"en","heard":"Keep the escalator clear","truth":"Keep the escalator clear","errors":[],"source":"합성"}
+{"id":"en-c16","lang":"en","heard":"The concrete truck is at the gate","truth":"The concrete truck is at the gate","errors":[],"source":"합성"}

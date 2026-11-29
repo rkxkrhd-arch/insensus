@@ -1,0 +1,5 @@
+[
+  {"label": "1호기", "host": "192.168.30.58", "user": "ssafy-01", "password": "CHANGE_ME"},
+  {"label": "2호기", "host": "192.168.30.84", "user": "ssafy-02", "password": "CHANGE_ME"},
+  {"label": "3호기", "host": "192.168.30.94", "user": "ssafy-03", "password": "CHANGE_ME"}
+]

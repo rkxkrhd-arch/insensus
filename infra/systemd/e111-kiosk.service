@@ -1,0 +1,31 @@
+# e111-kiosk.service — 화면 앱 키오스크 (Chromium --kiosk, labwc Wayland 위). 사용자 유닛 (S15P31E111-64)
+# 설치: bash ~/e111/infra/scripts/install_units.sh    끄기(개발 중 데스크톱 쓰기): touch ~/.config/e111/kiosk.off 후 재시작
+# 실제 실행은 infra/scripts/kiosk.sh: wayland 소켓 대기 → /healthz 잠깐 대기 → Chromium. 백엔드가 아직 없으면 대기 화면(infra/kiosk/waiting.html)
+#
+# LightDM 자동 로그인 → labwc(rpd-labwc) 가 wayland-0 소켓을 만든다. 이 유닛은 사용자 매니저가 뜨는 즉시(default.target) 시작되므로
+# kiosk.sh 가 소켓을 최대 60초 기다린다. labwc 가 다시 뜨면 소켓이 바뀌어 Chromium 이 죽고, Restart=always 로 다시 붙는다.
+
+[Unit]
+Description=E111 화면 앱 키오스크 (Chromium)
+Documentation=file:%h/e111/infra/systemd/README.md
+After=e111-backend.service
+ConditionPathExists=!%h/.config/e111/kiosk.off
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# 선택: ~/.config/e111/kiosk.env 에  E111_KIOSK_URL=http://127.0.0.1:8000/  E111_KIOSK_WAIT_S=20  (기본은 /etc/e111/common.json backend.port)
+EnvironmentFile=-%h/.config/e111/kiosk.env
+Environment=WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
+ExecStart=%h/e111/infra/scripts/kiosk.sh
+# Chromium 이 어떻게 끝나든(kill, 크래시, 창 닫힘) 1초 뒤 다시 띄운다
+Restart=always
+RestartSec=1
+KillMode=mixed
+TimeoutStopSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=e111-kiosk
+
+[Install]
+WantedBy=default.target
