@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asr-twopass"
+version = "0.1.0"
+description = "ASR 래퍼 (Silero VAD → SenseVoice → 걸러내기 → Kiwi 띄어쓰기), 백엔드 계약 v1 형식"
+requires-python = ">=3.10"
+dependencies = ["numpy", "soundfile", "sherpa-onnx", "kiwipiepy"]
+
+[project.optional-dependencies]
+models = ["huggingface_hub"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

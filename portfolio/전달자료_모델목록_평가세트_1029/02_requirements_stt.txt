@@ -1,0 +1,10 @@
+# STT(ASR) 구간. 개발 PC(asr_twopass/.venv)에서 실제 돌린 버전 (2026-10-29)
+sherpa-onnx==1.13.8
+kiwipiepy==0.24.1
+kiwipiepy_model==0.24.0
+numpy==2.4.6
+soundfile==0.14.0
+# 모델 내려받기용. 이미지에 모델을 미리 넣으면 필요 없음
+huggingface_hub==2.2.0
+# 평가(evaluate.py)에서 메모리 기록용, 선택
+psutil
